@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { VUETIFY_DIALOG_DEFAULT_Z_INDEX, pluginVuetifyDefaults } from './vuetifyDefaults';
+import { DIALOG_LAYER_Z_INDEX, pluginVuetifyDefaults } from './vuetifyDefaults';
 
 describe('pluginVuetifyDefaults', () => {
-  it('paints menus and tooltips above a host dialog', () => {
+  it('puts menus and tooltips on the host dialog layer', () => {
     const defaults = pluginVuetifyDefaults({});
-    expect(defaults.VMenu.zIndex).toBeGreaterThan(VUETIFY_DIALOG_DEFAULT_Z_INDEX);
-    expect(defaults.VTooltip.zIndex).toBeGreaterThan(VUETIFY_DIALOG_DEFAULT_Z_INDEX);
+    expect(defaults.VMenu.zIndex).toBe(DIALOG_LAYER_Z_INDEX);
+    expect(defaults.VTooltip.zIndex).toBe(DIALOG_LAYER_Z_INDEX);
   });
 
   it('keeps the host defaults, including other VMenu settings', () => {
