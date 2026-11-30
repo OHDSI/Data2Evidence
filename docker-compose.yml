@@ -508,6 +508,7 @@ services:
       STORAGE_JWT_SECRET: ${SUPABASE_STORAGE_JWT_SECRET:?SUPABASE_STORAGE_JWT_SECRET must be set (run d2e init); refusing a known default secret}
       TREX_STORAGE_URL: ${TREX_STORAGE_URL_INTERNAL:-http://localhost:33001/trex/storage/v1}
       TREX_STORAGE_SERVICE_KEY: ${TREX_STORAGE_SERVICE_KEY:-${SUPABASE_STORAGE_JWT_TOKEN}}
+      AI_CONFIG_ENCRYPTION_KEY: ${AI_CONFIG_ENCRYPTION_KEY:-}
       DB_CREDENTIALS__PUBLIC_KEYS: |-
         {
          "DataPlatform": "",
@@ -953,7 +954,7 @@ services:
       # active, so waiting on it would break every default start.
       # Needs the alp_pg_* users, which trex's bootstrap creates.
       trex:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       interval: 30s
       retries: 30
@@ -1029,7 +1030,7 @@ services:
         --limit ${D2E_WORKER_FLOW_RUN_LIMIT:-3}
 
     container_name: &c83 ${PROJECT_NAME:-d2e}-dataflow-gen-worker
-    platform: linux/amd64
+    restart: ${DOCKER__RESTART_POLICY:-unless-stopped}
     depends_on:
       # See alp-dataflow-gen: no edge to the profiled logto services.
       alp-dataflow-gen:

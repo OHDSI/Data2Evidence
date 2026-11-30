@@ -1,7 +1,7 @@
 // Public API. Component/symbol names are product-neutral; CSS stays .d2e-* /
 // --d2e-* (the shared design-token namespace).
 export { Dialog } from "./components/Dialog";
-export type { DialogProps } from "./components/Dialog";
+export type { DialogProps, DialogBanner } from "./components/Dialog";
 export { DIALOG_SIZE_MAP, type DialogSize } from "./components/dialogSizes";
 export { Button } from "./components/Button";
 export type { ButtonProps } from "./components/Button";
@@ -29,6 +29,8 @@ export { Toolbar } from "./components/Toolbar";
 export type { ToolbarProps } from "./components/Toolbar";
 export { PageHeader } from "./components/PageHeader";
 export type { PageHeaderProps } from "./components/PageHeader";
+export { PageCard } from "./components/PageCard";
+export type { PageCardProps } from "./components/PageCard";
 export { Navbar, NavItem, NavUser } from "./components/Navbar";
 export type {
   NavbarProps,
