@@ -306,3 +306,27 @@ Deno.test('a malformed IDP__GROUP_ROLE_MAPPING does not crash the request', asyn
     )
   }, '{not valid json')
 })
+
+Deno.test('every grant carries the token roles so held roles skip the identity provider', async () => {
+  await withEnv(async () => {
+    const roles = [IDP_SCOPE_ROLE.SYSTEM_ADMIN, 'admin']
+    const { groupCalls } = await run({ roles })
+
+    const registers = groupCalls.filter(c => c.method === 'register')
+    assertEquals(registers.length > 0, true)
+    for (const call of registers) {
+      assertEquals(call.options?.heldRoles, roles)
+    }
+  })
+})
+
+Deno.test('roles mapped from idp_groups are not treated as held', async () => {
+  const mapping = JSON.stringify({ entra: { [IDP_SCOPE_ROLE.USER_ADMIN]: 'group-guid-1' } })
+
+  await withEnv(async () => {
+    const { groupCalls } = await run({ roles: undefined, idp_groups: ['group-guid-1'], idp_provider: 'entra' })
+
+    const registers = groupCalls.filter(c => c.method === 'register')
+    assertEquals(registers.map(c => c.options?.heldRoles), [[]])
+  }, mapping)
+})
