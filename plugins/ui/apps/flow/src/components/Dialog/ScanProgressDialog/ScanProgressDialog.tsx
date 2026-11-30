@@ -60,6 +60,7 @@ export const ScanProgressDialog: FC<ScanProgressDialogProps> = ({
     setLog("");
     setProgress(0);
     setScanCompleted(false);
+    setScanFailed(false);
   }, []);
 
   const handleClose = useCallback(
