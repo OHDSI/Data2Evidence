@@ -330,3 +330,86 @@ Deno.test('roles mapped from idp_groups are not treated as held', async () => {
     assertEquals(registers.map(c => c.options?.heldRoles), [[]])
   }, mapping)
 })
+
+const ENTRA_MAPPING = JSON.stringify({
+  entra: {
+    [IDP_SCOPE_ROLE.SYSTEM_ADMIN]: 'admins-guid',
+    [IDP_SCOPE_ROLE.USER_ADMIN]: 'user-admins-guid',
+    [`${IDP_SCOPE_ROLE.DATASET_RESEARCHER_PREFIX}demo`]: 'demo-researchers-guid'
+  }
+})
+
+const withDemoDataset = () =>
+  Container.set(CONTAINER_KEY.DB_CONNECTION, {
+    raw: () => Promise.resolve({ rows: [{ id: 'ds-demo', token_dataset_code: 'demo' }] })
+  })
+
+const withdrawOf = (calls: GroupCall[], groupId: string) =>
+  calls.find(c => c.method === 'withdraw' && c.groupId === groupId)
+
+Deno.test('a group-governed role the token still carries is revoked once the user leaves the group', async () => {
+  await withEnv(async () => {
+    const { groupCalls } = await run({
+      roles: [IDP_SCOPE_ROLE.SYSTEM_ADMIN, IDP_SCOPE_ROLE.USER_ADMIN],
+      idp_groups: ['admins-guid'],
+      idp_provider: 'entra'
+    })
+
+    assertEquals(groupIds(groupCalls, 'register'), [groupFor(ROLES.ALP_SYSTEM_ADMIN)])
+    assertEquals(
+      groupIds(groupCalls, 'withdraw'),
+      [groupFor(ROLES.ALP_DASHBOARD_VIEWER), groupFor(ROLES.ALP_USER_ADMIN)].sort()
+    )
+    assertEquals(withdrawOf(groupCalls, groupFor(ROLES.ALP_USER_ADMIN))?.options?.skipAuthzStamp, false)
+    assertEquals(withdrawOf(groupCalls, groupFor(ROLES.ALP_DASHBOARD_VIEWER))?.options?.skipAuthzStamp, true)
+  }, ENTRA_MAPPING)
+})
+
+Deno.test('a researcher role granted through a group is revoked with the group', async () => {
+  await withEnv(async () => {
+    const { groupCalls } = await run(
+      { roles: [`${IDP_SCOPE_ROLE.DATASET_RESEARCHER_PREFIX}demo`], idp_groups: [], idp_provider: 'entra' },
+      withDemoDataset
+    )
+
+    assertEquals(groupIds(groupCalls, 'register').includes('group-study'), false)
+    assertEquals(withdrawOf(groupCalls, 'group-study')?.options?.skipAuthzStamp, false)
+  }, ENTRA_MAPPING)
+})
+
+Deno.test('a group-governed role stays granted while the user is in the group', async () => {
+  await withEnv(async () => {
+    const { groupCalls } = await run(
+      {
+        roles: [`${IDP_SCOPE_ROLE.DATASET_RESEARCHER_PREFIX}demo`],
+        idp_groups: ['demo-researchers-guid'],
+        idp_provider: 'entra'
+      },
+      withDemoDataset
+    )
+
+    assertEquals(groupIds(groupCalls, 'register').includes('group-study'), true)
+    assertEquals(withdrawOf(groupCalls, 'group-study'), undefined)
+  }, ENTRA_MAPPING)
+})
+
+Deno.test('roles the mapping does not govern still come from the token', async () => {
+  const mapping = JSON.stringify({ entra: { [IDP_SCOPE_ROLE.USER_ADMIN]: 'user-admins-guid' } })
+
+  await withEnv(async () => {
+    const { groupCalls } = await run({ roles: [IDP_SCOPE_ROLE.SYSTEM_ADMIN], idp_groups: [], idp_provider: 'entra' })
+
+    assertEquals(groupIds(groupCalls, 'register'), [groupFor(ROLES.ALP_SYSTEM_ADMIN)])
+    for (const call of groupCalls.filter(c => c.method === 'withdraw')) {
+      assertEquals(call.options?.skipAuthzStamp, true)
+    }
+  }, mapping)
+})
+
+Deno.test('a native login keeps a mapped role its token carries', async () => {
+  await withEnv(async () => {
+    const { groupCalls } = await run({ roles: [IDP_SCOPE_ROLE.USER_ADMIN] })
+
+    assertEquals(groupIds(groupCalls, 'register'), [groupFor(ROLES.ALP_USER_ADMIN)])
+  }, ENTRA_MAPPING)
+})

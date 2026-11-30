@@ -144,6 +144,11 @@ export const grantRolesByScopes = async (req: Request, res: Response, next: Next
       // granted the idp_groups scope; a native password login carries neither, so
       // this yields [] and the reconciliation below behaves exactly as before.
       let mappedRoles: string[] = []
+      // Roles the mapping assigns to this provider are governed by the upstream
+      // groups alone. The token's `roles` claim echoes the role store, which an
+      // earlier group grant wrote to, so trusting it would keep a role alive after
+      // the user left the group.
+      let groupGovernedRoles = new Set<string>()
       if (Array.isArray(idpGroups) && idpProvider) {
         const groupRoleMapping = getIdpGroupRoleMapping()
         mappedRoles = mapGroupsToRoles(idpGroups, idpProvider, groupRoleMapping)
@@ -156,6 +161,7 @@ export const grantRolesByScopes = async (req: Request, res: Response, next: Next
         )
 
         const forProvider = Object.hasOwn(groupRoleMapping, idpProvider) ? groupRoleMapping[idpProvider] : undefined
+        groupGovernedRoles = new Set(Object.keys(forProvider ?? {}))
         if (!forProvider || Object.keys(forProvider).length === 0) {
           // Deliberately not once-per-process. The reconciliation below revokes
           // every role the token does not carry, so a federated session that maps
@@ -169,11 +175,12 @@ export const grantRolesByScopes = async (req: Request, res: Response, next: Next
         }
       }
 
-      const scopes = [...(roles || scope?.split(" ") || []), ...mappedRoles]
+      const tokenRoles = (roles || scope?.split(" ") || []).filter(role => !groupGovernedRoles.has(role))
+      const scopes = [...tokenRoles, ...mappedRoles]
       const heldRoles = Array.isArray(roles) ? roles : []
-      await grantOrRevokeSystemRole(userId, ROLES.ALP_SYSTEM_ADMIN, scopes.includes(IDP_SCOPE_ROLE.SYSTEM_ADMIN), heldRoles)
-      await grantOrRevokeSystemRole(userId, ROLES.ALP_USER_ADMIN, scopes.includes(IDP_SCOPE_ROLE.USER_ADMIN), heldRoles)
-      await grantOrRevokeSystemRole(userId, ROLES.ALP_DASHBOARD_VIEWER, scopes.includes(IDP_SCOPE_ROLE.DASHBOARD_VIEWER), heldRoles)
+      await grantOrRevokeSystemRole(userId, ROLES.ALP_SYSTEM_ADMIN, scopes.includes(IDP_SCOPE_ROLE.SYSTEM_ADMIN), heldRoles, IDP_SCOPE_ROLE.SYSTEM_ADMIN)
+      await grantOrRevokeSystemRole(userId, ROLES.ALP_USER_ADMIN, scopes.includes(IDP_SCOPE_ROLE.USER_ADMIN), heldRoles, IDP_SCOPE_ROLE.USER_ADMIN)
+      await grantOrRevokeSystemRole(userId, ROLES.ALP_DASHBOARD_VIEWER, scopes.includes(IDP_SCOPE_ROLE.DASHBOARD_VIEWER), heldRoles, IDP_SCOPE_ROLE.DASHBOARD_VIEWER)
       
       const allDatasets = await getDatasets()
       // Skip datasets governed by PhysioNet entitlements sync, else this
@@ -245,7 +252,13 @@ const grantOrRevokeTenantRole = async (
   }
 }
 
-const grantOrRevokeSystemRole = async (userId: string, role: string, isGrant: boolean, heldRoles: string[]) => {
+const grantOrRevokeSystemRole = async (
+  userId: string,
+  role: string,
+  isGrant: boolean,
+  heldRoles: string[],
+  scopeName?: string
+) => {
   const groupService = Container.get(B2cGroupService)
 
   const system = env.ALP_SYSTEM_NAME!
@@ -254,7 +267,7 @@ const grantOrRevokeSystemRole = async (userId: string, role: string, isGrant: bo
   if (isGrant) {
     await addUserToGroup(userId, group!.id, heldRoles)
   } else {
-    await removeUserFromGroup(userId, group!.id)
+    await removeUserFromGroup(userId, group!.id, Boolean(scopeName && heldRoles.includes(scopeName)))
   }
 }
 
@@ -287,7 +300,8 @@ const grantOrRevokeResearcherRole = async (
       await addUserToGroup(userId, group!.id, heldRoles)
     } else {
       logger.info(`Revoking role ${role} for dataset ${dataset.token_dataset_code} from user ${userId}`)
-      await removeUserFromGroup(userId, group!.id)
+      const tokenHoldsRole = heldRoles.includes(`${IDP_SCOPE_ROLE.DATASET_RESEARCHER_PREFIX}${dataset.token_dataset_code}`)
+      await removeUserFromGroup(userId, group!.id, tokenHoldsRole)
     }
   }
 
@@ -314,13 +328,15 @@ const addUserToGroup = async (userId: string, groupId: string, heldRoles: string
   })
 }
 
-const removeUserFromGroup = async (userId: string, groupId: string) => {
+// `tokenHoldsRole`: only a group-governed role is revoked while the token still
+// carries it. That token is now stale, so it is stamped like any other revoke.
+const removeUserFromGroup = async (userId: string, groupId: string, tokenHoldsRole = false) => {
   const userGroupService = Container.get(UserGroupService)
 
   const member = await userGroupService.getUserGroup(userId, groupId)
   if (member?.id) {
     logger.info(`Revoke ${userId} from ${groupId}`)
-    await userGroupService.withdrawUserFromGroup(userId, groupId, undefined, { skipAuthzStamp: true })
+    await userGroupService.withdrawUserFromGroup(userId, groupId, undefined, { skipAuthzStamp: !tokenHoldsRole })
   }
 }
 
