@@ -1,5 +1,6 @@
 import { ref, computed, type Ref, type ComputedRef } from 'vue'
 import {
+  formatNumericFilterValues,
   getFieldAttrKey,
   getFieldFilterCardPathForField,
   getWizardFlow,
@@ -240,7 +241,10 @@ export function useDashboardFlow(
 
   const confirmedTable1ConceptSets = computed<Table1ConceptSetSelection[]>(() => {
     const wizardConfig = activeDashboardWizardConfig.value
-    if (getWizardFlow(selectedWizardDefinition.value || {}) !== 'table1-config' || !Array.isArray(wizardConfig?.conceptSets)) {
+    if (
+      getWizardFlow(selectedWizardDefinition.value || {}) !== 'table1-config' ||
+      !Array.isArray(wizardConfig?.conceptSets)
+    ) {
       return []
     }
 
@@ -330,8 +334,7 @@ export function useDashboardFlow(
 
   function extractValueFromCard(
     filterCardId: string,
-    configPath: string,
-    fieldId: string
+    configPath: string
   ): {
     value: any
     displayValue?: string
@@ -347,7 +350,6 @@ export function useDashboardFlow(
 
     const constraintType = constraint.props?.type
     const constraintValue = constraint.props?.value
-    const isAgeField = fieldId.toLowerCase() === 'age'
 
     if (constraintType === 'text' || constraintType === 'conceptSet') {
       const values = Array.isArray(constraintValue) ? constraintValue : []
@@ -362,22 +364,8 @@ export function useDashboardFlow(
       }
     } else if (constraintType === 'num') {
       const values = Array.isArray(constraintValue) ? constraintValue : []
-      if (values.length > 0) {
-        const firstValue = values[0]
-        // For Age field, format numeric value with operator for display (e.g., ">50", "[50-80]")
-        // For other numeric fields, use the raw value
-        let formattedValue: string
-
-        if (isAgeField && firstValue.and) {
-          // Range format like [50-80]
-          formattedValue = buildNumericRangeExpression(firstValue.and)
-        } else if (isAgeField) {
-          formattedValue =
-            firstValue.op && firstValue.op !== '=' ? firstValue.op + String(firstValue.value) : String(firstValue.value)
-        } else {
-          formattedValue = String(firstValue.value)
-        }
-
+      const formattedValue = formatNumericFilterValues(values)
+      if (formattedValue) {
         return { value: formattedValue }
       }
     } else if (constraintType === 'time' || constraintType === 'datetime') {
@@ -418,7 +406,7 @@ export function useDashboardFlow(
         // Track card mapping even for empty cards so we UPDATE instead of CREATE
         cardMap[field.id] = cardId
 
-        const extracted = extractValueFromCard(cardId, field.configPath!, field.id)
+        const extracted = extractValueFromCard(cardId, field.configPath!)
         if (extracted) {
           // Convert value to string for proper v-model binding
           let stringValue: string
@@ -1114,7 +1102,10 @@ export function useDashboardFlow(
       isProcessingDashboardFlow = false
       return
     }
-    if (getWizardFlow(selectedWizardDefinition.value || {}) === 'table1-config' && confirmedTable1ConceptSets.value.length > 0) {
+    if (
+      getWizardFlow(selectedWizardDefinition.value || {}) === 'table1-config' &&
+      confirmedTable1ConceptSets.value.length > 0
+    ) {
       showTable1ConfigModal.value = true
       isProcessingDashboardFlow = true
       return
@@ -1138,15 +1129,6 @@ export function useDashboardFlow(
 
   function isProcessingDashboardFlowFn() {
     return isProcessingDashboardFlow
-  }
-
-  function buildNumericRangeExpression(range: Array<{ op: string; value: number }>): string {
-    if (range.length !== 2) return ''
-
-    const lowerOp = range[0].op === '>' ? ']' : '['
-    const upperOp = range[1].op === '<' ? '[' : ']'
-
-    return `${lowerOp}${range[0].value}-${range[1].value}${upperOp}`
   }
 
   return {

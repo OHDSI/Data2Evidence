@@ -42,6 +42,23 @@ describe('applyConstraintValue', () => {
       })
     })
 
+    it('accepts the space-separated filter-card syntax restored by the wizard modal', async () => {
+      await applyConstraintValue(dispatch, constraint({}, { type: 'num' }), '>50 <=70 ]10-20[')
+      expect(dispatch).toHaveBeenCalledWith('updateConstraintValue', {
+        constraintId: 'constraint-1',
+        value: [
+          { op: '>', value: 50 },
+          { op: '<=', value: 70 },
+          {
+            and: [
+              { op: '>', value: 10 },
+              { op: '<', value: 20 },
+            ],
+          },
+        ],
+      })
+    })
+
     it('accepts a numeric input with an explicit operator', async () => {
       await applyConstraintValue(dispatch, constraint({}, { type: 'num' }), 42, '<')
       expect(dispatch).toHaveBeenCalledWith('updateConstraintValue', {
