@@ -4,6 +4,7 @@ import sqlalchemy as sa
 from data_characterization_plugin.utils import (
     RESULTS_SCHEMA_TABLES,
     cdmresults_clear_cache_path,
+    exclude_failed_analysis_ids,
     run_sql_statements,
     tables_to_drop,
     webapi_cache_source_key,
@@ -137,3 +138,16 @@ def test_an_ignorable_error_skips_the_statement_and_keeps_the_rest(tmp_path):
     )
 
     assert _row_count(engine, "concept_hierarchy") == 1
+
+
+@pytest.mark.parametrize(
+    "exclude_analysis_ids, failed_ids, expected",
+    [
+        ("", [1203, 1900], "1203,1900"),
+        (None, [1203], "1203"),
+        ("5, 7", [1203], "5,7,1203"),
+        ("5,1203", [1203, 1900], "5,1203,1900"),
+    ],
+)
+def test_exclude_failed_analysis_ids(exclude_analysis_ids, failed_ids, expected):
+    assert exclude_failed_analysis_ids(exclude_analysis_ids, failed_ids) == expected
