@@ -850,7 +850,7 @@ jobs:
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
             PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.21.g24eb709
-            TREXSQL_REF=sha-d87cc90ec5b971e32a6cb8924f6f01aa93ce9aa6@sha256:185bb9bd51cc3e45f2c3020fb932df9b3833e155aaca4dee56d219f2cf286fe5
+            TREXSQL_REF=sha-47ab99c7cabc1c422d3258f74feb4f90716f0809@sha256:98cf597125870dbd994b7fe60779e8bc24a594eb8275068a2ebd500955e49a48
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
             "github_token=${{ secrets.GITHUB_TOKEN }}"
