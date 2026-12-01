@@ -280,6 +280,29 @@ export class DatasetCommandService {
         );
       }
 
+      // HANA datasets have no cache snapshot to merge: the row itself becomes
+      // the WebAPI source, read through trex's `<databaseCode>__srcdb` attach.
+      if (source.dialect === "hana") {
+        if (source.type === "webapi") {
+          return {
+            id: sourceId,
+            transformed: false,
+            reason: "already webapi-managed",
+          };
+        }
+        if (source.type !== "hana__omop") {
+          throw new HttpException(
+            400,
+            `Dataset ${sourceId} has type '${source.type}'; only OMOP HANA datasets can be WebAPI-managed.`,
+          );
+        }
+        await this.datasetRepo.updateRowShape(entityMgr, sourceId, {
+          type: "webapi",
+        });
+        this.logger.info(`Transformed HANA dataset ${sourceId} to webapi.`);
+        return { id: sourceId, transformed: true };
+      }
+
       const snapshots = await entityMgr.find(Dataset, {
         where: { sourceDatasetId: sourceId },
       });
