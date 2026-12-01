@@ -17,3 +17,10 @@ describe("i2b2 dataset type maps", () => {
     expect(ResearcherFeatureMap["i2b2"]).toEqual(["Cohorts", "Notebooks"]);
   });
 });
+
+describe("hana__omop dataset type maps", () => {
+  it("offers transform-to-webapi on OMOP HANA datasets only", () => {
+    expect(ActionSelectorMap["hana__omop"]).toContain("transform-to-webapi");
+    expect(ActionSelectorMap["hana__non_omop"]).not.toContain("transform-to-webapi");
+  });
+});
