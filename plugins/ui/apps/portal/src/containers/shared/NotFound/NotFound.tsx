@@ -1,8 +1,8 @@
 import React, { FC, useCallback } from "react";
-import TravelExploreIcon from "@mui/icons-material/TravelExplore";
 import { Button, EmptyState, Logo } from "ui-react";
 import { useTranslation } from "../../../contexts";
 import { HOMEPAGE_URL } from "../../../utils";
+import { SearchWebIcon } from "./SearchWebIcon";
 import "./NotFound.scss";
 
 /**
@@ -28,7 +28,7 @@ export const NotFound: FC = () => {
       </header>
       <main className="not-found__content">
         <EmptyState
-          icon={<TravelExploreIcon />}
+          icon={<SearchWebIcon />}
           title={getText(i18nKeys.NOT_FOUND__TITLE)}
           description={getText(i18nKeys.NOT_FOUND__DESCRIPTION)}
           action={
