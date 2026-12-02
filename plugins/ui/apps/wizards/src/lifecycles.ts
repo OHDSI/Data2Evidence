@@ -6,6 +6,7 @@ import { type PortalProps } from "./types/portal";
 import { normalizeWizardPortalProps } from "./utils/portalProps";
 import { createPinia, type Pinia } from "pinia";
 import { usePortalPropsStore } from "./stores/portalProps";
+import { installPortalPropsListener } from "./bootstrap/portalPropsListener";
 import { buildVuetifyOptions } from "@ohdsi/atlas-ui";
 import "@ohdsi/atlas-ui/style.css";
 import "@d2e/ui/tokens.css";
@@ -19,6 +20,7 @@ type MountProps = PortalProps & {
 };
 
 let pinia: Pinia | null = null;
+let stopPropsListener: (() => void) | null = null;
 
 function resolveContainer(props: MountProps): HTMLElement | undefined {
   if (props?.domElement) {
@@ -50,7 +52,9 @@ const vueLifecycles = singleSpaVue({
     pinia = createPinia();
     app.use(pinia);
     app.use(createVuetify({ ...buildVuetifyOptions(), theme: false }));
-    usePortalPropsStore(pinia).applyProps(normalizeWizardPortalProps(props as MountProps));
+    const portalPropsStore = usePortalPropsStore(pinia);
+    portalPropsStore.applyProps(normalizeWizardPortalProps(props as MountProps));
+    stopPropsListener = installPortalPropsListener(portalPropsStore);
     app.config.errorHandler = (err, _instance, info) => {
       console.error("[Wizards] Uncaught error:", err, info);
     };
@@ -65,6 +69,8 @@ export const { bootstrap, mount, unmount, update } = keepMountPropsOnUpdate<Moun
   },
   unmount: async (props) => {
     const result = await vueLifecycles.unmount(props);
+    stopPropsListener?.();
+    stopPropsListener = null;
     pinia = null;
     return result;
   },

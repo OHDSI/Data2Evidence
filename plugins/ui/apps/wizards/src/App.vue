@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { usePortalPropsStore} from './stores/portalProps'
+import { onBeforeUnmount } from "vue";
+import WizardShell from "./components/WizardShell.vue";
+import { useWizardStore } from "./stores/wizard";
 
-const portalProps = usePortalPropsStore();
+const wizardStore = useWizardStore();
+
+onBeforeUnmount(() => wizardStore.disposeBookmarkCache());
 </script>
 
 <template>
-  <div>Wizards (Vue): datasetId = {{ portalProps.props.datasetId }}</div>
+  <WizardShell />
 </template>
