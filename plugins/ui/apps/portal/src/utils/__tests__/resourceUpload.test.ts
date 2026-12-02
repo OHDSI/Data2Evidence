@@ -15,13 +15,19 @@ describe("resourceUpload utils", () => {
       expect(formatFileTypeList(ALL_TYPES)).toBe("PDF, CSV, JSON, XLSX, DOCX, SQL, MD, TXT");
     });
 
-    it("joins the last two types with the given word", () => {
-      expect(formatFileTypeList(ALL_TYPES, "or")).toBe("PDF, CSV, JSON, XLSX, DOCX, SQL, MD or TXT");
+    it("writes the list in the given language's style", () => {
+      expect(formatFileTypeList(ALL_TYPES, "en")).toBe("PDF, CSV, JSON, XLSX, DOCX, SQL, MD, and TXT");
+      expect(formatFileTypeList(ALL_TYPES, "de")).toBe("PDF, CSV, JSON, XLSX, DOCX, SQL, MD und TXT");
+      expect(formatFileTypeList(ALL_TYPES, "zh")).toBe("PDF、CSV、JSON、XLSX、DOCX、SQL、MD和TXT");
+    });
+
+    it("treats the portal's default locale as English", () => {
+      expect(formatFileTypeList(["pdf", "csv", "txt"], "default")).toBe("PDF, CSV, and TXT");
     });
 
     it("handles one or two types", () => {
-      expect(formatFileTypeList(["pdf"], "or")).toBe("PDF");
-      expect(formatFileTypeList(["pdf", "csv"], "or")).toBe("PDF or CSV");
+      expect(formatFileTypeList(["pdf"], "en")).toBe("PDF");
+      expect(formatFileTypeList(["pdf", "csv"], "en")).toBe("PDF and CSV");
     });
   });
 

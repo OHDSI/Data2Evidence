@@ -18,7 +18,7 @@ const ALLOWED_FILE_NAME = /^[A-Za-z0-9 _.()-]+$/;
 export const isFileNameAllowed = (fileName: string): boolean => ALLOWED_FILE_NAME.test(fileName);
 
 export const FILE_NAME_MESSAGE =
-  "This file name has characters that aren’t supported. Rename the file using only letters, numbers, spaces, hyphens (-), underscores (_), periods (.) or brackets ( ), then try again.";
+  "This file can't be added because the filename has unsupported characters. Rename the file using only letters, numbers, spaces, hyphens (-), underscores (_), periods (.), or brackets ( ), then try again.";
 
 // The name to store a file under so it never replaces one already there: the
 // name itself if it is free, otherwise "<name> (n).<ext>" with the lowest
@@ -42,11 +42,9 @@ const formatMaxFileSize = (maxFileSizeBytes: number): string => {
   return `${Number.isInteger(mb) ? mb : Number(mb.toFixed(1))} MB`;
 };
 
-const formatTypeList = (allowedExtensions: string[]): string => {
-  const types = allowedExtensions.map((ext) => ext.toUpperCase());
-  if (types.length < 2) return types.join("");
-  return `${types.slice(0, -1).join(", ")} or ${types[types.length - 1]}`;
-};
+// "PDF", "PDF and CSV", "PDF, CSV, and JSON".
+const formatTypeList = (allowedExtensions: string[]): string =>
+  new Intl.ListFormat("en", { type: "conjunction" }).format(allowedExtensions.map((ext) => ext.toUpperCase()));
 
 // Returns the error message for a file that breaks the upload rules, or
 // undefined when it is allowed. Checked in order (extension, name, empty,
@@ -61,19 +59,19 @@ export const validateResourceFile = (
 ): string | undefined => {
   const extension = getFileExtension(file.name);
   if (!config.allowedExtensions.includes(extension)) {
-    return `This file type isn't supported. Upload a ${formatTypeList(config.allowedExtensions)} file.`;
+    return `This file type isn't supported. Only these file types can be added: ${formatTypeList(config.allowedExtensions)}.`;
   }
   if (!isFileNameAllowed(file.name)) {
     return FILE_NAME_MESSAGE;
   }
   if (file.size === 0) {
-    return "This file is empty.";
+    return "This file is empty. Check the file or choose a different one.";
   }
   if (!isContentValid(content, extension)) {
-    return "This file can\u2019t be opened. It may be damaged or saved in a different format. Check the file or choose a different one.";
+    return "This file can't be added. It may be damaged or saved in a unsupported format. Check the file or choose a different one.";
   }
   if (file.size > config.maxFileSizeBytes) {
-    return `This file is too large. Files must be ${formatMaxFileSize(config.maxFileSizeBytes)} or smaller.`;
+    return `This file is too large. Only files up to ${formatMaxFileSize(config.maxFileSizeBytes)} can be added.`;
   }
   return undefined;
 };

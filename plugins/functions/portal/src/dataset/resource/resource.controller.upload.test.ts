@@ -83,12 +83,12 @@ describe("ResourceController.uploadResource", () => {
   it("rejects an unsupported file type with a 400 and stores nothing", async () => {
     await assertRejected(
       uploadRequest("analysis.R"),
-      "This file type isn't supported. Upload a PDF, CSV, JSON, XLSX, DOCX, SQL, MD or TXT file.",
+      "This file type isn't supported. Only these file types can be added: PDF, CSV, JSON, XLSX, DOCX, SQL, MD, and TXT.",
     );
   });
 
   it("rejects an empty file with a 400", async () => {
-    await assertRejected(uploadRequest("notes.txt", ""), "This file is empty.");
+    await assertRejected(uploadRequest("notes.txt", ""), "This file is empty. Check the file or choose a different one.");
   });
 
   it("rejects a request with no file with a 400", async () => {
@@ -248,7 +248,7 @@ describe("ResourceService.checkUpload memory use", () => {
     file.arrayBuffer = () => Promise.reject(new Error("the whole file was copied"));
 
     const error = await assertRejects(() => service.checkUpload("ds-1", file), HttpException);
-    assertEquals(error.message, "400 - This file is too large. Files must be 25 MB or smaller.");
+    assertEquals(error.message, "400 - This file is too large. Only files up to 25 MB can be added.");
     assertEquals(scanned, []);
   });
 

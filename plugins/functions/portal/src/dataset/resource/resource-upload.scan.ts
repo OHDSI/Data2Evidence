@@ -12,9 +12,9 @@ import { env } from "../../env.ts";
 // Shown when a scan blocks or can't scan an upload. English only, like other
 // portal API errors; the Add file dialog shows its own translated messages.
 export const BLOCKED_MESSAGE =
-  "This file is blocked. We found a possible security threat, so it wasn\u2019t uploaded. Check the file or choose a different one.";
+  "This file can't be added because we found a potential security threat. Check the file or choose a different one.";
 export const SCAN_UNAVAILABLE_MESSAGE =
-  "We couldn\u2019t check this file for security threats right now, so it can\u2019t be uploaded. Please try again later.";
+  "We couldn't check this file for security threats right now, so it can't be uploaded. Please try again later.";
 
 export type ScanResult =
   | { status: "clean" }

@@ -9,6 +9,7 @@ jest.mock("../../../../../contexts", () => ({
   useTranslation: () => ({
     getText: (key: string, params?: string[]) => (params ? `${key}:${params.join("|")}` : key),
     i18nKeys: new Proxy({}, { get: (_target, prop) => prop }),
+    locale: "en",
   }),
 }));
 
@@ -57,7 +58,7 @@ const CONFIG = {
   allowedExtensions: ["pdf", "csv", "json", "xlsx", "docx", "sql", "md", "txt"],
 };
 const TYPE_ERROR =
-  "DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_TYPE:PDF, CSV, JSON, XLSX, DOCX, SQL, MD DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__OR TXT";
+  "DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_TYPE:PDF, CSV, JSON, XLSX, DOCX, SQL, MD, and TXT";
 const ADD = "DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ADD";
 
 // Pass null to simulate a config that failed to load.
@@ -104,7 +105,7 @@ describe("DatasetResourceUploadConfirmDialog", () => {
     renderDialog("cohort.json", { ...CONFIG, allowedExtensions: ["pdf", "csv"] });
 
     expect(await screen.findByTestId("feedback")).toHaveTextContent(
-      "DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_TYPE:PDF DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__OR CSV"
+      "DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_TYPE:PDF and CSV"
     );
   });
 

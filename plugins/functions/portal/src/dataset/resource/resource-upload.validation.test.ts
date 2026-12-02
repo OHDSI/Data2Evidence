@@ -73,7 +73,7 @@ describe("nextFreeFileName", () => {
 
 const defaults = parseResourceUploadConfig(undefined, undefined);
 const TYPE_ERROR =
-  "This file type isn't supported. Upload a PDF, CSV, JSON, XLSX, DOCX, SQL, MD or TXT file.";
+  "This file type isn't supported. Only these file types can be added: PDF, CSV, JSON, XLSX, DOCX, SQL, MD, and TXT.";
 
 const enc = new TextEncoder();
 // Minimal content that passes the content check for each extension.
@@ -129,7 +129,7 @@ describe("validateResourceFile: file type", () => {
     assertEquals(check("data.csv", pdfAndCsv), undefined);
     assertEquals(
       check("cohort.json", pdfAndCsv),
-      "This file type isn't supported. Upload a PDF or CSV file.",
+      "This file type isn't supported. Only these file types can be added: PDF and CSV.",
     );
   });
 });
@@ -138,14 +138,14 @@ describe("validateResourceFile: file size", () => {
   const MB = 1024 * 1024;
 
   it("rejects an empty file", () => {
-    assertEquals(check("notes.txt", defaults, 0), "This file is empty.");
+    assertEquals(check("notes.txt", defaults, 0), "This file is empty. Check the file or choose a different one.");
   });
 
   it("accepts a file of exactly the limit and rejects one byte more", () => {
     assertEquals(check("data.csv", defaults, 25 * MB), undefined);
     assertEquals(
       check("data.csv", defaults, 25 * MB + 1),
-      "This file is too large. Files must be 25 MB or smaller.",
+      "This file is too large. Only files up to 25 MB can be added.",
     );
   });
 
@@ -153,7 +153,7 @@ describe("validateResourceFile: file size", () => {
     const tenMb = parseResourceUploadConfig("10", undefined);
     assertEquals(
       check("data.csv", tenMb, 11 * MB),
-      "This file is too large. Files must be 10 MB or smaller.",
+      "This file is too large. Only files up to 10 MB can be added.",
     );
   });
 
@@ -164,7 +164,7 @@ describe("validateResourceFile: file size", () => {
 });
 
 describe("validateResourceFile: content", () => {
-  const CORRUPTED = "This file can\u2019t be opened. It may be damaged or saved in a different format. Check the file or choose a different one.";
+  const CORRUPTED = "This file can't be added. It may be damaged or saved in a unsupported format. Check the file or choose a different one.";
   const MB = 1024 * 1024;
   const programBytes = new Uint8Array([0x7f, 0x45, 0x4c, 0x46, 0x02, 0x01]);
 
@@ -177,7 +177,7 @@ describe("validateResourceFile: content", () => {
   });
 
   it("reports an empty file as empty, not corrupted", () => {
-    assertEquals(check("report.pdf", defaults, 0, new Uint8Array()), "This file is empty.");
+    assertEquals(check("report.pdf", defaults, 0, new Uint8Array()), "This file is empty. Check the file or choose a different one.");
   });
 
   it("reports corrupted content before the size", () => {

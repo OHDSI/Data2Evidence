@@ -59,7 +59,7 @@ const DatasetResourceUploadConfirmDialog: FC<DatasetResourceUploadConfirmDialogP
   open,
   onClose,
 }) => {
-  const { getText, i18nKeys } = useTranslation();
+  const { getText, i18nKeys, locale } = useTranslation();
   const [feedback, setFeedback] = useState<Feedback>({});
   const extension = getFileExtension(file?.name).toUpperCase();
   const [loading, setLoading] = useState(false);
@@ -122,10 +122,7 @@ const DatasetResourceUploadConfirmDialog: FC<DatasetResourceUploadConfirmDialogP
     switch (fileError) {
       case "type":
         return getText(i18nKeys.DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_TYPE, [
-          formatFileTypeList(
-            uploadConfig.allowedExtensions,
-            getText(i18nKeys.DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__OR)
-          ),
+          formatFileTypeList(uploadConfig.allowedExtensions, locale),
         ]);
       case "name":
         return getText(i18nKeys.DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_NAME);
@@ -140,7 +137,7 @@ const DatasetResourceUploadConfirmDialog: FC<DatasetResourceUploadConfirmDialogP
       default:
         return undefined;
     }
-  }, [checkMessage, fileError, uploadConfig, getText, i18nKeys]);
+  }, [checkMessage, fileError, uploadConfig, getText, i18nKeys, locale]);
 
   // `storedName` is the name the backend stored the file under, which can
   // differ from the picked file's name (see addResource).

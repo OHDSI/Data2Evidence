@@ -451,18 +451,18 @@ export const i18nDefault = {
     DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_DESCRIPTION:
       "Please try again. To report the error, please send an email to your administrator.",
     DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__FILE: "File",
-    DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_TYPE: "This file type isn't supported. Upload a {0} file.",
-    DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__OR: "or",
-    DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_EMPTY: "This file is empty.",
+    DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_TYPE:
+      "This file type isn't supported. Only these file types can be added: {0}.",
+    DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_EMPTY: "This file is empty. Check the file or choose a different one.",
     DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_BLOCKED:
-      "This file is blocked. We found a possible security threat, so it wasn’t uploaded. Check the file or choose a different one.",
+      "This file can't be added because we found a potential security threat. Check the file or choose a different one.",
     DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_SCAN_UNAVAILABLE:
-      "We couldn’t check this file for security threats right now, so it can’t be uploaded. Please try again later.",
+      "We couldn't check this file for security threats right now, so it can't be uploaded. Please try again later.",
     DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_CORRUPTED:
-      "This file can’t be opened. It may be damaged or saved in a different format. Check the file or choose a different one.",
+      "This file can't be added. It may be damaged or saved in a unsupported format. Check the file or choose a different one.",
     DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_NAME:
-      "This file name has characters that aren’t supported. Rename the file using only letters, numbers, spaces, hyphens (-), underscores (_), periods (.) or brackets ( ), then try again.",
-    DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_TOO_LARGE: "This file is too large. Files must be {0} or smaller.",
+      "This file can't be added because the filename has unsupported characters. Rename the file using only letters, numbers, spaces, hyphens (-), underscores (_), periods (.), or brackets ( ), then try again.",
+    DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_TOO_LARGE: "This file is too large. Only files up to {0} can be added.",
     DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__UNTITLED: "Untitled",
     DATASET_SELECTOR__SELECT_STUDY: "Select study",
     DATA_CHARACTERIZATION_REPORTS__REPORT_SELECTOR_LABEL: "Select data characterization report",

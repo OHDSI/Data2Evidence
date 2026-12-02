@@ -123,7 +123,7 @@ export class ResourceService {
         existing.push(fileName); // taken meanwhile: try the next number
       }
     }
-    throw new HttpException(409, "This file couldn’t be saved because its name is in use. Please try again.");
+    throw new HttpException(409, "This file couldn't be saved because its name is in use. Please try again.");
   }
 
   deleteResource(datasetId: string, fileName: string) {

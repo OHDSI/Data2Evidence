@@ -7,11 +7,18 @@ const BYTES_PER_MB = 1024 * 1024;
 export const toAcceptAttribute = (allowedExtensions: string[]): string =>
   allowedExtensions.map((ext) => `.${ext}`).join(",");
 
-// "PDF, CSV, JSON" or, with a last separator, "PDF, CSV or JSON".
-export const formatFileTypeList = (allowedExtensions: string[], lastSeparator?: string): string => {
+// "PDF, CSV, JSON" or, with a locale, a list in that language's own style:
+// "PDF, CSV, and JSON" (en), "PDF, CSV und JSON" (de), "PDF、CSV和JSON" (zh).
+// The portal's own default locale is "default", which means English.
+export const formatFileTypeList = (allowedExtensions: string[], locale?: string): string => {
   const types = allowedExtensions.map((ext) => ext.toUpperCase());
-  if (!lastSeparator || types.length < 2) return types.join(", ");
-  return `${types.slice(0, -1).join(", ")} ${lastSeparator} ${types[types.length - 1]}`;
+  if (!locale) return types.join(", ");
+  const listLocale = locale === "default" ? "en" : locale;
+  try {
+    return new Intl.ListFormat(listLocale, { type: "conjunction" }).format(types);
+  } catch {
+    return new Intl.ListFormat("en", { type: "conjunction" }).format(types);
+  }
 };
 
 // "25 MB", or "0.5 MB" for limits that aren't whole megabytes.
