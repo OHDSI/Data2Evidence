@@ -81,7 +81,16 @@ const DatasetResourceUploadConfirmDialog: FC<DatasetResourceUploadConfirmDialogP
 
     const check = async () => {
       if (uploadConfig) {
-        const ruleError = await checkResourceFile(file, uploadConfig);
+        let ruleError: ResourceFileError | undefined;
+        try {
+          ruleError = await checkResourceFile(file, uploadConfig);
+        } catch (error) {
+          // The browser couldn't read the file (moved, deleted, or no
+          // permission). Block Add, with the "damaged" message rather than
+          // the backend catch's scanner message, which wouldn't fit.
+          console.error("Failed to read file", error);
+          ruleError = "corrupted";
+        }
         if (cancelled || ruleError) {
           if (!cancelled) setFileError(ruleError);
           return;

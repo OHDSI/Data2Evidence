@@ -137,6 +137,29 @@ describe("DatasetResourceUploadConfirmDialog", () => {
     expect(screen.queryByText(ADD)).not.toBeInTheDocument();
   });
 
+  // Copilot review: a read failure used to escape the check unhandled, which
+  // left Add enabled with no check done. It must block Add instead.
+  it("rejects a file the browser can't read and offers only Cancel", async () => {
+    const readAsArrayBuffer = jest
+      .spyOn(FileReader.prototype, "readAsArrayBuffer")
+      .mockImplementation(function (this: FileReader) {
+        setTimeout(() => this.onerror?.(new ProgressEvent("error") as ProgressEvent<FileReader>), 0);
+      });
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      renderDialog("notes.txt", CONFIG, "readable in theory");
+
+      expect(await screen.findByTestId("feedback")).toHaveTextContent(
+        "DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_CORRUPTED"
+      );
+      expect(screen.queryByText(ADD)).not.toBeInTheDocument();
+      expect(mockCheckResource).not.toHaveBeenCalled();
+    } finally {
+      readAsArrayBuffer.mockRestore();
+      consoleError.mockRestore();
+    }
+  });
+
   it("accepts a file whose content matches its type", async () => {
     renderDialog("report.pdf", CONFIG, "%PDF-1.7\n1 0 obj");
 

@@ -23,7 +23,6 @@ interface StorageObject {
   last_accessed_at: string;
 }
 
-@Injectable()
 // Thrown by upload({ overwrite: false }) when the name is already taken.
 export class ObjectAlreadyExistsError extends Error {
   constructor(filePath: string) {
@@ -32,6 +31,7 @@ export class ObjectAlreadyExistsError extends Error {
   }
 }
 
+@Injectable()
 export class SupabaseStorageClient {
   private readonly DEFAULT_BUCKET = "portal-datasets-resources";
   private readonly baseUrl: string;

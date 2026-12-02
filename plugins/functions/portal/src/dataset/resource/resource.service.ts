@@ -1,9 +1,9 @@
 import { HttpException, Injectable } from "@danet/core";
+import { decode } from "jsonwebtoken";
 import {
   ObjectAlreadyExistsError,
   SupabaseStorageClient,
 } from "../../supabase-storage/supabase.storage.client.ts";
-import { RequestContextService } from "../../common/request-context.service.ts";
 import { getResourceUploadConfig } from "./resource-upload.config.ts";
 import { nextFreeFileName, validateResourceFile } from "./resource-upload.validation.ts";
 
@@ -19,6 +19,20 @@ const assertResourceFileName = (fileName: string): void => {
     throw new HttpException(400, "Invalid filename");
   }
 };
+
+// The user who sent a request, for the audit line: the "sub" of the bearer
+// token on that request itself. Read from the request, not from a shared
+// service that every request overwrites, so a slow scan can't log the user
+// of a request that arrived meanwhile. Accepts Hono's request wrapper (what
+// @Req() gives at runtime) or a plain Request.
+export const requestUser = (request: Request | { raw: Request }): string | undefined => {
+  const raw = "raw" in request ? request.raw : request;
+  const header = raw.headers.get("authorization");
+  if (!header) return undefined;
+  const token = decode(header.replace(/^bearer /i, ""));
+  return token && typeof token === "object" ? token.sub : undefined;
+};
+
 import {
   BLOCKED_MESSAGE,
   SCAN_UNAVAILABLE_MESSAGE,
@@ -34,10 +48,7 @@ export interface CheckedUpload {
 
 @Injectable()
 export class ResourceService {
-  constructor(
-    private readonly storageClient: SupabaseStorageClient,
-    private readonly requestContextService: RequestContextService,
-  ) {}
+  constructor(private readonly storageClient: SupabaseStorageClient) {}
 
   // Replaceable in tests, which use a fake scanner instead of ClamAV. Returns
   // "not-scanned" unless the deployment has switched scanning on.
@@ -59,8 +70,8 @@ export class ResourceService {
   // Applies every upload rule (the same as the Add file dialog, in case its
   // check was bypassed) and, if scanning is on, scans the file for malware.
   // Rule failures throw a 400; the scan result is returned for the caller to
-  // act on.
-  async checkUpload(datasetId: string, file: unknown): Promise<CheckedUpload> {
+  // act on. `user` is who sent the upload (see requestUser), for the audit line.
+  async checkUpload(datasetId: string, file: unknown, user?: string): Promise<CheckedUpload> {
     if (!(file instanceof File)) {
       throw new HttpException(400, "No file was uploaded");
     }
@@ -81,7 +92,7 @@ export class ResourceService {
         // The file name is user input: JSON.stringify quotes it and escapes
         // quotes and line breaks, so it can't forge or split the audit line.
         `[Data2Evidence][AUDITLOG][${Date.now()}] Resource upload blocked: ${JSON.stringify(file.name)} for dataset ${datasetId} ` +
-          `matched malware signature ${scan.signature}. User: ${this.requestContextService.getAuthToken()?.sub}`,
+          `matched malware signature ${scan.signature}. User: ${user}`,
       );
     } else if (scan.status === "unavailable") {
       console.error(`Resource upload not scanned, so refused: ${scan.reason}`);

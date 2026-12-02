@@ -3,18 +3,15 @@ import {
   Controller,
   Delete,
   Get,
-  Middleware,
   Post,
   Query,
   Param,
   Req,
 } from "@danet/core";
 import { Buffer } from "node:buffer";
-import { RequestContextMiddleware } from "../../common/request-context.middleware.ts";
-import { ResourceService } from "./resource.service.ts";
+import { requestUser, ResourceService } from "./resource.service.ts";
 import { getResourceUploadConfig } from "./resource-upload.config.ts";
 
-@Middleware(RequestContextMiddleware)
 @Controller("system-portal/dataset/resource")
 export class ResourceController {
   constructor(private readonly resourceService: ResourceService) {}
@@ -42,7 +39,7 @@ export class ResourceController {
     @Req() request: Request
   ) {
     const formData = await request.formData();
-    const { scan } = await this.resourceService.checkUpload(datasetId, formData.get("file"));
+    const { scan } = await this.resourceService.checkUpload(datasetId, formData.get("file"), requestUser(request));
     return { result: scan.status };
   }
 
@@ -52,7 +49,7 @@ export class ResourceController {
     @Req() request: Request
   ) {
     const formData = await request.formData();
-    const checked = await this.resourceService.checkUpload(datasetId, formData.get("file"));
+    const checked = await this.resourceService.checkUpload(datasetId, formData.get("file"), requestUser(request));
     return await this.resourceService.uploadResource(datasetId, checked);
   }
 

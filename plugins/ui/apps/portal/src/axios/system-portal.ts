@@ -182,11 +182,13 @@ export class SystemPortal {
 
   // Runs every upload rule, and the malware scan if the deployment has it on,
   // without storing the file. "not-scanned" means scanning is off.
+  // Not cached: `request` caches by its options as JSON, and FormData turns
+  // into {}, so every file for a data source would share one cache entry.
   public checkResource(datasetId: string, file: File) {
     const formData = new FormData();
     formData.append("file", file, file.name);
 
-    return request<{ result: "clean" | "infected" | "unavailable" | "not-scanned" }>({
+    return requestNoCache<{ result: "clean" | "infected" | "unavailable" | "not-scanned" }>({
       baseURL: SYSTEM_PORTAL_URL,
       url: `dataset/resource/check`,
       method: "POST",
@@ -197,11 +199,12 @@ export class SystemPortal {
 
   // `fileName` is the name the file was stored under: characters storage
   // doesn't accept are replaced with "_".
+  // Not cached, for the same reason as checkResource.
   public addResource(datasetId: string, file: File) {
     const formData = new FormData();
     formData.append("file", file, file.name);
 
-    return request<{ fileName?: string }>({
+    return requestNoCache<{ fileName?: string }>({
       baseURL: SYSTEM_PORTAL_URL,
       url: `dataset/resource`,
       method: "POST",

@@ -3,13 +3,12 @@ import { assertEquals, assertRejects } from "@std/assert";
 import { HttpException } from "@danet/core";
 import { ResourceController } from "./resource.controller.ts";
 import { BLOCKED_MESSAGE, SCAN_UNAVAILABLE_MESSAGE, ScanResult } from "./resource-upload.scan.ts";
-import { ResourceService } from "./resource.service.ts";
+import { requestUser, ResourceService } from "./resource.service.ts";
 import { FILE_NAME_MESSAGE } from "./resource-upload.validation.ts";
 import {
   ObjectAlreadyExistsError,
   SupabaseStorageClient,
 } from "../../supabase-storage/supabase.storage.client.ts";
-import { RequestContextService } from "../../common/request-context.service.ts";
 
 // The real controller and service, with a fake scanner and a fake storage
 // that behaves like the real one: it lists the files already there, records
@@ -53,8 +52,7 @@ const makeController = (
       return Promise.resolve({});
     },
   } as unknown as SupabaseStorageClient;
-  const requestContext = { getAuthToken: () => ({ sub: "user-1" }) } as unknown as RequestContextService;
-  const service = new ResourceService(storage, requestContext);
+  const service = new ResourceService(storage);
   service.scanner = () => Promise.resolve(scan);
   return { controller: new ResourceController(service), service, uploaded, deleted, downloaded };
 };
@@ -229,10 +227,7 @@ describe("ResourceService.checkUpload memory use", () => {
 
   const makeService = () => {
     const scanned: Uint8Array[] = [];
-    const service = new ResourceService(
-      {} as unknown as SupabaseStorageClient,
-      { getAuthToken: () => ({ sub: "user-1" }) } as unknown as RequestContextService,
-    );
+    const service = new ResourceService({} as unknown as SupabaseStorageClient);
     service.scanner = (content) => {
       scanned.push(content);
       return Promise.resolve({ status: "clean" });
@@ -261,13 +256,40 @@ describe("ResourceService.checkUpload memory use", () => {
     const realInfo = console.info;
     console.info = (message: string) => logged.push(message);
     try {
-      await service.checkUpload("ds-1", new File(["x"], "eicar test.txt"));
+      await service.checkUpload("ds-1", new File(["x"], "eicar test.txt"), "user-1");
     } finally {
       console.info = realInfo;
     }
 
     assertEquals(logged.length, 1);
     assertEquals(logged[0].includes('blocked: "eicar test.txt" for dataset ds-1'), true);
+    assertEquals(logged[0].endsWith("User: user-1"), true);
+  });
+
+  // Copilot review: the user used to be read from a service shared by all
+  // requests, after the scan. A request arriving during a slow scan replaced
+  // it, so the audit line could name the wrong user.
+  it("names the user of each upload, even when scans finish out of order", async () => {
+    const { service } = makeService();
+    const finishScan: Array<() => void> = [];
+    service.scanner = () =>
+      new Promise((resolve) => finishScan.push(() => resolve({ status: "infected", signature: "Eicar-Test-Signature" })));
+    const logged: string[] = [];
+    const realInfo = console.info;
+    console.info = (message: string) => logged.push(message);
+    try {
+      const first = service.checkUpload("ds-1", new File(["x"], "a.txt"), "alice");
+      const second = service.checkUpload("ds-1", new File(["x"], "b.txt"), "bob");
+      while (finishScan.length < 2) await new Promise((r) => setTimeout(r, 0));
+      finishScan[1](); // bob's scan finishes first
+      finishScan[0]();
+      await Promise.all([first, second]);
+    } finally {
+      console.info = realInfo;
+    }
+
+    assertEquals(logged.some((l) => l.includes('"a.txt"') && l.endsWith("User: alice")), true);
+    assertEquals(logged.some((l) => l.includes('"b.txt"') && l.endsWith("User: bob")), true);
   });
 
   it("passes the whole file to the scanner when it is within the limit", async () => {
@@ -294,5 +316,25 @@ describe("ResourceController routes", () => {
       "getUploadConfig",
       "uploadResource",
     ]);
+  });
+});
+
+describe("requestUser", () => {
+  // {"sub":"user-1"} as an unsigned token; only the payload is read.
+  const token = `e30.${btoa(JSON.stringify({ sub: "user-1" })).replace(/=+$/, "")}.sig`;
+  const withAuth = (value?: string) =>
+    new Request("http://localhost", value ? { headers: { authorization: value } } : {});
+
+  it("reads the user from the request's own bearer token", () => {
+    assertEquals(requestUser(withAuth(`Bearer ${token}`)), "user-1");
+  });
+
+  it("accepts Hono's request wrapper, as @Req() gives at runtime", () => {
+    assertEquals(requestUser({ raw: withAuth(`Bearer ${token}`) }), "user-1");
+  });
+
+  it("returns undefined without a usable token", () => {
+    assertEquals(requestUser(withAuth()), undefined);
+    assertEquals(requestUser(withAuth("Bearer not-a-token")), undefined);
   });
 });
