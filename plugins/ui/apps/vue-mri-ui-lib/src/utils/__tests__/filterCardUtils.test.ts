@@ -4,6 +4,8 @@ import {
   getInclusionReportFilterCardDetails,
   getRuleNameParts,
   getRuleDisplayName,
+  getTargetSelectionOption,
+  toConceptSetNames,
 } from '../filterCardUtils'
 
 // --- fixture helpers ---
@@ -387,5 +389,67 @@ describe('getRuleNameParts / getRuleDisplayName', () => {
   it('titles a Basic Data rule by its attribute name in any language', () => {
     const parts = getRuleNameParts('gender', [detail('Grunddaten', 'Geschlecht', true)])
     expect(parts.map(p => p.text)).toEqual(['Geschlecht'])
+  })
+})
+
+describe('getTargetSelectionOption', () => {
+  const getText = (key: string) =>
+    ({
+      MRI_PA_TEMPORAL_FILTER_BEFORE_START: 'Before Start',
+      MRI_PA_TEMPORAL_FILTER_AFTER_START: 'After Start',
+      MRI_PA_TEMPORAL_FILTER_BEFORE_END: 'Before End',
+      MRI_PA_TEMPORAL_FILTER_AFTER_END: 'After End',
+    })[key] || ''
+
+  it.each([
+    ['before', 'startdate', 'Before Start'],
+    ['after', 'startdate', 'After Start'],
+    ['before', 'enddate', 'Before End'],
+    ['after', 'enddate', 'After End'],
+  ])('labels the stored key %s_%s', (afterBefore, other, label) => {
+    expect(getTargetSelectionOption(afterBefore, other, getText)).toBe(label)
+  })
+
+  it.each([
+    ['before', 'start', 'Before Start'],
+    ['after', 'end', 'After End'],
+  ])('labels the short key %s_%s', (afterBefore, other, label) => {
+    expect(getTargetSelectionOption(afterBefore, other, getText)).toBe(label)
+  })
+
+  it('returns the raw key when it is not known', () => {
+    expect(getTargetSelectionOption('during', 'startdate', getText)).toBe('during_startdate')
+  })
+})
+
+describe('toConceptSetNames', () => {
+  const conceptSets = [
+    { value: 'webapi:83', text: 'MTC-Coronary arteriosclerosis' },
+    { value: 'webapi:87', text: 'MTC-Hypertension' },
+  ]
+
+  it('replaces each concept set ID with its name', () => {
+    expect(toConceptSetNames(['webapi:83', 'webapi:87'], conceptSets)).toEqual([
+      'MTC-Coronary arteriosclerosis',
+      'MTC-Hypertension',
+    ])
+  })
+
+  it('keeps an ID that has no match', () => {
+    expect(toConceptSetNames(['webapi:80'], conceptSets)).toEqual(['webapi:80'])
+  })
+
+  it('keeps the IDs when the list is not loaded', () => {
+    expect(toConceptSetNames(['webapi:83'], undefined)).toEqual(['webapi:83'])
+  })
+
+  it('keeps an ID when its match has no name', () => {
+    expect(toConceptSetNames(['webapi:83'], [{ value: 'webapi:83' }])).toEqual(['webapi:83'])
+  })
+
+  it('does not change the input array', () => {
+    const values = ['webapi:83']
+    toConceptSetNames(values, conceptSets)
+    expect(values).toEqual(['webapi:83'])
   })
 })
