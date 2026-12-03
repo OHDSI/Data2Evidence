@@ -15,6 +15,7 @@ export const DEFAULT_MONACO_OPTIONS: monaco.editor.IEditorConstructionOptions =
     cursorBlinking: "blink",
     cursorStyle: "line",
     disableLayerHinting: false,
+    editContext: false,
     disableMonospaceOptimizations: false,
     dragAndDrop: false,
     fixedOverflowWidgets: false,
