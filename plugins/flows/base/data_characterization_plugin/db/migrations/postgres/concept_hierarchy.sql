@@ -223,6 +223,42 @@ CREATE TABLE IF NOT EXISTS ${DATA_CHARACTERIZATION_SCHEMA}.cc_results
   missing_means_zero INTEGER
 );
 
+CREATE TABLE IF NOT EXISTS ${DATA_CHARACTERIZATION_SCHEMA}.cc_temporal_results
+  (type VARCHAR(255),
+   fa_type VARCHAR(255),
+   cc_generation_id BIGINT,
+   analysis_id INTEGER,
+   analysis_name VARCHAR(1000),
+   covariate_id BIGINT,
+   covariate_name VARCHAR(1000),
+   strata_id BIGINT,
+   strata_name VARCHAR(1000),
+   concept_id INTEGER,
+   count_value BIGINT,
+   avg_value DOUBLE PRECISION,
+   cohort_definition_id BIGINT,
+   time_id INTEGER,
+   start_day INTEGER,
+   end_day INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS ${DATA_CHARACTERIZATION_SCHEMA}.cc_temporal_annual_results
+  (type VARCHAR(255),
+   fa_type VARCHAR(255),
+   cc_generation_id BIGINT,
+   analysis_id INTEGER,
+   analysis_name VARCHAR(1000),
+   covariate_id BIGINT,
+   covariate_name VARCHAR(1000),
+   strata_id BIGINT,
+   strata_name VARCHAR(1000),
+   concept_id INTEGER,
+   count_value BIGINT,
+   avg_value DOUBLE PRECISION,
+   cohort_definition_id BIGINT,
+   event_year INTEGER
+);
+
 CREATE TABLE IF NOT EXISTS ${DATA_CHARACTERIZATION_SCHEMA}.pathway_analysis_codes
  (pathway_analysis_generation_id BIGINT NOT NULL,
 	code BIGINT NOT NULL,
