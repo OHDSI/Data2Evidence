@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@data2evidence/atlas-data-quality": "file:./subplugins/data-quality",
-    "@ohdsi/atlas3": "3.0.1",
+    "@ohdsi/atlas3": "3.0.1-20261203150555-5df39b8",
     "@ohdsi/network-plugin": "file:./trex-notebook/plugins/network",
     "@ohdsi/notebook-plugin": "file:./trex-notebook/plugins/notebook-plugin",
     "@ohdsi/pythia-plugin": "0.1.0-develop.21.g24eb709",
