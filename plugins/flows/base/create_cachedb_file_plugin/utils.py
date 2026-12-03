@@ -146,8 +146,7 @@ def set_bigquery_global_settings():
     Set BigQuery specific settings for the DuckDB connection.
     """
     return """
-    SET bq_arrow_compression='ZSTD'; 
-    SET bq_experimental_use_incubating_scan=TRUE;
+    SET bq_arrow_compression='ZSTD';
     """
 
 def check_if_file_exists(file_path: str) -> bool:

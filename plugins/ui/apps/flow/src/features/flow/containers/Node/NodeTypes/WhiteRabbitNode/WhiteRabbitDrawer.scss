@@ -15,10 +15,11 @@
     align-items: center;
 
     .button-group {
-      width: 70%;
       .MuiButtonBase-root {
         margin-top: 1em;
+        min-width: 200px;
         background-color: $primary-color;
+        text-transform: none;
       }
     }
   }
