@@ -246,6 +246,42 @@ CREATE TABLE IF NOT EXISTS ${DATA_CHARACTERIZATION_SCHEMA}.cc_results
   missing_means_zero INT64
 );
 
+CREATE TABLE IF NOT EXISTS ${DATA_CHARACTERIZATION_SCHEMA}.cc_temporal_results
+  (type STRING,
+   fa_type STRING,
+   cc_generation_id INT64,
+   analysis_id INT64,
+   analysis_name STRING,
+   covariate_id INT64,
+   covariate_name STRING,
+   strata_id INT64,
+   strata_name STRING,
+   concept_id INT64,
+   count_value INT64,
+   avg_value FLOAT64,
+   cohort_definition_id INT64,
+   time_id INT64,
+   start_day INT64,
+   end_day INT64
+);
+
+CREATE TABLE IF NOT EXISTS ${DATA_CHARACTERIZATION_SCHEMA}.cc_temporal_annual_results
+  (type STRING,
+   fa_type STRING,
+   cc_generation_id INT64,
+   analysis_id INT64,
+   analysis_name STRING,
+   covariate_id INT64,
+   covariate_name STRING,
+   strata_id INT64,
+   strata_name STRING,
+   concept_id INT64,
+   count_value INT64,
+   avg_value FLOAT64,
+   cohort_definition_id INT64,
+   event_year INT64
+);
+
 CREATE TABLE IF NOT EXISTS ${DATA_CHARACTERIZATION_SCHEMA}.pathway_analysis_codes
  (pathway_analysis_generation_id INT64 NOT NULL,
 	code INT64 NOT NULL,
