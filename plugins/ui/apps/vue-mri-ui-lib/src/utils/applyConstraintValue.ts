@@ -1,4 +1,4 @@
-import { parseNumericInput, type NumericFilterValue } from './dashboardFlowUtils'
+import { parseNumericExpression, type NumericFilterValue } from './dashboardFlowUtils'
 
 export type ConstraintDispatch = (action: string, payload?: unknown) => Promise<unknown>
 
@@ -26,7 +26,7 @@ export async function applyConstraintValue(
     }
     let parsedValues: NumericFilterValue[] = []
     if (typeof rawInput === 'string') {
-      parsedValues = parseNumericInput(rawInput)
+      parsedValues = parseNumericExpression(rawInput)
       if (
         operator &&
         operator !== '=' &&

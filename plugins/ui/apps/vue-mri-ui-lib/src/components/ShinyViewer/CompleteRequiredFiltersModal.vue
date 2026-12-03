@@ -304,12 +304,10 @@ import {
   isWizardFieldDisabledByGroupLimit,
   isConditionField,
   numericFilterContainsNegativeValue,
+  parseWizardNumericExpression,
   normalizeWizardFieldValueForComparison,
   resolveWizardFormLayout,
 } from '@/utils/dashboardFlowUtils'
-import InputParser from '@/lib/utils/InputParser'
-import RangeConstraintTokenDefinition from '@/lib/utils/RangeConstraintTokenDefinition'
-import RangeConstraintPatternDefinition from '@/lib/utils/RangeConstraintPatternDefinition'
 import { isDateFieldType, validateRequiredFilters, type NumericValidationStatus } from './requiredFiltersValidation'
 
 const store = useStore()
@@ -463,12 +461,6 @@ function getDescribedBy(group: ResolvedWizardFieldGroup, fieldId: string, extraI
   ].filter(Boolean)
   return ids.length > 0 ? ids.join(' ') : undefined
 }
-
-// Initialize InputParser for numeric field validation
-const numericParser = new InputParser(
-  RangeConstraintTokenDefinition.tokenDefinitions,
-  RangeConstraintPatternDefinition.acceptedPatterns
-)
 
 const currentYear = new Date().getFullYear()
 const yearOptions = computed(() => {
@@ -657,9 +649,10 @@ async function handleSubmit() {
 }
 
 /**
- * Validates a numeric expression value using the InputParser
+ * Validates a numeric field value against the formats listed in the field's help
+ * tooltip: a single value, >, <, >=, <=, [x-y] or ]x-y[ (negatives as "(-x)").
  * @param value - The value to validate
- * @param allowNegative - Whether parsed negative operands are accepted
+ * @param allowNegative - Whether negative operands are accepted
  * @returns syntax and sign-policy validation status
  */
 function validateNumericValue(value: unknown, allowNegative: boolean): NumericValidationStatus {
@@ -669,20 +662,9 @@ function validateNumericValue(value: unknown, allowNegative: boolean): NumericVa
     return 'valid' // Empty values are handled separately by required check
   }
 
-  let hasInvalidFormat = false
-  let hasNegativeValue = false
-  numericParser.parseInput(
-    normalizedValue,
-    (_inputPart: string, parsedValue: unknown) => {
-      hasNegativeValue ||= numericFilterContainsNegativeValue(parsedValue)
-    },
-    () => {
-      hasInvalidFormat = true
-    }
-  )
-
-  if (hasInvalidFormat) return 'invalid-format'
-  if (!allowNegative && hasNegativeValue) return 'negative-not-allowed'
+  const parsedValue = parseWizardNumericExpression(normalizedValue)
+  if (!parsedValue) return 'invalid-format'
+  if (!allowNegative && numericFilterContainsNegativeValue(parsedValue)) return 'negative-not-allowed'
   return 'valid'
 }
 </script>
