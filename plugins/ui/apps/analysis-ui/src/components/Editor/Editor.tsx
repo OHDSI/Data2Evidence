@@ -19,7 +19,14 @@ export const Editor: FC<EditorProps> = ({ label, boxProps, ...props }) => {
     >
       <InputLabel shrink>{label}</InputLabel>
       <Box sx={{ border: "1px solid #aaa", flex: "1 1 0", minHeight: "0" }}>
-        <MonacoEditor options={DEFAULT_MONACO_OPTIONS} theme="vs" {...props} />
+        <MonacoEditor
+          theme="vs"
+          {...props}
+          options={{
+            ...(props.options ?? DEFAULT_MONACO_OPTIONS),
+            editContext: false,
+          }}
+        />
       </Box>
     </Box>
   );
