@@ -10,7 +10,7 @@ import axios from 'axios'
 import Plotly from '../lib/CustomPlotly'
 import chartErrorMessage from './ChartErrorMessage.vue'
 import Constants from '../utils/Constants'
-import { withEmptyCohorts } from './helpers/cohortCompareBarData'
+import { buildCompareLayout, getCompareYAxisTitle, withEmptyCohorts } from './helpers/cohortCompareBarData'
 
 export default {
   name: 'StackBarCohortCompare',
@@ -34,7 +34,7 @@ export default {
   },
   mounted() {
     this.setUpSelectedAxis()
-    this.layout = Constants.PlotlyConsts.layout
+    this.layout = buildCompareLayout(Constants.PlotlyConsts.layout, 'category', '')
     this.config = Constants.PlotlyConsts.config
     if (this.barCompareChart) {
       Plotly.purge(this.barCompareChart)
@@ -169,6 +169,16 @@ export default {
           this.$emit('busyEv', false)
         })
     },
+    getAttributeDisplayName(attributeId: string) {
+      const config = this.getMriFrontendConfig
+      const attribute = config.getAttributeByPath(attributeId)
+      if (!attribute) return undefined
+      const filterCardName =
+        attribute.sParentPath === 'patient'
+          ? this.getText('MRI_PA_FILTERCARD_TITLE_BASIC_DATA')
+          : config.getFilterCardByPath(attribute.sParentPath).getName()
+      return `${filterCardName} - ${attribute.getName()}`
+    },
     cancelRequest() {
       if (this.requestCancel) {
         this.requestCancel()
@@ -211,7 +221,11 @@ export default {
       })
 
       this.chartData = this.dataToTraces(data)
-      this.layout.xaxis.type = this.chartData.axisType
+      this.layout = buildCompareLayout(
+        Constants.PlotlyConsts.layout,
+        this.chartData.axisType,
+        getCompareYAxisTitle(this.chartData.measures?.[0], this.getAttributeDisplayName)
+      )
       Plotly.react(this.barCompareChart, this.chartData.traces, this.layout, this.config)
     },
     getLowerAxisProperties() {

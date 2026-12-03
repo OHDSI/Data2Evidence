@@ -24,3 +24,25 @@ export function withEmptyCohorts<T extends CompareBarResponse>(response: T, coho
 
   return { ...response, data: [...response.data, ...emptyRows] }
 }
+
+interface AxisLayout {
+  xaxis?: Record<string, unknown>
+  yaxis?: Record<string, unknown>
+}
+
+export function buildCompareLayout<T extends AxisLayout>(base: T, axisType: string, yAxisTitle: string): T {
+  const layout: T = JSON.parse(JSON.stringify(base))
+  return {
+    ...layout,
+    xaxis: { ...layout.xaxis, type: axisType },
+    yaxis: { ...layout.yaxis, title: { text: yAxisTitle } },
+  }
+}
+
+export function getCompareYAxisTitle(
+  measure: { id: string; name?: string } | undefined,
+  resolveName: (attributeId: string) => string | undefined
+): string {
+  if (!measure) return ''
+  return resolveName(measure.id) || measure.name || ''
+}

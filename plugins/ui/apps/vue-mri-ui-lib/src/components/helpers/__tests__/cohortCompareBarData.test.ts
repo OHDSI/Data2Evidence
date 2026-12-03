@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { withEmptyCohorts } from '../cohortCompareBarData'
+import { buildCompareLayout, getCompareYAxisTitle, withEmptyCohorts } from '../cohortCompareBarData'
 
 const MEASURE = 'patient.attributes.pcount'
 const GENDER = 'patient.attributes.gender'
@@ -53,5 +53,37 @@ describe('withEmptyCohorts', () => {
   it('returns the response unchanged when it has no measure', () => {
     const original = { ...response([]), measures: [] }
     expect(withEmptyCohorts(original, ['a'])).toBe(original)
+  })
+})
+
+describe('buildCompareLayout', () => {
+  const base = { barmode: 'stack', xaxis: { automargin: true }, yaxis: { automargin: true } }
+
+  it('sets the x axis type and the y axis title', () => {
+    const layout = buildCompareLayout(base, 'multicategory', 'Basic Data - Patient Count')
+    expect(layout.xaxis).toEqual({ automargin: true, type: 'multicategory' })
+    expect(layout.yaxis).toEqual({ automargin: true, title: { text: 'Basic Data - Patient Count' } })
+    expect(layout.barmode).toBe('stack')
+  })
+
+  it('does not change the shared layout', () => {
+    buildCompareLayout(base, 'category', 'Patient Count')
+    expect(base).toEqual({ barmode: 'stack', xaxis: { automargin: true }, yaxis: { automargin: true } })
+  })
+})
+
+describe('getCompareYAxisTitle', () => {
+  const measure = { id: MEASURE, name: 'Patient Count' }
+
+  it('uses the name from the config', () => {
+    expect(getCompareYAxisTitle(measure, () => 'Basic Data - Patient Count')).toBe('Basic Data - Patient Count')
+  })
+
+  it('falls back to the measure name from the response', () => {
+    expect(getCompareYAxisTitle(measure, () => undefined)).toBe('Patient Count')
+  })
+
+  it('is empty when the response has no measure', () => {
+    expect(getCompareYAxisTitle(undefined, () => 'x')).toBe('')
   })
 })
