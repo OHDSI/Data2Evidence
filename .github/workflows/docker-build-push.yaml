@@ -827,7 +827,7 @@ jobs:
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
-            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.21.g24eb709
+            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.44.g9cbd8a9
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
             "github_token=${{ secrets.GITHUB_TOKEN }}"
@@ -849,7 +849,7 @@ jobs:
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
-            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.21.g24eb709
+            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.44.g9cbd8a9
             TREXSQL_REF=sha-2e9da8f8cf750a1c515b9fc15e13f2f740dadf66@sha256:f659f1adaa8f6cd5761bbcc81b25fdcaa82874812299332e75b9be21740bb9a1
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
