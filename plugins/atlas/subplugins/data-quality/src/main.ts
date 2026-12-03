@@ -25,6 +25,7 @@ import { createVuetify } from "vuetify";
 import { aliases, mdi } from "vuetify/iconsets/mdi";
 import singleSpaVue from "single-spa-vue";
 import DataQualityApp from "./DataQualityApp.vue";
+import { pluginVuetifyDefaults } from "./vuetifyDefaults";
 import {
   DQ_HOST_CTX,
   resolveSourceKey,
@@ -137,7 +138,7 @@ function getSharedDefaults(): Record<string, Record<string, unknown>> {
 const vuetify = createVuetify({
   theme: false as never, // the host's :root tokens already provide the theme
   icons: { defaultSet: "mdi", aliases, sets: { mdi } },
-  defaults: getSharedDefaults(),
+  defaults: pluginVuetifyDefaults(getSharedDefaults()),
 });
 
 const vueLifecycles = singleSpaVue({

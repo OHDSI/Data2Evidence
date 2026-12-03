@@ -1468,6 +1468,8 @@ export const i18nDefault = {
     DATA_SOURCE_PERMISSION__USER: "User: {0}",
     TRANSFORM_TO_WEBAPI__BODY:
       "This merges the cache dataset into the source row and deletes the cache row. Researcher roles on the cache row will be orphaned and must be re-granted on the source after migration. Continue?",
+    TRANSFORM_TO_WEBAPI__BODY_HANA:
+      "This registers the dataset as a WebAPI source so it can be used in Atlas, including as a vocabulary source for concept search. Continue?",
     TRANSFORM_TO_WEBAPI__TITLE: "Convert dataset to WebAPI-managed",
     USER_OVERVIEW__ACTIVATE_ERROR: "Failed to activate user. Please try again.",
     USER_OVERVIEW__ACTIVATE_SUCCESS: "User activated successfully",
