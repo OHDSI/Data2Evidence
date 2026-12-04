@@ -26,7 +26,7 @@
     "jsonwebtoken": "npm:jsonwebtoken@^9.0.0",
     "node-fetch": "npm:node-fetch@^2.6",
     "base64": "jsr:@std/encoding/base64",
-    "lodash": "npm:lodash@4.17.19",
+    "lodash": "npm:lodash@4.18.1",
     "../_shared/alp-base-utils/src/PostgresConnection": "../_shared/alp-base-utils/src/PostgresConnection.ts",
     "../_shared/alp-base-utils/src/EnvVarUtils": "../_shared/alp-base-utils/src/EnvVarUtils.ts",
     "../_shared/alp-base-utils/src/DBConnectionUtil": "../_shared/alp-base-utils/src/DBConnectionUtil.ts",

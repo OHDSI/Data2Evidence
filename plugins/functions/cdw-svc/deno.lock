@@ -17,7 +17,7 @@
     "npm:express@^4.18.0": "4.22.1",
     "npm:hdb@2.27.1": "2.27.1",
     "npm:jsonwebtoken@9": "9.0.3",
-    "npm:lodash@4.17.19": "4.17.19",
+    "npm:lodash@4.18.1": "4.18.1",
     "npm:node-fetch@^2.6.0": "2.7.0",
     "npm:pako@1.0.11": "1.0.11",
     "npm:pg-cursor@^2.14.6": "2.15.3_pg@8.16.3",
@@ -852,8 +852,8 @@
     "lodash.once@4.1.1": {
       "integrity": "sha512-Sb487aTOCr9drQVL8pIxOzVhafOjZN9UU54hiN8PU3uAiSV7lx1yYNpbNmex2PK6dSJoNTSJUUswT651yww3Mg=="
     },
-    "lodash@4.17.19": {
-      "integrity": "sha512-JNvd8XER9GQX0v2qJgsaN/mzFCNA5BRe/j8JN9d+tWyGLSodKQHKFicdwNYzWwI3wjRnaKPsGj1XkBjx/F96DQ=="
+    "lodash@4.18.1": {
+      "integrity": "sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q=="
     },
     "logform@2.7.0": {
       "integrity": "sha512-TFYA4jnP7PVbmlBIfhlSe+WKxs9dklXMTEGcBCIvLhE/Tn3H6Gk1norupVW7m5Cnd4bLcr08AytbyV/xj7f/kQ==",
@@ -1392,7 +1392,7 @@
       "npm:express@^4.18.0",
       "npm:hdb@2.27.1",
       "npm:jsonwebtoken@9",
-      "npm:lodash@4.17.19",
+      "npm:lodash@4.18.1",
       "npm:node-fetch@^2.6.0",
       "npm:pako@1.0.11",
       "npm:pg-query-stream@^4.2.4",
