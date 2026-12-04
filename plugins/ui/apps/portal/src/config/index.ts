@@ -7,6 +7,7 @@ interface Config {
     login: string;
     logout: string;
     noAccess: string;
+    notFound: string;
   };
 }
 
@@ -24,6 +25,7 @@ export const config: Config = {
     login: "/login",
     logout: "/logout",
     noAccess: "/no-access",
+    notFound: "/not-found",
   },
 };
 
