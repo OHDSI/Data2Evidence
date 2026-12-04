@@ -495,6 +495,9 @@ export default {
     },
     handleNoDataResponse(noDataReason) {
       this.$emit('noDataStateChange', ChartNoDataState.ERROR)
+      this.notificationStore.setAlertMessage({
+        message: noDataReason || this.getText('MRI_PA_CHART_NO_DATA_DEFAULT_MESSAGE'),
+      })
       if (this.stackBarChart) {
         Plotly.purge(this.stackBarChart)
       }
