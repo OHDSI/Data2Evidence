@@ -242,9 +242,10 @@ test('import and run nodes test template', async ({ page }) => {
   await test.step('Verify the db_reader output from the imported workflow', async () => {
     const readerNode = expectNode(page, 'db_reader_node_0')
     await readerNode.getByRole('button', { name: 'View output' }).click()
-    const editor = page.getByRole('textbox', { name: 'Editor content;Press Alt+F1' })
-    await expect.poll(() => editor.inputValue(), { timeout: 30000 }).toContain('person_id')
-    const readerOutput = await editor.inputValue()
+    const editorLines = page.locator('.results-drawer .monaco-editor .view-lines')
+    const readOutput = async () => (await editorLines.innerText()).replace(/ /g, ' ')
+    await expect.poll(readOutput, { timeout: 30000 }).toContain('person_id')
+    const readerOutput = await readOutput()
     expect(readerOutput).toContain('"error": false')
     expect(readerOutput).toContain('"nodeName": "db_reader_node_0"')
     expect(readerOutput).toContain('"length":')
