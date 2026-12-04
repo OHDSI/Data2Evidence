@@ -106,7 +106,12 @@
   function enforceFeatures(flags) {
     flags.then(function (list) {
       // Fail open: an unreadable flag list must not bounce users out of Atlas.
-      if (!Array.isArray(list)) return;
+      if (!Array.isArray(list)) {
+        var s = document.createElement("style");
+        s.textContent = '[data-testid="plugin-fab-pythia-plugin"]{display:none!important}';
+        document.head.appendChild(s);
+        return;
+      }
       // "atlas" disabled -> block direct /atlas access, bounce to the portal.
       if (isDisabled(list, "atlas")) { location.replace("/d2e/portal"); return; }
       // "pythia" disabled -> hide the Pythia FAB via a global style.
