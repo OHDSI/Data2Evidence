@@ -586,6 +586,36 @@ spec:
                 configMapKeyRef:
                   name: "{{ .Release.Name }}-{{ .Chart.Name }}"
                   key: COHORT_CACHE_MAX_AGE_DAYS
+            - name: RESOURCE_UPLOAD_MAX_FILE_SIZE_MB
+              valueFrom:
+                configMapKeyRef:
+                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  key: RESOURCE_UPLOAD_MAX_FILE_SIZE_MB
+            - name: RESOURCE_UPLOAD_ALLOWED_EXTENSIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  key: RESOURCE_UPLOAD_ALLOWED_EXTENSIONS
+            - name: CLAMAV_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  key: CLAMAV_ENABLED
+            - name: CLAMAV_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  key: CLAMAV_HOST
+            - name: CLAMAV_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  key: CLAMAV_PORT
+            - name: CLAMAV_TIMEOUT_MS
+              valueFrom:
+                configMapKeyRef:
+                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  key: CLAMAV_TIMEOUT_MS
             - name: DATABASE_CREDENTIALS
               value: "{}"
             - name: DB_CREDENTIALS_MGR__API_URL
@@ -1266,6 +1296,13 @@ spec:
               value: "/usr/src/plugins-dev:/usr/src/bundled-plugins"
             - name: D2E_COMPAT
               value: "true"
+            # atlas-db-init reads only regular files (Deno readDir isFile), but
+            # a ConfigMap volume exposes each key as a symlink into ..data/, so
+            # pointed at the mount root it logs "no .sql files" and seeds
+            # nothing. ..data is kubelet's atomic-update dir holding the real
+            # files. Drop this once trex also accepts symlinks.
+            - name: D2E_ATLAS_DB_INIT_DIR
+              value: /usr/src/atlas-db-init/..data
             - name: TREX_OTEL_ENABLED
               value: {{ (.Values.global.otel).enabled | default "" | quote }}
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
