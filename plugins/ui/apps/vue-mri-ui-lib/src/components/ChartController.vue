@@ -62,10 +62,16 @@
           <div class="min-cohort-placeholder__title">{{ getText('MRI_PA_NOT_ENOUGH_DATA_TITLE') }}</div>
           <div class="min-cohort-placeholder__message">{{ notEnoughDataMessage }}</div>
         </div>
+        <div v-if="showTooLargePlaceholder" class="min-cohort-placeholder" data-testid="pa-chart-too-large">
+          <CohortDefinitionIcon class="min-cohort-placeholder__icon" />
+          <div class="min-cohort-placeholder__title">{{ getText('MRI_PA_CHART_TOO_LARGE_TITLE') }}</div>
+          <div class="min-cohort-placeholder__message">{{ getText('MRI_PA_CHART_TOO_LARGE_MESSAGE') }}</div>
+        </div>
         <loadingAnimation v-if="showChartLoadingAnimation"></loadingAnimation>
         <stackBarChart
           v-if="getActiveChart === 'stacked'"
           @busyEv="setChartBusy"
+          @noDataStateChange="setStackedChartNoDataState"
           :shouldRerenderChart="shouldRerenderChart"
           :colorAxisIndex="effectiveColorAxisIndex"
           @chartDataReady="onChartDataReady"
@@ -120,6 +126,7 @@ import patientCount from './PatientCount.vue'
 import CohortDefinitionIcon from './icons/CohortDefinitionIcon.vue'
 import OverlappingHistogramIcon from './icons/OverlappingHistogramIcon.vue'
 import { getEffectiveBarChartMode } from './StackBarModes/modes'
+import { ChartNoDataState } from './helpers/chartNoDataState'
 
 export default {
   name: 'chartController',
@@ -138,6 +145,7 @@ export default {
       pendingConfirmResolve: null as ((value: boolean) => void) | null,
       pendingCancelRevert: null as (() => void) | null,
       patientListRequestError: false,
+      stackedChartNoDataState: ChartNoDataState.NONE,
     }
   },
   created() {
@@ -171,6 +179,7 @@ export default {
       // cannot leave the loading indicator stuck.
       this.$emit('setChartBusy', false)
       this.patientListRequestError = false
+      this.stackedChartNoDataState = ChartNoDataState.NONE
     },
     getActiveBookmark(newVal, oldVal) {
       // Reset only when  switching to a different cohort.
@@ -219,7 +228,7 @@ export default {
     },
     isBelowMinCohortSize() {
       const minCohortSize = this.minCohortSize ?? 0
-      // Non-numeric count (e.g. '--' when cohort is too small to display) is treated as below minimum.
+      // The charts also set '--' for errors. showMinCohortPlaceholder excludes those cases.
       const patientCount = Number(this.getCurrentPatientCount)
       return Number.isNaN(patientCount) || patientCount < Number(minCohortSize)
     },
@@ -227,7 +236,15 @@ export default {
       return (
         this.isBelowMinCohortSize &&
         !this.chartBusy &&
-        !(this.getActiveChart === 'list' && this.patientListRequestError)
+        !(this.getActiveChart === 'list' && this.patientListRequestError) &&
+        this.stackedChartNoDataState === ChartNoDataState.NONE
+      )
+    },
+    showTooLargePlaceholder() {
+      return (
+        this.getActiveChart === 'stacked' &&
+        this.stackedChartNoDataState === ChartNoDataState.TOO_LARGE &&
+        !this.chartBusy
       )
     },
     colorAxisIndex() {
@@ -312,6 +329,9 @@ export default {
     },
     setPatientListRequestError(status) {
       this.patientListRequestError = status
+    },
+    setStackedChartNoDataState(state: ChartNoDataState) {
+      this.stackedChartNoDataState = state
     },
     updateDisplay() {
       this.setKMDisplayInfo({
