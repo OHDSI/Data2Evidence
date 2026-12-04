@@ -27,11 +27,20 @@ export const isUnderPortalBasename = (pathname: string): boolean =>
 /**
  * Whether a single-spa app owns this URL. Those apps are shown by matching the
  * pathname outside React Router, so a catch-all route sees their URLs as
- * unknown. This mirrors the visibility check in Researcher, SystemAdmin and Etl
- * exactly, so a page that is shown is never treated as missing.
+ * unknown.
+ *
+ * Matches whole path segments, as single-spa does when it decides to mount an
+ * app (`matchesBasePath` in singleSpa/utils.ts): the app's route itself or a
+ * page below it. The visibility check in Researcher, SystemAdmin and Etl uses
+ * a looser substring match, so a URL such as `/researcher/notebook-typo` shows
+ * the Notebooks container although no app mounts there. That URL gets the
+ * not-found page instead of an endless spinner.
  */
 export const isSingleSpaAppRoute = (pathname: string, section: string, appRoutes: string[]): boolean =>
-  appRoutes.some((route) => pathname.includes(`/${section}/${route}`));
+  appRoutes.some((route) => {
+    const base = `/${section}/${route}`;
+    return pathname === base || pathname.startsWith(`${base}/`);
+  });
 
 /**
  * For URLs outside the router (index.tsx); inside it, `NotFoundRedirect`

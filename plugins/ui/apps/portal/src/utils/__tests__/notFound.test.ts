@@ -33,6 +33,16 @@ describe("isSingleSpaAppRoute", () => {
   it("only matches inside the given section", () => {
     expect(isSingleSpaAppRoute("/etl/notebook", "researcher", apps)).toBe(false);
   });
+
+  it("matches whole path segments, as single-spa does when it mounts an app", () => {
+    expect(isSingleSpaAppRoute("/researcher/notebook/", "researcher", apps)).toBe(true);
+    expect(isSingleSpaAppRoute("/researcher/notebook-typo", "researcher", apps)).toBe(false);
+    expect(isSingleSpaAppRoute("/researcher/notebooks", "researcher", apps)).toBe(false);
+  });
+
+  it("does not match an app's route further down another path", () => {
+    expect(isSingleSpaAppRoute("/researcher/abc/researcher/notebook", "researcher", apps)).toBe(false);
+  });
 });
 
 describe("redirectToNotFound", () => {
