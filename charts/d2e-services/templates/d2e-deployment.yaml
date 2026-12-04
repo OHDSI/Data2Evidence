@@ -40,6 +40,9 @@ spec:
         - name: atlas-db-init
           configMap:
             name: "{{ .Release.Name }}-{{ .Chart.Name }}-atlas-db-init"
+        - name: atlas-plugins
+          configMap:
+            name: "{{ .Release.Name }}-{{ .Chart.Name }}-atlas-plugins"
         # Internal CA, delivered as a file the way caddy-local-pki already is.
         # Only the CA lands here: trex writes its own cert/key from
         # TLS__INTERNAL__* env, and nothing in this pod terminates TLS on the
@@ -1340,6 +1343,12 @@ spec:
             # webapi-init container, which ran the same files through psql.
             - mountPath: /usr/src/atlas-db-init
               name: atlas-db-init
+            # Atlas3 config/plugins.json from the chart (files/atlas-plugins.json).
+            # subPath replaces only this file and is a real file, not a ..data symlink.
+            - mountPath: /usr/src/bundled-plugins/atlas/resources/atlas/config/plugins.json
+              name: atlas-plugins
+              subPath: plugins.json
+              readOnly: true
             # The internal CA, read by the args above (OS trust store, for
             # shell/curl and DENO_TLS_CA_STORE=system) and by the GraalVM WebAPI
             # via WEBAPI_TRUST_CERTS. Without this mount all three go untrusted.
