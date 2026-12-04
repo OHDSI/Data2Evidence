@@ -23,9 +23,7 @@ export class Operator extends AstElement {
      *
      * A concept set expands to one such comparison per concept, often thousands
      * once descendants are included. DuckDB evaluates an OR chain term by term on
-     * every row but turns an IN list into a single lookup: on SynPUF 5% the same
-     * cohort query went from 9.4 s to 0.11 s with identical results. HANA accepts
-     * IN lists too. Each value stays a bound parameter, as before.
+     * every row but turns an IN list into a single lookup.
      *
      * Returns null for any other shape (text values, ranges, mixed columns, a
      * single comparison, join conditions), which keeps the usual OR rendering.
