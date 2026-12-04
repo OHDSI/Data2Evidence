@@ -493,6 +493,7 @@
   },
   "patchedDependencies": {
     "@nlux/themes@2.17.1": "patches/@nlux%2Fthemes@2.17.1.patch",
-    "monaco-editor@0.37.1": "patches/monaco-editor@0.37.1.patch"
+    "monaco-editor@0.37.1": "patches/monaco-editor@0.37.1.patch",
+    "@prefecthq/prefect-design@2.16.4": "patches/@prefecthq%2Fprefect-design@2.16.4.patch"
   }
 }
