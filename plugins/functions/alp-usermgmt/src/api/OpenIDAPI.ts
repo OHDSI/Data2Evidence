@@ -14,8 +14,9 @@ export interface IClientCredentials {
   resource?: string
 }
 
-interface ITokenResponse {
+export interface ITokenResponse {
   access_token: string
+  expires_in?: number
 }
 
 export class OpenIDAPI {

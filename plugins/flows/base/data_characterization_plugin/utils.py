@@ -213,6 +213,8 @@ RESULTS_SCHEMA_TABLES = [
     "ir_analysis_strata_stats",
     "ir_strata",
     "cc_results",
+    "cc_temporal_results",
+    "cc_temporal_annual_results",
     "pathway_analysis_codes",
     "pathway_analysis_events",
     "pathway_analysis_paths",
