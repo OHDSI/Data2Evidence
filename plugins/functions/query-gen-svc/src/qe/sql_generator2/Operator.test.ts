@@ -98,3 +98,30 @@ Deno.test("an OR that mixes '=' with a range keeps the OR rendering", () => {
     assert(!sql.queryString.includes(" IN ("), sql.queryString);
     assert(sql.queryString.includes(" OR "), sql.queryString);
 });
+
+const prop = (path: string) => ({ type: "Property", path, scope: "radio1", templateId: "t" });
+const lit = (value: unknown) => ({ type: "Literal", value });
+const equal = (p: unknown, l: unknown) => ({ type: "Equal", operand: [p, l] });
+
+Deno.test("an Or of numeric equalities on one property becomes a single In node", async () => {
+    const { collapseOrOfEqualsToIn } = await import("./AstFactory");
+    const node = { type: "Or", operand: [equal(prop("dosage"), lit(1)), equal(lit(2), prop("dosage")), equal(prop("dosage"), lit(3))] };
+    assert(collapseOrOfEqualsToIn(node));
+    assertEquals(node.type, "In");
+    assertEquals(node.operand, [prop("dosage"), lit(1), lit(2), lit(3)]);
+});
+
+Deno.test("an Or over different properties, text values or other operators is left alone", async () => {
+    const { collapseOrOfEqualsToIn } = await import("./AstFactory");
+    const cases = [
+        { type: "Or", operand: [equal(prop("dosage"), lit(1)), equal(prop("other"), lit(2))] },
+        { type: "Or", operand: [equal(prop("ops"), lit("8-522")), equal(prop("ops"), lit("8-523"))] },
+        { type: "Or", operand: [equal(prop("dosage"), lit(1)), { type: "Greater", operand: [prop("dosage"), lit(2)] }] },
+        { type: "Or", operand: [equal(prop("dosage"), lit(1))] },
+    ];
+    for (const node of cases) {
+        const before = JSON.stringify(node);
+        assert(!collapseOrOfEqualsToIn(node), before);
+        assertEquals(JSON.stringify(node), before);
+    }
+});

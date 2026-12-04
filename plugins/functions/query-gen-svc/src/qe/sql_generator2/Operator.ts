@@ -17,74 +17,16 @@ export class Operator extends AstElement {
         super(node, path, name, parent);
     }
 
-    /**
-     * Renders an OR of `<expr> = <number>` comparisons that all share the same
-     * left-hand expression as `(<expr> IN (n1, n2, ...))`.
-     *
-     * A concept set expands to one such comparison per concept, often thousands
-     * once descendants are included. DuckDB evaluates an OR chain term by term on
-     * every row but turns an IN list into a single lookup.
-     *
-     * Returns null for any other shape (text values, ranges, mixed columns, a
-     * single comparison, join conditions), which keeps the usual OR rendering.
-     * Text values are left alone because their rendering depends on
-     * USE_LIKE_SEARCH and on case-insensitive ID matching.
-     */
-    private getInListSQL(): QueryObject | null {
-        if (this.op.trim() !== "OR" || this.name === "joinOn") {
-            return null;
-        }
-        const comparisons = this.node.operand;
-        if (!Array.isArray(comparisons) || comparisons.length < 2) {
-            return null;
-        }
-        let column: QueryObject = null;
-        const values: QueryObject[] = [];
-        for (const comparison of comparisons) {
-            if (
-                !(comparison instanceof Operator) ||
-                comparison.op.trim() !== "=" ||
-                comparison.name === "joinOn"
-            ) {
-                return null;
-            }
-            const sides = comparison.node.operand;
-            if (!Array.isArray(sides) || sides.length !== 2) {
-                return null;
-            }
-            const literals = sides.filter((x) => x instanceof Literal);
-            if (
-                literals.length !== 1 ||
-                typeof literals[0].node.value !== "number"
-            ) {
-                return null;
-            }
-            const expression: QueryObject = sides
-                .find((x) => !(x instanceof Literal))
-                .getSQL();
-            // The left-hand side must be the same plain expression in every
-            // comparison; one that carries its own parameters is never merged.
-            if (expression.parameterPlaceholders.length > 0) {
-                return null;
-            }
-            if (column === null) {
-                column = expression;
-            } else if (expression.queryString !== column.queryString) {
-                return null;
-            }
-            values.push(literals[0].getSQL());
-        }
-        return QueryObject.format(
-            "(%Q IN (%Q))",
-            column,
-            QueryObject.format(", ").join(values)
-        );
-    }
-
     public getSQL(format: number) {
-        const inList = this.getInListSQL();
-        if (inList) {
-            return inList;
+        if (this.op.trim() === "IN") {
+            // Built by collapseOrOfEqualsToIn (AstFactory): one property, then
+            // the numeric literals.
+            const [property, ...values] = this.node.operand;
+            return QueryObject.format(
+                "(%Q IN (%Q))",
+                property.getSQL(),
+                QueryObject.format(", ").join(values.map((x) => x.getSQL()))
+            );
         }
         if (this.op.trim() === "IS NULL" || this.op.trim() === "IS NOT NULL") {
             return QueryObject.format(
