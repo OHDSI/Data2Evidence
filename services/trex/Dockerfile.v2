@@ -21,7 +21,7 @@
 # Bumping this pin is how trex code reaches a d2e stack — this file vendors no
 # core. There is a SECOND pin, for the devx base, in docker-compose-local.yml;
 # both move together. See docs/trex-oidc-provider-cutover.md.
-ARG TREXSQL_REF=prod-sha-c7d7c160395af05a9b5727ac2c83807a6c879ce7@sha256:892ddb9770361022df43730f9bbe5a1ef54ea46ff881963a2a1630d56dfb6df9
+ARG TREXSQL_REF=prod-sha-ae22db979dae5c6e04a073cfa3db382799a6f0dd@sha256:6f5278ff8c76ef718788fd88f5fc15a8a8237db388b50c37fc1e4945f005c285
 FROM ghcr.io/ohdsi/trexsql:${TREXSQL_REF} AS base
 
 USER root
