@@ -409,11 +409,10 @@ export const getConceptSetExpression = async (
       )
       : [];
 
+    const detailsById = indexConceptsById(conceptDetails);
     return {
       items: items.map((item) => {
-        const detail = conceptDetails.find(
-          (concept) => concept.CONCEPT_ID === item.conceptId,
-        );
+        const detail = detailsById.get(item.conceptId);
         return {
           concept: detail ?? buildPlaceholderConcept(item.conceptId),
           isExcluded: item.isExcluded === 1,
@@ -568,6 +567,21 @@ const mapLegacyConceptToIncludedConcept = (
   USEDESCENDANTS: concept.useDescendants,
 });
 
+// Look concepts up by id in a Map so resolution stays linear; a find() per
+// id was quadratic in the size of the concept set. The first row wins, as it
+// did with find().
+const indexConceptsById = <T extends { CONCEPT_ID?: number }>(
+  concepts: T[],
+): Map<number, T> => {
+  const byId = new Map<number, T>();
+  for (const concept of concepts) {
+    if (!byId.has(concept.CONCEPT_ID)) {
+      byId.set(concept.CONCEPT_ID, concept);
+    }
+  }
+  return byId;
+};
+
 const getLegacyIncludedConcepts = async (
   token: string,
   datasetId: string,
@@ -601,10 +615,17 @@ const getLegacyIncludedConcepts = async (
     ? await getConceptsFromIdentifiers(token, datasetId, allResolvedIds)
     : [];
 
+  const detailsById = indexConceptsById(conceptDetails);
   const result: IIncludedConcept[] = [];
   const seen = new Set<number>();
 
-  for (const conceptSet of conceptSets) {
+  for (const [setIndex, conceptSet] of conceptSets.entries()) {
+    const directConceptsById = new Map<number, (typeof conceptSet.concepts)[number]>();
+    for (const concept of conceptSet.concepts) {
+      if (!directConceptsById.has(concept.id)) {
+        directConceptsById.set(concept.id, concept);
+      }
+    }
     const conceptFlagMap = new Map(
       conceptSet.concepts.map((concept) => [
         concept.id,
@@ -615,21 +636,19 @@ const getLegacyIncludedConcepts = async (
       ]),
     );
 
-    for (const resolvedId of resolvedIds[conceptSets.indexOf(conceptSet)]) {
+    for (const resolvedId of resolvedIds[setIndex]) {
       if (seen.has(resolvedId)) {
         continue;
       }
       seen.add(resolvedId);
 
-      const directConcept = conceptSet.concepts.find((c) =>
-        c.id === resolvedId
-      );
+      const directConcept = directConceptsById.get(resolvedId);
       if (directConcept) {
         result.push(mapLegacyConceptToIncludedConcept(directConcept));
         continue;
       }
 
-      const detail = conceptDetails.find((c) => c.CONCEPT_ID === resolvedId);
+      const detail = detailsById.get(resolvedId);
       if (detail) {
         result.push({
           ...detail,
@@ -695,10 +714,11 @@ const getWebApiIncludedConcepts = async (
     ? await getConceptsFromIdentifiers(token, datasetId, allResolvedIds)
     : []) as IWebApiConcept[];
 
+  const detailsById = indexConceptsById(conceptDetails);
   const result: IIncludedConcept[] = [];
   const seen = new Set<number>();
 
-  for (const items of conceptSetItems) {
+  for (const [setIndex, items] of conceptSetItems.entries()) {
     const expressionFlagMap = new Map(
       items.map((item) => [
         item.conceptId,
@@ -709,13 +729,13 @@ const getWebApiIncludedConcepts = async (
       ]),
     );
 
-    for (const resolvedId of resolvedIds[conceptSetItems.indexOf(items)]) {
+    for (const resolvedId of resolvedIds[setIndex]) {
       if (seen.has(resolvedId)) {
         continue;
       }
       seen.add(resolvedId);
 
-      const detail = conceptDetails.find((c) => c.CONCEPT_ID === resolvedId);
+      const detail = detailsById.get(resolvedId);
       if (detail) {
         result.push(
           mapWebApiConceptToIncludedConcept(
