@@ -106,7 +106,7 @@ const ConceptHierarchy: FC<ConceptHierarchyProps> = ({
             setFeedback({
               type: "error",
               message: getText(i18nKeys.COHORT_HIERARCHY__ERROR),
-              description: getText(i18nKeys.COHORT_HIERARCHY__ERROR),
+              description: getText(i18nKeys.COHORT_HIERARCHY__ERROR_DESCRIPTION),
             });
           } finally {
             setIsLoading(false);

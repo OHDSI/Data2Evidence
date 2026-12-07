@@ -51,7 +51,7 @@ export const DeleteDbDialog: FC<DeleteDbDialogProps> = ({ open, onClose, db }) =
       <div className="delete-db-dialog__content">
         <div className="delete-db-dialog__content-text">
           {getText(i18nKeys.DELETE_DB_DIALOG__CONFIRMATION)} <br />
-          {getText(i18nKeys.DELETE_DB_DIALOG___DATABASE)}: <strong>&quot;{db.code}&quot;</strong>? <br />
+          {getText(i18nKeys.DELETE_DB_DIALOG__DATABASE)}: <strong>&quot;{db.code}&quot;</strong>? <br />
         </div>
       </div>
       <div className="delete-db-dialog__footer">
