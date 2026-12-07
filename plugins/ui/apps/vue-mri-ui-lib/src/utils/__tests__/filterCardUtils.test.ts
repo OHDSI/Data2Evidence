@@ -412,6 +412,8 @@ describe('getTargetSelectionOption', () => {
 
   it.each([
     ['before', 'start', 'Before Start'],
+    ['after', 'start', 'After Start'],
+    ['before', 'end', 'Before End'],
     ['after', 'end', 'After End'],
   ])('labels the short key %s_%s', (afterBefore, other, label) => {
     expect(getTargetSelectionOption(afterBefore, other, getText)).toBe(label)
