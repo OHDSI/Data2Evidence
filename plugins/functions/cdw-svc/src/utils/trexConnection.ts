@@ -25,11 +25,11 @@ const parseSql = (
 };
 
 const getDestinationKey = (
-  databaseCode: string,
+  trexAlias: string,
   schemaName: string,
   vocabSchemaName: string,
   resultsSchemaName: string
-) => [databaseCode, schemaName, vocabSchemaName, resultsSchemaName].join("|");
+) => [trexAlias, schemaName, vocabSchemaName, resultsSchemaName].join("|");
 
 const acquireDestinationLock = async (key: string) => {
   const previous = destinationLocks.get(key) ?? Promise.resolve();
@@ -52,13 +52,13 @@ const acquireDestinationLock = async (key: string) => {
 
 const openTrexConnection = (
   dbm: any,
-  databaseCode: string,
+  trexAlias: string,
   schemaName: string,
   vocabSchemaName: string,
   resultsSchemaName: string
 ) =>
   dbm.getConnection(
-    databaseCode,
+    trexAlias,
     schemaName,
     vocabSchemaName,
     resultsSchemaName,
@@ -69,13 +69,13 @@ const openTrexConnection = (
 
 const getConnectionWithAttachGuard = async (
   dbm: any,
-  databaseCode: string,
+  trexAlias: string,
   schemaName: string,
   vocabSchemaName: string,
   resultsSchemaName: string
 ) => {
   const key = getDestinationKey(
-    databaseCode,
+    trexAlias,
     schemaName,
     vocabSchemaName,
     resultsSchemaName
@@ -90,7 +90,7 @@ const getConnectionWithAttachGuard = async (
     try {
       return await openTrexConnection(
         dbm,
-        databaseCode,
+        trexAlias,
         schemaName,
         vocabSchemaName,
         resultsSchemaName
@@ -107,7 +107,7 @@ const getConnectionWithAttachGuard = async (
     try {
       return await openTrexConnection(
         dbm,
-        databaseCode,
+        trexAlias,
         schemaName,
         vocabSchemaName,
         resultsSchemaName
@@ -121,7 +121,7 @@ const getConnectionWithAttachGuard = async (
   try {
     const conn = await openTrexConnection(
       dbm,
-      databaseCode,
+      trexAlias,
       schemaName,
       vocabSchemaName,
       resultsSchemaName
@@ -137,19 +137,18 @@ const getConnectionWithAttachGuard = async (
 };
 
 export const getTrexConnection = async (
-  databaseCode: string,
+  trexAlias: string,
   schemaName: string,
   vocabSchemaName: string,
   resultsSchemaName: string = schemaName
 ) => {
   const dbm = Trex.databaseManager();
   logger.info(
-    `Connecting to: databaseCode:${databaseCode}, schemaName:${schemaName}, vocabSchemaName:${vocabSchemaName}, resultsSchemaName:${resultsSchemaName}`
+    `Connecting to: trexAlias:${trexAlias}, schemaName:${schemaName}, vocabSchemaName:${vocabSchemaName}, resultsSchemaName:${resultsSchemaName}`
   );
-  // Pre-dataset / infra path: no datasetId in scope, so databaseCode doubles as the cache_id alias.
   const conn = await getConnectionWithAttachGuard(
     dbm,
-    databaseCode,
+    trexAlias,
     schemaName,
     vocabSchemaName,
     resultsSchemaName
