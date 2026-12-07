@@ -176,7 +176,8 @@ export default {
       const filterCardName =
         attribute.sParentPath === 'patient'
           ? this.getText('MRI_PA_FILTERCARD_TITLE_BASIC_DATA')
-          : config.getFilterCardByPath(attribute.sParentPath).getName()
+          : config.getFilterCardByPath(attribute.sParentPath)?.getName()
+      if (!filterCardName) return undefined
       return `${filterCardName} - ${attribute.getName()}`
     },
     cancelRequest() {
