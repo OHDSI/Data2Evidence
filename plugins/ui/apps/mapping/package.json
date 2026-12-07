@@ -15,7 +15,7 @@
     "axios": "^1.7.3",
     "buffer": "^6.0.3",
     "classnames": "^2.5.1",
-    "lodash": "^4.17.21",
+    "lodash": "^4.18.1",
     "pako": "^2.1.0",
     "reactflow": "^11.11.4"
   },

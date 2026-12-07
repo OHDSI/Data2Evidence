@@ -61,11 +61,13 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('button', { name: /Demo dataset.*Have access/ }).click()
   await page.getByRole('link', { name: 'Concepts' }).click()
 
-  await page.getByRole('tab', { name: 'Search' }).click()
-  const conceptSearch = page.getByRole('textbox', { name: 'Type your search here' })
-  await conceptSearch.fill('MALE')
-  await conceptSearch.press('Enter')
-  await expect(page.getByRole('row', { name: /8507 M MALE Gender Standard/ })).toBeVisible()
+  await page.getByRole('textbox', { name: 'search terms' }).click()
+  await page.getByRole('textbox', { name: 'search terms' }).fill('MALE')
+  await page.getByRole('textbox', { name: 'search terms' }).press('Enter')
+  // Score is a 0-1 match score: an exact concept_name match on a standard concept scores 1.
+  // Scope to the MALE row so count columns (e.g. "1,321", "61") can't match the '1' cell.
+  const maleRow = page.getByRole('row').filter({ has: page.getByRole('cell', { name: 'MALE', exact: true }) })
+  await expect(maleRow.getByRole('cell', { name: '1', exact: true })).toBeVisible()
 
   // Disable hybrid search and save
   await openAdminPortalFromAtlas(page)

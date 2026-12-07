@@ -1,7 +1,7 @@
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api.js";
-import "monaco-editor/esm/vs/basic-languages/sql/sql.contribution";
-import "monaco-editor/esm/vs/basic-languages/python/python.contribution";
-import "monaco-editor/esm/vs/basic-languages/r/r.contribution";
+import "monaco-editor/esm/vs/languages/definitions/sql/register.js";
+import "monaco-editor/esm/vs/languages/definitions/python/register.js";
+import "monaco-editor/esm/vs/languages/definitions/r/register.js";
 
 export const DEFAULT_MONACO_OPTIONS: monaco.editor.IEditorConstructionOptions =
   {
@@ -15,6 +15,7 @@ export const DEFAULT_MONACO_OPTIONS: monaco.editor.IEditorConstructionOptions =
     cursorBlinking: "blink",
     cursorStyle: "line",
     disableLayerHinting: false,
+    editContext: false,
     disableMonospaceOptimizations: false,
     dragAndDrop: false,
     fixedOverflowWidgets: false,

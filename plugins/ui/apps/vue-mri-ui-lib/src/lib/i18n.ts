@@ -987,6 +987,8 @@ export const i18n = {
     MRI_PA_NOT_ENOUGH_DATA_MESSAGE:
       'To display this chart, {0} or more patients are needed. Change your filter criteria and try again.',
     MRI_PA_NOT_ENOUGH_DATA_MESSAGE_NO_MIN: 'To display this chart, change your filter criteria and try again.',
+    MRI_PA_CHART_TOO_LARGE_TITLE: "Chart can't be displayed",
+    MRI_PA_CHART_TOO_LARGE_MESSAGE: 'The result set is too large',
     MRI_PA_INCLUSION_REPORT_BUTTON: 'Attrition Plot',
     MRI_PA_INCLUSION_REPORT_DIALOG_TITLE: 'Attrition Plot',
     MRI_PA_INCLUSION_REPORT_CLOSE: 'Close',
@@ -2175,6 +2177,8 @@ export const i18n = {
     MRI_PA_NOT_ENOUGH_DATA_MESSAGE:
       'Zur Anzeige dieses Diagramms werden {0} oder mehr Patienten benötigt. Ändern Sie Ihre Filterkriterien und versuchen Sie es erneut.',
     MRI_PA_NOT_ENOUGH_DATA_MESSAGE_NO_MIN: 'Ändern Sie Ihre Filterkriterien und versuchen Sie es erneut.',
+    MRI_PA_CHART_TOO_LARGE_TITLE: 'Diagramm kann nicht angezeigt werden',
+    MRI_PA_CHART_TOO_LARGE_MESSAGE: 'Die Ergebnismenge ist zu groß',
     MRI_PA_INCLUSION_REPORT_BUTTON: 'Attritionsplot',
     MRI_PA_INCLUSION_REPORT_DIALOG_TITLE: 'Attritionsplot',
     MRI_PA_INCLUSION_REPORT_CLOSE: 'Schließen',
@@ -3271,6 +3275,8 @@ export const i18n = {
     MRI_PA_NOT_ENOUGH_DATA_TITLE: '没有足够的数据可显示',
     MRI_PA_NOT_ENOUGH_DATA_MESSAGE: '要显示此图表，需要 {0} 名或更多病患。请更改筛选条件后重试。',
     MRI_PA_NOT_ENOUGH_DATA_MESSAGE_NO_MIN: '请更改筛选条件后重试。',
+    MRI_PA_CHART_TOO_LARGE_TITLE: '无法显示图表',
+    MRI_PA_CHART_TOO_LARGE_MESSAGE: '结果集过大',
     MRI_PA_INCLUSION_REPORT_BUTTON: '衰减图',
     MRI_PA_INCLUSION_REPORT_DIALOG_TITLE: '衰减图',
     MRI_PA_INCLUSION_REPORT_CLOSE: '关闭',
