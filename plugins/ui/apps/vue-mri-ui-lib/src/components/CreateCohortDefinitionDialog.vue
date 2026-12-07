@@ -71,7 +71,6 @@ export default {
       'cancelCohortDefinitionQuery',
       'fireD2EToAtlasCohortDefinitionQuery',
       'fireCreateAtlasCohortDefinitionQuery',
-      'fireBookmarkQuery',
     ]),
     cancel() {
       if (this.busy) {
@@ -106,7 +105,6 @@ export default {
         await this.fireCreateAtlasCohortDefinitionQuery({
           content,
         })
-        await this.fireBookmarkQuery({ method: 'get', params: { cmd: 'loadAll' } })
         this.$emit('closeEv')
       } catch (error) {
         console.error('Error converting IFR to external cohort:', error)

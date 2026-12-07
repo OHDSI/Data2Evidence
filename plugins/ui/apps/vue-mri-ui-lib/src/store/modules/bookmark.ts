@@ -388,16 +388,12 @@ const actions = {
           latestAppliedLoadAllRequestId = loadAllRequestId
           commit(types.SET_BOOKMARKS_LOAD_ERROR, { loadError: false })
           commit(types.RESET_ALL_BOOKMARKS)
-          const { bookmarks, materializedCohorts, atlasCohortDefinitions } = processBookmarksData(
+          const { bookmarks, materializedCohorts } = processBookmarksData(
             data,
             rootGetters.getMriFrontendConfig.getPaConfigId()
           )
-          const isAtlasEnabled = rootGetters.getMriFrontendConfig._internalConfig.panelOptions.atlasCohortDefinition
           commit(types.SET_BOOKMARKS, bookmarks)
           commit(types.SET_MATERIALIZED_COHORTS, materializedCohorts)
-          if (isAtlasEnabled) {
-            commit(types.SET_ATLAS_COHORT_DEFINITIONS, atlasCohortDefinitions)
-          }
           commit(types.SET_BOOKMARKS_DATASET_ID, { datasetId: requestDatasetId })
         }
         if (params.cmd === 'delete') {

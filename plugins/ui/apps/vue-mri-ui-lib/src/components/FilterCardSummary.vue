@@ -77,7 +77,6 @@
     </div>
     <div class="filtercard-summary__actions">
       <D2eButton
-        v-if="enableAtlasCohortDefinition"
         variant="primary"
         block
         :disabled="chartBusy"
@@ -274,9 +273,6 @@ export default {
     },
     displayShowCohortEntryExit() {
       return this.getMriFrontendConfig._internalConfig.panelOptions.cohortEntryExit
-    },
-    enableAtlasCohortDefinition() {
-      return !!this.getMriFrontendConfig?._internalConfig?.panelOptions?.atlasCohortDefinition
     },
   },
   methods: {

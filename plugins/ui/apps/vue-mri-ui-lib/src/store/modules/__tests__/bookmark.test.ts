@@ -342,7 +342,7 @@ describe('store - bookmark', () => {
       const rootGetters = {
         getMriFrontendConfig: {
           getPaConfigId: () => 'pa-config-id',
-          _internalConfig: { panelOptions: { atlasCohortDefinition: false } },
+          _internalConfig: { panelOptions: {} },
         },
         getSelectedDataset: { id: 'dataset-1' },
       }
@@ -453,7 +453,7 @@ describe('store - bookmark', () => {
           getPaConfigId: () => 'pa-config-id',
           getDatamodelConfigId: () => 'cdm-config-id',
           getVersion: () => 'v1',
-          _internalConfig: { panelOptions: { atlasCohortDefinition: false } },
+          _internalConfig: { panelOptions: {} },
         },
         getSelectedDataset: { id: datasetId },
         getText: (key: string) => key,
@@ -577,7 +577,7 @@ describe('store - bookmark', () => {
       const rootGetters = {
         getMriFrontendConfig: {
           getPaConfigId: () => 'pa-config-id',
-          _internalConfig: { panelOptions: { atlasCohortDefinition: false } },
+          _internalConfig: { panelOptions: {} },
         },
         getSelectedDataset: { id: 'dataset-1' },
         getText: (key: string) => key,

@@ -793,11 +793,6 @@ function _getValidDefinition(cdwConfig) {
           strict: false,
         },
         {
-          name: "atlasCohortDefinition",
-          type: "boolean",
-          strict: false,
-        },
-        {
           name: "inclusionReport",
           type: "boolean",
           strict: false,
@@ -808,12 +803,6 @@ function _getValidDefinition(cdwConfig) {
           strict: false,
         },
         // deprecated
-        {
-          name: "usePaAtlas",
-          type: "boolean",
-          strict: false,
-          mandatory: false,
-        },
         {
           name: "afp",
           type: "object",

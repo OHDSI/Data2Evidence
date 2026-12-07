@@ -166,7 +166,6 @@ export class Formatter {
           calcViewAccessPoint: mriConfig.panelOptions.calcViewAccessPoint,
           externalAccessPoints: mriConfig.panelOptions.externalAccessPoints,
           cohortEntryExit: mriConfig.panelOptions.cohortEntryExit,
-          atlasCohortDefinition: mriConfig.panelOptions.atlasCohortDefinition,
           inclusionReport: mriConfig.panelOptions.inclusionReport,
           intersectViewInclusionReport: mriConfig.panelOptions.intersectViewInclusionReport,
         };
