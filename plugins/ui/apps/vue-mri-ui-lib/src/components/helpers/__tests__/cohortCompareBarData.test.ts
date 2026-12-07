@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCompareLayout, getCompareYAxisTitle, withEmptyCohorts } from '../cohortCompareBarData'
+import { buildCompareLayout, withEmptyCohorts } from '../cohortCompareBarData'
 
 const MEASURE = 'patient.attributes.pcount'
 const GENDER = 'patient.attributes.gender'
@@ -69,21 +69,5 @@ describe('buildCompareLayout', () => {
   it('does not change the shared layout', () => {
     buildCompareLayout(base, 'category', 'Patient Count')
     expect(base).toEqual({ barmode: 'stack', xaxis: { automargin: true }, yaxis: { automargin: true } })
-  })
-})
-
-describe('getCompareYAxisTitle', () => {
-  const measure = { id: MEASURE, name: 'Patient Count' }
-
-  it('uses the name from the config', () => {
-    expect(getCompareYAxisTitle(measure, () => 'Basic Data - Patient Count')).toBe('Basic Data - Patient Count')
-  })
-
-  it('falls back to the measure name from the response', () => {
-    expect(getCompareYAxisTitle(measure, () => undefined)).toBe('Patient Count')
-  })
-
-  it('is empty when the response has no measure', () => {
-    expect(getCompareYAxisTitle(undefined, () => 'x')).toBe('')
   })
 })

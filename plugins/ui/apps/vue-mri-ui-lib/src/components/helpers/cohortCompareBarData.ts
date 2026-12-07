@@ -38,11 +38,3 @@ export function buildCompareLayout<T extends AxisLayout>(base: T, axisType: stri
     yaxis: { ...layout.yaxis, title: { text: yAxisTitle } },
   }
 }
-
-export function getCompareYAxisTitle(
-  measure: { id: string; name?: string } | undefined,
-  resolveName: (attributeId: string) => string | undefined
-): string {
-  if (!measure) return ''
-  return resolveName(measure.id) || measure.name || ''
-}
