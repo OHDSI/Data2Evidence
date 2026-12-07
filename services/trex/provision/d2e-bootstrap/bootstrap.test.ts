@@ -151,8 +151,10 @@ Deno.test("grants the manager manage privileges on every schema", () => {
       `missing manager schema grant for ${schema}`,
     );
     assertEquals(
-      stmts.includes(
-        `GRANT ALL ON ALL TABLES IN SCHEMA "${schema}" TO "alp_pg_admin_user" WITH GRANT OPTION`,
+      stmts.some((s) =>
+        s.includes(
+          `GRANT ALL ON ALL TABLES IN SCHEMA "${schema}" TO "alp_pg_admin_user" WITH GRANT OPTION;`,
+        )
       ),
       true,
     );
@@ -175,8 +177,8 @@ Deno.test("grants the logtoManager manage privileges with grant option", () => {
     true,
   );
   assertEquals(
-    stmts.includes(
-      'GRANT ALL ON ALL SEQUENCES IN SCHEMA "portal" TO "logto_postgres" WITH GRANT OPTION',
+    stmts.some((s) =>
+      s.includes('GRANT ALL ON ALL SEQUENCES IN SCHEMA "portal" TO "logto_postgres" WITH GRANT OPTION;')
     ),
     true,
   );
@@ -186,6 +188,22 @@ Deno.test("grants the logtoManager manage privileges with grant option", () => {
     ),
     true,
   );
+});
+
+Deno.test("manage grants fall back to per-object grants on a grant-option cycle", () => {
+  const stmts = buildBootstrapStatements(CFG);
+  for (const kind of ["TABLES", "FUNCTIONS", "SEQUENCES"]) {
+    const stmt = stmts.find((s) =>
+      s.includes(`GRANT ALL ON ALL ${kind} IN SCHEMA "portal" TO "alp_pg_admin_user" WITH GRANT OPTION;`)
+    );
+    if (!stmt) throw new Error(`missing ${kind} manage grant`);
+    assertStringIncludes(stmt, "EXCEPTION WHEN invalid_grant_operation THEN FOR obj IN");
+    assertStringIncludes(stmt, `= '"portal"'::regnamespace`);
+    assertStringIncludes(
+      stmt,
+      `EXECUTE format('GRANT ALL ON %s TO "alp_pg_admin_user" WITH GRANT OPTION', obj)`,
+    );
+  }
 });
 
 Deno.test("grants database-level CREATE before the schema grants land", () => {
@@ -299,7 +317,12 @@ Deno.test("ALTER DEFAULT PRIVILEGES falls back to no-FOR-ROLE when manager is ab
   );
 });
 
-import { isConcurrentCatalogUpdate, redactStatement, runBootstrapStatements } from "./bootstrap.ts";
+import {
+  BootstrapStatementError,
+  isConcurrentCatalogUpdate,
+  redactStatement,
+  runBootstrapStatements,
+} from "./bootstrap.ts";
 
 Deno.test("runBootstrapStatements executes every statement in order", async () => {
   const seen: string[] = [];
@@ -320,6 +343,48 @@ Deno.test("runBootstrapStatements propagates failures (bootstrap is fatal)", asy
     assertEquals((e as Error).message.includes("boom"), true);
   }
   assertEquals(threw, true);
+});
+
+Deno.test("a failed statement names itself, its SQLSTATE and the bootstrap role", async () => {
+  const total = buildBootstrapStatements(CFG).length;
+  let threw: unknown = null;
+  try {
+    await runBootstrapStatements((sql) => {
+      if (sql.startsWith("SELECT current_user")) {
+        return Promise.resolve({ rows: [{ role: "azure_admin", rolsuper: false }] });
+      }
+      if (sql.includes('"alp_pg_admin_user"') && /\bPASSWORD\b/.test(sql)) {
+        return Promise.reject(Object.assign(new Error("permission denied"), { code: "42501" }));
+      }
+      return Promise.resolve(null);
+    }, CFG);
+  } catch (e) {
+    threw = e;
+  }
+  if (!(threw instanceof BootstrapStatementError)) throw new Error("expected BootstrapStatementError");
+  assertEquals(threw.code, "42501");
+  assertEquals((threw.cause as Error).message, "permission denied");
+  assertStringIncludes(threw.message, `/${total} failed [42501] as role azure_admin (not superuser)`);
+  assertStringIncludes(threw.message, "permission denied -- ");
+  assertStringIncludes(threw.message, "alp_pg_admin_user");
+  assertEquals(threw.message.includes("m-pass"), false);
+  assertEquals(threw.message.toUpperCase().includes("PASSWORD"), false);
+});
+
+Deno.test("a failing role lookup does not mask the statement error", async () => {
+  let threw: unknown = null;
+  try {
+    await runBootstrapStatements(
+      () => Promise.reject(Object.assign(new Error("boom"), { code: "0LP01" })),
+      CFG,
+    );
+  } catch (e) {
+    threw = e;
+  }
+  if (!(threw instanceof BootstrapStatementError)) throw new Error("expected BootstrapStatementError");
+  assertEquals(threw.code, "0LP01");
+  assertStringIncludes(threw.message, "statement 1/");
+  assertStringIncludes(threw.message, "as unknown role: boom -- ");
 });
 
 // ── Concurrent catalog update retry ───────────────────────────────────────
@@ -377,7 +442,11 @@ Deno.test("runBootstrapStatements gives up after the bounded attempts", async ()
   let threw: unknown = null;
   try {
     await runBootstrapStatements(
-      () => { calls++; return Promise.reject(concurrentUpdateError()); },
+      (sql) => {
+        if (sql.startsWith("SELECT current_user")) return Promise.resolve(null);
+        calls++;
+        return Promise.reject(concurrentUpdateError());
+      },
       CFG,
       { sleep: () => Promise.resolve() },
     );
@@ -393,7 +462,11 @@ Deno.test("runBootstrapStatements does not retry any other error", async () => {
   let threw = false;
   try {
     await runBootstrapStatements(
-      () => { calls++; return Promise.reject(Object.assign(new Error("boom"), { code: "42501" })); },
+      (sql) => {
+        if (sql.startsWith("SELECT current_user")) return Promise.resolve(null);
+        calls++;
+        return Promise.reject(Object.assign(new Error("boom"), { code: "42501" }));
+      },
       CFG,
       { sleep: () => Promise.resolve() },
     );
