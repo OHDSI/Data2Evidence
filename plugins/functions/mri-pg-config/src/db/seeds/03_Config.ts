@@ -14564,7 +14564,7 @@ export const cdwConfigDuckdb = {
                         ],
                         "type": "text",
                         "expression": "@REF.CONCEPT_CODE",
-                        "defaultFilter": "@REF.CONCEPT_ID = @REF.CONCEPT_ID",
+                        "defaultFilter": "@REF.CONCEPT_ID = @COND.condition_source_concept_id",
                         "referenceFilter": "@REF.DOMAIN_ID = 'Condition' AND @REF.STANDARD_CONCEPT = 'S' AND JARO_SIMILARITY(lower(@REF.CONCEPT_NAME), lower('@SEARCH_QUERY')) >= 0.65",
                         "referenceExpression": "@REF.CONCEPT_CODE",
                         "order": 10,
