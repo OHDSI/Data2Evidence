@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -o errexit
 
-version=1.0.0-alpha.1 #default/base version
-LATEST_DOCKER_TAG_NAME=1.0.0-alpha.1
+version=1.0.0-alpha.2 #default/base version
+LATEST_DOCKER_TAG_NAME=1.0.0-alpha.2
 
 
 cmd=""
