@@ -3,7 +3,7 @@ import vue from "@vitejs/plugin-vue";
 import path from "node:path";
 
 // Builds the distributable artifact. The application consumes this package
-// through source aliases (see apps/vue-mri-ui-lib/vite.config.ts), so this
+// through source aliases (see subplugins/patient-analytics/vite.config.ts), so this
 // build exists for other consumers and as the published contract.
 export default defineConfig({
   plugins: [vue()],
