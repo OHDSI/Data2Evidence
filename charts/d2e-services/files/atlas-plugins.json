@@ -44,6 +44,25 @@
       }
     },
     {
+      "id": "patient-analytics",
+      "name": "Data Exploration",
+      "version": "2.0.0",
+      "entryPoint": "patient-analytics/index.system.js",
+      "menuItems": [
+        {
+          "id": "pa.main",
+          "name": "Data Exploration",
+          "route": "/plugins/patient-analytics/",
+          "icon": "mdi-account-search-outline",
+          "order": 45
+        }
+      ],
+      "metadata": {
+        "author": "D2E",
+        "description": "Data Exploration (Patient Analytics/MRI) — visual cohort exploration against the selected data source"
+      }
+    },
+    {
       "id": "wizards",
       "name": "Wizard",
       "version": "1.0.0",
@@ -127,25 +146,6 @@
       "metadata": {
         "author": "D2E",
         "description": "OMOP CDM data quality dashboard and checks for the selected data source"
-      }
-    },
-    {
-      "id": "patient-analytics",
-      "name": "Data Exploration",
-      "version": "2.0.0",
-      "entryPoint": "patient-analytics/index.system.js",
-      "menuItems": [
-        {
-          "id": "pa.main",
-          "name": "Data Exploration",
-          "route": "/plugins/patient-analytics/",
-          "icon": "mdi-account-search-outline",
-          "order": 45
-        }
-      ],
-      "metadata": {
-        "author": "D2E",
-        "description": "Data Exploration (Patient Analytics/MRI) — visual cohort exploration against the selected data source"
       }
     },
     {
