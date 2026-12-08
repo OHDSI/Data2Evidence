@@ -225,6 +225,7 @@ export type MRIEndpointResultType = {
     noDataReason?: string;
     messageKey?: string;
     messageLevel?: "Warning" | "Error";
+    maxResultSize?: number;
     logId?: string;
     kaplanMeierStatistics?: any;
     postProcessingConfig?: {
