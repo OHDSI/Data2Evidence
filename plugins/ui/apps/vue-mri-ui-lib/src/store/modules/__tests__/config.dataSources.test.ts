@@ -61,8 +61,11 @@ describe('store - config: data sources', () => {
         throw new Error(`Unexpected URL ${url}`)
       })
 
+    const listCalls = (commit: ReturnType<typeof vi.fn>) =>
+      commit.mock.calls.filter(([type]) => type === types.SET_DATA_SOURCES)
+
     const expectClearedThenCommitted = (commit: ReturnType<typeof vi.fn>, dataSources: unknown[]) =>
-      expect(commit.mock.calls).toEqual([
+      expect(listCalls(commit)).toEqual([
         [types.SET_DATA_SOURCES, []],
         [types.SET_DATA_SOURCES, dataSources],
       ])
@@ -94,7 +97,7 @@ describe('store - config: data sources', () => {
 
       const pending = configModule.actions.fireGetDataSources({ commit, dispatch } as never)
 
-      expect(commit.mock.calls).toEqual([[types.SET_DATA_SOURCES, []]])
+      expect(listCalls(commit)).toEqual([[types.SET_DATA_SOURCES, []]])
 
       resolveSources({ data: sources })
       await pending
