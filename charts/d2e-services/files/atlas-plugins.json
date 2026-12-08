@@ -140,8 +140,7 @@
           "name": "Data Exploration",
           "route": "/plugins/patient-analytics/",
           "icon": "mdi-account-search-outline",
-          "order": 45,
-          "insertBefore": "cohorts"
+          "order": 45
         }
       ],
       "metadata": {
