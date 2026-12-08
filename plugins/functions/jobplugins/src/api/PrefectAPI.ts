@@ -440,6 +440,11 @@ export class PrefectAPI {
     for (let i = 0; i < retries; i++) {
       try {
         const response = await fetch(url, options);
+        // 404: the input is already gone. Flows that read the token at the
+        // start delete it themselves (#3815), so this deletion is a fallback.
+        if (response.status === 404) {
+          return true;
+        }
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
         }

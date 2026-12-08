@@ -1,10 +1,13 @@
 import httpx
+import logging
 import traceback
 from time import time
 from jwt import decode
 from pydantic import SecretStr
 
 from prefect.blocks.system import Secret
+from prefect.input.actions import delete_flow_run_input
+from prefect.variables import Variable
 
 from _shared_flow_utils.types import AuthToken, AppTokenPayload, User
 
@@ -12,6 +15,44 @@ from _shared_flow_utils.types import AuthToken, AppTokenPayload, User
 def get_auth_token_from_input(flow_run_id = None) -> AuthToken:
     iter = AuthToken.receive(key_prefix="authtoken", timeout=300, poll_interval=3, flow_run_id=flow_run_id)
     return iter.next()
+
+
+# The flow-run input jobplugins stores the user's tokens under.
+AUTH_TOKEN_INPUT_KEY = "authtoken"
+
+
+def preload_auth_tokens(flow_run_id = None) -> None:
+    """
+    Read the user's tokens at the start of a flow run, keep them in memory, and
+    delete the "authtoken" flow-run input they came from.
+
+    jobplugins puts the tokens on the flow run as that input and deletes it 5
+    minutes after the run starts, and the tokens are otherwise read only on
+    first use. A flow that first calls an API after more than 5 minutes (e.g.
+    the WebAPI cache clear at the end of data characterization) would find the
+    input gone (#3815), so flows that do so call this first.
+
+    Prefect keeps flow-run inputs until they are deleted (there is no TTL), so
+    the input is deleted as soon as it has been read, leaving the tokens in
+    Prefect for seconds. jobplugins' 5-minute deletion stays as a fallback for
+    runs that never reach this point.
+
+    In development (Prefect variable is_dev_env) no input is sent, so this
+    skips the read, as BaseAPI.get_options does.
+    """
+    if Variable.get("is_dev_env"):
+        return
+    GetAuthTokens.initialize_tokens(flow_run_id)
+
+    # The tokens are in memory now. If the delete fails, the run can still
+    # continue and jobplugins' fallback deletion removes the input later.
+    try:
+        delete_flow_run_input(key=AUTH_TOKEN_INPUT_KEY, flow_run_id=flow_run_id)
+    except Exception as error:
+        logging.getLogger(__name__).warning(
+            f"Could not delete the {AUTH_TOKEN_INPUT_KEY} flow run input after reading it; "
+            f"jobplugins' fallback deletion will remove it: {error!r}"
+        )
 
 
 class GetAuthTokens:
