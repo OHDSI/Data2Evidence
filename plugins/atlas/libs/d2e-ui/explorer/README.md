@@ -8,7 +8,7 @@ This sub-project shows the `@d2e/ui` components in a browser. It uses
 The explorer needs Node 20.19 or later. Your default Node can be older.
 
 ```bash
-cd plugins/ui/libs/d2e-ui/explorer
+cd plugins/atlas/libs/d2e-ui/explorer
 source "$NVM_DIR/nvm.sh" && nvm use   # reads .nvmrc
 npm ci
 npm run dev
