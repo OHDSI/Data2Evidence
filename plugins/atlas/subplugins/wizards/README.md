@@ -95,6 +95,7 @@ wizards/
 - **State Management**: React Context API
 - **Form Handling**: React Hook Form
 - **Authentication**: Handled by the Atlas3 host, which passes `getToken` in the mount props
+- **Authorization**: lists only the datasets where the user has the STUDY_RESEARCHER role (src/api/atlasSourceApi.ts)
 
 ## CDW Configuration
 
