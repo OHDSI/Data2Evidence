@@ -1,6 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { UserOverview } from "./UserOverview";
+import { Roles, TENANT_ROLES } from "../../../config";
 
 const mockSetFeedback = jest.fn();
 const mockSetGenericErrorFeedback = jest.fn();
@@ -108,7 +109,11 @@ jest.mock("./MoreActionButton", () => {
       MockReact.createElement(
         "div",
         null,
-        MockReact.createElement("button", { onClick: props.onActivateClick }, `toggle-active-${props.user.username}`),
+        MockReact.createElement(
+          "button",
+          { onClick: props.user.active ? props.onDeactivateClick : props.onReactivateClick },
+          `toggle-active-${props.user.username}`
+        ),
         MockReact.createElement("button", { onClick: props.onDeleteClick }, `delete-${props.user.username}`)
       ),
   };
@@ -118,9 +123,10 @@ const { api } = jest.requireMock("../../../axios/api");
 
 const activeUser = { userId: "u1", username: "alice", tenantId: "t1", roles: [], active: true };
 
-const renderAndToggleUser = async () => {
+const renderAndToggleUser = async (confirm = true) => {
   render(<UserOverview {...({} as any)} />);
   fireEvent.click(await screen.findByText("toggle-active-alice"));
+  if (confirm) fireEvent.click(await screen.findByText("confirm-dialog"));
 };
 
 beforeEach(() => {
@@ -128,7 +134,14 @@ beforeEach(() => {
   api.userMgmt.getUsersWithRoles.mockResolvedValue([activeUser]);
 });
 
-test("shows only the error toast when the activate/deactivate request fails", async () => {
+test("opens the deactivate confirm dialog without calling the API", async () => {
+  await renderAndToggleUser(false);
+
+  expect(await screen.findByText("USER_OVERVIEW__DEACTIVATE_TITLE")).toBeTruthy();
+  expect(api.userMgmt.activateUser).not.toHaveBeenCalled();
+});
+
+test("shows only the error toast and keeps the dialog open when the activate/deactivate request fails", async () => {
   api.userMgmt.activateUser.mockRejectedValue(new Error("boom"));
 
   await renderAndToggleUser();
@@ -137,13 +150,15 @@ test("shows only the error toast when the activate/deactivate request fails", as
     expect(mockSetFeedback).toHaveBeenCalledWith({
       variant: "alert",
       type: "error",
+      title: "USER_OVERVIEW__DEACTIVATE_ERROR_TITLE",
       message: "USER_OVERVIEW__DEACTIVATE_ERROR",
       autoClose: 5000,
     })
   );
-  expect(mockSetSuccessFeedback).not.toHaveBeenCalled();
+  expect(mockSetFeedback).not.toHaveBeenCalledWith(expect.objectContaining({ type: "success" }));
   // no refresh is attempted after a failed mutation (only the initial mount fetch)
   expect(api.userMgmt.getUsersWithRoles).toHaveBeenCalledTimes(1);
+  expect(screen.getByText("USER_OVERVIEW__DEACTIVATE_TITLE")).toBeTruthy();
 });
 
 test("does not show the success toast when the refresh after the mutation fails", async () => {
@@ -155,17 +170,47 @@ test("does not show the success toast when the refresh after the mutation fails"
   await renderAndToggleUser();
 
   await waitFor(() => expect(mockSetGenericErrorFeedback).toHaveBeenCalled());
-  expect(mockSetSuccessFeedback).not.toHaveBeenCalled();
+  expect(mockSetFeedback).not.toHaveBeenCalledWith(expect.objectContaining({ type: "success" }));
 });
 
-test("shows only the success toast when mutation and refresh succeed", async () => {
+test("shows the success toast and closes the dialog when deactivate and refresh succeed", async () => {
   api.userMgmt.activateUser.mockResolvedValue(undefined);
 
   await renderAndToggleUser();
 
-  await waitFor(() => expect(mockSetSuccessFeedback).toHaveBeenCalledWith("USER_OVERVIEW__DEACTIVATE_SUCCESS"));
-  expect(mockSetFeedback).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(mockSetFeedback).toHaveBeenCalledWith(
+      expect.objectContaining({ variant: "alert", type: "success", message: "USER_OVERVIEW__DEACTIVATE_SUCCESS:alice" })
+    )
+  );
+  expect(api.userMgmt.activateUser).toHaveBeenCalledWith("u1", false);
   expect(mockSetGenericErrorFeedback).not.toHaveBeenCalled();
+  expect(screen.queryByText("USER_OVERVIEW__DEACTIVATE_TITLE")).toBeNull();
+});
+
+test("reactivates an inactive user and shows the reactivate success toast", async () => {
+  api.userMgmt.activateUser.mockResolvedValue(undefined);
+  api.userMgmt.getUsersWithRoles.mockResolvedValue([{ ...activeUser, active: false }]);
+
+  await renderAndToggleUser(false);
+  expect(await screen.findByText("USER_OVERVIEW__REACTIVATE_TITLE")).toBeTruthy();
+  fireEvent.click(screen.getByText("confirm-dialog"));
+
+  await waitFor(() =>
+    expect(mockSetFeedback).toHaveBeenCalledWith(
+      expect.objectContaining({ variant: "alert", type: "success", message: "USER_OVERVIEW__ACTIVATE_SUCCESS:alice" })
+    )
+  );
+  expect(api.userMgmt.activateUser).toHaveBeenCalledWith("u1", true);
+  expect(screen.queryByText("USER_OVERVIEW__REACTIVATE_TITLE")).toBeNull();
+});
+
+test("shows the role chips of an inactive user", async () => {
+  api.userMgmt.getUsersWithRoles.mockResolvedValue([{ ...activeUser, active: false, roles: [Roles.TENANT_VIEWER] }]);
+
+  render(<UserOverview {...({} as any)} />);
+
+  expect(await screen.findByText(TENANT_ROLES[Roles.TENANT_VIEWER])).toBeTruthy();
 });
 
 test("shows the success toast with the edited user's name after a role edit succeeds", async () => {

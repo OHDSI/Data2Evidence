@@ -41,6 +41,7 @@ import {
 } from "../../../config";
 import { useTenants, useGroupCleanUp, useDialogHelper } from "../../../hooks";
 import { useFeedback, useTranslation, useUser } from "../../../contexts";
+import { i18nKeys } from "../../../contexts/app-context/states";
 import { api } from "../../../axios/api";
 import EditTenantRoleDialog from "./EditTenantRoleDialog/EditTenantRoleDialog";
 import AddUserDialog from "./AddUserDialog/AddUserDialog";
@@ -57,6 +58,35 @@ const isManagedUser = idpRelyingParty === "azure";
 const theme = buildMuiTheme();
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
+type ActionKind = "delete" | "deactivate" | "reactivate";
+
+const ACTION_KEYS = {
+  delete: {
+    title: i18nKeys.DELETE_USER_DIALOG__DELETE_USER,
+    body: i18nKeys.DELETE_USER_DIALOG__CONFIRM,
+    confirmLabel: i18nKeys.DELETE_USER_DIALOG__YES,
+    success: i18nKeys.DELETE_USER_DIALOG__SUCCESS,
+    errorTitle: i18nKeys.DELETE_USER_DIALOG__ERROR_TITLE,
+    error: i18nKeys.DELETE_USER_DIALOG__ERROR,
+  },
+  deactivate: {
+    title: i18nKeys.USER_OVERVIEW__DEACTIVATE_TITLE,
+    body: i18nKeys.USER_OVERVIEW__DEACTIVATE_CONFIRM,
+    confirmLabel: i18nKeys.USER_OVERVIEW__DEACTIVATE_BUTTON,
+    success: i18nKeys.USER_OVERVIEW__DEACTIVATE_SUCCESS,
+    errorTitle: i18nKeys.USER_OVERVIEW__DEACTIVATE_ERROR_TITLE,
+    error: i18nKeys.USER_OVERVIEW__DEACTIVATE_ERROR,
+  },
+  reactivate: {
+    title: i18nKeys.USER_OVERVIEW__REACTIVATE_TITLE,
+    body: i18nKeys.USER_OVERVIEW__REACTIVATE_CONFIRM,
+    confirmLabel: i18nKeys.USER_OVERVIEW__REACTIVATE_BUTTON,
+    success: i18nKeys.USER_OVERVIEW__ACTIVATE_SUCCESS,
+    errorTitle: i18nKeys.USER_OVERVIEW__ACTIVATE_ERROR_TITLE,
+    error: i18nKeys.USER_OVERVIEW__ACTIVATE_ERROR,
+  },
+} as const;
+
 interface UserOverviewProps extends PageProps<SystemAdminPageMetadata> {}
 
 export const UserOverview: FC<UserOverviewProps> = () => {
@@ -72,7 +102,7 @@ export const UserOverview: FC<UserOverviewProps> = () => {
   const [activeUser, setActiveUser] = useState<UserWithRolesInfoExt | undefined>();
   const [userOverview, setUserOverview] = useState<UserWithRolesInfoExt[]>([]);
   const [alpUsers, setAlpUsers] = useState<UserWithRolesInfoExt[]>([]);
-  const [pendingAction, setPendingAction] = useState<{ kind: "delete"; user: UserWithRolesInfoExt } | undefined>();
+  const [pendingAction, setPendingAction] = useState<{ kind: ActionKind; user: UserWithRolesInfoExt } | undefined>();
   const [alpDataAdmins, setAlpDataAdmins] = useState<UserWithRolesInfoExt[]>([]);
   const { setFeedback, setGenericErrorFeedback, setSuccessFeedback } = useFeedback();
 
@@ -132,33 +162,6 @@ export const UserOverview: FC<UserOverviewProps> = () => {
     [openEditRoleDialog]
   );
 
-  const handleActivateUser = useCallback(
-    async (user: UserWithRolesInfoExt, active: boolean) => {
-      try {
-        await api.userMgmt.activateUser(user.userId, active);
-      } catch (err) {
-        console.error("Error when updating user active state", err);
-        setFeedback({
-          variant: "alert",
-          type: "error",
-          message: getText(active ? i18nKeys.USER_OVERVIEW__ACTIVATE_ERROR : i18nKeys.USER_OVERVIEW__DEACTIVATE_ERROR),
-          autoClose: 5000,
-        });
-        return;
-      }
-
-      // fetchUserOverview handles its own errors (and shows its own error feedback),
-      // so only show the success toast when the refresh also succeeded.
-      const refreshed = await fetchUserOverview();
-      if (refreshed) {
-        setSuccessFeedback(
-          getText(active ? i18nKeys.USER_OVERVIEW__ACTIVATE_SUCCESS : i18nKeys.USER_OVERVIEW__DEACTIVATE_SUCCESS)
-        );
-      }
-    },
-    [fetchUserOverview, setSuccessFeedback, setFeedback, getText, i18nKeys]
-  );
-
   const closeEditRole = useCallback(
     async (type: CloseDialogType) => {
       const username = activeUser?.username;
@@ -174,30 +177,40 @@ export const UserOverview: FC<UserOverviewProps> = () => {
   );
 
   // Never rethrows: the confirm dialog has no catch, and a failure keeps it open for a retry.
-  const handleConfirmDelete = useCallback(
-    async (user: UserWithRolesInfoExt) => {
+  const handleConfirmAction = useCallback(
+    async (kind: ActionKind, user: UserWithRolesInfoExt) => {
+      const k = ACTION_KEYS[kind];
       try {
-        await api.userMgmt.deleteUser(user.userId);
+        if (kind === "delete") await api.userMgmt.deleteUser(user.userId);
+        else await api.userMgmt.activateUser(user.userId, kind === "reactivate");
       } catch (err) {
-        console.error("Error when deleting user", err);
+        console.error(`Error when trying to ${kind} user`, err);
         setFeedback({
           variant: "alert",
           type: "error",
-          title: getText(i18nKeys.DELETE_USER_DIALOG__ERROR_TITLE),
-          message: getText(i18nKeys.DELETE_USER_DIALOG__ERROR),
+          title: getText(k.errorTitle),
+          message: getText(k.error),
           autoClose: 5000,
         });
         return;
       }
       setPendingAction(undefined);
-      setFeedback({
-        variant: "alert",
-        type: "success",
-        message: getText(i18nKeys.DELETE_USER_DIALOG__SUCCESS, [user.username]),
-        richMessage: withNames(getText(i18nKeys.DELETE_USER_DIALOG__SUCCESS), [{ bold: user.username }]),
-        autoClose: 5000,
-      });
-      await fetchUserOverview();
+      const showSuccess = () =>
+        setFeedback({
+          variant: "alert",
+          type: "success",
+          message: getText(k.success, [user.username]),
+          richMessage: withNames(getText(k.success), [{ bold: user.username }]),
+          autoClose: 5000,
+        });
+      if (kind === "delete") {
+        showSuccess();
+        await fetchUserOverview();
+        return;
+      }
+      // fetchUserOverview handles its own errors (and shows its own error feedback),
+      // so only show the success toast when the refresh also succeeded.
+      if (await fetchUserOverview()) showSuccess();
     },
     [fetchUserOverview, setFeedback, getText, i18nKeys]
   );
@@ -306,7 +319,7 @@ export const UserOverview: FC<UserOverviewProps> = () => {
   );
 
   const filterOptions = useMemo(() => {
-    const roles = [...new Set(userOverview.filter((u) => u.active).flatMap((u) => getRole(u.roles)))].sort();
+    const roles = [...new Set(userOverview.flatMap((u) => getRole(u.roles)))].sort();
     return {
       roles: roles.map((r) => ({ value: r, label: r })),
       status: [
@@ -325,7 +338,7 @@ export const UserOverview: FC<UserOverviewProps> = () => {
     const list = userOverview.filter(
       (u) =>
         (!term || u.username.toLowerCase().includes(term)) &&
-        (roleFilter.length === 0 || (u.active && getRole(u.roles).some((r) => roleFilter.includes(r)))) &&
+        (roleFilter.length === 0 || getRole(u.roles).some((r) => roleFilter.includes(r))) &&
         (statusFilter.length === 0 || statusFilter.includes(u.active ? "active" : "inactive"))
     );
     if (!sortDir) return list;
@@ -381,7 +394,9 @@ export const UserOverview: FC<UserOverviewProps> = () => {
                   <TableCell className="d2e-users__name">{user.username}</TableCell>
                   <TableCell>
                     <div className="d2e-users__roles">
-                      {user.active && getRole(user.roles).map((r) => <Chip key={r} variant="multiselect" label={r} />)}
+                      {getRole(user.roles).map((r) => (
+                        <Chip key={r} variant="multiselect" label={r} />
+                      ))}
                     </div>
                   </TableCell>
                   <TableCell>
@@ -407,7 +422,8 @@ export const UserOverview: FC<UserOverviewProps> = () => {
                           user={user}
                           canDelete={!isManagedUser}
                           canManageDataSources={ctxUser.isSystemAdmin}
-                          onActivateClick={() => handleActivateUser(user, !user.active)}
+                          onDeactivateClick={() => setPendingAction({ kind: "deactivate", user })}
+                          onReactivateClick={() => setPendingAction({ kind: "reactivate", user })}
                           onChangePasswordClick={() => handleOpenPasswordDialog(user)}
                           onDeleteClick={() => setPendingAction({ kind: "delete", user })}
                           onDataSourcePermissionClick={() => handleOpenDsPermission(user)}
@@ -497,14 +513,14 @@ export const UserOverview: FC<UserOverviewProps> = () => {
         {pendingAction && (
           <ConfirmActionDialog
             open
-            danger
-            title={getText(i18nKeys.DELETE_USER_DIALOG__DELETE_USER)}
-            confirmLabel={getText(i18nKeys.DELETE_USER_DIALOG__YES)}
+            danger={pendingAction.kind !== "reactivate"}
+            title={getText(ACTION_KEYS[pendingAction.kind].title)}
+            confirmLabel={getText(ACTION_KEYS[pendingAction.kind].confirmLabel)}
             cancelLabel={getText(i18nKeys.DELETE_USER_DIALOG__CANCEL)}
-            onConfirm={() => handleConfirmDelete(pendingAction.user)}
+            onConfirm={() => handleConfirmAction(pendingAction.kind, pendingAction.user)}
             onClose={() => setPendingAction(undefined)}
           >
-            {withNames(getText(i18nKeys.DELETE_USER_DIALOG__CONFIRM), [{ bold: pendingAction.user.username }])}
+            {withNames(getText(ACTION_KEYS[pendingAction.kind].body), [{ bold: pendingAction.user.username }])}
           </ConfirmActionDialog>
         )}
         {activeUser && (

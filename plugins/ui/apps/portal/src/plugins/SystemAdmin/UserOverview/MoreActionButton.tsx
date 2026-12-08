@@ -1,6 +1,6 @@
-import React, { FC, useCallback, useMemo, useState } from "react";
+import React, { FC, useCallback, useMemo } from "react";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
-import { IconButton, Menu, Spinner, type MenuItem } from "ui-react";
+import { IconButton, Menu, type MenuItem } from "ui-react";
 import { UserWithRolesInfoExt } from "../../../types";
 import { useTranslation } from "../../../contexts";
 
@@ -8,7 +8,8 @@ interface MoreActionButtonProps {
   user: UserWithRolesInfoExt;
   canDelete: boolean;
   canManageDataSources: boolean;
-  onActivateClick: () => Promise<void> | void;
+  onDeactivateClick: () => void;
+  onReactivateClick: () => void;
   onChangePasswordClick: () => void;
   onDeleteClick: () => void;
   onDataSourcePermissionClick: () => void;
@@ -18,13 +19,13 @@ export const MoreActionButton: FC<MoreActionButtonProps> = ({
   user,
   canDelete,
   canManageDataSources,
-  onActivateClick,
+  onDeactivateClick,
+  onReactivateClick,
   onChangePasswordClick,
   onDeleteClick,
   onDataSourcePermissionClick,
 }) => {
   const { getText, i18nKeys } = useTranslation();
-  const [activating, setActivating] = useState(false);
 
   const items: MenuItem[] = useMemo(() => {
     const list: MenuItem[] = [];
@@ -34,7 +35,7 @@ export const MoreActionButton: FC<MoreActionButtonProps> = ({
     list.push(
       { value: "password", label: getText(i18nKeys.MORE_ACTION_BUTTON__CHANGE_PASSWORD) },
       {
-        value: "activate",
+        value: user.active ? "deactivate" : "reactivate",
         label: getText(user.active ? i18nKeys.USER_OVERVIEW__DEACTIVATE : i18nKeys.USER_OVERVIEW__ACTIVATE),
       }
     );
@@ -45,20 +46,14 @@ export const MoreActionButton: FC<MoreActionButtonProps> = ({
   }, [user.active, canDelete, canManageDataSources, getText, i18nKeys]);
 
   const handleSelect = useCallback(
-    async (value: string) => {
+    (value: string) => {
       if (value === "permission") return onDataSourcePermissionClick();
       if (value === "password") return onChangePasswordClick();
       if (value === "delete") return onDeleteClick();
-      if (value === "activate") {
-        try {
-          setActivating(true);
-          await onActivateClick();
-        } finally {
-          setActivating(false);
-        }
-      }
+      if (value === "deactivate") return onDeactivateClick();
+      if (value === "reactivate") return onReactivateClick();
     },
-    [onActivateClick, onChangePasswordClick, onDeleteClick, onDataSourcePermissionClick]
+    [onDeactivateClick, onReactivateClick, onChangePasswordClick, onDeleteClick, onDataSourcePermissionClick]
   );
 
   return (
@@ -69,9 +64,8 @@ export const MoreActionButton: FC<MoreActionButtonProps> = ({
       activator={({ open }) => (
         <IconButton
           category="no-stroke"
-          icon={activating ? <Spinner size={16} /> : <MoreVertIcon />}
+          icon={<MoreVertIcon />}
           ariaLabel={getText(i18nKeys.USER_OVERVIEW__ACTIONS)}
-          disabled={activating}
           onClick={open}
         />
       )}
