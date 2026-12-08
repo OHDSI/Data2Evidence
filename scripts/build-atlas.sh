@@ -81,8 +81,8 @@ build_local_plugin "$ATLAS_DIR/subplugins/patient-analytics" dist-atlas-native b
 build_local_plugin "$ATLAS_DIR/subplugins/datasource" dist-atlas build
 build_local_plugin "$ATLAS_DIR/subplugins/wizards" dist build
 
-echo "[build-atlas] Building the Atlas plugin (assembles Atlas3 + sub-plugin dists)..."
-( cd "$ATLAS_DIR" && npm install && npm run build )
+echo "[build-atlas] Installing the Atlas plugin (stages Atlas3 and every sub-plugin dist)..."
+( cd "$ATLAS_DIR" && npm install )
 
 echo "[build-atlas] Packing Atlas plugin into $ARTIFACTS_DIR ..."
 mkdir -p "$ARTIFACTS_DIR"

@@ -9,9 +9,7 @@
   ],
   "scripts": {
     "postinstall": "node scripts/postinstall.js",
-    "prepack": "node scripts/verify-plugins.js",
-    "build": "vite build",
-    "dev": "vite"
+    "prepack": "node scripts/verify-plugins.js"
   },
   "dependencies": {
     "@data2evidence/atlas-data-quality": "file:./subplugins/data-quality",
@@ -31,13 +29,7 @@
     "react-data-grid": "7.0.0-beta.48"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^5.0.0",
-    "single-spa-vue": "^3.0.0",
-    "systemjs": "^6.15.0",
-    "typescript": "^5.3.0",
-    "vite": "^6.4.2",
-    "vue-router": "^4.2.0",
-    "vue-tsc": "^1.8.0"
+    "single-spa-vue": "^3.0.0"
   },
   "trex": {
     "ui": {
