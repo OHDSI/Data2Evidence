@@ -50,7 +50,7 @@
 /plugins/ui/alp-libs                                         @data2evidence/analyze
 /plugins/ui/apps/mri-pa-ui                                   @data2evidence/analyze
 /plugins/atlas/subplugins/patient-analytics                  @data2evidence/analyze
-/plugins/atlas/subplugins/datasource                         @data2evidence/analyze
+/plugins/atlas/subplugins/datasource                         @data2evidence/integrate
 /plugins/ui/apps/portal/src/components/Charts                @data2evidence/analyze
 /plugins/ui/apps/portal/src/plugins/mri                      @data2evidence/analyze
 /plugins/ui/apps/portal/src/plugins/Researcher/ConceptSets   @data2evidence/analyze
