@@ -105,7 +105,10 @@ export default defineConfig({
       // The portal config carries the same two entries. This build config
       // predated the component library, and rebasing onto the redesign is what
       // surfaced the gap.
-      { find: '@d2e/ui/tokens.css', replacement: path.resolve(__dirname, '../../../atlas/libs/d2e-ui/src/tokens/tokens.css') },
+      {
+        find: '@d2e/ui/tokens.css',
+        replacement: path.resolve(__dirname, '../../../atlas/libs/d2e-ui/src/tokens/tokens.css'),
+      },
       { find: '@d2e/ui', replacement: path.resolve(__dirname, '../../../atlas/libs/d2e-ui/src/index.ts') },
       // Aliasing @d2e/ui to its SOURCE means its own bare imports are resolved
       // from here, not from the library's folder -- and under the isolated
