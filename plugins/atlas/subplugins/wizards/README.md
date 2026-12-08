@@ -94,8 +94,7 @@ wizards/
 - **Single-SPA Integration**: Exports bootstrap, mount, unmount and update lifecycle functions; update keeps the mount props (see `src/utils/parcelLifecycles.ts`)
 - **State Management**: React Context API
 - **Form Handling**: React Hook Form
-- **Authentication**: Handled by portal (OIDC)
-- **Authorization**: RESEARCHER role required
+- **Authentication**: Handled by the Atlas3 host, which passes `getToken` in the mount props
 
 ## CDW Configuration
 

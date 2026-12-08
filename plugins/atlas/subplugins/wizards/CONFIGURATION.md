@@ -31,7 +31,7 @@ You should customize the wizards configuration when:
 
 ### Method 1: Browser Dev Tools
 
-1. Open the portal and navigate to **Analytics**
+1. Open Atlas and navigate to **Data Exploration**
 2. Open browser developer tools (F12)
 3. Go to the **Network** tab and filter for `analytics.xsjs`
 4. Look for the `getMyConfig` request and click on it
