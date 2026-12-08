@@ -8,13 +8,11 @@
   },
   "license": "Apache-2.0",
   "scripts": {
-    "build-all": "bunx nx run-many --targets=build --projects=@portal/components,@portal/plugin && bunx nx run-many --targets=build,build-mri --exclude @portal/components,@portal/plugin,@trex/notebook && bun build-ui5 && bun build-starboard && bun build-wizards",
+    "build-all": "bunx nx run-many --targets=build --projects=@portal/components,@portal/plugin && bunx nx run-many --targets=build,build-mri --exclude @portal/components,@portal/plugin,@trex/notebook && bun build-ui5 && bun build-starboard",
     "build-docker": "docker build -f Dockerfile.build -t d2e-ui-builder . && docker run --rm -v \"$(pwd)/..:/plugins\" -w /plugins/ui d2e-ui-builder",
     "build-all-skip-cache": "bunx nx run-many --targets=build --projects=@portal/components,@portal/plugin --skip-nx-cache && bunx nx run-many --targets=build,build-mri --exclude @portal/components,@portal/plugin,@trex/notebook --skip-nx-cache && bun build-ui5",
     "build-ui5": "bunx ui5 build -a --clean-dest --dest ./resources/ui5",
     "build-starboard": "node scripts/build-starboard.js",
-    "build-wizards": "cd apps/wizards && bun run test && bun run build",
-    "mri-vue": "bun install; bunx nx build vue-mri",
     "portal-ui": "bun install; bunx nx build @portal/plugin; bunx nx build @portal/components; bunx nx build portal; bunx nx build-mri portal",
     "flow": "bun install; bunx nx build @portal/plugin; bunx nx build @portal/components; bunx nx build flow",
     "analysis": "bun install; bunx nx build @portal/plugin; bunx nx build @portal/components; bunx nx build analysis_flow",
@@ -72,10 +70,6 @@
           "target": "/resources/analysis-ui"
         },
         {
-          "source": "/resources/wizards",
-          "target": "/resources/wizards"
-        },
-        {
           "source": "/jobs",
           "target": "/resources/jobs"
         },
@@ -86,10 +80,6 @@
         {
           "source": "/starboard-notebook-base",
           "target": "/resources/starboard-notebook-base"
-        },
-        {
-          "source": "/mri",
-          "target": "/resources/mri"
         },
         {
           "source": "/hc/hph/core/ui",
@@ -194,20 +184,6 @@
             "route": "concepts"
           },
           {
-            "visible": true,
-            "featureFlag": "cohort",
-            "defaultEnabled": true,
-            "name": "Cohorts",
-            "nameI18nKey": "UI_PLUGIN_COHORTS",
-            "type": "app",
-            "autoMount": false,
-            "pluginPath": "/mri/lifecycles.js",
-            "requiredRoles": [
-              "RESEARCHER"
-            ],
-            "route": "cohort"
-          },
-          {
             "visible": false,
             "featureFlag": "cohorts",
             "defaultEnabled": false,
@@ -259,19 +235,6 @@
             "pluginPath": "/resources/analysis-ui/lifecycles.js",
             "featureFlag": "strategus",
             "defaultEnabled": true,
-            "requiredRoles": [
-              "RESEARCHER"
-            ]
-          },
-          {
-            "visible": true,
-            "type": "app",
-            "name": "Wizards",
-            "nameI18nKey": "UI_PLUGIN_WIZARDS",
-            "route": "wizards",
-            "pluginPath": "/resources/wizards/lifecycles.js",
-            "featureFlag": "wizards",
-            "defaultEnabled": false,
             "requiredRoles": [
               "RESEARCHER"
             ]
