@@ -15,9 +15,20 @@ const originalGetFlowRunsArtifactsByFlowRunId =
 async function withArtifact(
   artifact: unknown,
   run: () => Promise<void>,
+  flowRunTiming: {
+    startTime?: string | null;
+    endTime?: string | null;
+    totalRunTime?: number | null;
+  } = {},
 ): Promise<void> {
   PrefectAPI.prototype.pollFlowRunCompletion = () =>
-    Promise.resolve({ flowRunId: "completed-flow-run" });
+    Promise.resolve({
+      flowRunId: "completed-flow-run",
+      startTime: undefined,
+      endTime: undefined,
+      totalRunTime: undefined,
+      ...flowRunTiming,
+    });
   PrefectAPI.prototype.getFlowRunsArtifactsByFlowRunId = () =>
     Promise.resolve([{ data: JSON.stringify(artifact) }]);
   try {
@@ -29,7 +40,7 @@ async function withArtifact(
   }
 }
 
-Deno.test("getDataQualityOverview adds DQD run metadata to the existing overview response", async () => {
+Deno.test("getDataQualityOverview falls back to artifact timing when Prefect has none and adds DQD run metadata to the existing overview response", async () => {
   await withArtifact(
     {
       startTimestamp: ["2026-08-18 01:02:03"],
@@ -54,7 +65,6 @@ Deno.test("getDataQualityOverview adds DQD run metadata to the existing overview
       assertEquals(result?.timing, {
         startTimestamp: "2026-08-18 01:02:03",
         endTimestamp: "2026-08-18 03:02:03",
-        executionTime: "2 hours",
         executionTimeSeconds: 7200,
       });
       assertEquals(result?.dqdVersion, "2.8.0");
@@ -84,5 +94,71 @@ Deno.test("getDataQualityOverview omits metadata keys when an older artifact doe
         "verification",
       ]);
     },
+  );
+});
+
+const artifactWithTiming = {
+  startTimestamp: ["2026-08-18 01:02:03"],
+  endTimestamp: ["2026-08-18 01:03:31"],
+  executionTime: ["1 mins"],
+  Overview: {},
+  CheckResults: [],
+};
+
+Deno.test("getDataQualityOverview takes timing from the Prefect flow run, not the rounded artifact", async () => {
+  await withArtifact(
+    artifactWithTiming,
+    async () => {
+      const result = await new DqdService().getDataQualityOverview(
+        "requested-flow-run",
+        "Bearer test-token",
+      );
+      assertEquals(result?.timing, {
+        startTimestamp: "2026-08-18T09:02:03.100000+00:00",
+        endTimestamp: "2026-08-18T09:03:31.200000+00:00",
+        executionTimeSeconds: 88.1,
+      });
+    },
+    {
+      startTime: "2026-08-18T09:02:03.100000+00:00",
+      endTime: "2026-08-18T09:03:31.200000+00:00",
+      totalRunTime: 88.1,
+    },
+  );
+});
+
+Deno.test("getDataQualityOverview derives seconds from start and end when total_run_time is 0", async () => {
+  await withArtifact(
+    artifactWithTiming,
+    async () => {
+      const result = await new DqdService().getDataQualityOverview(
+        "requested-flow-run",
+        "Bearer test-token",
+      );
+      assertEquals(result?.timing?.executionTimeSeconds, 88);
+    },
+    {
+      startTime: "2026-08-18T09:02:03+00:00",
+      endTime: "2026-08-18T09:03:31+00:00",
+      totalRunTime: 0,
+    },
+  );
+});
+
+Deno.test("getDataQualityOverview falls back to the artifact per key when Prefect values are null", async () => {
+  await withArtifact(
+    artifactWithTiming,
+    async () => {
+      const result = await new DqdService().getDataQualityOverview(
+        "requested-flow-run",
+        "Bearer test-token",
+      );
+      assertEquals(result?.timing, {
+        startTimestamp: "2026-08-18T09:02:03+00:00",
+        endTimestamp: "2026-08-18 01:03:31",
+        executionTime: "1 mins",
+      });
+    },
+    { startTime: "2026-08-18T09:02:03+00:00", endTime: null, totalRunTime: null },
   );
 });
