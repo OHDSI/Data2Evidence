@@ -27,6 +27,7 @@ from prefect.runtime import flow_run
 from prefect.context import TaskRunContext, FlowRunContext
 from prefect.artifacts import create_markdown_artifact
 
+from .cancellation import ensure_flow_run_not_cancelled
 from .custom_types import CohortNodeType, USE_TREX_CONNECTION
 from .hooks import node_task_generation_hook
 from .flowutils import get_node_list, convert_py_to_R, convert_R_to_py, is_strategus_upload_successful, serialize_to_json, is_strategus_execution_successful, save_strategus_log_file, validate_token_study_code
@@ -1663,6 +1664,10 @@ def upload_results_from_storage(options):
         print(f"Found results folder at: {results_path}")
         
         # Step 4: Upload results to database
+        # Do not load results into the database for a run that was cancelled
+        # (work_dir is removed in the finally block below)
+        if flow_run_id:
+            ensure_flow_run_not_cancelled(flow_run_id)
         print("Uploading results to database...")
         
         # Check if analysis spec is provided

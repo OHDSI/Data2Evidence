@@ -9,6 +9,7 @@ from prefect.context import TaskRunContext, FlowRunContext, get_run_context
 from prefect.variables import Variable
 from prefect.artifacts import create_markdown_artifact
 
+from .cancellation import ensure_flow_run_not_cancelled
 from .hooks import generate_nodes_flow_hook, execute_nodes_flow_hook, node_task_execution_hook
 from .flowutils import get_node_list, get_incoming_edges, install_r_packages_from_lockfile, validate_token_study_code
 from .nodes import generate_nodes_flow, execute_r_strategus, upload_strategus_results, drop_strategus_results_schema, get_strategus_node, getRCdmExecutionSettings, upload_results_from_storage, upload_results_to_api
@@ -87,6 +88,8 @@ def strategus_plugin(json_graph, options):
         logger.debug(f"Study analysis result: {study_analysis_result}")
         root_flow_run_context = FlowRunContext.get().flow_run.dict()
         flow_run_id = str(root_flow_run_context.get("id"))
+        # A cancelled run must not drop the results schema or create any result
+        ensure_flow_run_not_cancelled(flow_run_id, logger, f'/tmp/{flow_run_id}')
         # Create an artifact to store the nodes output
         create_markdown_artifact(
             key="strategus-analysis-specification",
@@ -114,6 +117,8 @@ def strategus_plugin(json_graph, options):
             except Exception:
                 logger.warning(f"Failed to upload strategus results to legacy DB (non-fatal): {tb.format_exc()}")
 
+        # Check again right before zipping and uploading: the steps above can take long
+        ensure_flow_run_not_cancelled(flow_run_id, logger, f'/tmp/{flow_run_id}')
         try:
             result_name = f"{studyName} [{databaseCode}]" if studyName else f"{tokenStudyCode} [{databaseCode}]"
             upload_results_to_api(
@@ -298,6 +303,8 @@ def runStrategus(json_graph, options):
     executionSettings = json_graph.get('executionSettings', defaultExecutionSettings)
 
     execute_r_strategus(analysisSpec, executionSettings, dbSettings)
+    # A cancelled run must not drop the results schema or create any result
+    ensure_flow_run_not_cancelled(flow_run_id, logger, base_path)
     # updateResultsSchema and upload_results both require a tokenStudyCode to name the results schema
     if(update_results_schema and token_study_code):
         drop_strategus_results({
@@ -318,6 +325,8 @@ def runStrategus(json_graph, options):
         except Exception:
             logger.warning(f"Failed to upload strategus results to legacy DB (non-fatal): {tb.format_exc()}")
 
+    # Check again right before zipping and uploading: the steps above can take long
+    ensure_flow_run_not_cancelled(flow_run_id, logger, base_path)
     try:
         result_name = resolve_result_name(options, token_study_code, database_code)
         upload_results_to_api(
