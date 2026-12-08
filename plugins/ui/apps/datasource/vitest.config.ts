@@ -13,14 +13,14 @@ export default defineConfig({
         find: "@d2e/ui/tokens.css",
         replacement: path.resolve(
           __dirname,
-          "../../../atlas/libs/d2e-ui/src/tokens/tokens.css"
+          "../../../atlas/libs/d2e-ui/src/tokens/tokens.css",
         ),
       },
       {
         find: "@d2e/ui",
         replacement: path.resolve(
           __dirname,
-          "../../../atlas/libs/d2e-ui/src/index.ts"
+          "../../../atlas/libs/d2e-ui/src/index.ts",
         ),
       },
       // Match vite.config: resolve @d2e/ui's bare `vuetify/components` imports
