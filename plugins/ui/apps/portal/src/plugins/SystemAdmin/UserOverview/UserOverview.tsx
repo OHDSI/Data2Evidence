@@ -42,11 +42,12 @@ import {
 import { useTenants, useGroupCleanUp, useDialogHelper } from "../../../hooks";
 import { useFeedback, useTranslation, useUser } from "../../../contexts";
 import { api } from "../../../axios/api";
-import DeleteUserDialog from "./DeleteUserDialog/DeleteUserDialog";
 import EditTenantRoleDialog from "./EditTenantRoleDialog/EditTenantRoleDialog";
 import AddUserDialog from "./AddUserDialog/AddUserDialog";
 import { ChangeUserPasswordDialog } from "./ChangeUserPasswordDialog/ChangeUserPasswordDialog";
 import { MoreActionButton } from "./MoreActionButton";
+import { ConfirmActionDialog } from "./ConfirmActionDialog";
+import { withNames } from "../../../utils/withNames";
 import { DataSourcePermissionDialog } from "./DataSourcePermissionDialog/DataSourcePermissionDialog";
 import env from "../../../env";
 import "./UserOverview.scss";
@@ -71,11 +72,11 @@ export const UserOverview: FC<UserOverviewProps> = () => {
   const [activeUser, setActiveUser] = useState<UserWithRolesInfoExt | undefined>();
   const [userOverview, setUserOverview] = useState<UserWithRolesInfoExt[]>([]);
   const [alpUsers, setAlpUsers] = useState<UserWithRolesInfoExt[]>([]);
+  const [pendingAction, setPendingAction] = useState<{ kind: "delete"; user: UserWithRolesInfoExt } | undefined>();
   const [alpDataAdmins, setAlpDataAdmins] = useState<UserWithRolesInfoExt[]>([]);
   const { setFeedback, setGenericErrorFeedback, setSuccessFeedback } = useFeedback();
 
   const [showEditRole, openEditRoleDialog, closeEditRoleDialog] = useDialogHelper(false);
-  const [showDeleteUser, openDeleteUserDialog, closeDeleteUserDialog] = useDialogHelper(false);
   const [showAddUser, openAddUserDialog, closeAddUserDialog] = useDialogHelper(false);
   const [showPwd, openPwdDialog, closePwdDialog] = useDialogHelper(false);
   const [showDsPermission, openDsPermissionDialog, closeDsPermissionDialog] = useDialogHelper(false);
@@ -172,25 +173,33 @@ export const UserOverview: FC<UserOverviewProps> = () => {
     [activeUser, fetchUserOverview, closeEditRoleDialog, setSuccessFeedback, getText, i18nKeys]
   );
 
-  const handleDelete = useCallback(
-    (user: UserWithRolesInfoExt) => {
-      openDeleteUserDialog();
-      setActiveUser(user);
-    },
-    [openDeleteUserDialog]
-  );
-
-  const closeDeleteUser = useCallback(
-    async (type: CloseDialogType) => {
-      closeDeleteUserDialog();
-      setActiveUser(undefined);
-
-      if (type === "success") {
-        setSuccessFeedback(getText(i18nKeys.DELETE_USER_DIALOG__SUCCESS));
-        await fetchUserOverview(true);
+  // Never rethrows: the confirm dialog has no catch, and a failure keeps it open for a retry.
+  const handleConfirmDelete = useCallback(
+    async (user: UserWithRolesInfoExt) => {
+      try {
+        await api.userMgmt.deleteUser(user.userId);
+      } catch (err) {
+        console.error("Error when deleting user", err);
+        setFeedback({
+          variant: "alert",
+          type: "error",
+          title: getText(i18nKeys.DELETE_USER_DIALOG__ERROR_TITLE),
+          message: getText(i18nKeys.DELETE_USER_DIALOG__ERROR),
+          autoClose: 5000,
+        });
+        return;
       }
+      setPendingAction(undefined);
+      setFeedback({
+        variant: "alert",
+        type: "success",
+        message: getText(i18nKeys.DELETE_USER_DIALOG__SUCCESS, [user.username]),
+        richMessage: withNames(getText(i18nKeys.DELETE_USER_DIALOG__SUCCESS), [{ bold: user.username }]),
+        autoClose: 5000,
+      });
+      await fetchUserOverview();
     },
-    [fetchUserOverview, closeDeleteUserDialog, setSuccessFeedback, getText, i18nKeys]
+    [fetchUserOverview, setFeedback, getText, i18nKeys]
   );
 
   const getRole = useCallback((roles: string[]) => {
@@ -400,7 +409,7 @@ export const UserOverview: FC<UserOverviewProps> = () => {
                           canManageDataSources={ctxUser.isSystemAdmin}
                           onActivateClick={() => handleActivateUser(user, !user.active)}
                           onChangePasswordClick={() => handleOpenPasswordDialog(user)}
-                          onDeleteClick={() => handleDelete(user)}
+                          onDeleteClick={() => setPendingAction({ kind: "delete", user })}
                           onDataSourcePermissionClick={() => handleOpenDsPermission(user)}
                         />
                       </div>
@@ -485,7 +494,19 @@ export const UserOverview: FC<UserOverviewProps> = () => {
           onClose={closeEditRole}
         />
         <DataSourcePermissionDialog user={activeUser} open={showDsPermission} onClose={handleCloseDsPermission} />
-        <DeleteUserDialog user={activeUser} open={showDeleteUser} onClose={closeDeleteUser} />
+        {pendingAction && (
+          <ConfirmActionDialog
+            open
+            danger
+            title={getText(i18nKeys.DELETE_USER_DIALOG__DELETE_USER)}
+            confirmLabel={getText(i18nKeys.DELETE_USER_DIALOG__YES)}
+            cancelLabel={getText(i18nKeys.DELETE_USER_DIALOG__CANCEL)}
+            onConfirm={() => handleConfirmDelete(pendingAction.user)}
+            onClose={() => setPendingAction(undefined)}
+          >
+            {withNames(getText(i18nKeys.DELETE_USER_DIALOG__CONFIRM), [{ bold: pendingAction.user.username }])}
+          </ConfirmActionDialog>
+        )}
         {activeUser && (
           <ChangeUserPasswordDialog
             userId={activeUser.userId}

@@ -569,12 +569,12 @@ export const i18nDefault = {
     DELETE_TAG_DIALOG__DELETE_TAG: "Delete tag",
     DELETE_TAG_DIALOG__SUCCESS: "Tag config deleted successfully.",
     DELETE_USER_DIALOG__CANCEL: "Cancel",
-    DELETE_USER_DIALOG__CONFIRM: "Are you sure you want to delete this account",
-    DELETE_USER_DIALOG__DELETE_USER: "Delete user",
-    DELETE_USER_DIALOG__DESCRIPTION:
-      "Please try again. To report the error, please send an email to your administrator.",
-    DELETE_USER_DIALOG__ERROR: "An error has occurred.",
-    DELETE_USER_DIALOG__SUCCESS: "User deleted successfully",
+    DELETE_USER_DIALOG__CONFIRM:
+      "Are you sure you want to delete this account: {0}? They will permanently lose access to their account and associated data. This action cannot be undone.",
+    DELETE_USER_DIALOG__DELETE_USER: "Delete user?",
+    DELETE_USER_DIALOG__ERROR_TITLE: "User cannot be deleted",
+    DELETE_USER_DIALOG__ERROR: "Something went wrong while deleting user. Please try again.",
+    DELETE_USER_DIALOG__SUCCESS: "Account {0} has been deleted successfully",
     DELETE_USER_DIALOG__YES: "Yes, delete",
     DEMO_SETUP__DESCRIPTION: "Please execute the following step to setup the demo dataset:",
     DEMO_SETUP__RUN: "Run",

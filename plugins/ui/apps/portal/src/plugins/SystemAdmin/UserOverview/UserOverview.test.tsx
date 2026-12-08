@@ -39,6 +39,7 @@ jest.mock("../../../axios/api", () => ({
     userMgmt: {
       getUsersWithRoles: jest.fn(),
       activateUser: jest.fn(),
+      deleteUser: jest.fn(),
     },
   },
 }));
@@ -71,7 +72,21 @@ jest.mock(
 );
 
 jest.mock("./AddUserDialog/AddUserDialog", () => () => null);
-jest.mock("./DeleteUserDialog/DeleteUserDialog", () => () => null);
+jest.mock("./ConfirmActionDialog", () => {
+  const MockReact = require("react");
+  return {
+    ConfirmActionDialog: ({ open, title, children, onConfirm }: any) =>
+      open
+        ? MockReact.createElement(
+            "div",
+            null,
+            MockReact.createElement("h2", null, title),
+            children,
+            MockReact.createElement("button", { onClick: onConfirm }, "confirm-dialog")
+          )
+        : null,
+  };
+});
 jest.mock("./DataSourcePermissionDialog/DataSourcePermissionDialog", () => ({
   DataSourcePermissionDialog: () => null,
 }));
@@ -90,7 +105,12 @@ jest.mock("./MoreActionButton", () => {
   const MockReact = require("react");
   return {
     MoreActionButton: (props: any) =>
-      MockReact.createElement("button", { onClick: props.onActivateClick }, `toggle-active-${props.user.username}`),
+      MockReact.createElement(
+        "div",
+        null,
+        MockReact.createElement("button", { onClick: props.onActivateClick }, `toggle-active-${props.user.username}`),
+        MockReact.createElement("button", { onClick: props.onDeleteClick }, `delete-${props.user.username}`)
+      ),
   };
 });
 
@@ -158,4 +178,44 @@ test("shows the success toast with the edited user's name after a role edit succ
 
   await waitFor(() => expect(mockSetSuccessFeedback).toHaveBeenCalledWith("USER_OVERVIEW__EDIT_ROLE_SUCCESS:alice"));
   expect(mockSetFeedback).not.toHaveBeenCalled();
+});
+
+describe("delete user", () => {
+  const openDeleteDialog = async () => {
+    render(<UserOverview {...({} as any)} />);
+    fireEvent.click(await screen.findByText("delete-alice"));
+    await screen.findByText("DELETE_USER_DIALOG__DELETE_USER");
+  };
+
+  test("deletes the user, shows the success toast, refreshes and closes the dialog", async () => {
+    api.userMgmt.deleteUser.mockResolvedValue(undefined);
+
+    await openDeleteDialog();
+    fireEvent.click(screen.getByText("confirm-dialog"));
+
+    await waitFor(() => expect(api.userMgmt.deleteUser).toHaveBeenCalledWith("u1"));
+    await waitFor(() =>
+      expect(mockSetFeedback).toHaveBeenCalledWith(
+        expect.objectContaining({ variant: "alert", type: "success", message: "DELETE_USER_DIALOG__SUCCESS:alice" })
+      )
+    );
+    await waitFor(() => expect(api.userMgmt.getUsersWithRoles).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("DELETE_USER_DIALOG__DELETE_USER")).toBeNull();
+  });
+
+  test("shows the error toast, skips the refresh and keeps the dialog open when delete fails", async () => {
+    api.userMgmt.deleteUser.mockRejectedValue(new Error("boom"));
+
+    await openDeleteDialog();
+    fireEvent.click(screen.getByText("confirm-dialog"));
+
+    await waitFor(() =>
+      expect(mockSetFeedback).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "error", title: "DELETE_USER_DIALOG__ERROR_TITLE" })
+      )
+    );
+    expect(mockSetFeedback).not.toHaveBeenCalledWith(expect.objectContaining({ type: "success" }));
+    expect(api.userMgmt.getUsersWithRoles).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("DELETE_USER_DIALOG__DELETE_USER")).toBeTruthy();
+  });
 });
