@@ -2,6 +2,7 @@
   <div id="app" class="mri-app-vue-container" data-testid="pa-app-container">
     <NotificationStack />
     <SplashScreen v-if="showSplashScreen" :overlay="!getInitialLoad" />
+    <NoDataSourceState v-if="showNoDataSourceState" />
     <!-- `inert` while the reload overlay is up. The app stays in the DOM and
          stays focusable, so Tab could otherwise reach controls that are
          visually covered and about to be replaced — a translucent overlay
@@ -13,7 +14,10 @@
          it, and a wrapper div would have broken the height chain the splitter
          depends on. `undefined` rather than `false` keeps the attribute
          absent instead of present-and-empty. -->
-    <patientanalytics v-show="!getInitialLoad" :inert="getDatasetReloadInProgress || undefined" />
+    <patientanalytics
+      v-show="!getInitialLoad && !showNoDataSourceState"
+      :inert="getDatasetReloadInProgress || undefined"
+    />
     <UnsavedChangesDialog
       v-model="showUnsavedDialog"
       @leave="unsavedChanges.confirmLeave"
@@ -30,6 +34,7 @@ import { computed, onMounted, onBeforeUnmount } from 'vue'
 import { useStore } from 'vuex'
 import patientanalytics from './components/PatientAnalytics.vue'
 import SplashScreen from './components/SplashScreen.vue'
+import NoDataSourceState from './components/NoDataSourceState.vue'
 import NotificationStack from './components/NotificationStack.vue'
 import UnsavedChangesDialog from './components/UnsavedChangesDialog.vue'
 import { useDeepLink } from './composables/useDeepLink'
@@ -44,7 +49,16 @@ usePortalContext()
 
 const getInitialLoad = computed<boolean>(() => store.getters.getInitialLoad)
 const getDatasetReloadInProgress = computed<boolean>(() => store.getters.getDatasetReloadInProgress)
-const showSplashScreen = computed<boolean>(() => getInitialLoad.value || getDatasetReloadInProgress.value)
+const getConfigLoadFailed = computed<boolean>(() => store.getters.getConfigLoadFailed)
+const getNoDataSourceAvailable = computed<boolean>(() => store.getters.getNoDataSourceAvailable)
+const showNoDataSourceState = computed<boolean>(
+  () => getNoDataSourceAvailable.value && !getDatasetReloadInProgress.value
+)
+const showSplashScreen = computed<boolean>(
+  () =>
+    (getInitialLoad.value && !showNoDataSourceState.value && !getConfigLoadFailed.value) ||
+    getDatasetReloadInProgress.value
+)
 const showUnsavedDialog = computed<boolean>({
   get: () => unsavedChanges.showDialog.value,
   set: value => {

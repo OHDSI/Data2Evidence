@@ -37,12 +37,17 @@ const state = {
     show: false,
   },
   hasAssignedConfig: false,
+  noConfigAssigned: false,
+  noDatasetAccess: false,
+  configLoadFailed: false,
+  noDataset: false,
   selectedDatasetId: {},
   selectedDatasetVersion: '',
   // The data sources this user can read, from /d2e-webapi/source/sources. Held
   // to turn a dataset id into a name for display: `setDataset` commits
   // `{ id }` and nothing else, so the id is all the app otherwise knows.
   dataSources: [],
+  dataSourcesStatus: 'idle',
 }
 
 // default release version
@@ -60,6 +65,11 @@ const getters = {
   getChartConfigService: state => state.chartConfigServiceInstance,
   getConfigs: state => state.assignments,
   getHasAssignedConfig: state => state.hasAssignedConfig,
+  getConfigLoadFailed: state => state.configLoadFailed,
+  getNoDataSourceAvailable: state =>
+    state.noConfigAssigned ||
+    state.noDatasetAccess ||
+    (state.noDataset && state.dataSourcesStatus === 'loaded' && state.dataSources.length === 0),
   getSelectedPAConfigId: state => state.mriconfig.meta.configId,
   getSelectedDataset: state => state.selectedDataset,
   getSelectedDatasetVersion: state => state.selectedDatasetVersion,
@@ -83,7 +93,7 @@ const getters = {
 
 // actions
 const actions = {
-  requestMriConfig({ dispatch, commit, rootGetters }) {
+  requestMriConfig({ state, dispatch, commit, rootGetters }) {
     if (configRequestPromise) {
       return configRequestPromise
     }
@@ -92,16 +102,22 @@ const actions = {
     // dataset change watcher re-fires this action once a real id arrives.
     if (!rootGetters.getSelectedDataset?.id) {
       console.debug('[config] requestMriConfig skipped: no datasetId yet')
-      return Promise.resolve(null)
+      commit(types.CONFIG_SET_NO_DATASET, true)
+      if (state.dataSourcesStatus === 'loading' || state.dataSourcesStatus === 'loaded') {
+        return Promise.resolve(null)
+      }
+      return dispatch('fireGetDataSources').then(() => {
+        if (state.dataSourcesStatus === 'error' && state.noDataset) {
+          useNotificationStore().setFatalMessage({ message: rootGetters.getText('MRI_PA_CONFIG_LOAD_FAILED') })
+          commit(types.CONFIG_SET_LOAD_FAILED, true)
+        }
+        return null
+      })
     }
     const processData = aData => {
       if (aData.length === 0) {
-        // there is no config assigned
-        // show error message in ui
-        useNotificationStore().setFatalMessage({
-          message: rootGetters.getText('MRI_PA_NO_CONFIG_ASSIGNED'),
-        })
         commit(types.CONFIG_SET_HAS_ASSIGNED, false)
+        commit(types.CONFIG_SET_NO_CONFIG_ASSIGNED, true)
       } else if (aData.length > 1) {
         commit(types.CONFIG_SET_LIST, aData)
         commit(types.CONFIG_SET_CONFIG_SELECTION, { show: true })
@@ -115,6 +131,10 @@ const actions = {
       }
     }
     commit(types.CONFIG_SET_HAS_ASSIGNED, false)
+    commit(types.CONFIG_SET_NO_CONFIG_ASSIGNED, false)
+    commit(types.CONFIG_SET_NO_DATASET_ACCESS, false)
+    commit(types.CONFIG_SET_LOAD_FAILED, false)
+    commit(types.CONFIG_SET_NO_DATASET, false)
     configRequestPromise = dispatch('ajaxAuth', {
       method: 'get',
       url: `${analyticsEndpoint}?action=getMyConfig${
@@ -125,6 +145,15 @@ const actions = {
         const aData = response.data
         processData(aData)
         return aData[0]
+      })
+      .catch(error => {
+        if (error?.response?.status === 403) {
+          commit(types.CONFIG_SET_NO_DATASET_ACCESS, true)
+        } else {
+          useNotificationStore().setFatalMessage({ message: rootGetters.getText('MRI_PA_CONFIG_LOAD_FAILED') })
+          commit(types.CONFIG_SET_LOAD_FAILED, true)
+        }
+        throw error
       })
       .finally(() => {
         configRequestPromise = null
@@ -211,6 +240,7 @@ const actions = {
    */
   async fireGetDataSources({ commit, dispatch }) {
     commit(types.SET_DATA_SOURCES, [])
+    commit(types.SET_DATA_SOURCES_STATUS, 'loading')
     try {
       const [sourcesResponse, rolesResponse] = await Promise.all([
         dispatch('ajaxAuth', { method: 'get', url: '/d2e-webapi/source/sources' }),
@@ -222,9 +252,11 @@ const actions = {
         types.SET_DATA_SOURCES,
         sources.filter(source => researcherDatasetIds.has(source?.sourceKey))
       )
+      commit(types.SET_DATA_SOURCES_STATUS, 'loaded')
     } catch (error) {
       console.error('[config] Could not load the data sources; names fall back to ids', error)
       commit(types.SET_DATA_SOURCES, [])
+      commit(types.SET_DATA_SOURCES_STATUS, 'error')
     }
   },
 }
@@ -245,6 +277,21 @@ const mutations = {
   },
   [types.CONFIG_SET_HAS_ASSIGNED](moduleState, hasAssignedConfig) {
     moduleState.hasAssignedConfig = hasAssignedConfig
+  },
+  [types.CONFIG_SET_NO_CONFIG_ASSIGNED](moduleState, noConfigAssigned) {
+    moduleState.noConfigAssigned = noConfigAssigned
+  },
+  [types.CONFIG_SET_NO_DATASET_ACCESS](moduleState, noDatasetAccess) {
+    moduleState.noDatasetAccess = noDatasetAccess
+  },
+  [types.CONFIG_SET_LOAD_FAILED](moduleState, configLoadFailed) {
+    moduleState.configLoadFailed = configLoadFailed
+  },
+  [types.SET_DATA_SOURCES_STATUS](moduleState, status) {
+    moduleState.dataSourcesStatus = status
+  },
+  [types.CONFIG_SET_NO_DATASET](moduleState, noDataset) {
+    moduleState.noDataset = noDataset
   },
   [types.SET_SELECTED_DATASET](moduleState, dataset) {
     moduleState.selectedDataset = dataset
