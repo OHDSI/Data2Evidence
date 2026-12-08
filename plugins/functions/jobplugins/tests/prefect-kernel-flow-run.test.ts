@@ -39,16 +39,26 @@ function prefectRun(overrides: Record<string, unknown> = {}) {
  * Stub every Prefect call the new routes can make, so no test touches the
  * network. `run` is what Prefect returns for the id (null means 404).
  */
-function stubPrefect(run: unknown) {
+function stubPrefect(run: unknown, cancelResult: unknown = {}) {
+  // The token each PrefectAPI instance was constructed with, per call.
+  const tokens: Record<string, string[]> = {
+    getFlowRunOrNull: [],
+    getDeployment: [],
+    cancelFlowRun: [],
+  };
   const getFlowRunOrNull = stub(
     PrefectAPI.prototype,
     "getFlowRunOrNull",
-    () => Promise.resolve(run),
+    function (this: { token: string }) {
+      tokens.getFlowRunOrNull.push(this.token);
+      return Promise.resolve(run);
+    },
   );
   const getDeployment = stub(
     PrefectAPI.prototype,
     "getDeployment",
-    (deploymentName: string, flowName: string) => {
+    function (this: { token: string }, deploymentName: string, flowName: string) {
+      tokens.getDeployment.push(this.token);
       // The start route creates the run on strategus_plugin/strategus_plugin.
       assertEquals(deploymentName, "strategus_plugin");
       assertEquals(flowName, "strategus_plugin");
@@ -61,9 +71,13 @@ function stubPrefect(run: unknown) {
   const cancelFlowRun = stub(
     PrefectAPI.prototype,
     "cancelFlowRun",
-    () => Promise.resolve({}),
+    function (this: { token: string }) {
+      tokens.cancelFlowRun.push(this.token);
+      return Promise.resolve(cancelResult);
+    },
   );
   return {
+    tokens,
     getFlowRunOrNull,
     getDeployment,
     cancelFlowRun,
@@ -113,6 +127,37 @@ Deno.test("status maps a running Strategus kernel run and leaves out parameters"
     });
     assertEquals("parameters" in (captured.body as object), false);
     assertEquals(prefect.getFlowRunOrNull.calls[0].args[0], RUN_ID);
+  } finally {
+    prefect.restore();
+  }
+});
+
+Deno.test("status shows the live estimated run time for a RUNNING run", async () => {
+  const prefect = stubPrefect(
+    prefectRun({ total_run_time: 0, estimated_run_time: 42.5 }),
+  );
+  try {
+    const captured = await call("get", STATUS_PATH, RUN_ID);
+
+    assertEquals(captured.statusCode, 200);
+    assertEquals((captured.body as { durationSeconds: number }).durationSeconds, 42.5);
+  } finally {
+    prefect.restore();
+  }
+});
+
+Deno.test("status falls back to total_run_time when there is no estimated_run_time", async () => {
+  const prefect = stubPrefect(
+    prefectRun({
+      state: { type: "COMPLETED", name: "Completed" },
+      total_run_time: 99.5,
+    }),
+  );
+  try {
+    const captured = await call("get", STATUS_PATH, RUN_ID);
+
+    assertEquals(captured.statusCode, 200);
+    assertEquals((captured.body as { durationSeconds: number }).durationSeconds, 99.5);
   } finally {
     prefect.restore();
   }
@@ -267,6 +312,110 @@ for (const state of ["SCHEDULED", "PENDING", "RUNNING", "PAUSED"]) {
     }
   });
 }
+
+Deno.test("cancel is allowed for a CANCELLING run and cancels it once", async () => {
+  const prefect = stubPrefect(
+    prefectRun({ state: { type: "CANCELLING", name: "Cancelling" } }),
+  );
+  try {
+    const captured = await call("post", CANCEL_PATH, RUN_ID);
+
+    assertEquals(captured.statusCode, 200);
+    assertEquals(prefect.cancelFlowRun.calls.length, 1);
+  } finally {
+    prefect.restore();
+  }
+});
+
+Deno.test("cancel returns 409 with the reason when Prefect rejects the new state", async () => {
+  const prefect = stubPrefect(prefectRun(), {
+    status: "REJECT",
+    details: { type: "reject_details", reason: "Run is in a final state" },
+  });
+  try {
+    const captured = await call("post", CANCEL_PATH, RUN_ID);
+
+    assertEquals(captured.statusCode, 409);
+    assertEquals(captured.body, {
+      message: "Flow run could not be cancelled: Run is in a final state",
+    });
+    assertEquals(prefect.cancelFlowRun.calls.length, 1);
+  } finally {
+    prefect.restore();
+  }
+});
+
+Deno.test("cancel falls back to the Prefect status when a rejection has no reason", async () => {
+  const prefect = stubPrefect(prefectRun(), { status: "ABORT", details: {} });
+  try {
+    const captured = await call("post", CANCEL_PATH, RUN_ID);
+
+    assertEquals(captured.statusCode, 409);
+    assertEquals(captured.body, {
+      message: "Flow run could not be cancelled: ABORT",
+    });
+  } finally {
+    prefect.restore();
+  }
+});
+
+Deno.test("cancel returns 200 when Prefect accepts the new state", async () => {
+  const prefect = stubPrefect(prefectRun(), {
+    status: "ACCEPT",
+    details: { type: "accept_details" },
+  });
+  try {
+    const captured = await call("post", CANCEL_PATH, RUN_ID);
+
+    assertEquals(captured.statusCode, 200);
+    assertEquals(captured.body, {
+      flowRunId: RUN_ID,
+      status: "Flow run cancelled",
+    });
+  } finally {
+    prefect.restore();
+  }
+});
+
+Deno.test("status returns 500 when looking up the deployment fails", async () => {
+  const prefect = stubPrefect(prefectRun());
+  prefect.getDeployment.restore();
+  const failing = stub(
+    PrefectAPI.prototype,
+    "getDeployment",
+    () => Promise.reject(new Error("Error while getting deployment")),
+  );
+  try {
+    const captured = await call("get", STATUS_PATH, RUN_ID);
+
+    assertEquals(captured.statusCode, 500);
+    assertEquals(captured.body, { message: "Internal error occurred" });
+  } finally {
+    failing.restore();
+    prefect.getFlowRunOrNull.restore();
+    prefect.cancelFlowRun.restore();
+  }
+});
+
+Deno.test("the caller's Authorization token is used for every Prefect call", async () => {
+  const prefect = stubPrefect(prefectRun());
+  try {
+    await call("get", STATUS_PATH, RUN_ID);
+    await call("post", CANCEL_PATH, RUN_ID);
+
+    assertEquals(prefect.tokens.getFlowRunOrNull, [
+      AUTH.authorization,
+      AUTH.authorization,
+    ]);
+    assertEquals(prefect.tokens.getDeployment, [
+      AUTH.authorization,
+      AUTH.authorization,
+    ]);
+    assertEquals(prefect.tokens.cancelFlowRun, [AUTH.authorization]);
+  } finally {
+    prefect.restore();
+  }
+});
 
 Deno.test("cancel returns 404 when Prefect has no such run", async () => {
   const prefect = stubPrefect(null);

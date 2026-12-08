@@ -18,10 +18,13 @@ export class StrategusFlowRunNotFoundError extends Error {
   }
 }
 
-/** The run is already in a final state, so it cannot be cancelled. */
+/** The run cannot be cancelled: it already finished, or Prefect refused. */
 export class StrategusFlowRunConflictError extends Error {
-  constructor(public readonly state: string) {
-    super(`Flow run already finished with state ${state}`);
+  constructor(
+    public readonly state: string,
+    message = `Flow run already finished with state ${state}`,
+  ) {
+    super(message);
     this.name = "StrategusFlowRunConflictError";
   }
 }
@@ -379,7 +382,8 @@ export class PrefectService {
       createdAt: flowRun.created,
       startTime: flowRun.start_time ?? null,
       endTime: flowRun.end_time ?? null,
-      durationSeconds: flowRun.total_run_time,
+      // Prefect only updates total_run_time when a run leaves RUNNING.
+      durationSeconds: flowRun.estimated_run_time ?? flowRun.total_run_time,
     };
   }
 
@@ -390,7 +394,14 @@ export class PrefectService {
     if (FINISHED_FLOW_RUN_STATES.includes(state)) {
       throw new StrategusFlowRunConflictError(state);
     }
-    await prefectApi.cancelFlowRun(flowRun.id);
+    // Prefect answers 200/201 even when it refuses the new state.
+    const result = await prefectApi.cancelFlowRun(flowRun.id);
+    if (result?.status && result.status !== "ACCEPT") {
+      throw new StrategusFlowRunConflictError(
+        state,
+        `Flow run could not be cancelled: ${result.details?.reason ?? result.status}`,
+      );
+    }
     return { flowRunId: flowRun.id };
   }
 
