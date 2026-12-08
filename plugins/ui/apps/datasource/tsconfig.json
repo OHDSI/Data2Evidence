@@ -8,8 +8,8 @@
 
     "baseUrl": ".",
     "paths": {
-      "@d2e/ui": ["../../libs/d2e-ui/src/index.ts"],
-      "@d2e/ui/tokens.css": ["../../libs/d2e-ui/src/tokens/tokens.css"]
+      "@d2e/ui": ["../../../atlas/libs/d2e-ui/src/index.ts"],
+      "@d2e/ui/tokens.css": ["../../../atlas/libs/d2e-ui/src/tokens/tokens.css"]
     },
 
     "moduleResolution": "bundler",
