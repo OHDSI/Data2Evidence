@@ -23,71 +23,52 @@ The Wizards app provides template-based cohort creation with a 4-step guided wor
 
 ### Prerequisites
 
-- Node.js 18+
-- bun
+- Node.js 22
+- npm
 
 ### Local Development
 
 ```bash
 # Install dependencies
-bun install
+npm install --legacy-peer-deps
 
 # Start development server (port 8084)
-bun start
+npm start
 
 # Build for production
-bun run build
+npm run build
 
 # Build for development
-bun run build:dev
+npm run build:dev
 
 # Lint code
-bun run lint
+npm run lint
 
 # Format code
-bun run format
+npm run format
 
 # Test
-bun run test
+npm test
 ```
 
-### Local Testing with Portal (Recommended)
+### Local Testing in Atlas
 
-The preferred development workflow is to build and copy files into the local Trex resources directory:
-
-1. Build the app: `bun run build`
-2. The production build outputs to `../../resources/wizards/` which Trex serves directly
-3. Access via portal at `/researcher/wizards`
-4. Rebuild after changes with `bun run build`
-
-This ensures styles and behavior match production exactly. The `bun start` dev server may have CSS differences due to Vite's dev mode style injection.
-
-### Alternative: Dev Server
-
-1. Start the wizards dev server: `bun start`
-2. Use import-map-overrides browser extension to point to localhost:8084
-3. Access via portal at `/researcher/wizards`
-
-Note: Dev server styles may differ from production.
+1. Run `scripts/build-atlas.sh` from the repository root. It builds this app to `dist/` before the `plugins/atlas` install.
+2. The `plugins/atlas` postinstall copies `dist/` to `resources/atlas/plugins/wizards/`. Trex serves it at `/atlas/plugins/wizards/`.
+3. Open Atlas. The app mounts as the "Wizard" analysis tab.
 
 ## Build Output
 
-- **Development**: `dist/lifecycles.js`
-- **Production**: `../../resources/wizards/lifecycles.js`
+- `dist/index.system.js` (SystemJS format), in development and production builds.
 
-## Portal Integration
+## Atlas Integration
 
-The app is registered in the portal via `REACT_APP_PLUGINS` configuration:
+The app is registered as an Atlas3 plugin in `plugins/atlas/plugins.standalone.json` and `charts/d2e-services/files/atlas-plugins.json`:
 
 ```json
 {
-  "enabled": true,
-  "type": "app",
-  "featureFlag": "wizards",
-  "name": "Wizards",
-  "pluginPath": "/resources/wizards/lifecycles.js",
-  "requiredRoles": ["RESEARCHER"],
-  "route": "wizards"
+  "id": "wizards",
+  "entryPoint": "wizards/index.system.js"
 }
 ```
 
