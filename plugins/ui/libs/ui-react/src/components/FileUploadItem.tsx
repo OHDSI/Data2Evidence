@@ -10,8 +10,16 @@ import "./FileUploadItem.scss";
 
 export type FileUploadStatus = "default" | "uploading" | "complete" | "error";
 
+/**
+ * "row": a plain list row, for files listed under the drop zone.
+ * "card": a bordered card with the file icon in a tinted square, for a single
+ * file shown in place of the drop zone.
+ */
+export type FileUploadItemVariant = "row" | "card";
+
 export interface FileUploadItemProps {
   name: string;
+  variant?: FileUploadItemVariant;
   /** Pre-formatted, e.g. "100 kB". */
   size?: string;
   status?: FileUploadStatus;
@@ -33,6 +41,7 @@ export interface FileUploadItemProps {
 
 export function FileUploadItem({
   name,
+  variant = "row",
   size,
   status = "default",
   statusText,
@@ -55,10 +64,17 @@ export function FileUploadItem({
       className={clsx(
         "d2e-file-item",
         `d2e-file-item--${status}`,
+        `d2e-file-item--${variant}`,
         className,
       )}
     >
-      <InsertDriveFileOutlinedIcon className="d2e-file-item__icon" />
+      {variant === "card" ? (
+        <span className="d2e-file-item__icon-box">
+          <InsertDriveFileOutlinedIcon className="d2e-file-item__icon" />
+        </span>
+      ) : (
+        <InsertDriveFileOutlinedIcon className="d2e-file-item__icon" />
+      )}
       <div className="d2e-file-item__body">
         {/* The name is cut off with an ellipsis; the title shows it in full on hover. */}
         <span className="d2e-file-item__name" title={name}>

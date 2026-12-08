@@ -1,5 +1,5 @@
 import FormHelperText from "@mui/material/FormHelperText";
-import React, { ReactNode, useCallback, useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { FileUpload, FileUploadItem } from "ui-react";
 import {
@@ -44,8 +44,14 @@ export interface NodeFileFieldProps<TData extends NodeFileData> {
 type Busy = "upload" | "remove" | null;
 
 /**
- * The File Uploader for a node's single file (#3624): browse or drop, show the
- * stored file with its size, replace, remove and download.
+ * The File Uploader for a node's single file (#3624).
+ *
+ * The node holds one file. While it has none, the drop zone (browse or drag)
+ * is shown. Once a file is chosen, the file's card takes the drop zone's
+ * place, so nothing else can be added: to replace the file, the user deletes
+ * it first and then uploads another. A file that couldn't be added (wrong
+ * type, failed upload) also shows as a card in the drop zone's place, until
+ * the user dismisses it.
  *
  * Upload and remove take effect straight away and auto-save the flow, the way
  * the CSV and File nodes already saved after an upload.
@@ -104,6 +110,8 @@ export function NodeFileField<TData extends NodeFileData>({
 
   const handleSelect = useCallback(
     async (file: File) => {
+      // The drop zone is only shown while the node has no file.
+      if (formData.file) return;
       setBusy("upload");
       setPendingFile(file);
       setProgress(0);
@@ -132,8 +140,6 @@ export function NodeFileField<TData extends NodeFileData>({
       }
 
       uploadAbort.current = null;
-      // The new file is stored, so it's now safe to switch to it and drop the old one.
-      const previousFile = formData.file;
       const updates = { file: file.name, fileSize: file.size } as Partial<TData>;
       onFormDataChange(updates);
       try {
@@ -142,19 +148,8 @@ export function NodeFileField<TData extends NodeFileData>({
         setBusy(null);
         setPendingFile(null);
       }
-
-      // A file with the same name was overwritten by the upload, so only delete
-      // a differently named previous file. If that fails the node no longer
-      // refers to it, so the user isn't affected; just log it.
-      if (previousFile && previousFile !== file.name) {
-        try {
-          await deleteFile({ nodeId, fileName: previousFile }).unwrap();
-        } catch (error) {
-          console.error(`Could not delete the replaced node file ${previousFile}:`, error);
-        }
-      }
     },
-    [formData, nodeId, onFormDataChange, saveNode, deleteFile]
+    [formData, nodeId, onFormDataChange, saveNode]
   );
 
   const handleRemove = useCallback(async () => {
@@ -204,38 +199,48 @@ export function NodeFileField<TData extends NodeFileData>({
     [supportedTypes]
   );
 
-  const items: ReactNode[] = [];
+  // Uploading: the chosen file's card, in place of the drop zone.
   if (busy === "upload" && pendingFile) {
-    items.push(
+    return (
       <FileUploadItem
-        key="pending"
+        variant="card"
         name={pendingFile.name}
         size={formatFileSize(pendingFile.size)}
         status="uploading"
         // At 100% trex has the whole file and is storing it. That can't be
-        // cancelled, so the row says "Processing" and the "×" is greyed out.
+        // cancelled, so the card says "Processing" and the "×" is greyed out.
         statusText={progress < 100 ? `Uploading ${progress}%` : "Processing"}
         onRemove={() => uploadAbort.current?.abort()}
         removeDisabled={progress >= 100}
       />
     );
-  } else if (formData.file) {
-    items.push(
-      <FileUploadItem
-        key="stored"
-        name={formData.file}
-        size={formatFileSize(formData.fileSize)}
-        status="complete"
-        onDownload={handleDownload}
-        onDelete={busy ? undefined : handleRemove}
-      />
+  }
+
+  // A stored file: its card, in place of the drop zone. Delete it to upload another.
+  if (formData.file) {
+    return (
+      <>
+        <FileUploadItem
+          variant="card"
+          name={formData.file}
+          size={formatFileSize(formData.fileSize)}
+          status="complete"
+          statusText="Complete"
+          onDownload={handleDownload}
+          onDelete={busy ? undefined : handleRemove}
+        />
+        {fieldError && <FormHelperText error>{fieldError}</FormHelperText>}
+      </>
     );
   }
+
+  // A file that couldn't be added: an error card in the drop zone's place.
+  // Dismissing it (the bin) brings the drop zone back.
   if (rejected) {
-    items.push(
+    return (
       <FileUploadItem
-        key="rejected"
-        name={rejected.name}
+        variant="card"
+        name={NODE_FILE_MESSAGES.errorTitle}
         status="error"
         errorText={rejected.message}
         onDelete={() => setRejected(null)}
@@ -243,6 +248,7 @@ export function NodeFileField<TData extends NodeFileData>({
     );
   }
 
+  // No file: the drop zone.
   return (
     <>
       <FileUpload
@@ -252,9 +258,7 @@ export function NodeFileField<TData extends NodeFileData>({
         disabled={busy !== null}
         onFilesSelected={(files) => handleSelect(files[0])}
         onFilesRejected={handleRejected}
-      >
-        {items.length ? items : null}
-      </FileUpload>
+      />
       {fieldError && <FormHelperText error>{fieldError}</FormHelperText>}
     </>
   );

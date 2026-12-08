@@ -91,6 +91,28 @@ describe("FileUploadItem", () => {
     expect(onDownload).toHaveBeenCalledOnce();
   });
 
+  it("renders the card variant with the icon in a tinted box", () => {
+    const { container } = render(<FileUploadItem name="a.csv" variant="card" status="complete" />);
+    expect(container.querySelector(".d2e-file-item--card")).not.toBeNull();
+    expect(container.querySelector(".d2e-file-item__icon-box .d2e-file-item__icon")).not.toBeNull();
+  });
+
+  it("keeps the plain row by default", () => {
+    const { container } = render(<FileUploadItem name="a.csv" />);
+    expect(container.querySelector(".d2e-file-item--row")).not.toBeNull();
+    expect(container.querySelector(".d2e-file-item__icon-box")).toBeNull();
+  });
+
+  it("orders the stored-file actions as tick, download, delete", () => {
+    const { container } = render(
+      <FileUploadItem name="a.csv" status="complete" onDownload={() => {}} onDelete={() => {}} />,
+    );
+    const actions = Array.from(container.querySelector(".d2e-file-item__actions")!.children);
+    expect(actions[0].classList.contains("d2e-file-item__check")).toBe(true);
+    expect(actions[1].getAttribute("aria-label")).toBe("Download file");
+    expect(actions[2].getAttribute("aria-label")).toBe("Delete file");
+  });
+
   it("greys out the remove button when removeDisabled is set", () => {
     const onRemove = vi.fn();
     render(<FileUploadItem name="a.csv" status="uploading" onRemove={onRemove} removeDisabled />);

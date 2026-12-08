@@ -6,6 +6,8 @@
  */
 
 export const NODE_FILE_MESSAGES = {
+  // The error card's title, from the #3624 design. The reason below it is one of the messages here.
+  errorTitle: "Upload failed.",
   typeNotSupported: (supportedTypes: string) =>
     `This file type isn't supported. Only these file types can be added: ${supportedTypes}.`,
   uploadFailed: "This file couldn't be uploaded. Try again, or choose a different file.",

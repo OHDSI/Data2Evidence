@@ -53,6 +53,35 @@ export const Showcase: Story = {
         <FileUpload density="compact" disabled />
       </Group>
 
+      <Group label="File item — card (single file in place of the drop zone)">
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 520 }}>
+          <FileUploadItem
+            variant="card"
+            name="Datasourcefile.csv"
+            size="100 kB"
+            status="uploading"
+            statusText="Uploading 45%"
+            onRemove={() => {}}
+          />
+          <FileUploadItem
+            variant="card"
+            name="Datasourcefile.csv"
+            size="100 kB"
+            status="complete"
+            statusText="Complete"
+            onDownload={() => {}}
+            onDelete={() => {}}
+          />
+          <FileUploadItem
+            variant="card"
+            name="notes.txt"
+            status="error"
+            errorText="This file type isn't supported."
+            onDelete={() => {}}
+          />
+        </div>
+      </Group>
+
       <Group label="File items">
         <div
           style={{
