@@ -22,7 +22,7 @@ function packageDir(name: string): string {
     if (existsSync(appLocal)) return appLocal
     throw new Error(
       `vite.resolve-deps: cannot resolve "${name}" from ${__dirname}. ` +
-        'Run the workspace install (bun install in plugins/ui) first.',
+        'Run npm install --legacy-peer-deps in this folder first.',
     )
   }
 }

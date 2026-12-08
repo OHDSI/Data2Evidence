@@ -107,9 +107,9 @@ export default defineConfig({
       // surfaced the gap.
       {
         find: '@d2e/ui/tokens.css',
-        replacement: path.resolve(__dirname, '../../../atlas/libs/d2e-ui/src/tokens/tokens.css'),
+        replacement: path.resolve(__dirname, '../../libs/d2e-ui/src/tokens/tokens.css'),
       },
-      { find: '@d2e/ui', replacement: path.resolve(__dirname, '../../../atlas/libs/d2e-ui/src/index.ts') },
+      { find: '@d2e/ui', replacement: path.resolve(__dirname, '../../libs/d2e-ui/src/index.ts') },
       // Aliasing @d2e/ui to its SOURCE means its own bare imports are resolved
       // from here, not from the library's folder -- and under the isolated
       // install this build uses (npm install --workspaces=false) there is no

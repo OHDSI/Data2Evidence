@@ -19,14 +19,14 @@ export default defineConfig(({ mode }) => {
           find: "@d2e/ui/tokens.css",
           replacement: path.resolve(
             __dirname,
-            "../../../atlas/libs/d2e-ui/src/tokens/tokens.css",
+            "../../libs/d2e-ui/src/tokens/tokens.css",
           ),
         },
         {
           find: "@d2e/ui",
           replacement: path.resolve(
             __dirname,
-            "../../../atlas/libs/d2e-ui/src/index.ts",
+            "../../libs/d2e-ui/src/index.ts",
           ),
         },
         // The bundled @d2e/ui source imports `vuetify/components` with a bare

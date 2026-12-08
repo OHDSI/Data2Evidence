@@ -8,14 +8,14 @@
 
     "baseUrl": ".",
     "paths": {
-      "@d2e/ui": ["../../../atlas/libs/d2e-ui/src/index.ts"],
+      "@d2e/ui": ["../../libs/d2e-ui/src/index.ts"],
       "@d2e/ui/tokens.css": [
-        "../../../atlas/libs/d2e-ui/src/tokens/tokens.css"
+        "../../libs/d2e-ui/src/tokens/tokens.css"
       ],
-      "vue": ["../../node_modules/vue"],
-      "vuetify": ["../../node_modules/vuetify"],
+      "vue": ["./node_modules/vue"],
+      "vuetify": ["./node_modules/vuetify"],
       "vuetify/components": [
-        "../../node_modules/vuetify/lib/components/index.d.ts"
+        "./node_modules/vuetify/lib/components/index.d.ts"
       ]
     },
 

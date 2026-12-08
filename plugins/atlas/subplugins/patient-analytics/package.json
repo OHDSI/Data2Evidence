@@ -1,5 +1,5 @@
 {
-  "name": "vue-mri",
+  "name": "@data2evidence/atlas-patient-analytics",
   "version": "2.0.0",
   "private": true,
   "type": "module",
