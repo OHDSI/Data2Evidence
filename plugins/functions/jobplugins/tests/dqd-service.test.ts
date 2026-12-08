@@ -40,19 +40,13 @@ async function withArtifact(
   }
 }
 
-Deno.test("getDataQualityOverview falls back to artifact timing when Prefect has none and adds DQD run metadata to the existing overview response", async () => {
+Deno.test("getDataQualityOverview falls back to the artifact's timing when the Prefect flow run has none", async () => {
   await withArtifact(
     {
       startTimestamp: ["2026-08-18 01:02:03"],
       endTimestamp: ["2026-08-18 03:02:03"],
       executionTime: ["2 hours"],
       executionTimeSeconds: [7200],
-      Metadata: [
-        {
-          cdmReleaseDate: "2026-08-01",
-          dqdVersion: "2.8.0",
-        },
-      ],
       Overview: {},
       CheckResults: [],
     },
@@ -67,6 +61,49 @@ Deno.test("getDataQualityOverview falls back to artifact timing when Prefect has
         endTimestamp: "2026-08-18 03:02:03",
         executionTimeSeconds: 7200,
       });
+      // Exact seconds win, so the rounded string is not sent.
+      assertEquals(Object.hasOwn(result!.timing!, "executionTime"), false);
+    },
+  );
+});
+
+Deno.test("getDataQualityOverview sends the artifact's rounded string when no seconds exist anywhere", async () => {
+  await withArtifact(
+    {
+      startTimestamp: ["2026-08-18 01:02:03"],
+      endTimestamp: ["2026-08-18 03:02:03"],
+      executionTime: ["2 hours"],
+      Overview: {},
+      CheckResults: [],
+    },
+    async () => {
+      const result = await new DqdService().getDataQualityOverview(
+        "requested-flow-run",
+        "Bearer test-token",
+      );
+
+      assertEquals(result?.timing, {
+        startTimestamp: "2026-08-18 01:02:03",
+        endTimestamp: "2026-08-18 03:02:03",
+        executionTime: "2 hours",
+      });
+    },
+  );
+});
+
+Deno.test("getDataQualityOverview adds DQD run metadata to the existing overview response", async () => {
+  await withArtifact(
+    {
+      Metadata: [{ cdmReleaseDate: "2026-08-01", dqdVersion: "2.8.0" }],
+      Overview: {},
+      CheckResults: [],
+    },
+    async () => {
+      const result = await new DqdService().getDataQualityOverview(
+        "requested-flow-run",
+        "Bearer test-token",
+      );
+
       assertEquals(result?.dqdVersion, "2.8.0");
       assertEquals(Object.hasOwn(result!, "total"), true);
       assertEquals(Object.hasOwn(result!, "validation"), true);
