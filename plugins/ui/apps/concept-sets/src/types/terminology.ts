@@ -55,7 +55,7 @@ export type ConceptSetWithConceptDetails = ConceptSet & {
   concepts: (ConceptSetConcept & FhirValueSetExpansionContainsWithExt)[];
 };
 
-// Vue requires id as a string (see addThis.value in ui/apps/vue-mri-ui-lib/src/lib/ui/app-tag-input.vue).
+// Vue requires id as a string (see addThis.value in atlas/subplugins/patient-analytics/src/lib/ui/app-tag-input.vue).
 // Compound ids are strings by construction, so no override is needed.
 export type OnCloseReturnValues = {
   currentConceptSet: ConceptSet | null;

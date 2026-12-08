@@ -298,5 +298,5 @@ new visual baselines are linux-only, and they halt the CI suite.
 
 The folder moved here from `src/query-filter/components/InclusionReport` when the PA-Atlas
 `query-filter` builder was removed. Use
-`git log -- plugins/ui/apps/vue-mri-ui-lib/src/components/InclusionReport plugins/ui/apps/vue-mri-ui-lib/src/query-filter/components/InclusionReport`
+`git log -- plugins/atlas/subplugins/patient-analytics/src/components/InclusionReport plugins/ui/apps/vue-mri-ui-lib/src/components/InclusionReport plugins/ui/apps/vue-mri-ui-lib/src/query-filter/components/InclusionReport`
 for the full history.
