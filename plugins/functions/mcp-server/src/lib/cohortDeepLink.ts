@@ -28,7 +28,7 @@ export function extractConfigStamp(data: unknown): ConfigStamp | null {
 /**
  * Compress an object to a pako-deflated base64url string.
  *
- * Ported verbatim from plugins/ui/apps/wizards/src/utils/cohortUrlCodec.ts,
+ * Ported verbatim from plugins/atlas/subplugins/wizards/src/utils/cohortUrlCodec.ts,
  * which is documented "Compatible with vue-mri CohortUrlCodec". Both UTF-8
  * encode then deflate with the same pako defaults, so the output is the deep
  * link `query` param the PA loader (vue-mri CohortUrlCodec.safeDecompress)
