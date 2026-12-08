@@ -12,13 +12,13 @@ from prefect.variables import Variable
 from _shared_flow_utils.types import AuthToken, AppTokenPayload, User
 
 
-def get_auth_token_from_input(flow_run_id = None) -> AuthToken:
-    iter = AuthToken.receive(key_prefix="authtoken", timeout=300, poll_interval=3, flow_run_id=flow_run_id)
-    return iter.next()
-
-
 # The flow-run input jobplugins stores the user's tokens under.
 AUTH_TOKEN_INPUT_KEY = "authtoken"
+
+
+def get_auth_token_from_input(flow_run_id = None) -> AuthToken:
+    iter = AuthToken.receive(key_prefix=AUTH_TOKEN_INPUT_KEY, timeout=300, poll_interval=3, flow_run_id=flow_run_id)
+    return iter.next()
 
 
 def preload_auth_tokens(flow_run_id = None) -> None:
