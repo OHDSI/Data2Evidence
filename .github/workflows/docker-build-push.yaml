@@ -579,8 +579,6 @@ jobs:
             echo "::error::data-quality did not produce dist/index.system.js"
             exit 1
           fi
-          # Patient Analytics and datasource: in-repo too, built before the atlas
-          # install for the same reason (postinstall LOCAL_PLUGINS).
           for spec in "patient-analytics dist-atlas-native build:atlas-native" "datasource dist-atlas build"; do
             set -- $spec
             DIR=plugins/atlas/subplugins/$1
@@ -595,7 +593,6 @@ jobs:
       # npm install is the build. This ran `npm run build:portal` until the
       # portal-embedded Atlas was removed; that script built only the iframe
       # wrapper, and no other entry was ever built here.
-      # It also stages the in-repo plugins that the step above built.
       - name: Build Atlas plugin
         if: ${{ matrix.ATLAS }}
         working-directory: ${{ matrix.PKGPATH }}

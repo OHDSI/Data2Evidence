@@ -7,11 +7,7 @@ const require = createRequire(path.join(__dirname, 'vite.resolve-deps.ts'))
 /**
  * Resolve a package's directory wherever it actually installed.
  *
- * `vue` and `vuetify` land app-locally under the isolated atlas build
- * (`npm install --workspaces=false`) but are hoisted to
- * `plugins/ui/node_modules` by the bun workspace install that CI and local
- * development use. Hardcoding `<app>/node_modules/<pkg>` therefore builds
- * fine in the atlas job and fails everywhere else with ENOENT.
+ * `vue` and `vuetify` install in this folder (`npm install --legacy-peer-deps`).
  */
 function packageDir(name: string): string {
   try {

@@ -68,8 +68,6 @@ if [ ! -f "$DQ_DIR/dist/index.system.js" ]; then
   exit 1
 fi
 
-# Patient Analytics and datasource are in-repo Atlas3 plugins too. Build them
-# before the atlas install: its postinstall copies their bundles (LOCAL_PLUGINS).
 build_local_plugin() {
   local dir="$1" out="$2" script="$3"
   echo "[build-atlas] Building sub-plugin: $dir"

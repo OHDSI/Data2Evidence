@@ -196,9 +196,6 @@ const PLUGINS = [
   { pkg: '@data2evidence/atlas-data-quality', id: 'data-quality', repoints: [] },
 ];
 
-// In-repo D2E plugins. The build loop (scripts/build-atlas.sh and the CI atlas
-// job) builds each one in its folder before this install. They are not npm
-// dependencies, so this install does not resolve their dependency trees.
 const LOCAL_PLUGINS = [
   { dir: 'subplugins/patient-analytics/dist-atlas-native', id: 'patient-analytics' },
   { dir: 'subplugins/datasource/dist-atlas', id: 'datasource' },
