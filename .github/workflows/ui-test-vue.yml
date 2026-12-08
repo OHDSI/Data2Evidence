@@ -55,6 +55,7 @@ jobs:
           vue_mri_ui_lib_changed:
             - 'plugins/atlas/subplugins/patient-analytics/**'
             - 'plugins/atlas/subplugins/datasource/**'
+            - 'plugins/atlas/subplugins/wizards/**'
             - 'plugins/atlas/libs/d2e-ui/**'
             - '.github/workflows/ui-test-vue.yml'
 
@@ -79,6 +80,13 @@ jobs:
       run: |
         npm install --legacy-peer-deps
         npm run test:unit
+
+    - name: Run wizards unit tests
+      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
+      working-directory: ./plugins/atlas/subplugins/wizards
+      run: |
+        npm install
+        npm test
 
     - name: Run @d2e/ui library checks
       if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'

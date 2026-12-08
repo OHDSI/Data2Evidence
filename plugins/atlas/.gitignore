@@ -6,6 +6,7 @@ subplugins/*/dist-atlas/
 subplugins/*/dist-atlas-native/
 subplugins/patient-analytics/package-lock.json
 subplugins/datasource/package-lock.json
+subplugins/wizards/package-lock.json
 # Deno resolves its project root up to this directory (package.json, no
 # deno.json), so running the d2e-login tests drops a lock file here for
 # dependencies nothing in this package declares.

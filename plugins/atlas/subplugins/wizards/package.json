@@ -1,5 +1,5 @@
 {
-  "name": "wizards",
+  "name": "@data2evidence/atlas-wizards",
   "version": "1.0.0",
   "scripts": {
     "start": "vite",

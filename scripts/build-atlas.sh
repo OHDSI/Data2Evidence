@@ -79,6 +79,7 @@ build_local_plugin() {
 }
 build_local_plugin "$ATLAS_DIR/subplugins/patient-analytics" dist-atlas-native build:atlas-native
 build_local_plugin "$ATLAS_DIR/subplugins/datasource" dist-atlas build
+build_local_plugin "$ATLAS_DIR/subplugins/wizards" dist build
 
 echo "[build-atlas] Building the Atlas plugin (assembles Atlas3 + sub-plugin dists)..."
 ( cd "$ATLAS_DIR" && npm install && npm run build )

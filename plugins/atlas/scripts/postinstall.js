@@ -199,6 +199,7 @@ const PLUGINS = [
 const LOCAL_PLUGINS = [
   { dir: 'subplugins/patient-analytics/dist-atlas-native', id: 'patient-analytics' },
   { dir: 'subplugins/datasource/dist-atlas', id: 'datasource' },
+  { dir: 'subplugins/wizards/dist', id: 'wizards' },
 ];
 
 function stagePlugin(src, id, repoints, label) {
