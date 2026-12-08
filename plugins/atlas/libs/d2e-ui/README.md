@@ -35,7 +35,6 @@ npm run verify:dist    # checks exports and that peers stayed external
 npm run test           # unit tests
 npm run tokens:build   # write src/tokens/tokens.css from src/tokens/tokens.ts
 npm run tokens:check   # fail if tokens.css is not current
-npm run lint           # prettier
 ```
 
 ## How to look at the components
