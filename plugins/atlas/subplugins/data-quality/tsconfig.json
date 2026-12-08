@@ -19,7 +19,9 @@
       "@d2e/ui": ["../../libs/d2e-ui/src/index.ts"],
       "vue": ["./node_modules/vue"],
       "vuetify": ["./node_modules/vuetify"],
-      "vuetify/components": ["./node_modules/vuetify/lib/components/index.d.ts"],
+      "vuetify/components": [
+        "./node_modules/vuetify/lib/components/index.d.ts"
+      ],
       "vuetify/*": ["./node_modules/vuetify/*"]
     }
   },
