@@ -331,10 +331,18 @@ Deno.test("cancel of a RUNNING run reports CANCELLING when Prefect gives no stat
   }
 });
 
-Deno.test("cancel of a SCHEDULED run says cancelled when Prefect answers CANCELLED", async () => {
+Deno.test("cancel of a SCHEDULED run says cancelled when Prefect rejects with state CANCELLED", async () => {
+  // Real Prefect shape: BypassCancellingFlowRunsWithNoInfra
   const prefect = stubPrefect(
     prefectRun({ state: { type: "SCHEDULED", name: "Scheduled" } }),
-    { status: "ACCEPT", state: { type: "CANCELLED", name: "Cancelled" } },
+    {
+      status: "REJECT",
+      state: { type: "CANCELLED", name: "Cancelled" },
+      details: {
+        type: "reject_details",
+        reason: "Scheduled flow run has no infrastructure to terminate.",
+      },
+    },
   );
   try {
     const captured = await call("post", CANCEL_PATH, RUN_ID);
@@ -350,6 +358,46 @@ Deno.test("cancel of a SCHEDULED run says cancelled when Prefect answers CANCELL
     prefect.restore();
   }
 });
+
+Deno.test("cancel returns 200 when Prefect rejects because the run is already CANCELLING", async () => {
+  const prefect = stubPrefect(prefectRun(), {
+    status: "REJECT",
+    state: { type: "CANCELLING", name: "Cancelling" },
+    details: { type: "reject_details", reason: "Already cancelling." },
+  });
+  try {
+    const captured = await call("post", CANCEL_PATH, RUN_ID);
+
+    assertEquals(captured.statusCode, 200);
+    assertEquals(captured.body, {
+      flowRunId: RUN_ID,
+      state: "CANCELLING",
+      status: "Flow run cancellation requested",
+    });
+  } finally {
+    prefect.restore();
+  }
+});
+
+for (const returned of [{ type: "COMPLETED", name: "Completed" }, null]) {
+  Deno.test(`cancel returns 409 when Prefect rejects with state ${returned?.type ?? "null"}`, async () => {
+    const prefect = stubPrefect(prefectRun(), {
+      status: "REJECT",
+      state: returned,
+      details: { type: "reject_details", reason: "Run is in a final state" },
+    });
+    try {
+      const captured = await call("post", CANCEL_PATH, RUN_ID);
+
+      assertEquals(captured.statusCode, 409);
+      assertEquals(captured.body, {
+        message: "Flow run could not be cancelled: Run is in a final state",
+      });
+    } finally {
+      prefect.restore();
+    }
+  });
+}
 
 Deno.test("cancel of a CANCELLING run returns 200 and does not call Prefect again", async () => {
   const prefect = stubPrefect(

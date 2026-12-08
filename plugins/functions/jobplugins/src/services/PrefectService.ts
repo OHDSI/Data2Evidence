@@ -402,9 +402,15 @@ export class PrefectService {
         status: "Flow run cancellation requested",
       };
     }
-    // Prefect answers 200/201 even when it refuses the new state.
+    // Prefect answers 200/201 even when it refuses the new state. Decide by the
+    // returned state first: a run with no infrastructure (e.g. SCHEDULED) is
+    // answered REJECT with state CANCELLED, and a run that became CANCELLING
+    // meanwhile is answered REJECT with state CANCELLING. Both are success.
     const result = await prefectApi.cancelFlowRun(flowRun.id);
-    if (result?.status && result.status !== "ACCEPT") {
+    const returnedState = result?.state?.type;
+    const cancelStarted =
+      returnedState === "CANCELLED" || returnedState === "CANCELLING";
+    if (!cancelStarted && result?.status && result.status !== "ACCEPT") {
       throw new StrategusFlowRunConflictError(
         state,
         `Flow run could not be cancelled: ${result.details?.reason ?? result.status}`,
@@ -412,7 +418,7 @@ export class PrefectService {
     }
     // A run with no process to stop goes straight to CANCELLED; a running one
     // stays CANCELLING until the Prefect runner has stopped it.
-    const newState = result?.state?.type ?? "CANCELLING";
+    const newState = returnedState ?? "CANCELLING";
     return {
       flowRunId: flowRun.id,
       state: newState,
