@@ -88,10 +88,9 @@ export class DqdService {
       const diff = (Date.parse(endTime) - Date.parse(startTime)) / 1000;
       seconds = diff > 0 ? diff : undefined;
     }
-    const artifactSeconds = this.getArtifactTimingValue(
-      "executionTimeSeconds",
-      artifact.executionTimeSeconds
-    );
+    seconds ??= Array.isArray(artifact.executionTimeSeconds)
+      ? artifact.executionTimeSeconds[0]
+      : artifact.executionTimeSeconds;
     return {
       ...this.getArtifactTimingValue(
         "startTimestamp",
@@ -103,15 +102,7 @@ export class DqdService {
       ),
       ...(seconds !== undefined
         ? { executionTimeSeconds: seconds }
-        : {
-            ...artifactSeconds,
-            ...(Object.keys(artifactSeconds).length === 0
-              ? this.getArtifactTimingValue(
-                  "executionTime",
-                  artifact.executionTime
-                )
-              : {}),
-          }),
+        : this.getArtifactTimingValue("executionTime", artifact.executionTime)),
     };
   }
 

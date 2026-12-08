@@ -46,7 +46,7 @@ export function formatRunTimestamp(raw: string | null | undefined): string {
 
 /**
  * Show the exact seconds like the Jobs page ("3m 46s"); when the service sent
- * none (or an invalid value), fall back to the artifact"s rounded string.
+ * none (or an invalid value), fall back to the artifact's rounded string.
  */
 export function formatDuration(timing: OverviewTiming | undefined): string {
   const seconds = timing?.executionTimeSeconds;
