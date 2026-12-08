@@ -29,19 +29,20 @@ import the Vuetify pieces they use, so a consumer does **not** need
 ## Commands
 
 ```bash
-bun run build          # dist/index.js, dist/index.css, dist/types
-bun run verify:dist    # checks exports and that peers stayed external
-bun run test           # unit tests
-bun run tokens:build   # write src/tokens/tokens.css from src/tokens/tokens.ts
-bun run tokens:check   # fail if tokens.css is not current
-bun run lint           # prettier
+npm ci                 # install the dependencies
+npm run build          # dist/index.js, dist/index.css, dist/types
+npm run verify:dist    # checks exports and that peers stayed external
+npm run test           # unit tests
+npm run tokens:build   # write src/tokens/tokens.css from src/tokens/tokens.ts
+npm run tokens:check   # fail if tokens.css is not current
+npm run lint           # prettier
 ```
 
 ## How to look at the components
 
 Read [explorer/README.md](./explorer/README.md). The explorer is a separate
 npm sub-project, because Histoire needs a different vite version from the
-workspace.
+library.
 
 ## Tokens
 
