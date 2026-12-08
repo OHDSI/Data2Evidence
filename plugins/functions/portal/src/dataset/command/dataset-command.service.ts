@@ -18,7 +18,7 @@ import {
 } from "../../types.d.ts";
 import { UserMgmtService } from "../../user-mgmt/user-mgmt.service.ts";
 import { WebApiSourceService } from "../../webapi/webapi-source.service.ts";
-import { ownsWebApiSource, resolveCacheId } from "../entity/dataset.entity.ts";
+import { ownsWebApiSource, resolveCacheId, sanitizeIdForCacheId } from "../entity/dataset.entity.ts";
 import {
   Dataset,
   DatasetAttribute,
@@ -265,7 +265,12 @@ export class DatasetCommandService {
     sourceId: string,
   ): Promise<{ id: string; transformed: boolean; reason?: string }> {
     let tokenDatasetCode: string | undefined;
-    const run = async (entityMgr: EntityManager) => {
+    // The WebAPI cache build and trex's cohort handlers both use this catalog,
+    // so the row's cache_id must name it too.
+    const webApiCacheId = sanitizeIdForCacheId(sourceId);
+    const run = async (
+      entityMgr: EntityManager,
+    ): Promise<{ id: string; transformed: boolean; reason?: string; resync?: boolean }> => {
       const source = await entityMgr.findOne(Dataset, {
         where: { id: sourceId },
       });
@@ -307,6 +312,20 @@ export class DatasetCommandService {
         where: { sourceDatasetId: sourceId },
       });
       if (snapshots.length === 0) {
+        if (source.type === "webapi" && source.cacheId !== webApiCacheId) {
+          await this.datasetRepo.updateRowShape(entityMgr, sourceId, {
+            cacheId: webApiCacheId,
+          });
+          this.logger.info(
+            `Dataset ${sourceId} is already webapi-managed; repaired cache_id ${source.cacheId} -> ${webApiCacheId}.`,
+          );
+          return {
+            id: sourceId,
+            transformed: false,
+            reason: "already webapi-managed; cache_id repaired",
+            resync: true,
+          };
+        }
         this.logger.info(
           `Dataset ${sourceId} is already webapi-managed; no-op.`,
         );
@@ -331,6 +350,7 @@ export class DatasetCommandService {
       await this.datasetRepo.updateRowShape(entityMgr, sourceId, {
         visibilityStatus: targetVisibility,
         type: "webapi",
+        cacheId: webApiCacheId,
       });
 
       const snapshotDetail = await entityMgr.findOne(DatasetDetail, {
@@ -416,10 +436,10 @@ export class DatasetCommandService {
       return { id: sourceId, transformed: true };
     };
 
-    const result = await this.transactionRunner.run(run, undefined);
+    const { resync, ...result } = await this.transactionRunner.run(run, undefined);
 
-    if (result.transformed) {
-      if (tokenDatasetCode) {
+    if (result.transformed || resync) {
+      if (result.transformed && tokenDatasetCode) {
         try {
           await this.userMgmtService.ensureDatasetRole(
             sourceId,

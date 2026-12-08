@@ -28,7 +28,7 @@ function buildService(stored: Record<string, unknown>) {
     { run: (fn: any, arg: any) => fn(entityMgr, arg) } as any,
     { getTenant: () => ({ id: 'tenant-1' }) } as any,
     {
-      getDataset: () => Promise.resolve({ ...row, type: 'webapi' }),
+      getDataset: () => Promise.resolve(Object.assign({ ...row, type: 'webapi' }, ...typeUpdates)),
       updateRowShape: (_m: any, id: string, fields: any) => {
         typeUpdates.push({ id, ...fields })
         return Promise.resolve(undefined)
@@ -83,6 +83,7 @@ describe('transformToWebApi — HANA datasets', () => {
     assertEquals(synced[0].type, 'webapi')
     assertEquals(synced[0].dialect, 'hana')
     assertEquals(attached, [{ cacheIds: ['hana_db'], connectionIds: ['hana_db'] }])
+    assertEquals(synced[0].cacheId, 'hana_db')
   })
 
   it('reports a HANA dataset that is already webapi as a no-op', async () => {
@@ -104,26 +105,27 @@ describe('transformToWebApi — HANA datasets', () => {
   })
 })
 
+const WEBAPI_CACHE_ID = '_7b0a1f52_6c1e_4a7f_9b1e_2f6d4c1a9e01'
+
+function withEntityMgr(svc: any, row: Record<string, unknown>, snapshots: unknown[]) {
+  svc.logger = { info: () => {}, warn: () => {}, error: () => {} }
+  svc.transactionRunner = {
+    run: (fn: any) =>
+      fn({
+        findOne: () => Promise.resolve({ id: DATASET_ID, sourceDatasetId: null, ...row }),
+        find: (cls: any) => Promise.resolve(cls.name === 'Dataset' ? snapshots : []),
+        update: () => Promise.resolve(undefined),
+        delete: () => Promise.resolve(undefined),
+      }),
+  }
+}
+
 describe('transformToWebApi — cache datasets', () => {
-  it('attaches the cache catalog in trex before the WebAPI sync starts the cache build', async () => {
+  it('points cache_id at the per-dataset catalog and attaches it before the WebAPI sync', async () => {
     const order: string[] = []
-    const { svc, attached, synced } = buildService({
-      dialect: 'postgres',
-      type: 'source',
-      databaseCode: 'pg_db',
-      cacheId: '_7b0a1f52_6c1e_4a7f_9b1e_2f6d4c1a9e01',
-    })
-    ;(svc as any).logger = { info: () => {}, warn: () => {}, error: () => {} }
-    const snapshot = { id: 'snap-1', sourceDatasetId: DATASET_ID }
-    ;(svc as any).transactionRunner = {
-      run: (fn: any) =>
-        fn({
-          findOne: () => Promise.resolve({ id: DATASET_ID, sourceDatasetId: null, dialect: 'postgres', type: 'source' }),
-          find: (cls: any) => Promise.resolve(cls.name === 'Dataset' ? [snapshot] : []),
-          update: () => Promise.resolve(undefined),
-          delete: () => Promise.resolve(undefined),
-        }),
-    }
+    const stored = { dialect: 'postgres', type: 'source', databaseCode: 'pg_db', cacheId: 'pg_db' }
+    const { svc, attached, synced, typeUpdates } = buildService(stored)
+    withEntityMgr(svc, stored, [{ id: 'snap-1', sourceDatasetId: DATASET_ID }])
     const attach = (svc as any).trexApiService.attach
     ;(svc as any).trexApiService.attach = (args: any) => {
       order.push('attach')
@@ -138,8 +140,42 @@ describe('transformToWebApi — cache datasets', () => {
     const result = await svc.transformToWebApi(DATASET_ID)
 
     assertEquals(result, { id: DATASET_ID, transformed: true })
-    assertEquals(attached, [{ cacheIds: ['_7b0a1f52_6c1e_4a7f_9b1e_2f6d4c1a9e01'], connectionIds: ['pg_db'] }])
-    assertEquals(synced[0].cacheId, '_7b0a1f52_6c1e_4a7f_9b1e_2f6d4c1a9e01')
+    assertEquals(typeUpdates, [
+      { id: DATASET_ID, visibilityStatus: 'DEFAULT', type: 'webapi', cacheId: WEBAPI_CACHE_ID },
+    ])
+    assertEquals(attached, [{ cacheIds: [WEBAPI_CACHE_ID], connectionIds: ['pg_db'] }])
+    assertEquals(synced[0].cacheId, WEBAPI_CACHE_ID)
     assertEquals(order, ['attach', 'sync'])
+  })
+
+  it('repairs the cache_id of an already-converted dataset and rebuilds its cache', async () => {
+    const stored = { dialect: 'postgres', type: 'webapi', databaseCode: 'pg_db', cacheId: 'pg_db' }
+    const { svc, attached, synced, typeUpdates, roles } = buildService(stored)
+    withEntityMgr(svc, stored, [])
+
+    const result = await svc.transformToWebApi(DATASET_ID)
+
+    assertEquals(result, {
+      id: DATASET_ID,
+      transformed: false,
+      reason: 'already webapi-managed; cache_id repaired',
+    })
+    assertEquals(typeUpdates, [{ id: DATASET_ID, cacheId: WEBAPI_CACHE_ID }])
+    assertEquals(roles, [])
+    assertEquals(attached, [{ cacheIds: [WEBAPI_CACHE_ID], connectionIds: ['pg_db'] }])
+    assertEquals(synced[0].cacheId, WEBAPI_CACHE_ID)
+  })
+
+  it('leaves a converted dataset whose cache_id is already correct alone', async () => {
+    const stored = { dialect: 'postgres', type: 'webapi', databaseCode: 'pg_db', cacheId: WEBAPI_CACHE_ID }
+    const { svc, attached, synced, typeUpdates } = buildService(stored)
+    withEntityMgr(svc, stored, [])
+
+    const result = await svc.transformToWebApi(DATASET_ID)
+
+    assertEquals(result, { id: DATASET_ID, transformed: false, reason: 'already webapi-managed' })
+    assertEquals(typeUpdates, [])
+    assertEquals(attached, [])
+    assertEquals(synced, [])
   })
 })
