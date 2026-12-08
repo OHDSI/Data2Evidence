@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 // @d2e/ui (plugins/atlas/libs/d2e-ui) is private and unpublished, so it is
 // consumed as source, the same way vue-mri-ui-lib does (its vite.config.ts).
 // Its Vuetify imports resolve to this plugin's installed copy: the library sits
-// outside this package, where node resolution would find plugins/atlas's copy, or
+// outside this package, where node resolution would find the library's own copy, or
 // none in the isolated CI install - and two Vuetify copies in one bundle break
 // provide/inject. `vue` needs no alias: it is external wherever it is imported
 // from, and the host supplies it through the SystemJS import map. Aliasing it
