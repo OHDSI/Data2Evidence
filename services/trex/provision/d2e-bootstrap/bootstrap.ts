@@ -97,6 +97,41 @@ function defaultPrivilegeOwners(creators: string[], self: string): string[] {
   return clauses;
 }
 
+/** Objects `GRANT ... ON ALL <kind> IN SCHEMA` covers, as GRANT targets. */
+const SCHEMA_OBJECTS: Record<"TABLES" | "FUNCTIONS" | "SEQUENCES", (nsp: string) => string> = {
+  TABLES: (nsp) =>
+    `SELECT 'TABLE ' || c.oid::regclass FROM pg_class c WHERE c.relnamespace = ${nsp}::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f')`,
+  SEQUENCES: (nsp) =>
+    `SELECT 'SEQUENCE ' || c.oid::regclass FROM pg_class c WHERE c.relnamespace = ${nsp}::regnamespace AND c.relkind = 'S'`,
+  FUNCTIONS: (nsp) =>
+    `SELECT 'FUNCTION ' || p.oid::regprocedure FROM pg_proc p WHERE p.pronamespace = ${nsp}::regnamespace AND p.prokind <> 'p'`,
+};
+
+/** `GRANT ALL ON ALL <kind> IN SCHEMA s TO u WITH GRANT OPTION`, tolerant of
+ *  grant-option cycles.
+ *
+ *  A non-superuser bootstrap role (Azure Flexible Server's admin) inherits the
+ *  manage roles it created, so Postgres may pick `u` itself as the grantor of
+ *  an object `u` already holds grant options on, and rejects the whole bulk
+ *  statement with 0LP01. Such an object needs no grant, so on 0LP01 the grant
+ *  is repeated per object, skipping those that raise it. */
+function grantAllWithGrantOption(
+  kind: keyof typeof SCHEMA_OBJECTS,
+  s: string,
+  u: string,
+): string {
+  const perObject = quoteLiteral(`GRANT ALL ON %s TO ${u} WITH GRANT OPTION`);
+  return doBlock(
+    `DECLARE obj text; BEGIN ` +
+      `GRANT ALL ON ALL ${kind} IN SCHEMA ${s} TO ${u} WITH GRANT OPTION; ` +
+      `EXCEPTION WHEN invalid_grant_operation THEN ` +
+      `FOR obj IN ${SCHEMA_OBJECTS[kind](quoteLiteral(s))} LOOP ` +
+      `BEGIN EXECUTE format(${perObject}, obj); ` +
+      `EXCEPTION WHEN invalid_grant_operation THEN NULL; END; ` +
+      `END LOOP; END`,
+  );
+}
+
 /** Mirrors PGUserDAO.grantManagePrivilegesForSchema in the retired
  *  alp-pg-management container: manage rights on the schema plus its current and
  *  future objects. `withGrantOption` is the container's flag — there it gates the
@@ -112,9 +147,9 @@ function manageGrantsForSchema(
   const wgo = withGrantOption ? " WITH GRANT OPTION" : "";
   const out = [
     `GRANT CREATE, USAGE ON SCHEMA ${s} TO ${u}${wgo}`,
-    `GRANT ALL ON ALL TABLES IN SCHEMA ${s} TO ${u} WITH GRANT OPTION`,
-    `GRANT ALL ON ALL FUNCTIONS IN SCHEMA ${s} TO ${u} WITH GRANT OPTION`,
-    `GRANT ALL ON ALL SEQUENCES IN SCHEMA ${s} TO ${u} WITH GRANT OPTION`,
+    grantAllWithGrantOption("TABLES", s, u),
+    grantAllWithGrantOption("FUNCTIONS", s, u),
+    grantAllWithGrantOption("SEQUENCES", s, u),
   ];
   for (const forRole of defaultPrivilegeOwners(creators, user)) {
     out.push(
@@ -362,6 +397,49 @@ export function redactStatement(sql: string): string {
   return capped.length < sql.length ? `${capped.trimEnd()} ...` : capped;
 }
 
+/** A failed bootstrap statement. Keeps the server's SQLSTATE on `.code` and
+ *  the original error on `.cause`. */
+export class BootstrapStatementError extends Error {
+  readonly code?: string;
+
+  constructor(message: string, cause: unknown) {
+    super(message, { cause });
+    this.name = "BootstrapStatementError";
+    const code = (cause as { code?: unknown } | null)?.code;
+    if (typeof code === "string") this.code = code;
+  }
+}
+
+/** Builds the error for a failed statement: which statement (redacted), and
+ *  which role ran it, since a missing superuser is the usual root cause on
+ *  managed Postgres. The role lookup runs only on this failure path and never
+ *  masks the original error. */
+async function describeFailure(
+  exec: (sql: string) => Promise<unknown>,
+  err: unknown,
+  sql: string,
+  index: number,
+  total: number,
+): Promise<BootstrapStatementError> {
+  let runAs = "unknown role";
+  try {
+    const res = await exec(
+      "SELECT current_user AS role, rolsuper FROM pg_roles WHERE rolname = current_user",
+    ) as { rows?: Array<{ role?: string; rolsuper?: boolean }> } | undefined;
+    const row = res?.rows?.[0];
+    if (row?.role) runAs = `role ${row.role} (${row.rolsuper ? "superuser" : "not superuser"})`;
+  } catch {
+    // Diagnostics only.
+  }
+  const { code, message } = (err ?? {}) as { code?: unknown; message?: unknown };
+  const reason = typeof message === "string" ? message : String(err);
+  return new BootstrapStatementError(
+    `statement ${index + 1}/${total} failed${typeof code === "string" ? ` [${code}]` : ""} as ${runAs}: ` +
+      `${reason} -- ${redactStatement(sql)}`,
+    err,
+  );
+}
+
 export interface RunBootstrapOptions {
   /** Total attempts per statement, including the first. */
   attempts?: number;
@@ -385,13 +463,15 @@ export async function runBootstrapStatements(
   const backoffMs = opts.backoffMs ?? CONCURRENT_UPDATE_BACKOFF_MS;
   const sleep = opts.sleep ?? defaultSleep;
   const statements = buildBootstrapStatements(cfg);
-  for (const sql of statements) {
+  for (const [i, sql] of statements.entries()) {
     for (let attempt = 1;; attempt++) {
       try {
         await exec(sql);
         break;
       } catch (err) {
-        if (attempt >= attempts || !isConcurrentCatalogUpdate(err)) throw err;
+        if (attempt >= attempts || !isConcurrentCatalogUpdate(err)) {
+          throw await describeFailure(exec, err, sql, i, statements.length);
+        }
         // Logged, not swallowed: a bootstrap that quietly races another writer
         // on every restart is worth seeing in the boot log.
         console.warn(
