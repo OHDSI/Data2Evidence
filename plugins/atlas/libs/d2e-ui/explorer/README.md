@@ -35,24 +35,11 @@ python3 -m http.server --directory .histoire/dist 6007
 Put the story next to its component in `../src/components`. Give it the name
 `<Component>.story.vue`. The explorer finds it. Do not restart the server.
 
-## Why this is not a workspace package
+## Why this is a separate npm project
 
-`plugins/ui/package.json` sets `overrides.vite` to `6.4.2`. The override holds
-`libs/react-notebook` at vite 6. Bun applies an override to all packages in the
-workspace. Histoire needs vite 7.
-
-The workspace globs are `libs/*` and `apps/*`. They match one level only, so
-this directory is outside the workspace. It uses npm and its own lockfile, and
-it can therefore use vite 7.
-
-Two rules follow from this:
-
-- Do not move this directory into `libs/` or into `apps/`.
-- Do not change `overrides.vite`.
-
-A test in `../src/__tests__/explorer-parity.test.ts` fails if either rule is
-broken. If the workspace moves to vite 7 later, this sub-project can move back
-into the library, and the stories do not change.
+Histoire needs vite 7. The library builds with vite 6. The explorer therefore
+has its own package.json and lockfile. If the library moves to vite 7 later,
+this sub-project can move back into the library, and the stories do not change.
 
 ## Why the versions are pinned
 
