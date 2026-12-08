@@ -351,8 +351,46 @@ def create_schema_tables(write_conn: Any, read_conn: Any, copy_params: CopyParam
         # to resume from.
         return
 
+    if read_conn.tenant_configs.dialect == SupportedDatabaseDialects.DATABRICKS.value:
+        normalize_timestamptz_columns(
+            write_conn, copy_params.target_database, copy_params.target_schema,
+            tables_to_copy, logger,
+        )
+
     # All tables copied successfully, drop the ephemeral bookkeeping tables.
     drop_status_tables(write_conn, copy_params.target_database, copy_params.target_schema)
+
+
+def normalize_timestamptz_columns(
+    write_conn: Any, database: str, schema: str, tables: list[str], logger
+) -> None:
+    """Store Databricks timestamps as plain TIMESTAMP (UTC) in the cache.
+
+    The databricks extension reads a Databricks TIMESTAMP as DuckDB TIMESTAMP WITH
+    TIME ZONE, while a Postgres-built cache holds TIMESTAMP. Cache consumers (OMOP
+    analytics, WebAPI) expect the latter, so convert after the copy. Databricks
+    TIMESTAMP is a UTC instant, so the UTC wall-clock time is kept. Only ``tables``
+    (the ones this run copied from Databricks) are touched: WebAPI-owned tables
+    in the same cache schema are left as WebAPI created them.
+    """
+    copied = {str(t).lower() for t in tables}
+    rows = _fetchall_rows(
+        write_conn,
+        "SELECT table_name, column_name FROM information_schema.columns "
+        f"WHERE table_catalog = '{database}' AND table_schema = '{schema}' "
+        "AND data_type = 'TIMESTAMP WITH TIME ZONE' ORDER BY table_name, ordinal_position",
+    )
+    rows = [(table, column) for table, column in rows if str(table).lower() in copied]
+    for table, column in rows:
+        execute_statement(
+            write_conn,
+            f'ALTER TABLE "{database}"."{schema}"."{table}" ALTER COLUMN "{column}" '
+            f"TYPE TIMESTAMP USING timezone('UTC', \"{column}\");",
+        )
+    if rows:
+        logger.info(
+            f"Converted {len(rows)} TIMESTAMP WITH TIME ZONE column(s) in '{schema}' to TIMESTAMP (UTC)."
+        )
 
 
 def _completed_tables(write_conn: Any, copy_params: CopyParameters, logger) -> list[str]:

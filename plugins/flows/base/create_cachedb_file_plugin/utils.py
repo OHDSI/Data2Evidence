@@ -64,6 +64,7 @@ def check_supported_dialects(dialect: str):
         SupportedDatabaseDialects.POSTGRES.value,
         SupportedDatabaseDialects.BIGQUERY.value,
         SupportedDatabaseDialects.SNOWFLAKE.value,
+        SupportedDatabaseDialects.DATABRICKS.value,
     ]
     if dialect not in supported_dialects:
         raise ValueError(
