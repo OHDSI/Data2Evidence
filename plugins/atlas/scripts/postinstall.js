@@ -196,12 +196,19 @@ const PLUGINS = [
   { pkg: '@data2evidence/atlas-data-quality', id: 'data-quality', repoints: [] },
 ];
 
-for (const { pkg, id, repoints } of PLUGINS) {
-  const src = join(rootDir, 'node_modules', ...pkg.split('/'), 'dist');
+// In-repo D2E plugins. The build loop (scripts/build-atlas.sh and the CI atlas
+// job) builds each one in its folder before this install. They are not npm
+// dependencies, so this install does not resolve their dependency trees.
+const LOCAL_PLUGINS = [
+  { dir: 'subplugins/patient-analytics/dist-atlas-native', id: 'patient-analytics' },
+  { dir: 'subplugins/datasource/dist-atlas', id: 'datasource' },
+];
+
+function stagePlugin(src, id, repoints, label) {
   const dest = join(resourcesDir, 'plugins', id);
   if (!existsSync(src)) {
-    console.warn(`[postinstall] WARN: ${pkg} dist not found at ${src}; skipping ${id}`);
-    continue;
+    console.warn(`[postinstall] WARN: ${label} dist not found at ${src}; skipping ${id}`);
+    return;
   }
   rmSync(dest, { recursive: true, force: true });
   mkdirSync(dest, { recursive: true });
@@ -219,6 +226,13 @@ for (const { pkg, id, repoints } of PLUGINS) {
     }
   }
   console.log(`[postinstall] Served ${id} at /atlas/plugins/${id}`);
+}
+
+for (const { pkg, id, repoints } of PLUGINS) {
+  stagePlugin(join(rootDir, 'node_modules', ...pkg.split('/'), 'dist'), id, repoints, pkg);
+}
+for (const { dir, id } of LOCAL_PLUGINS) {
+  stagePlugin(join(rootDir, dir), id, [], dir);
 }
 
 console.log('[postinstall] Atlas3 plugin setup complete!');

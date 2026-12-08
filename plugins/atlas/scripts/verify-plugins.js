@@ -7,10 +7,10 @@
  * The Atlas3 shell reads config/plugins.json to build its menu, then SystemJS-imports
  * each entryPoint on navigation. A registered plugin whose bundle was never staged
  * therefore ships a menu item that 404s at click time ("SystemJS Error#3"), which is
- * invisible until someone opens it. Most plugins are staged by postinstall from a
- * node_modules dist; patient-analytics is built out of the UI monorepo and staged by
- * the caller (scripts/build-atlas.sh, and the atlas job in docker-build-push.yaml),
- * so it is the one that can silently go missing.
+ * invisible until someone opens it. postinstall stages every bundle. The in-repo
+ * plugins (data-quality, patient-analytics, datasource) are staged only when the
+ * build loop built them before the install (scripts/build-atlas.sh, the atlas job
+ * in docker-build-push.yaml), so they are the ones that can silently go missing.
  */
 
 import { existsSync, readFileSync } from 'fs';
