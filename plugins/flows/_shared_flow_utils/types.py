@@ -67,6 +67,7 @@ class SupportedDatabaseDialects(str, Enum):
     DUCKDB = "duckdb"
     BIGQUERY = "bigquery"
     SNOWFLAKE = "snowflake"
+    DATABRICKS = "databricks"
     TREX = "trex"
 
 

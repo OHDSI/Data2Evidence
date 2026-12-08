@@ -26,6 +26,7 @@ export enum DbDialect {
   Hana = "hana",
   Duckdb = "duckdb",
   Snowflake = "snowflake",
+  Databricks = "databricks",
 }
 
 export enum SourceDatasetType {
