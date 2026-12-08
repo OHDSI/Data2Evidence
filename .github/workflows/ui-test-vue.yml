@@ -96,7 +96,7 @@ jobs:
       if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
       working-directory: ./plugins/atlas/libs/d2e-ui
       run: |
-        npm install
+        npm ci
         # fails if tokens.css has drifted from tokens.ts
         npm run tokens:check
         npm test
