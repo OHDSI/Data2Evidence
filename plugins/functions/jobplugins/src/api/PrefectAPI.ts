@@ -493,6 +493,31 @@ export class PrefectAPI {
     }
   }
 
+  /**
+   * A flow run by id, or null when Prefect has no such run.
+   *
+   * Unlike getFlowRunState, a 404 is not an error here, so callers can tell
+   * "no such run" (answer 404) from "Prefect is unreachable" (answer 500).
+   */
+  async getFlowRunOrNull(id: string) {
+    const errorMessage = "Error while getting prefect flow run by id";
+    try {
+      const url = `${this.baseURL}/flow_runs/${encodeURIComponent(id)}`;
+      const options = this.createOptions("GET");
+      const r = await fetch(url, options);
+      if (r.status === 404) {
+        return null;
+      }
+      if (!r.ok) {
+        throw new Error(`${r.status} ${r.statusText}`);
+      }
+      return await r.json();
+    } catch (error) {
+      console.info(`${errorMessage}: ${error}`);
+      throw new Error(errorMessage);
+    }
+  }
+
   async getFlowRunsByParentFlowRunId(parentFlowRunId: string) {
     const errorMessage = `Error while getting prefect flow run by parent flow run id: ${parentFlowRunId}`;
     try {

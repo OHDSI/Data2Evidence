@@ -10,6 +10,24 @@ import { AnalysisService } from "./AnalysisService.ts";
 import { TransformationService } from "./DataTransformationService.ts";
 import { env } from "../env.ts";
 
+/** The run does not exist, or it is not a Strategus kernel run. */
+export class StrategusFlowRunNotFoundError extends Error {
+  constructor() {
+    super("Strategus flow run not found");
+    this.name = "StrategusFlowRunNotFoundError";
+  }
+}
+
+/** The run is already in a final state, so it cannot be cancelled. */
+export class StrategusFlowRunConflictError extends Error {
+  constructor(public readonly state: string) {
+    super(`Flow run already finished with state ${state}`);
+    this.name = "StrategusFlowRunConflictError";
+  }
+}
+
+const FINISHED_FLOW_RUN_STATES = ["COMPLETED", "FAILED", "CRASHED", "CANCELLED"];
+
 export class PrefectService {
   private dataflowService;
   private prefectParamsTransformer;
@@ -326,6 +344,54 @@ export class PrefectService {
   public async cancelFlowRun(id: string, token) {
     const prefectApi = new PrefectAPI(token);
     return await prefectApi.cancelFlowRun(id);
+  }
+
+  /**
+   * The Prefect run for a Strategus run started from a notebook kernel.
+   * Throws StrategusFlowRunNotFoundError for an unknown id and for any other
+   * kind of run, so these routes never expose or cancel unrelated flow runs.
+   */
+  private async getStrategusKernelFlowRun(id: string, prefectApi: PrefectAPI) {
+    const flowRun = await prefectApi.getFlowRunOrNull(id);
+    if (!flowRun || flowRun.parameters?.options?.mode !== "kernel") {
+      throw new StrategusFlowRunNotFoundError();
+    }
+    // The start route creates the run on this deployment.
+    const { deploymentId } = await prefectApi.getDeployment(
+      PrefectDeploymentName.ANALYSIS_DATA_FLOW,
+      PrefectFlowName.ANALYSIS_DATA_FLOW,
+    );
+    if (flowRun.deployment_id !== deploymentId) {
+      throw new StrategusFlowRunNotFoundError();
+    }
+    return flowRun;
+  }
+
+  public async getStrategusFlowRunStatus(id: string, token) {
+    const prefectApi = new PrefectAPI(token);
+    const flowRun = await this.getStrategusKernelFlowRun(id, prefectApi);
+    return {
+      flowRunId: flowRun.id,
+      name: flowRun.name,
+      state: flowRun.state?.type,
+      stateName: flowRun.state?.name,
+      message: flowRun.state?.message ?? null,
+      createdAt: flowRun.created,
+      startTime: flowRun.start_time ?? null,
+      endTime: flowRun.end_time ?? null,
+      durationSeconds: flowRun.total_run_time,
+    };
+  }
+
+  public async cancelStrategusFlowRun(id: string, token) {
+    const prefectApi = new PrefectAPI(token);
+    const flowRun = await this.getStrategusKernelFlowRun(id, prefectApi);
+    const state = flowRun.state?.type;
+    if (FINISHED_FLOW_RUN_STATES.includes(state)) {
+      throw new StrategusFlowRunConflictError(state);
+    }
+    await prefectApi.cancelFlowRun(flowRun.id);
+    return { flowRunId: flowRun.id };
   }
 
   public async removeAnalysisResultsSchema(

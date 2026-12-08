@@ -1,5 +1,9 @@
 import { Request, Response, Router } from "express";
-import { PrefectService } from "../services/PrefectService.ts";
+import {
+  PrefectService,
+  StrategusFlowRunConflictError,
+  StrategusFlowRunNotFoundError,
+} from "../services/PrefectService.ts";
 import { validateFlowrunId } from "../middlewares/PrefectValidatorMiddlewares.ts";
 
 export class PrefectController {
@@ -114,6 +118,51 @@ export class PrefectController {
     }
   }
 
+  private async getStrategusFlowRunStatus(req: Request, res: Response) {
+    try {
+      const { id } = req.params;
+      const token = this.getToken(req);
+      const status = await this.prefectService.getStrategusFlowRunStatus(
+        id,
+        token,
+      );
+      return res.status(200).send(status);
+    } catch (error) {
+      return this.sendStrategusFlowRunError("getStrategusFlowRunStatus", error, res);
+    }
+  }
+
+  private async cancelStrategusFlowRun(req: Request, res: Response) {
+    try {
+      const { id } = req.params;
+      const token = this.getToken(req);
+      const { flowRunId } = await this.prefectService.cancelStrategusFlowRun(
+        id,
+        token,
+      );
+      return res
+        .status(200)
+        .send({ flowRunId, status: "Flow run cancelled" });
+    } catch (error) {
+      return this.sendStrategusFlowRunError("cancelStrategusFlowRun", error, res);
+    }
+  }
+
+  private sendStrategusFlowRunError(
+    handler: string,
+    error: unknown,
+    res: Response,
+  ) {
+    if (error instanceof StrategusFlowRunNotFoundError) {
+      return res.status(404).send({ message: error.message });
+    }
+    if (error instanceof StrategusFlowRunConflictError) {
+      return res.status(409).send({ message: error.message });
+    }
+    console.log(`${handler}: ${error}`);
+    return res.status(500).send({ message: "Internal error occurred" });
+  }
+
   private async removeAnalysisResultsSchema(req: Request, res: Response) {
     try {
       const { id: tokenStudyCode } = req.params;
@@ -213,6 +262,16 @@ export class PrefectController {
     this.router.post(
       "/jupyter-kernel/flow-run/strategus",
       this.createAnalaysisRunByJupyterKernel.bind(this),
+    );
+    this.router.get(
+      "/jupyter-kernel/flow-run/:id/status",
+      validateFlowrunId,
+      this.getStrategusFlowRunStatus.bind(this),
+    );
+    this.router.post(
+      "/jupyter-kernel/flow-run/:id/cancellation",
+      validateFlowrunId,
+      this.cancelStrategusFlowRun.bind(this),
     );
     this.router.delete(
       "/flow-run/strategus/remove-results-schema/:id",
