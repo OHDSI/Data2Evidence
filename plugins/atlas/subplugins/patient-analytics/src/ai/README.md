@@ -213,7 +213,7 @@ includes measure/category-only attributes that `add_constraint` cannot target.
 ## Testing
 
 ```bash
-cd plugins/ui/apps/vue-mri-ui-lib
+cd plugins/atlas/subplugins/patient-analytics
 yarn test:unit                    # or: npx vitest run src/ai
 ```
 
