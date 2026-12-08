@@ -23,7 +23,7 @@ import { useFeedback, useTranslation } from "../../../contexts";
 import { AiConfig } from "../../../types/aiConfig";
 import { AiConfigDialog } from "./AiConfigDialog";
 import { PendingBanner } from "./PendingBanner";
-import { withNames } from "./withNames";
+import { withNames } from "../../../utils/withNames";
 import { aiConfigErrorKey, connectionSummary, deleteVariant, sortAiConfigs, upsertAiConfig } from "./aiConfigList";
 import "./AiConfigPage.scss";
 
