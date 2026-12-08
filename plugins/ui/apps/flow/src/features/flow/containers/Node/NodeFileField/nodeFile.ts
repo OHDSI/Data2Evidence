@@ -1,0 +1,52 @@
+/**
+ * Helpers for files uploaded to ETL nodes (#3624).
+ *
+ * The messages follow the wording style agreed for data source uploads
+ * (#3508). They are placeholders until UX confirms the ETL copy.
+ */
+
+export const NODE_FILE_MESSAGES = {
+  typeNotSupported: (supportedTypes: string) =>
+    `This file type isn't supported. Only these file types can be added: ${supportedTypes}.`,
+  uploadFailed: "This file couldn't be uploaded. Try again, or choose a different file.",
+  removeFailed: "This file couldn't be removed. Try again later.",
+  downloadFailed: "This file couldn't be downloaded. Try again later.",
+};
+
+/** "512 B", "100 kB", "2.4 MB": decimal units, as the File Uploader design shows. */
+export function formatFileSize(bytes?: number): string | undefined {
+  if (bytes === undefined || bytes === null || !Number.isFinite(bytes) || bytes < 0) {
+    return undefined;
+  }
+  if (bytes < 1000) return `${bytes} B`;
+  const units = ["kB", "MB", "GB"];
+  let value = bytes / 1000;
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit++;
+  }
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
+}
+
+/**
+ * Saves a base64-encoded file under its original name, as returned by
+ * `GET dataflow/node/file` (the storage service base64-encodes it, so binary
+ * files such as .ppt arrive intact).
+ */
+export function saveBase64File(fileName: string, base64: string, contentType?: string): void {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+  const blob = new Blob([bytes], { type: contentType || "application/octet-stream" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Let the browser start the download before the URL is released.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}

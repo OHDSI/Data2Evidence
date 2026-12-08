@@ -27,7 +27,8 @@
     "pako": "^2.1.0",
     "buffer": "^6.0.3",
     "single-spa": "^6.0.3",
-    "single-spa-react": "^6.0.2"
+    "single-spa-react": "^6.0.2",
+    "ui-react": "workspace:*"
   },
   "peerDependencies": {
     "@d4l/web-components-library": "^3.20.2",
@@ -67,5 +68,15 @@
   "license": "ISC",
   "resolutions": {
     "tar": "^6.1.11"
+  },
+  "nx": {
+    "targets": {
+      "build": {
+        "dependsOn": [{ "target": "build", "projects": ["ui-react"] }]
+      },
+      "build:dev": {
+        "dependsOn": [{ "target": "build", "projects": ["ui-react"] }]
+      }
+    }
   }
 }

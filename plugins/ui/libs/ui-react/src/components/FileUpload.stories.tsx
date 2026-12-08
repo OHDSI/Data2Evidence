@@ -6,7 +6,7 @@ import { FileUploadItem } from "./FileUploadItem";
 const meta = {
   title: "Inputs/FileUpload",
   component: FileUpload,
-  args: { density: "default", hint: "json (max. 3 MB)" },
+  args: { density: "default", hint: "json (max. 3 MB)", accept: ".json" },
   argTypes: {
     density: { control: "inline-radio", options: ["default", "compact"] },
   },
@@ -73,8 +73,24 @@ export const Showcase: Story = {
           <FileUploadItem
             name={FILE}
             size="100 kB"
+            status="uploading"
+            statusText="Processing"
+            onRemove={() => {}}
+            removeDisabled
+          />
+          <FileUploadItem
+            name={FILE}
+            size="100 kB"
             status="complete"
             statusText="Complete"
+            onDelete={() => {}}
+          />
+          <FileUploadItem
+            name={FILE}
+            size="100 kB"
+            status="complete"
+            statusText="Complete"
+            onDownload={() => {}}
             onDelete={() => {}}
           />
           <FileUploadItem
@@ -93,18 +109,33 @@ export const Showcase: Story = {
 export const Playground: Story = {
   render: (args) => {
     const [names, setNames] = useState<string[]>([]);
+    const [rejected, setRejected] = useState<string[]>([]);
     return (
       <div style={{ width: 320 }}>
         <FileUpload
           {...args}
-          onFilesSelected={(files) => setNames(files.map((f) => f.name))}
+          onFilesSelected={(files) => {
+            setRejected([]);
+            setNames(files.map((f) => f.name));
+          }}
+          onFilesRejected={(files) => setRejected(files.map((f) => f.name))}
         >
+          {rejected.map((name) => (
+            <FileUploadItem
+              key={`rejected-${name}`}
+              name={name}
+              status="error"
+              errorText="This file type isn't supported."
+              onDelete={() => setRejected((n) => n.filter((x) => x !== name))}
+            />
+          ))}
           {names.map((name) => (
             <FileUploadItem
               key={name}
               name={name}
               status="complete"
               statusText="Complete"
+              onDownload={() => {}}
               onDelete={() => setNames((n) => n.filter((x) => x !== name))}
             />
           ))}

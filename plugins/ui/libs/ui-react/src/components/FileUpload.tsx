@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import clsx from "clsx";
 import { Button } from "./Button";
+import { fileMatchesAccept } from "./fileAccept";
 import "./FileUpload.scss";
 
 export type FileUploadDensity = "default" | "compact";
@@ -19,6 +20,11 @@ export interface FileUploadProps {
   draggingHeading?: string;
   browseLabel?: string;
   onFilesSelected?: (files: File[]) => void;
+  /**
+   * Files that don't match `accept`. Dropped files bypass the picker's own
+   * filter, so both browse and drop are checked here; show an inline error.
+   */
+  onFilesRejected?: (files: File[]) => void;
   /** File list rendered below the zone (FileUploadItem rows). */
   children?: ReactNode;
   className?: string;
@@ -34,6 +40,7 @@ export function FileUpload({
   draggingHeading = "Drop files here",
   browseLabel = "Browse files",
   onFilesSelected,
+  onFilesRejected,
   children,
   className,
 }: FileUploadProps) {
@@ -45,7 +52,11 @@ export function FileUpload({
     // Dropped files bypass the input's `multiple` restriction, so enforce the
     // single-file limit here too — one shared rule for drop and browse.
     const files = Array.from(fileList);
-    onFilesSelected?.(multiple ? files : files.slice(0, 1));
+    const candidates = multiple ? files : files.slice(0, 1);
+    const accepted = candidates.filter((file) => fileMatchesAccept(file, accept));
+    const rejected = candidates.filter((file) => !fileMatchesAccept(file, accept));
+    if (accepted.length) onFilesSelected?.(accepted);
+    if (rejected.length) onFilesRejected?.(rejected);
   };
 
   const openBrowse = () => {

@@ -26,6 +26,14 @@ import {
   ScannedSchemaState,
 } from "~/features/flow/types/white-rabbit";
 
+/** What `GET dataflow/node/file` returns: the stored file, base64-encoded. */
+export interface NodeFileDownloadDto {
+  fileName: string;
+  contentType?: string;
+  contentDisposition?: string;
+  data: string;
+}
+
 export const dataflowApiSlice = createApi({
   reducerPath: "dataflowApi",
   baseQuery: createBaseQueryFn("jobplugins/"),
@@ -196,7 +204,7 @@ export const dataflowApiSlice = createApi({
       { nodeId: string; fileName: string }
     >({
       query: ({ nodeId, fileName }) => ({
-        url: `dataflow/node/file?nodeId=${nodeId}&fileName=${fileName}`,
+        url: `dataflow/node/file?nodeId=${nodeId}&fileName=${encodeURIComponent(fileName)}`,
         method: "DELETE",
       }),
       invalidatesTags: [{ type: "Dataflow", id: "LIST" }],
@@ -222,10 +230,21 @@ export const dataflowApiSlice = createApi({
       { nodeId: string; fileName: string; file_type?: string }
     >({
       query: ({ nodeId, fileName }) => ({
-        url: `dataflow/node/file?nodeId=${nodeId}&fileName=${fileName}`,
+        url: `dataflow/node/file?nodeId=${nodeId}&fileName=${encodeURIComponent(fileName)}`,
         method: "DELETE",
       }),
       invalidatesTags: [{ type: "Dataflow", id: "LIST" }],
+    }),
+    // A mutation rather than a query, so the file's base64 content isn't kept in
+    // the RTK Query cache after the download.
+    downloadNodeFile: builder.mutation<
+      NodeFileDownloadDto,
+      { nodeId: string; fileName: string }
+    >({
+      query: ({ nodeId, fileName }) => ({
+        url: `dataflow/node/file?nodeId=${nodeId}&fileName=${encodeURIComponent(fileName)}`,
+        method: "GET",
+      }),
     }),
     checkRemoteDiff: builder.query<RemoteDiffCheckResponseDto, string>({
       query: (id) => `dataflow/${id}/remote-diff-check`,
@@ -352,6 +371,7 @@ export const {
   useDeleteNodeCsvFileMutation,
   useUploadNodeFileMutation,
   useDeleteNodeFileMutation,
+  useDownloadNodeFileMutation,
   useCheckRemoteDiffQuery,
   useOverwriteCanvasFromRemoteMutation,
   useGetTemplatesQuery,
