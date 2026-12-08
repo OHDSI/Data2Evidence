@@ -85,7 +85,7 @@ jobs:
       if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
       working-directory: ./plugins/atlas/subplugins/wizards
       run: |
-        npm install
+        npm install --legacy-peer-deps
         npm test
 
     - name: Run @d2e/ui library checks
