@@ -437,6 +437,14 @@ export class DatasetCommandService {
       const detail = await this.detailRepo.getDetail(sourceId);
 
       if (source && detail) {
+        // syncDatasetToWebApi starts the cache build, which writes into the
+        // <cacheId> catalog over trex pgwire; trex must have it attached first.
+        const cacheId = source.cacheId ?? resolveCacheId({ ...source, type: "webapi" });
+        await this.trexApiService.attach({
+          cacheIds: cacheId ? [cacheId] : [],
+          connectionIds: source.databaseCode ? [source.databaseCode] : [],
+        });
+
         await this.syncDatasetToWebApi(
           {
             id: source.id,
@@ -445,7 +453,7 @@ export class DatasetCommandService {
             schemaName: source.schemaName,
             vocabSchemaName: source.vocabSchemaName,
             resultsSchemaName: source.resultsSchemaName,
-            cacheId: source.cacheId ?? null,
+            cacheId,
             type: "webapi",
             fhirDatasetId: source.fhirDatasetId ?? null,
           },
