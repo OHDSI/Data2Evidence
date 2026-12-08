@@ -462,13 +462,15 @@ export class PrefectAPI {
       const url = `${this.baseURL}/flow_runs/${encodeURIComponent(
         id,
       )}/set_state`;
-      const data = { state: { type: "CANCELLED" } };
+      // CANCELLING makes the Prefect runner stop the process and then set
+      // CANCELLED itself. Setting CANCELLED directly only changes the label.
+      const data = { state: { type: "CANCELLING", name: "Cancelling" } };
       const options = this.createOptions("POST", data);
       const r = await fetch(url, options);
       if (!r.ok) {
         throw new Error(`${r.statusText}`);
       }
-      console.log(`cancelled prefect flowrun: ${id}`);
+      console.log(`requested cancellation of prefect flowrun: ${id}`);
       return await r.json();
     } catch (error) {
       console.info(`${errorMessage}: ${error}`);

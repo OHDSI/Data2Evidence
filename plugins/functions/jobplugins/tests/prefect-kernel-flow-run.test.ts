@@ -293,9 +293,10 @@ for (const state of ["COMPLETED", "FAILED", "CRASHED", "CANCELLED"]) {
 }
 
 for (const state of ["SCHEDULED", "PENDING", "RUNNING", "PAUSED"]) {
-  Deno.test(`cancel returns 200 for a ${state} run and cancels it once`, async () => {
+  Deno.test(`cancel returns 200 for a ${state} run and asks Prefect once`, async () => {
     const prefect = stubPrefect(
       prefectRun({ state: { type: state, name: state } }),
+      { status: "ACCEPT", state: { type: "CANCELLING", name: "Cancelling" } },
     );
     try {
       const captured = await call("post", CANCEL_PATH, RUN_ID);
@@ -303,7 +304,8 @@ for (const state of ["SCHEDULED", "PENDING", "RUNNING", "PAUSED"]) {
       assertEquals(captured.statusCode, 200);
       assertEquals(captured.body, {
         flowRunId: RUN_ID,
-        status: "Flow run cancelled",
+        state: "CANCELLING",
+        status: "Flow run cancellation requested",
       });
       assertEquals(prefect.cancelFlowRun.calls.length, 1);
       assertEquals(prefect.cancelFlowRun.calls[0].args[0], RUN_ID);
@@ -313,7 +315,43 @@ for (const state of ["SCHEDULED", "PENDING", "RUNNING", "PAUSED"]) {
   });
 }
 
-Deno.test("cancel is allowed for a CANCELLING run and cancels it once", async () => {
+Deno.test("cancel of a RUNNING run reports CANCELLING when Prefect gives no state", async () => {
+  const prefect = stubPrefect(prefectRun(), { status: "ACCEPT" });
+  try {
+    const captured = await call("post", CANCEL_PATH, RUN_ID);
+
+    assertEquals(captured.statusCode, 200);
+    assertEquals(captured.body, {
+      flowRunId: RUN_ID,
+      state: "CANCELLING",
+      status: "Flow run cancellation requested",
+    });
+  } finally {
+    prefect.restore();
+  }
+});
+
+Deno.test("cancel of a SCHEDULED run says cancelled when Prefect answers CANCELLED", async () => {
+  const prefect = stubPrefect(
+    prefectRun({ state: { type: "SCHEDULED", name: "Scheduled" } }),
+    { status: "ACCEPT", state: { type: "CANCELLED", name: "Cancelled" } },
+  );
+  try {
+    const captured = await call("post", CANCEL_PATH, RUN_ID);
+
+    assertEquals(captured.statusCode, 200);
+    assertEquals(captured.body, {
+      flowRunId: RUN_ID,
+      state: "CANCELLED",
+      status: "Flow run cancelled",
+    });
+    assertEquals(prefect.cancelFlowRun.calls.length, 1);
+  } finally {
+    prefect.restore();
+  }
+});
+
+Deno.test("cancel of a CANCELLING run returns 200 and does not call Prefect again", async () => {
   const prefect = stubPrefect(
     prefectRun({ state: { type: "CANCELLING", name: "Cancelling" } }),
   );
@@ -321,7 +359,12 @@ Deno.test("cancel is allowed for a CANCELLING run and cancels it once", async ()
     const captured = await call("post", CANCEL_PATH, RUN_ID);
 
     assertEquals(captured.statusCode, 200);
-    assertEquals(prefect.cancelFlowRun.calls.length, 1);
+    assertEquals(captured.body, {
+      flowRunId: RUN_ID,
+      state: "CANCELLING",
+      status: "Flow run cancellation requested",
+    });
+    assertEquals(prefect.cancelFlowRun.calls.length, 0);
   } finally {
     prefect.restore();
   }
@@ -353,24 +396,6 @@ Deno.test("cancel falls back to the Prefect status when a rejection has no reaso
     assertEquals(captured.statusCode, 409);
     assertEquals(captured.body, {
       message: "Flow run could not be cancelled: ABORT",
-    });
-  } finally {
-    prefect.restore();
-  }
-});
-
-Deno.test("cancel returns 200 when Prefect accepts the new state", async () => {
-  const prefect = stubPrefect(prefectRun(), {
-    status: "ACCEPT",
-    details: { type: "accept_details" },
-  });
-  try {
-    const captured = await call("post", CANCEL_PATH, RUN_ID);
-
-    assertEquals(captured.statusCode, 200);
-    assertEquals(captured.body, {
-      flowRunId: RUN_ID,
-      status: "Flow run cancelled",
     });
   } finally {
     prefect.restore();
@@ -491,6 +516,46 @@ Deno.test("getFlowRunOrNull returns null on 404 and throws on other failures", a
     assertEquals(await api.getFlowRunOrNull(RUN_ID), { id: RUN_ID });
   } finally {
     infoStub.restore();
+    fetchStub.restore();
+  }
+});
+
+Deno.test("cancelFlowRun sends a CANCELLING state named Cancelling to Prefect", async () => {
+  const api = new PrefectAPI("Bearer t");
+  const requests: { url: string; method?: string; body?: unknown }[] = [];
+  const fetchStub = stub(
+    globalThis,
+    "fetch",
+    (url: string | URL | Request, init?: RequestInit) => {
+      requests.push({
+        url: String(url),
+        method: init?.method,
+        body: JSON.parse(String(init?.body)),
+      });
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            status: "ACCEPT",
+            state: { type: "CANCELLING", name: "Cancelling" },
+          }),
+          { status: 201 },
+        ),
+      );
+    },
+  );
+  const logStub = stub(console, "log", () => {});
+  try {
+    const result = await api.cancelFlowRun(RUN_ID);
+
+    assertEquals(requests.length, 1);
+    assertEquals(requests[0].method, "POST");
+    assertEquals(requests[0].url.endsWith(`/flow_runs/${RUN_ID}/set_state`), true);
+    assertEquals(requests[0].body, {
+      state: { type: "CANCELLING", name: "Cancelling" },
+    });
+    assertEquals(result.state.type, "CANCELLING");
+  } finally {
+    logStub.restore();
     fetchStub.restore();
   }
 });

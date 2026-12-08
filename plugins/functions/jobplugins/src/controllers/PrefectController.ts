@@ -136,13 +136,11 @@ export class PrefectController {
     try {
       const { id } = req.params;
       const token = this.getToken(req);
-      const { flowRunId } = await this.prefectService.cancelStrategusFlowRun(
+      const result = await this.prefectService.cancelStrategusFlowRun(
         id,
         token,
       );
-      return res
-        .status(200)
-        .send({ flowRunId, status: "Flow run cancelled" });
+      return res.status(200).send(result);
     } catch (error) {
       return this.sendStrategusFlowRunError("cancelStrategusFlowRun", error, res);
     }

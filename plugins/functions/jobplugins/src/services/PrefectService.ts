@@ -394,6 +394,14 @@ export class PrefectService {
     if (FINISHED_FLOW_RUN_STATES.includes(state)) {
       throw new StrategusFlowRunConflictError(state);
     }
+    // Already asked to stop; do not ask Prefect again.
+    if (state === "CANCELLING") {
+      return {
+        flowRunId: flowRun.id,
+        state,
+        status: "Flow run cancellation requested",
+      };
+    }
     // Prefect answers 200/201 even when it refuses the new state.
     const result = await prefectApi.cancelFlowRun(flowRun.id);
     if (result?.status && result.status !== "ACCEPT") {
@@ -402,7 +410,17 @@ export class PrefectService {
         `Flow run could not be cancelled: ${result.details?.reason ?? result.status}`,
       );
     }
-    return { flowRunId: flowRun.id };
+    // A run with no process to stop goes straight to CANCELLED; a running one
+    // stays CANCELLING until the Prefect runner has stopped it.
+    const newState = result?.state?.type ?? "CANCELLING";
+    return {
+      flowRunId: flowRun.id,
+      state: newState,
+      status:
+        newState === "CANCELLED"
+          ? "Flow run cancelled"
+          : "Flow run cancellation requested",
+    };
   }
 
   public async removeAnalysisResultsSchema(
