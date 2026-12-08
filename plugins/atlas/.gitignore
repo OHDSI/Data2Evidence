@@ -6,4 +6,3 @@ subplugins/*/dist/
 # deno.json), so running the d2e-login tests drops a lock file here for
 # dependencies nothing in this package declares.
 deno.lock
-libs/d2e-ui/package-lock.json

@@ -1,3 +1,3 @@
-# plugins/ui/.gitignore ignored each package-lock.json while this sub-project
-# was under plugins/ui. This sub-project uses npm, so keep its lockfile in git.
+# The repository .gitignore ignores each package-lock.json. This sub-project
+# uses npm, so keep its lockfile in git.
 !package-lock.json

@@ -7,9 +7,13 @@ This sub-project shows the `@d2e/ui` components in a browser. It uses
 
 The explorer needs Node 20.19 or later. Your default Node can be older.
 
+The stories import the library sources, and the library sources import
+`vuetify` from the library's own `node_modules`. Install the library first.
+
 ```bash
 cd plugins/atlas/libs/d2e-ui/explorer
 source "$NVM_DIR/nvm.sh" && nvm use   # reads .nvmrc
+(cd .. && npm ci)
 npm ci
 npm run dev
 ```
