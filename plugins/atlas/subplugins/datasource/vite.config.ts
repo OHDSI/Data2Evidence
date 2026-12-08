@@ -31,8 +31,8 @@ export default defineConfig(({ mode }) => {
         },
         // The bundled @d2e/ui source imports `vuetify/components` with a bare
         // specifier; resolve it to the installed copy so the isolated atlas
-        // build (npm install --workspaces=false) can find it. Mirrors
-        // vue-mri-ui-lib.
+        // build (npm install --legacy-peer-deps) can find it. Mirrors
+        // patient-analytics.
         {
           find: /^vuetify\/(components|directives)(\/(.+))?$/,
           replacement: path.join(vuetifyDir, "lib/$1$2"),

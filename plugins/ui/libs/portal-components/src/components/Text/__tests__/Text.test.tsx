@@ -8,7 +8,7 @@ beforeEach(() => {
   writeText.mockClear();
   // navigator.clipboard is non-writable in jsdom by default, so it must be
   // redefined rather than assigned — same pattern used in
-  // plugins/atlas/subplugins/patient-analytics/src/utils/__tests__/CohortUrlCodec.test.ts.
+  // apps/vue-mri-ui-lib/src/utils/__tests__/CohortUrlCodec.test.ts.
   Object.defineProperty(navigator, "clipboard", {
     value: { writeText },
     writable: true,

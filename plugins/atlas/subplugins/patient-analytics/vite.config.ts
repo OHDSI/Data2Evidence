@@ -126,7 +126,7 @@ export default defineConfig(({ command, mode }) => {
     resolve: {
       alias: [
         // @d2e/ui is private and unpublished, so the CI atlas build (npm install
-        // --workspaces=false) cannot resolve it from the registry. Source-export it
+        // --legacy-peer-deps) cannot resolve it from the registry. Source-export it
         // from the lib and keep vue/vuetify on the app's installed copy so the
         // library's own bare imports resolve during the isolated install.
         {
