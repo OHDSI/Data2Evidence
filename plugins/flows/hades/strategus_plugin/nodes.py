@@ -1667,7 +1667,7 @@ def upload_results_from_storage(options):
         # Do not load results into the database for a run that was cancelled
         # (work_dir is removed in the finally block below)
         if flow_run_id:
-            ensure_flow_run_not_cancelled(flow_run_id)
+            ensure_flow_run_not_cancelled(flow_run_id, Logger())
         print("Uploading results to database...")
         
         # Check if analysis spec is provided

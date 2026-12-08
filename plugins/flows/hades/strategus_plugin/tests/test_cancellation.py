@@ -59,6 +59,16 @@ def test_cancelled_without_temp_folder_still_raises():
             ensure_flow_run_not_cancelled(FLOW_RUN_ID, MagicMock())
 
 
+def test_cancelled_with_empty_cleanup_dir_removes_nothing_and_still_raises(temp_dir, monkeypatch):
+    removed = []
+    monkeypatch.setattr("flows.hades.strategus_plugin.cancellation.shutil.rmtree", lambda *a, **k: removed.append(a))
+    with _patch_client(_client_returning(StateType.CANCELLING)):
+        with pytest.raises(FlowRunCancelledError):
+            ensure_flow_run_not_cancelled(FLOW_RUN_ID, MagicMock(), cleanup_dir="")
+    assert removed == []
+    assert temp_dir.exists()
+
+
 def test_cancelled_with_missing_temp_folder_still_raises(tmp_path):
     with _patch_client(_client_returning(StateType.CANCELLED)):
         with pytest.raises(FlowRunCancelledError):

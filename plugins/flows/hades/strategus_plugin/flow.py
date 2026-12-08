@@ -9,7 +9,7 @@ from prefect.context import TaskRunContext, FlowRunContext, get_run_context
 from prefect.variables import Variable
 from prefect.artifacts import create_markdown_artifact
 
-from .cancellation import ensure_flow_run_not_cancelled
+from .cancellation import ensure_flow_run_not_cancelled, FlowRunCancelledError
 from .hooks import generate_nodes_flow_hook, execute_nodes_flow_hook, node_task_execution_hook
 from .flowutils import get_node_list, get_incoming_edges, install_r_packages_from_lockfile, validate_token_study_code
 from .nodes import generate_nodes_flow, execute_r_strategus, upload_strategus_results, drop_strategus_results_schema, get_strategus_node, getRCdmExecutionSettings, upload_results_from_storage, upload_results_to_api
@@ -83,6 +83,7 @@ def strategus_plugin(json_graph, options):
 
     study_analysis_result = None
     results_upload_error = None
+    flow_run_cancelled = False
     try:
         study_analysis_result = execute_strategus_task(generated_nodes, n, options)
         logger.debug(f"Study analysis result: {study_analysis_result}")
@@ -147,10 +148,16 @@ def strategus_plugin(json_graph, options):
             )
             results_upload_error = error_details
 
+    except FlowRunCancelledError:
+        # Run was cancelled: keep the saved study analysis as it is and let the abort through
+        flow_run_cancelled = True
+        raise
     except Exception as e:
         logger.error(f"Error executing Strategus analysis: {tb.format_exc()}")
     finally:
-        if study_analysis_result is not None:
+        if flow_run_cancelled:
+            logger.info("Skipping update_study_analysis: flow run was cancelled")
+        elif study_analysis_result is not None:
             strategus_api = StrategusAnalysisAPI()
             token_study_code = tokenStudyCode
             if(strategus_api.update_study_analysis(token_study_code, databaseCode, studyName, study_analysis_result.data)):

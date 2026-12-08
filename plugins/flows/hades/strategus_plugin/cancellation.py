@@ -14,9 +14,11 @@ class FlowRunCancelledError(Abort):
     It subclasses Prefect's ``Abort`` on purpose. Once a run is CANCELLING the server
     only accepts CANCELLED, so ending the flow with a normal exception would make the
     engine propose FAILED (rejected by the server), print an error traceback and exit
-    with code 1. ``Abort`` proposes no state: the run stays CANCELLING, the engine logs
-    the message as "aborted by orchestrator" and exits cleanly. Like every Prefect
-    signal it is a BaseException, so ``except Exception`` blocks do not swallow it.
+    with code 1. ``Abort`` proposes no state: the run stays CANCELLING, the engine only
+    logs "aborted by orchestrator" (not the message) and exits cleanly. The message is
+    shown only by the ``logger.warning`` call in ``ensure_flow_run_not_cancelled``. Like
+    every Prefect signal it is a BaseException, so ``except Exception`` blocks do not
+    swallow it.
     """
 
 
