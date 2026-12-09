@@ -44,8 +44,8 @@ config:
   RESOURCE_UPLOAD_MAX_FILE_SIZE_MB: "25"
   RESOURCE_UPLOAD_ALLOWED_EXTENSIONS: "pdf,csv,json,xlsx,docx,sql,md,txt"
   OMOP_RELATIONSHIPS_FOR_DESCENDANTS: "'Maps to','Subsumes'"
-  PLUGINS_API_VERSION: "~1.0.0-alpha.2"
-  PLUGINS_IMAGE_TAG: "1.0.0-alpha.2"
+  PLUGINS_API_VERSION: "~1.0.0-alpha.3"
+  PLUGINS_IMAGE_TAG: "1.0.0-alpha.3"
   PLUGINS_REGISTRY: ""
   PLUGINS_INFORMATION_URL: ""
   PLUGINS_FLOW_CUSTOM_REPO_IMAGE_CONFIG: '{"current": "ghcr.io/ohdsi/d2e", "new": "ghcr.io/ohdsi/d2e"}'
@@ -152,7 +152,7 @@ global:
   storageClassName: standard
   dockerRegistryUrl: "ghcr.io/ohdsi"
   image:
-    tag: "1.0.0-alpha.2"
+    tag: "1.0.0-alpha.3"
   images:
     materializeCohorts: "ghcr.io/ohdsi/d2e-materialize-cohorts"
   config:

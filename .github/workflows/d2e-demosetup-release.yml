@@ -6,13 +6,13 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        default: "1.0.0-alpha.2"
+        default: "1.0.0-alpha.3"
         description: Enter version to use
         required: true
         type: string
 
 env:
-  DEFAULT_VERSION: "1.0.0-alpha.2"
+  DEFAULT_VERSION: "1.0.0-alpha.3"
 
 jobs:
   demosetup:
