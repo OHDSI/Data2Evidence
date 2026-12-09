@@ -5,7 +5,7 @@ import { DispatchType, ACTION_TYPES } from "../Context/reducers";
 import { useTranslation, useFeedback } from "../hooks";
 import { i18nKeys } from "../Context/state";
 import { Study } from "../types";
-import { SourceData, SourceNodeDTO } from "../types/source";
+import { AutoSaveResult, SourceData, SourceNodeDTO } from "../types/source";
 import { buildApprovedConceptMappingCsv, downloadFile, DownloadColumn } from "../utils/Export";
 import { deriveRowStatus } from "../utils/deriveRowStatus";
 import { api } from "../axios/api";
@@ -25,7 +25,7 @@ interface StepFlowProps {
   onSaveAndClose?: () => void;
   dataflowId?: string;
   nodeId?: string;
-  onRequestAutoSave?: (expectedSource: SourceData | null) => void;
+  onRequestAutoSave?: (expectedSource: SourceData | null) => Promise<AutoSaveResult>;
 }
 
 export const StepFlow: FC<StepFlowProps> = ({

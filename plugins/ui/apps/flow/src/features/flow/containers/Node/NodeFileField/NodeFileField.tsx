@@ -3,6 +3,7 @@ import React, { useCallback, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { FileUpload, FileUploadItem } from "ui-react";
 import {
+  markStatusAsDraft,
   markStatusAsSaved,
   selectEdges,
   selectNodeById,
@@ -102,7 +103,14 @@ export function NodeFileField<TData extends NodeFileData>({
           comment: autoSaveComment,
         },
       };
-      await saveDataflow(dataflowData);
+      const result = await saveDataflow(dataflowData);
+      if ("error" in result) {
+        // The node keeps the change, but the saved flow doesn't have it yet.
+        console.error("Node file auto-save failed:", result.error);
+        dispatch(markStatusAsDraft());
+        setFieldError(NODE_FILE_MESSAGES.saveFailed);
+        return;
+      }
       dispatch(markStatusAsSaved());
     },
     [nodeState, dataflowId, dataflow, nodes, edges, nodeId, autoSaveComment, saveDataflow]

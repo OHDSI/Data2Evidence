@@ -30,3 +30,7 @@ export interface WizardState {
   // Step 1 dataset selection is locked (read-only) since mapping work now depends on it.
   mappingStarted: boolean;
 }
+
+// How a dataflow auto-save after a source file change went (#3624). "too-large" means the
+// server rejected the save for its size (HTTP 413).
+export type AutoSaveResult = "saved" | "too-large" | "failed";

@@ -42,6 +42,7 @@ function chooseFile(container: HTMLElement, file: File) {
 
 import { Step1Source } from "./Step1Source";
 import { ConceptMappingContext, ConceptMappingDispatchContext, initialState } from "../Context/ConceptMappingContext";
+import type { AutoSaveResult } from "../types/source";
 import { ACTION_TYPES } from "../Context/reducers";
 
 const datasets = [{ id: "ds-1", studyDetail: { name: "Demo" }, databaseCode: "db", schemaName: "s" } as any];
@@ -90,7 +91,7 @@ describe("Step1Source", () => {
   test("a chosen CSV is read and stored on the node, then bridges rows into csvData with status 'unchecked'", async () => {
     mockRead.mockResolvedValue(parsed);
     mockApi.nodeFile.upload.mockResolvedValue({ status: "ok" });
-    const onRequestAutoSave = vi.fn();
+    const onRequestAutoSave = vi.fn().mockResolvedValue("saved");
     const { dispatch, container } = renderWithProviders(
       <Step1Source datasets={datasets} onResetDownstream={vi.fn()} nodeId="node-1" onRequestAutoSave={onRequestAutoSave} />
     );
@@ -231,7 +232,7 @@ describe("Step1Source", () => {
           options.signal.addEventListener("abort", () => reject(new Error("canceled")));
         })
     );
-    const onRequestAutoSave = vi.fn();
+    const onRequestAutoSave = vi.fn().mockResolvedValue("saved");
     const { container } = renderWithProviders(
       <Step1Source datasets={datasets} onResetDownstream={vi.fn()} nodeId="node-1" onRequestAutoSave={onRequestAutoSave} />
     );
@@ -248,7 +249,7 @@ describe("Step1Source", () => {
     mockApi.nodeFile.upload.mockResolvedValue({});
     mockApi.nodeFile.delete.mockResolvedValue({});
     const onResetDownstream = vi.fn();
-    const onRequestAutoSave = vi.fn();
+    const onRequestAutoSave = vi.fn().mockResolvedValue("saved");
     const { dispatch, container } = renderWithProviders(
       <Step1Source
         datasets={datasets}
@@ -266,6 +267,70 @@ describe("Step1Source", () => {
     expect(onResetDownstream).toHaveBeenCalled();
     expect(onRequestAutoSave).toHaveBeenCalledTimes(2); // after the upload and after the delete
     expect(onRequestAutoSave).toHaveBeenLastCalledWith(null);
+  });
+
+  // #3624: a CSV so large the dataflow save is rejected can never be kept in the flow.
+  test("a failed save after the upload undoes it: the stored file is removed and the error card shows", async () => {
+    mockRead.mockResolvedValue(parsed);
+    mockApi.nodeFile.upload.mockResolvedValue({});
+    mockApi.nodeFile.delete.mockResolvedValue({});
+    const onRequestAutoSave = vi.fn().mockResolvedValue("failed");
+    const { dispatch, container } = renderWithProviders(
+      <Step1Source datasets={datasets} onResetDownstream={vi.fn()} nodeId="node-1" onRequestAutoSave={onRequestAutoSave} />
+    );
+    chooseFile(container, csvFile());
+
+    expect(await screen.findByText("Upload failed.")).toBeInTheDocument();
+    expect(screen.getByText("This file couldn't be uploaded. Try again, or choose a different file.")).toBeInTheDocument();
+    expect(screen.queryByText(/Complete/)).not.toBeInTheDocument();
+    expect(mockApi.nodeFile.delete).toHaveBeenCalledWith("node-1", "codes.csv");
+    expect(dispatch).toHaveBeenLastCalledWith({ type: ACTION_TYPES.SET_SOURCE_DATA, payload: null });
+  });
+
+  test("a save rejected for its size (413) says the file is too large", async () => {
+    mockRead.mockResolvedValue(parsed);
+    mockApi.nodeFile.upload.mockResolvedValue({});
+    mockApi.nodeFile.delete.mockResolvedValue({});
+    const onRequestAutoSave = vi.fn().mockResolvedValue("too-large");
+    const { container } = renderWithProviders(
+      <Step1Source datasets={datasets} onResetDownstream={vi.fn()} nodeId="node-1" onRequestAutoSave={onRequestAutoSave} />
+    );
+    chooseFile(container, csvFile());
+
+    expect(await screen.findByText("File too large · Failed")).toBeInTheDocument();
+    expect(screen.getByText("Upload failed.")).toBeInTheDocument();
+    expect(mockApi.nodeFile.delete).toHaveBeenCalledWith("node-1", "codes.csv");
+  });
+
+  test("shows Processing while the dataflow saves after the upload", async () => {
+    mockRead.mockResolvedValue(parsed);
+    mockApi.nodeFile.upload.mockResolvedValue({});
+    let finishSave: (result: AutoSaveResult) => void = () => undefined;
+    const onRequestAutoSave = vi.fn(() => new Promise<AutoSaveResult>((resolve) => (finishSave = resolve)));
+    const { container } = renderWithProviders(
+      <Step1Source datasets={datasets} onResetDownstream={vi.fn()} nodeId="node-1" onRequestAutoSave={onRequestAutoSave} />
+    );
+    chooseFile(container, csvFile());
+
+    expect(await screen.findByText(/Processing/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove file" })).toBeDisabled();
+    finishSave("saved");
+    expect(await screen.findByText(/Complete/)).toBeInTheDocument();
+  });
+
+  test("a failed save after a delete says the change wasn't saved", async () => {
+    mockRead.mockResolvedValue(parsed);
+    mockApi.nodeFile.upload.mockResolvedValue({});
+    mockApi.nodeFile.delete.mockResolvedValue({});
+    const onRequestAutoSave = vi.fn().mockResolvedValueOnce("saved").mockResolvedValueOnce("failed");
+    const { container } = renderWithProviders(
+      <Step1Source datasets={datasets} onResetDownstream={vi.fn()} nodeId="node-1" onRequestAutoSave={onRequestAutoSave} />
+    );
+    chooseFile(container, csvFile());
+    fireEvent.click(await screen.findByRole("button", { name: "Delete file" }));
+
+    expect(await screen.findByText("Your change couldn't be saved. Save the dataflow to try again.")).toBeInTheDocument();
+    expect(container.querySelector(".d2e-file-upload")).not.toBeNull();
   });
 
   test("a failed delete keeps the stored card and shows an error", async () => {

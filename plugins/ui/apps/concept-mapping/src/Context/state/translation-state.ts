@@ -113,6 +113,8 @@ export const i18nDefault = {
     CSV_CARD__UPLOAD_ERROR: "This file couldn't be uploaded. Try again, or choose a different file.",
     CSV_CARD__REMOVE_ERROR: "This file couldn't be removed. Try again later.",
     CSV_CARD__DOWNLOAD_ERROR: "This file couldn't be downloaded. Try again later.",
+    CSV_CARD__TOO_LARGE: "File too large",
+    CSV_CARD__SAVE_ERROR: "Your change couldn't be saved. Save the dataflow to try again.",
   },
 };
 

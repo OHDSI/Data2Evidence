@@ -13,6 +13,8 @@ export const NODE_FILE_MESSAGES = {
   uploadFailed: "This file couldn't be uploaded. Try again, or choose a different file.",
   removeFailed: "This file couldn't be removed. Try again later.",
   downloadFailed: "This file couldn't be downloaded. Try again later.",
+  // The file changed but the dataflow couldn't be saved; the user can save it later.
+  saveFailed: "Your change couldn't be saved. Save the dataflow to try again.",
 };
 
 /** "512 B", "100 kB", "2.4 MB": decimal units, as the File Uploader design shows. */

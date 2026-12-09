@@ -23,7 +23,7 @@ import { i18nKeys } from "../Context/state";
 import { api } from "../axios/api";
 import { formatFileSize, readCsvFile, saveBase64File } from "../utils/sourceFile";
 import { buildCsvSourceData, buildNodeSourceData, extractColumns, sourceDataToCsvData } from "../source/source-adapter";
-import { SourceData, SourceNodeDTO } from "../types/source";
+import { AutoSaveResult, SourceData, SourceNodeDTO } from "../types/source";
 import { Study } from "../types";
 import "./Step1Source.scss";
 
@@ -40,6 +40,8 @@ interface CsvUploadState {
   // Percentage of the file sent while uploading; at 100% the server is storing it.
   progress?: number;
   error?: string;
+  // Shown after the error as "<error> · <errorStatus>" (only the too-large card has it).
+  errorStatus?: string;
   // The original file is stored on the node, so it can be downloaded (absent for older nodes).
   stored?: boolean;
 }
@@ -56,8 +58,8 @@ interface Step1SourceProps {
   // is only read in the browser, as before #3624.
   nodeId?: string;
   // Asks for the dataflow to be saved once the source is the given one (#3624): the new
-  // CSV source after an upload, or null after a delete.
-  onRequestAutoSave?: (expectedSource: SourceData | null) => void;
+  // CSV source after an upload, or null after a delete. Resolves to how the save went.
+  onRequestAutoSave?: (expectedSource: SourceData | null) => Promise<AutoSaveResult>;
 }
 
 // Structural equality for the subset of SourceData that a connected node can produce
@@ -260,7 +262,7 @@ export const Step1Source: FC<Step1SourceProps> = ({
     uploadAbort.current = abort;
     userCancelled.current = false;
     let stored = false;
-    let failedStep: "read" | "upload" = "read";
+    let failedStep: "read" | "upload" | "too-large" = "read";
 
     try {
       const read = readCsvFile(file).catch((error) => {
@@ -290,8 +292,18 @@ export const Step1Source: FC<Step1SourceProps> = ({
       onResetDownstream();
       const source = buildCsvSourceData(file.name, parsed.meta.fields ?? [], parsed.data, file.size, stored);
       applySource(source);
+      if (onRequestAutoSave) {
+        // "Processing" until the dataflow is saved with the new source. If it can't be saved
+        // (e.g. the file is so large the save is rejected), the flow could never hold this
+        // source, so it is undone like a failed upload.
+        setCsvUpload({ name: file.name, size: file.size, status: "uploading", progress: 100 });
+        const saveResult = await onRequestAutoSave(source);
+        if (saveResult !== "saved") {
+          if (saveResult === "too-large") failedStep = "too-large";
+          throw new Error(`The dataflow couldn't be saved with this file (${saveResult})`);
+        }
+      }
       setCsvUpload({ name: file.name, size: file.size, status: "success", stored });
-      onRequestAutoSave?.(source);
     } catch (error) {
       uploadAbort.current = null;
       if (userCancelled.current) {
@@ -309,7 +321,15 @@ export const Step1Source: FC<Step1SourceProps> = ({
         name: file.name,
         size: file.size,
         status: "failed",
-        error: getText(failedStep === "read" ? i18nKeys.CSV_CARD__UNREADABLE : i18nKeys.CSV_CARD__UPLOAD_ERROR),
+        error: getText(
+          failedStep === "read"
+            ? i18nKeys.CSV_CARD__UNREADABLE
+            : failedStep === "too-large"
+            ? i18nKeys.CSV_CARD__TOO_LARGE
+            : i18nKeys.CSV_CARD__UPLOAD_ERROR
+        ),
+        // The too-large card follows the design: "File too large · Failed".
+        errorStatus: failedStep === "too-large" ? getText(i18nKeys.CSV_CARD__FAILED) : undefined,
       });
     }
   };
@@ -345,7 +365,10 @@ export const Step1Source: FC<Step1SourceProps> = ({
     }
     setCsvUpload(null);
     clearSource();
-    if (wasStoredSource) onRequestAutoSave?.(null);
+    // The file is gone either way; if the save fails the flow stays a draft to save later.
+    if (wasStoredSource && onRequestAutoSave && (await onRequestAutoSave(null)) !== "saved") {
+      setFileError(getText(i18nKeys.CSV_CARD__SAVE_ERROR));
+    }
   };
 
   const handleDownload = async () => {
@@ -457,6 +480,7 @@ export const Step1Source: FC<Step1SourceProps> = ({
                         name={getText(i18nKeys.CSV_CARD__ERROR_TITLE)}
                         status="error"
                         errorText={csvUpload.error}
+                        statusText={csvUpload.errorStatus}
                         onDelete={handleDeleteCsvUpload}
                       />
                     )}
@@ -499,6 +523,7 @@ export const Step1Source: FC<Step1SourceProps> = ({
                       onFilesSelected={(files) => handleFileSelected(files[0])}
                       onFilesRejected={handleFileRejected}
                     />
+                    {fileError && <FormHelperText error>{fileError}</FormHelperText>}
                   </>
                 )}
               </>

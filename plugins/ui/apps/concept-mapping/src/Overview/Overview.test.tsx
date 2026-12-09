@@ -99,7 +99,7 @@ describe("Overview", () => {
     );
 
     test("waits for the new source, then hands the host the data to save", async () => {
-      const onRequestAutoSave = vi.fn();
+      const onRequestAutoSave = vi.fn().mockResolvedValue(true);
       const { rerender } = render(ui(withSource(null), onRequestAutoSave));
       await screen.findByTestId("wizard-stepper");
 
@@ -118,7 +118,7 @@ describe("Overview", () => {
     });
 
     test("after a delete, saves once the source is gone", async () => {
-      const onRequestAutoSave = vi.fn();
+      const onRequestAutoSave = vi.fn().mockResolvedValue(true);
       const { rerender } = render(ui(withSource(source), onRequestAutoSave));
       await screen.findByTestId("wizard-stepper");
 
@@ -126,6 +126,29 @@ describe("Overview", () => {
       rerender(ui(withSource(null), onRequestAutoSave));
       expect(onRequestAutoSave).toHaveBeenCalledTimes(1);
       expect(onRequestAutoSave.mock.calls[0][0].wizard.sourceData).toBeNull();
+    });
+
+    test("tells the wizard whether the host saved", async () => {
+      const onRequestAutoSave = vi
+        .fn()
+        .mockResolvedValueOnce("too-large")
+        .mockResolvedValueOnce(false)
+        .mockResolvedValueOnce(undefined);
+      const { rerender } = render(ui(withSource(null), onRequestAutoSave));
+      await screen.findByTestId("wizard-stepper");
+
+      const tooLarge = stepFlow.props.onRequestAutoSave(source);
+      rerender(ui(withSource(source), onRequestAutoSave));
+      await expect(tooLarge).resolves.toBe("too-large");
+
+      const failed = stepFlow.props.onRequestAutoSave(null);
+      rerender(ui(withSource(null), onRequestAutoSave));
+      await expect(failed).resolves.toBe("failed");
+
+      // A host that returns nothing counts as saved.
+      const saved = stepFlow.props.onRequestAutoSave(source);
+      rerender(ui(withSource(source), onRequestAutoSave));
+      await expect(saved).resolves.toBe("saved");
     });
 
     test("offers no auto-save to the wizard when the host has none", async () => {

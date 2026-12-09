@@ -7,6 +7,7 @@ import { useFormData } from "~/features/flow/hooks";
 import { NodeState, NodeDataState, SaveDataflowDto } from "~/features/flow/types";
 import { selectFlowNodes, selectSourceNodes } from "~/features/flow/selectors";
 import {
+  httpStatusOf,
   useGetLatestDataflowByIdQuery,
   useSaveDataflowMutation,
 } from "~/features/flow/slices/dataflow-slice";
@@ -66,17 +67,18 @@ export const ConceptMappingDrawer: FC<ConceptMappingDrawerProps> = ({
 
   // Auto-save (#3624): after the plugin stores or deletes the source CSV, it hands over the
   // node data to save, as the CSV and File nodes save the dataflow after an upload or delete.
-  // The latest values are read from a ref so the callback stays stable for the plugin.
+  // Resolves to how the save went, so the plugin can undo a source the flow can't hold and
+  // say why: "too-large" when the server rejects the save for its size (HTTP 413). The node on the canvas only changes once the
+  // save worked. The latest values are read from a ref so the callback stays stable.
   const latest = useRef({ formData, nodeState, nodes, edges, dataflow, dataflowId });
   latest.current = { formData, nodeState, nodes, edges, dataflow, dataflowId };
   const onRequestAutoSave = useCallback(
-    (data: ConceptMappingNodeData["data"]) => {
+    async (data: ConceptMappingNodeData["data"]): Promise<"saved" | "too-large" | "failed"> => {
       const { formData, nodeState, nodes, edges, dataflow, dataflowId } = latest.current;
       const updated: NodeState<ConceptMappingNodeData> = {
         ...nodeState,
         data: { ...formData, data },
       };
-      dispatch(setNode(updated));
       const dataflowData: SaveDataflowDto = {
         id: dataflowId,
         name: dataflow?.canvas?.name,
@@ -87,7 +89,14 @@ export const ConceptMappingDrawer: FC<ConceptMappingDrawerProps> = ({
           comment: "Auto-saved after concept mapping source file change",
         },
       };
-      saveDataflow(dataflowData).then(() => dispatch(markStatusAsSaved()));
+      const result = await saveDataflow(dataflowData);
+      if ("error" in result) {
+        console.error("Concept mapping auto-save failed:", result.error);
+        return httpStatusOf(result.error) === 413 ? "too-large" : "failed";
+      }
+      dispatch(setNode(updated));
+      dispatch(markStatusAsSaved());
+      return "saved";
     },
     [saveDataflow]
   );
