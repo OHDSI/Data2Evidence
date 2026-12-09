@@ -97,19 +97,6 @@ describe('store - config: requestMriConfig', () => {
 
       expect(dispatch).not.toHaveBeenCalled()
     })
-
-    it('shows a load error when the data source check fails', async () => {
-      const state = freshState()
-      const dispatch = vi.fn().mockImplementation(async () => {
-        state.dataSourcesStatus = 'error'
-        state.noDataset = true
-      })
-      const { commit, promise } = run(dispatch, state, noDataset)
-      await promise
-
-      expect(setFatalMessage).toHaveBeenCalledWith({ message: 'MRI_PA_CONFIG_LOAD_FAILED' })
-      expect(commit).toHaveBeenCalledWith(types.CONFIG_SET_LOAD_FAILED, true)
-    })
   })
 })
 
@@ -163,12 +150,50 @@ describe('store - config: fireGetDataSources status', () => {
     expect(commit).toHaveBeenLastCalledWith(types.SET_DATA_SOURCES_STATUS, 'loaded')
   })
 
+  const getText = (key: string) => key
+
+  beforeEach(() => {
+    setFatalMessage.mockReset()
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  })
+
   it('ends in error on failure', async () => {
     const commit = vi.fn()
     const dispatch = vi.fn().mockRejectedValue(new Error('boom'))
-    vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    await configModule.actions.fireGetDataSources({ commit, dispatch } as never)
+    const state = { noDataset: false }
+    await configModule.actions.fireGetDataSources({ state, commit, dispatch, rootGetters: { getText } } as never)
 
     expect(commit).toHaveBeenLastCalledWith(types.SET_DATA_SOURCES_STATUS, 'error')
+    expect(commit).not.toHaveBeenCalledWith(types.CONFIG_SET_LOAD_FAILED, true)
+    expect(setFatalMessage).not.toHaveBeenCalled()
+  })
+
+  it('shows a load error on failure when there is no dataset', async () => {
+    const commit = vi.fn()
+    const dispatch = vi.fn().mockRejectedValue(new Error('boom'))
+    const state = { noDataset: true }
+    await configModule.actions.fireGetDataSources({ state, commit, dispatch, rootGetters: { getText } } as never)
+
+    expect(setFatalMessage).toHaveBeenCalledWith({ message: 'MRI_PA_CONFIG_LOAD_FAILED' })
+    expect(commit).toHaveBeenCalledWith(types.CONFIG_SET_LOAD_FAILED, true)
+  })
+
+  it('shows a load error when a request already in flight fails after startup found no dataset', async () => {
+    const commit = vi.fn()
+    let rejectSources: (error: Error) => void = () => undefined
+    const dispatch = vi.fn().mockImplementation(() => new Promise((_resolve, reject) => (rejectSources = reject)))
+    const state = { noDataset: false }
+    const pending = configModule.actions.fireGetDataSources({
+      state,
+      commit,
+      dispatch,
+      rootGetters: { getText },
+    } as never)
+
+    state.noDataset = true
+    rejectSources(new Error('boom'))
+    await pending
+
+    expect(commit).toHaveBeenCalledWith(types.CONFIG_SET_LOAD_FAILED, true)
   })
 })

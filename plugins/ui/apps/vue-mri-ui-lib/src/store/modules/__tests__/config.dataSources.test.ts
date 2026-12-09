@@ -148,8 +148,11 @@ describe('store - config: data sources', () => {
       // failure here must not reach the user or break the page.
       const commit = vi.fn()
       const dispatch = vi.fn().mockRejectedValue(new Error('401'))
+      const state = { noDataset: false }
 
-      await expect(configModule.actions.fireGetDataSources({ commit, dispatch } as never)).resolves.toBeUndefined()
+      await expect(
+        configModule.actions.fireGetDataSources({ state, commit, dispatch } as never)
+      ).resolves.toBeUndefined()
 
       expectClearedThenCommitted(commit, [])
     })
@@ -160,8 +163,11 @@ describe('store - config: data sources', () => {
         if (url === '/d2e-webapi/source/sources') return { data: sources }
         throw new Error('403')
       })
+      const state = { noDataset: false }
 
-      await expect(configModule.actions.fireGetDataSources({ commit, dispatch } as never)).resolves.toBeUndefined()
+      await expect(
+        configModule.actions.fireGetDataSources({ state, commit, dispatch } as never)
+      ).resolves.toBeUndefined()
 
       expectClearedThenCommitted(commit, [])
     })

@@ -106,13 +106,7 @@ const actions = {
       if (state.dataSourcesStatus === 'loading' || state.dataSourcesStatus === 'loaded') {
         return Promise.resolve(null)
       }
-      return dispatch('fireGetDataSources').then(() => {
-        if (state.dataSourcesStatus === 'error' && state.noDataset) {
-          useNotificationStore().setFatalMessage({ message: rootGetters.getText('MRI_PA_CONFIG_LOAD_FAILED') })
-          commit(types.CONFIG_SET_LOAD_FAILED, true)
-        }
-        return null
-      })
+      return dispatch('fireGetDataSources').then(() => null)
     }
     const processData = aData => {
       if (aData.length === 0) {
@@ -236,9 +230,9 @@ const actions = {
    * and it answers an unauthorised request with `200 []` rather than a 401 —
    * a silent empty list is a worse failure for a name lookup than a loud one.
    *
-   * Failure is not surfaced to the user. The getter falls back to the id.
+   * Failure is not surfaced to the user unless there is no dataset. The getter falls back to the id.
    */
-  async fireGetDataSources({ commit, dispatch }) {
+  async fireGetDataSources({ state, commit, dispatch, rootGetters }) {
     commit(types.SET_DATA_SOURCES, [])
     commit(types.SET_DATA_SOURCES_STATUS, 'loading')
     try {
@@ -257,6 +251,10 @@ const actions = {
       console.error('[config] Could not load the data sources; names fall back to ids', error)
       commit(types.SET_DATA_SOURCES, [])
       commit(types.SET_DATA_SOURCES_STATUS, 'error')
+      if (state.noDataset) {
+        useNotificationStore().setFatalMessage({ message: rootGetters.getText('MRI_PA_CONFIG_LOAD_FAILED') })
+        commit(types.CONFIG_SET_LOAD_FAILED, true)
+      }
     }
   },
 }
