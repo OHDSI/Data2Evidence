@@ -17,7 +17,12 @@
 .boolfiltercontainer.exclusion {
   margin-top: 0px;
   padding-top: 0px;
-  .btn-boolean-toggle {
+
+  .boolfiltercontainer-content .btn-boolean-toggle {
     display: none;
+  }
+  
+  .btn-boolean-readonly {
+    pointer-events: none;
   }
 }
