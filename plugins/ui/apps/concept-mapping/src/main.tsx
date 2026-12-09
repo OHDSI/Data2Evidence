@@ -21,6 +21,10 @@ export interface MappingMetadataParams {
   onSaveAndClose?: () => void;
   dataflowId?: string;
   nodeId?: string;
+  // Saves the dataflow straight away with this node data, as the CSV and File
+  // nodes do after an upload or delete (#3624). Wired up by the flow app's
+  // ConceptMappingDrawer; hosts without it (e.g. the local dev harness) simply omit it.
+  onRequestAutoSave?: (data: Partial<ConceptMappingState>) => void;
 }
 
 const mockMetadata: SystemAdminPageMetadata<MappingMetadataParams> = {

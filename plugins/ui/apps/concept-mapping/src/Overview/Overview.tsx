@@ -1,10 +1,10 @@
-import React, { FC, useContext, useEffect } from "react";
+import React, { FC, useCallback, useContext, useEffect, useRef } from "react";
 import { useDatasets, useFeedback } from "../hooks";
 import { Snackbar } from "@portal/components";
 import { ConceptMappingContext, ConceptMappingDispatchContext } from "../Context/ConceptMappingContext";
 import { useTranslation } from "../hooks/use-translation";
 import { ConceptMappingState } from "../types";
-import { SourceNodeDTO } from "../types/source";
+import { SourceData, SourceNodeDTO } from "../types/source";
 import { DispatchType, ACTION_TYPES } from "../Context/reducers";
 import { StepFlow } from "../Steps/StepFlow";
 import "./Overview.scss";
@@ -18,6 +18,7 @@ interface OverviewProps {
   onSaveAndClose?: () => void;
   dataflowId?: string;
   nodeId?: string;
+  onRequestAutoSave?: (data: Partial<ConceptMappingState>) => void;
 }
 
 export const Overview: FC<OverviewProps> = ({
@@ -29,6 +30,7 @@ export const Overview: FC<OverviewProps> = ({
   onSaveAndClose,
   dataflowId,
   nodeId,
+  onRequestAutoSave,
 }) => {
   const { changeLocale } = useTranslation();
   const dispatch: React.Dispatch<DispatchType> = useContext(ConceptMappingDispatchContext);
@@ -75,17 +77,29 @@ export const Overview: FC<OverviewProps> = ({
     }
   }, [data]);
 
+  // Auto-save (#3624): Step 1 asks for a save right after it changes the source, before that
+  // change has rendered. Wait until the state holds the expected source, then hand the host
+  // the same data onChange sends, so it saves exactly that.
+  const pendingAutoSave = useRef<{ source: SourceData | null } | null>(null);
+  const requestAutoSave = useCallback((source: SourceData | null) => {
+    pendingAutoSave.current = { source };
+  }, []);
+
   useEffect(() => {
     const { columnMapping, csvData, wizard } = conceptMappingState;
-    typeof onChange === "function" &&
-      onChange({
-        columnMapping,
-        csvData,
-        databaseCode: selectedDataset?.databaseCode,
-        schemaName: selectedDataset?.schemaName,
-        sourceVocabularyId: csvData.name,
-        wizard,
-      });
+    const data = {
+      columnMapping,
+      csvData,
+      databaseCode: selectedDataset?.databaseCode,
+      schemaName: selectedDataset?.schemaName,
+      sourceVocabularyId: csvData.name,
+      wizard,
+    };
+    typeof onChange === "function" && onChange(data);
+    if (pendingAutoSave.current && pendingAutoSave.current.source === wizard.sourceData) {
+      pendingAutoSave.current = null;
+      onRequestAutoSave?.(data);
+    }
   }, [onChange, conceptMappingState, selectedDataset]);
 
   return (
@@ -106,6 +120,7 @@ export const Overview: FC<OverviewProps> = ({
         onSaveAndClose={onSaveAndClose}
         dataflowId={dataflowId}
         nodeId={nodeId}
+        onRequestAutoSave={onRequestAutoSave ? requestAutoSave : undefined}
       />
     </div>
   );

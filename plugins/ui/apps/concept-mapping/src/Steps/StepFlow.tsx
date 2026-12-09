@@ -5,7 +5,7 @@ import { DispatchType, ACTION_TYPES } from "../Context/reducers";
 import { useTranslation, useFeedback } from "../hooks";
 import { i18nKeys } from "../Context/state";
 import { Study } from "../types";
-import { SourceNodeDTO } from "../types/source";
+import { SourceData, SourceNodeDTO } from "../types/source";
 import { buildApprovedConceptMappingCsv, downloadFile, DownloadColumn } from "../utils/Export";
 import { deriveRowStatus } from "../utils/deriveRowStatus";
 import { api } from "../axios/api";
@@ -25,6 +25,7 @@ interface StepFlowProps {
   onSaveAndClose?: () => void;
   dataflowId?: string;
   nodeId?: string;
+  onRequestAutoSave?: (expectedSource: SourceData | null) => void;
 }
 
 export const StepFlow: FC<StepFlowProps> = ({
@@ -36,6 +37,7 @@ export const StepFlow: FC<StepFlowProps> = ({
   onSaveAndClose,
   dataflowId,
   nodeId,
+  onRequestAutoSave,
 }) => {
   const { getText } = useTranslation();
   const { setFeedback } = useFeedback();
@@ -133,6 +135,8 @@ export const StepFlow: FC<StepFlowProps> = ({
             datasets={datasets}
             onResetDownstream={handleResetDownstream}
             onDisconnectSource={onDisconnectSource}
+            nodeId={nodeId}
+            onRequestAutoSave={onRequestAutoSave}
           />
         )}
         {step === 1 && <Step2ColumnMapping selectedDatasetId={selectedDatasetId} />}

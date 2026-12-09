@@ -57,6 +57,7 @@
         "classnames": "^2.5.1",
         "lodash": "^4.18.1",
         "pako": "^1.0.11",
+        "ui-react": "workspace:*",
       },
       "devDependencies": {
         "@testing-library/jest-dom": "^6.4.0",

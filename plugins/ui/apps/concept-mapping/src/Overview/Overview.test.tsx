@@ -1,9 +1,11 @@
 import { describe, expect, test, vi, beforeEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import { ConceptMappingContext, ConceptMappingDispatchContext } from "../Context/ConceptMappingContext";
 import { renderWithProviders } from "../test/render";
 import { initialState } from "../Context/ConceptMappingContext";
 import { ACTION_TYPES } from "../Context/reducers";
 import { ConceptMappingState } from "../types";
+import { SourceData } from "../types/source";
 
 // Keep the Overview render light: stub the portal primitives and the heavy child tree so
 // these tests exercise Overview's own wiring (rehydrate + dataset unification) in isolation.
@@ -17,7 +19,14 @@ vi.mock("../axios/api", () => ({
   },
 }));
 
-vi.mock("../Steps/StepFlow", () => ({ StepFlow: () => <div data-testid="wizard-stepper" /> }));
+// Keeps the props Overview passed to the wizard, so tests can call its callbacks.
+const stepFlow = vi.hoisted(() => ({ props: {} as any }));
+vi.mock("../Steps/StepFlow", () => ({
+  StepFlow: (props: any) => {
+    stepFlow.props = props;
+    return <div data-testid="wizard-stepper" />;
+  },
+}));
 
 import { Overview } from "./Overview";
 import { api } from "../axios/api";
@@ -71,5 +80,58 @@ describe("Overview", () => {
     // Step 1 (mocked away here) is the only dataset selector.
     expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  // #3624: Step 1 asks for a save before its new source has rendered. The host must get the
+  // data with that source, not the data from before it.
+  describe("auto-save after a source file change", () => {
+    const source: SourceData = { type: "csv", name: "codes.csv", columns: ["code"], rows: [{ code: "A1" }], stored: true };
+    const withSource = (sourceData: SourceData | null): ConceptMappingState => ({
+      ...initialState,
+      wizard: { ...initialState.wizard, sourceData, sourceType: sourceData?.type ?? null },
+    });
+    const ui = (state: ConceptMappingState, onRequestAutoSave: any) => (
+      <ConceptMappingContext.Provider value={state}>
+        <ConceptMappingDispatchContext.Provider value={vi.fn()}>
+          <Overview onChange={vi.fn()} onRequestAutoSave={onRequestAutoSave} />
+        </ConceptMappingDispatchContext.Provider>
+      </ConceptMappingContext.Provider>
+    );
+
+    test("waits for the new source, then hands the host the data to save", async () => {
+      const onRequestAutoSave = vi.fn();
+      const { rerender } = render(ui(withSource(null), onRequestAutoSave));
+      await screen.findByTestId("wizard-stepper");
+
+      stepFlow.props.onRequestAutoSave(source);
+      // A render that still has the old source must not save.
+      rerender(ui({ ...withSource(null), columnMapping: { ...initialState.columnMapping } }, onRequestAutoSave));
+      expect(onRequestAutoSave).not.toHaveBeenCalled();
+
+      rerender(ui(withSource(source), onRequestAutoSave));
+      expect(onRequestAutoSave).toHaveBeenCalledTimes(1);
+      expect(onRequestAutoSave.mock.calls[0][0].wizard.sourceData).toBe(source);
+
+      // Only once per request.
+      rerender(ui({ ...withSource(source), columnMapping: { ...initialState.columnMapping } }, onRequestAutoSave));
+      expect(onRequestAutoSave).toHaveBeenCalledTimes(1);
+    });
+
+    test("after a delete, saves once the source is gone", async () => {
+      const onRequestAutoSave = vi.fn();
+      const { rerender } = render(ui(withSource(source), onRequestAutoSave));
+      await screen.findByTestId("wizard-stepper");
+
+      stepFlow.props.onRequestAutoSave(null);
+      rerender(ui(withSource(null), onRequestAutoSave));
+      expect(onRequestAutoSave).toHaveBeenCalledTimes(1);
+      expect(onRequestAutoSave.mock.calls[0][0].wizard.sourceData).toBeNull();
+    });
+
+    test("offers no auto-save to the wizard when the host has none", async () => {
+      render(ui(withSource(null), undefined));
+      await screen.findByTestId("wizard-stepper");
+      expect(stepFlow.props.onRequestAutoSave).toBeUndefined();
+    });
   });
 });
