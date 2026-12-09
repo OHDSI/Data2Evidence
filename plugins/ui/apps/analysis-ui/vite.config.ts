@@ -27,6 +27,10 @@ export default defineConfig(({ command, mode }) => {
     resolve: {
       alias: {
         "~": path.resolve(__dirname, "./src"),
+        "monaco-editor/esm/vs": path.resolve(
+          __dirname,
+          "../../node_modules/monaco-editor/esm/vs"
+        ),
       },
     },
     plugins: [

@@ -3,6 +3,7 @@ export * from "./useDatasets";
 export * from "./useDataset";
 export * from "./useDatasetFilterScopes";
 export * from "./useDatasetResources";
+export * from "./useResourceUploadConfig";
 export * from "./useDatasetTagConfigs";
 export * from "./useDatasetAttributeConfigs";
 export * from "./useDbs";

@@ -23,7 +23,7 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
     if (dataset.dialect === "postgres" && actionVal === "release") return true;
     if (actionVal === "create-cache" && dataset.dialect === "hana") return true;
     if (actionVal === "version" && !dataset.schemaName) return true;
-    if (actionVal === "refresh-cache" && !dataset.schemaName) return true;
+    if (actionVal === "refresh-cache" && (!dataset.schemaName || dataset.dialect === "hana")) return true;
     return false;
   };
 

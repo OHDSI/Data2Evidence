@@ -1,5 +1,5 @@
 import { filterCreatableDataModels, isWebApiManagedDataset, parseDatamodelOption } from "./datasetType";
-import { SourceDatasetType } from "../../../../types";
+import { CacheDatasetType, SourceDatasetType } from "../../../../types";
 
 describe("parseDatamodelOption", () => {
   it("splits a data model option into data model and plugin", () => {
@@ -19,8 +19,13 @@ describe("isWebApiManagedDataset", () => {
     expect(isWebApiManagedDataset("postgres", SourceDatasetType.SOURCE)).toBe(true);
   });
 
-  it("is false for HANA and FHIR", () => {
-    expect(isWebApiManagedDataset("hana", "omop")).toBe(false);
+  it("is true for OMOP HANA datasets", () => {
+    expect(isWebApiManagedDataset("hana", CacheDatasetType.OMOP)).toBe(true);
+  });
+
+  it("is false for non-OMOP or untyped HANA datasets and for FHIR", () => {
+    expect(isWebApiManagedDataset("hana", CacheDatasetType.NON_OMOP)).toBe(false);
+    expect(isWebApiManagedDataset("hana", "")).toBe(false);
     expect(isWebApiManagedDataset("", SourceDatasetType.FHIR)).toBe(false);
   });
 });
@@ -34,12 +39,12 @@ describe("filterCreatableDataModels", () => {
     "custom [custom-flow]",
   ];
 
-  it("offers only OMOP models outside HANA", () => {
-    expect(filterCreatableDataModels(options, "postgres")).toEqual(["omop5-4 [omop_cdm_plugin]"]);
+  it("offers only OMOP models for WebAPI-managed datasets", () => {
+    expect(filterCreatableDataModels(options, true)).toEqual(["omop5-4 [omop_cdm_plugin]"]);
   });
 
-  it("offers every model except i2b2 on HANA", () => {
-    expect(filterCreatableDataModels(options, "hana")).toEqual([
+  it("offers every model except i2b2 otherwise", () => {
+    expect(filterCreatableDataModels(options, false)).toEqual([
       "omop5-4 [omop_cdm_plugin]",
       "waveform [data_management_plugin]",
       "medical-imaging [data_management_plugin]",

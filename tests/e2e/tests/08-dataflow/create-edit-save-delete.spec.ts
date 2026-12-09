@@ -43,7 +43,7 @@ test(TEST_NAME, async ({ page }) => {
   // Update python code block
   await page.getByText('def exec(myinput): return "').click()
   await page
-    .getByRole('textbox', { name: 'Editor content;Press Alt+F1' })
+    .getByRole('textbox', { name: 'Editor content' })
     .fill('def exec(myinput):\n  return "success"\ndef test_exec(myinput):\n  return "This is test_exec function"')
 
   // Ensure python node is edited

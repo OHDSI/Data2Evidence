@@ -3,6 +3,7 @@ import { env } from "../env.ts";
 import {
     CDM_SQL_AUDIT_FILE,
     type AuditEventWriter,
+    buildAuditEnvelope,
     createAuditEventWriter,
 } from "./AuditEventWriter.ts";
 
@@ -479,10 +480,11 @@ export class CdmSqlAuditLogger implements CdmSqlAuditRecorder {
                 execution.sql,
                 execution.parameters
             );
+            const occurredAt = new Date().toISOString();
             const message: Record<string, unknown> = {
                 schemaVersion: 1,
                 eventType: "cdm.sql",
-                occurredAt: new Date().toISOString(),
+                occurredAt,
                 actor: {
                     type: "user",
                     id: this.context.actorId,
@@ -518,15 +520,20 @@ export class CdmSqlAuditLogger implements CdmSqlAuditRecorder {
                 message.error = error;
             }
 
-            // The routing fields stay at the top level; everything that describes
-            // the event itself lives under `message`, so a collector can route on
-            // the former without walking the payload.
-            await this.writer.append(CDM_SQL_AUDIT_FILE, {
-                "log-type": "audit",
-                "audit-log-type": "access",
-                "service-name": "analytics-svc",
-                message,
-            });
+            await this.writer.append(
+                CDM_SQL_AUDIT_FILE,
+                buildAuditEnvelope(
+                    {
+                        timestamp: occurredAt,
+                        eventType: "cdm.sql",
+                        resourceType: "dataset",
+                        subjectId: this.context.actorId,
+                        traceId: this.context.correlationId,
+                        reqUrl: this.context.requestPath,
+                    },
+                    message
+                )
+            );
         } catch (_error) {
             // Audit persistence is fail-open. Never echo SQL, parameters,
             // errors, or request/user data into operational container logs.

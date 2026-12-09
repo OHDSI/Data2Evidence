@@ -73,6 +73,7 @@ export const ActionSelectorMap: Record<DatasetType, ActionValue[]> = {
     "data-characterization",
     "setup-semantic-search",
     "manage-dashboard",
+    "transform-to-webapi",
   ],
   hana__non_omop: ["metadata", "manage-metadata", "permissions", "resources", "delete", "manage-dashboard"],
   strategus_analysis: ["metadata", "manage-metadata", "permissions", "resources", "delete"],

@@ -7,3 +7,4 @@ export * from "./getPluginChildPath";
 export * from "./isValidRedirectUrl";
 export * from "./prefectParams";
 export * from "./password";
+export * from "./resourceUpload";
