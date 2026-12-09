@@ -569,25 +569,21 @@ def page_range_ineligible(facts, server_version: int) -> str | None:
     return None
 
 
-# --------------------------------------------------------------------------
-# Databricks (#3142)
-# --------------------------------------------------------------------------
-# Metadata comes from DuckDB's view of Trex's ``<databaseCode>__srcdb`` attach,
-# so column types below are DuckDB names. The statements run inside the SQL
-# warehouse via ``databricks_query``, so they are Databricks SQL: backtick
-# identifiers, three-part ``catalog.schema.table`` names.
-
-#: DuckDB types (as reported for the attached catalog) worth cutting on.
+#: Databricks types worth cutting on. ``information_schema.columns.data_type``
+#: reports some under their internal names (BIGINT as LONG), so both are listed.
 ORDERABLE_DBX_TYPES = {
     "TINYINT",
+    "BYTE",
     "SMALLINT",
+    "SHORT",
+    "INT",
     "INTEGER",
     "BIGINT",
-    "HUGEINT",
+    "LONG",
     "DECIMAL",
     "DATE",
     "TIMESTAMP",
-    "TIMESTAMP WITH TIME ZONE",
+    "TIMESTAMP_NTZ",
 }
 
 
@@ -600,6 +596,19 @@ def _dbx_table(catalog: str, schema: str, table: str) -> str:
     _check_identifier(schema, "schema")
     _check_identifier(table, "table")
     return f"`{catalog}`.`{schema}`.`{table}`"
+
+
+def dbx_candidates_sql(catalog: str, schema: str, table: str) -> str:
+    """Columns of one table: name, Databricks type, nullable."""
+    _check_identifier(catalog, "catalog")
+    _check_identifier(schema, "schema")
+    _check_identifier(table, "table")
+    return (
+        "SELECT column_name, data_type, is_nullable = 'YES' AS nullable "
+        f"FROM `{catalog}`.information_schema.columns "
+        f"WHERE table_schema = '{schema}' AND table_name = '{table}' "
+        "ORDER BY ordinal_position"
+    )
 
 
 def dbx_exact_count_sql(catalog: str, schema: str, table: str) -> str:
@@ -633,7 +642,7 @@ def pick_dbx_candidate(
 ):
     """Choose a chunk column for a Databricks table.
 
-    ``rows`` are ``(column_name, duckdb_data_type, nullable)``. Databricks has
+    ``rows`` are ``(column_name, data_type, nullable)``. Databricks has
     no primary keys or indexes to prefer, so only the mapped surrogate id is
     used; without one a large table is left unchunkable, as on Postgres.
     """
@@ -909,23 +918,15 @@ MAX_PLAN_ATTEMPTS = 3
 class DatabricksSourceAdapter(_BaseAdapter):
     """Statistics for a Databricks source, computed inside the SQL warehouse.
 
-    ``read_conn`` is a ``DatabricksDao``: statements go through Trex's
-    ``databricks_query`` on the ``<databaseCode>__srcdb`` attach, metadata
-    comes from the attached catalog.
+    ``read_conn`` is a ``SqlAlchemyDao`` on the warehouse; names are three-part
+    ``catalog.schema.table``, the catalog being the database's ``databaseName``.
     """
 
     dialect = "databricks"
 
-    def _rows(self, statement: str) -> list:
-        return list(self.read_conn.query_source(statement))
-
-    def _scalar(self, statement: str):
-        rows = self._rows(statement)
-        return rows[0][0] if rows else None
-
     @property
     def _catalog(self) -> str:
-        return self.read_conn.source_catalog
+        return self.read_conn.tenant_configs.databaseName
 
     def count_rows(self, schema: str, table: str) -> tuple[int, bool]:
         return self.count_rows_exact(schema, table), True
@@ -937,7 +938,7 @@ class DatabricksSourceAdapter(_BaseAdapter):
         self, schema: str, table: str, allowed_columns=None, excluded_columns=(), row_count=0
     ):
         excluded = {str(name).lower() for name in excluded_columns}
-        rows = _without(self.read_conn.get_column_types(schema, table), excluded)
+        rows = _without(self._rows(dbx_candidates_sql(self._catalog, schema, table)), excluded)
         return pick_dbx_candidate(
             rows, mapped_column=CHUNK_COLUMN_MAP.get(table), allowed_columns=allowed_columns
         )

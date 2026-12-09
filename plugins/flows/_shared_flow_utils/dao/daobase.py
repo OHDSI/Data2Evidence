@@ -2,6 +2,7 @@ import os
 import re
 import json
 from typing import Optional, Tuple
+from urllib.parse import quote
 from datetime import datetime
 from abc import ABC, abstractmethod
 from pydantic import BaseModel
@@ -57,6 +58,7 @@ class DialectDrivers(BaseModel):
         duckdb: str = "duckdb"
         bigquery: str = "bigquery"
         snowflake: str = "snowflake"
+        databricks: str = "databricks"
         trex: str = "postgresql+psycopg2"
 
     class ibis:
@@ -335,6 +337,25 @@ class DaoBase(ABC):
                         encryption_algorithm=serialization.NoEncryption(),
                     )
                 }
+            case SupportedDatabaseDialects.DATABRICKS:
+                # host = workspace host, database_name = Unity Catalog catalog, extra
+                # `warehouse` = SQL warehouse id. Personal access token auth: user
+                # "token" (or blank) + the token as password, as in Trex's attach.
+                user_str = (user.get_secret_value() if hasattr(user, "get_secret_value") else user) or ""
+                if user_str.strip().lower() not in ("", "token"):
+                    raise ValueError(
+                        "Databricks flows support personal access token auth only "
+                        "(user 'token'); service-principal credentials are not supported."
+                    )
+                warehouse = getattr(db_credentials, "warehouse", None)
+                if not warehouse:
+                    raise ValueError("Databricks requires the SQL warehouse id in the database's extra")
+                token = quote(password.get_secret_value(), safe="")
+                base_url = (
+                    f"{getattr(DialectDrivers.sqlalchemy, dialect)}://token:{token}@{host}"
+                    f"?http_path=/sql/1.0/warehouses/{quote(warehouse, safe='')}"
+                    f"&catalog={quote(database_name, safe='')}"
+                )
             case _:
                 base_url = f"{getattr(DialectDrivers.sqlalchemy, dialect)}://{host}:{port}/{database_name}"
                 if auth_mode == AuthMode.PASSWORD:
@@ -564,12 +585,14 @@ class DaoBase(ABC):
                 SupportedDatabaseDialects.POSTGRES | SupportedDatabaseDialects.BIGQUERY
             ):
                 database_credentials.readRole = "postgres_tenant_read_role"
-            case SupportedDatabaseDialects.TREX | SupportedDatabaseDialects.DATABRICKS:
-                # Trex pgwire has a single sql user; no separate read role. Flows
-                # read Databricks only through Trex.
+            case SupportedDatabaseDialects.TREX:
+                # Trex pgwire has a single sql user; no separate read role.
                 database_credentials.readRole = ""
             case SupportedDatabaseDialects.SNOWFLAKE:
                 # Snowflake key-pair auth has no separate read role.
+                database_credentials.readRole = ""
+            case SupportedDatabaseDialects.DATABRICKS:
+                # Databricks has no separate read role.
                 database_credentials.readRole = ""
             case _:
                 dialect_err = f"Dialect {database_credentials.dialect} not supported. Unable to find corresponding dialect read role."

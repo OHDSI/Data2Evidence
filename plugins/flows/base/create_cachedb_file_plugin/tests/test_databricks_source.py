@@ -1,9 +1,8 @@
-"""Databricks source statistics (#3142), without Trex or Databricks.
+"""Databricks source statistics (#3142), without Databricks.
 
-The adapter reaches Databricks only through ``read_conn.query_source`` (Trex's
-``databricks_query``) and ``read_conn.get_column_types`` (the attached
-catalog's information_schema), so a stub ``read_conn`` drives the real
-``collect`` orchestration.
+The adapter sends every statement through ``_rows`` / ``_scalar`` (the read
+connection's SQLAlchemy engine). A stub engine answers them, so the real
+``collect`` orchestration runs.
 """
 
 import logging
@@ -15,6 +14,7 @@ from create_cachedb_file_plugin.planner_types import ChunkConfig, ChunkStrategy,
 from create_cachedb_file_plugin.source_stats import (
     DatabricksSourceAdapter,
     dbx_boundaries_sql,
+    dbx_candidates_sql,
     dbx_exact_count_sql,
     dbx_null_count_sql,
     pick_dbx_candidate,
@@ -26,15 +26,16 @@ CONFIG = ChunkConfig(target_chunk_rows=5_000_000, small_table_threshold=500_000)
 COLUMNS = [
     ("measurement_id", "BIGINT", False),
     ("person_id", "BIGINT", False),
-    ("measurement_datetime", "TIMESTAMP WITH TIME ZONE", True),
-    ("value_source_value", "VARCHAR", True),
+    ("measurement_datetime", "TIMESTAMP", True),
+    ("value_source_value", "STRING", True),
 ]
 
 
 class StubReadConn:
-    """Answers like DatabricksDao: canned rows per statement kind."""
+    """The warehouse: canned rows per statement kind."""
 
-    source_catalog = "workspace"
+    class tenant_configs:
+        databaseName = "workspace"
 
     def __init__(self, row_count, columns=COLUMNS, nulls=0, bounds=None):
         self.row_count = row_count
@@ -43,22 +44,38 @@ class StubReadConn:
         self.bounds = bounds if bounds is not None else list(range(0, 41))
         self.statements = []
 
-    def query_source(self, statement):
+    def answer(self, statement):
         self.statements.append(statement)
+        if "information_schema.columns" in statement:
+            return self.columns
         if "percentile_approx" in statement:
             return [(b,) for b in reversed(self.bounds)]  # unordered on purpose
         if "IS NULL" in statement:
             return [(self.nulls,)]
         return [(self.row_count,)]
 
-    def get_column_types(self, schema, table):
-        return self.columns
+
+class StubAdapter(DatabricksSourceAdapter):
+    """The real adapter, with the engine round trip replaced by the stub."""
+
+    def _rows(self, statement):
+        return list(self.read_conn.answer(statement))
+
+    def _scalar(self, statement):
+        rows = self._rows(statement)
+        return rows[0][0] if rows else None
 
 
 def test_count_sql_uses_backtick_three_part_names():
     assert dbx_exact_count_sql("workspace", "cdm", "person") == (
         "SELECT count(*) AS row_count FROM `workspace`.`cdm`.`person`"
     )
+
+
+def test_candidates_sql_reads_the_catalogs_information_schema():
+    sql = dbx_candidates_sql("workspace", "cdm", "person")
+    assert "FROM `workspace`.information_schema.columns" in sql
+    assert "table_schema = 'cdm' AND table_name = 'person'" in sql
 
 
 def test_null_count_sql_filters_on_the_column():
@@ -86,6 +103,12 @@ def test_the_mapped_id_is_picked_case_insensitively():
     assert candidate.nullable is False
 
 
+@pytest.mark.parametrize("data_type", ["LONG", "BIGINT", "INT", "DECIMAL(10,0)", "TIMESTAMP_NTZ"])
+def test_databricks_type_names_are_orderable(data_type):
+    # information_schema reports BIGINT columns as LONG.
+    assert pick_dbx_candidate([("concept_id_1", data_type, True)], "concept_id_1") is not None
+
+
 def test_an_unorderable_or_filtered_out_mapped_id_is_not_picked():
     assert pick_dbx_candidate([("measurement_id", "VARCHAR", False)], "measurement_id") is None
     assert pick_dbx_candidate(COLUMNS, "measurement_id", allowed_columns=["person_id"]) is None
@@ -94,15 +117,15 @@ def test_an_unorderable_or_filtered_out_mapped_id_is_not_picked():
 
 def test_a_small_table_is_counted_once_and_copied_in_one_statement():
     conn = StubReadConn(row_count=1_000)
-    stats, plan = plan_table(DatabricksSourceAdapter(conn), "databricks", "cdm", "measurement", CONFIG, LOGGER)
+    stats, plan = plan_table(StubAdapter(conn), "databricks", "cdm", "measurement", CONFIG, LOGGER)
     assert stats.row_count == 1_000 and stats.row_count_is_exact
     assert plan.strategy is ChunkStrategy.SINGLE_STATEMENT
-    assert len(conn.statements) == 1
+    assert len([q for q in conn.statements if "count(*)" in q]) == 1
 
 
 def test_a_large_table_is_chunked_on_the_mapped_id_with_sorted_bounds():
     conn = StubReadConn(row_count=20_000_000, bounds=list(range(0, 20_000_001, 500_000)))
-    stats, plan = plan_table(DatabricksSourceAdapter(conn), "databricks", "cdm", "measurement", CONFIG, LOGGER)
+    stats, plan = plan_table(StubAdapter(conn), "databricks", "cdm", "measurement", CONFIG, LOGGER)
     assert stats.column.name == "measurement_id"
     assert list(stats.boundaries) == sorted(stats.boundaries)
     assert plan.strategy is not ChunkStrategy.SINGLE_STATEMENT

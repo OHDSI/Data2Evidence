@@ -93,6 +93,12 @@ class SqlAlchemyDao(DaoBase):
         return self.inspector.get_schema_names()
 
     def get_table_names(self, schema: str, include_views: bool = False) -> list[str]:
+        if self.dialect == SupportedDatabaseDialects.DATABRICKS and schema.lower() not in {
+            s.lower() for s in self.get_schema_names()
+        }:
+            # Databricks raises SCHEMA_NOT_FOUND on SHOW TABLES; Postgres lists none.
+            # A results schema that exists only cache-side must copy as empty.
+            return []
         tables = self.inspector.get_table_names(schema=schema)
         if include_views:
             views = self.inspector.get_view_names(schema=schema)

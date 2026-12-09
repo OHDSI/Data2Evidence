@@ -3,7 +3,6 @@ from prefect.variables import Variable
 
 from _shared_flow_utils.dao.ibisdao import IbisDao
 from _shared_flow_utils.dao.trexdao import TrexDao
-from _shared_flow_utils.dao.databricksdao import DatabricksDao
 from _shared_flow_utils.dao.sqlalchemydao import SqlAlchemyDao
 from _shared_flow_utils.types import SupportedDatabaseDialects
 
@@ -20,8 +19,7 @@ _DAO_REGISTRY = {
     SupportedDatabaseDialects.DUCKDB: SqlAlchemyDao,
     SupportedDatabaseDialects.BIGQUERY: SqlAlchemyDao,
     SupportedDatabaseDialects.SNOWFLAKE: SqlAlchemyDao,
-    # Read through Trex's `<databaseCode>__srcdb` attach; flows hold no Databricks driver.
-    SupportedDatabaseDialects.DATABRICKS: DatabricksDao,
+    SupportedDatabaseDialects.DATABRICKS: SqlAlchemyDao,
     SupportedDatabaseDialects.TREX: TrexDao,
 }
 
