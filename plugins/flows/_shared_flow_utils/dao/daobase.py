@@ -564,8 +564,9 @@ class DaoBase(ABC):
                 SupportedDatabaseDialects.POSTGRES | SupportedDatabaseDialects.BIGQUERY
             ):
                 database_credentials.readRole = "postgres_tenant_read_role"
-            case SupportedDatabaseDialects.TREX:
-                # Trex pgwire has a single sql user; no separate read role.
+            case SupportedDatabaseDialects.TREX | SupportedDatabaseDialects.DATABRICKS:
+                # Trex pgwire has a single sql user; no separate read role. Flows
+                # read Databricks only through Trex.
                 database_credentials.readRole = ""
             case SupportedDatabaseDialects.SNOWFLAKE:
                 # Snowflake key-pair auth has no separate read role.
