@@ -124,9 +124,7 @@ async function materialize(page: Page, name: string, action: CardButtonAction) {
   await expect(dialog).not.toBeVisible({ timeout: MINUTE_2 })
 }
 
-test.afterAll(async ({ browser }) => {
-  const page = await browser.newPage()
-  await openCohorts(page)
+async function removeRunCards(page: Page) {
   await expect(page.getByTestId('explorations-grid').or(page.getByTestId('explorations-empty'))).toBeVisible()
   const cards = page
     .locator('.d2e-exploration-card')
@@ -135,11 +133,20 @@ test.afterAll(async ({ browser }) => {
     await deleteExplorationCard(page, cards.first())
     await expect(cards).toHaveCount(left - 1)
   }
+}
+
+test.afterAll(async ({ browser }) => {
+  const page = await browser.newPage()
+  await openCohorts(page)
+  await removeRunCards(page)
   await page.close()
 })
 
 test('new exploration shows Not run yet', async ({ page }) => {
   await openCohorts(page)
+  // RUN_ID is fixed for the worker, so retrying this serial group would collide
+  // with the explorations the failed attempt already saved. Clear them first.
+  await removeRunCards(page)
   await test.step('Create and save an exploration', async () => {
     await page.getByTestId('explorations-new-btn').click()
     await expectPatientCount(page, COUNT.total)

@@ -68,12 +68,12 @@ test(TEST_NAME, async ({ page }) => {
     await page.locator('#pane-right').getByRole('list').getByText('Condition Occurrence A').click()
     await expect(page.locator('.loading-animation-component')).not.toBeVisible()
     await page.waitForTimeout(2000) // Wait 2 seconds for "A filter card has been added..." popup in previous action to disappear
-    await expect.soft(page).toHaveScreenshot()
+    await expect(page).toHaveScreenshot()
 
     // Change AND to OR, CEE should be removed from filtercards
     await page.getByRole('button', { name: 'AND ' }).click()
     await expect(page.locator('.loading-animation-component')).not.toBeVisible()
-    await expect.soft(page).toHaveScreenshot()
+    await expect(page).toHaveScreenshot()
   } finally {
     // Always switch CEE off again: later PA specs and their screenshots assume it is off.
     // The cohort has unsaved changes (filter cards + Entry/Exit + AND→OR), so navigating

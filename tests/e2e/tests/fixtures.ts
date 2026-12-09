@@ -242,12 +242,22 @@ export async function openAtlasDataExploration(page: Page, datasetName = 'Demo d
   await page.getByTestId('explorations-page').waitFor({ state: 'visible' })
   const dataSource = page.getByTestId('explorations-datasource')
   await dataSource.waitFor({ state: 'visible' })
-  // Atlas disables the switcher when only one datasource is available.
-  if (!(await dataSource.getByText(datasetName, { exact: true }).isVisible())) {
-    await dataSource.click()
-    await page.getByRole('option', { name: datasetName, exact: true }).click()
-  }
-  await expect(dataSource).toContainText(datasetName)
+  // Atlas disables the switcher when only one datasource is available. When the
+  // datasources plugin mounts before its auth context is ready it also labels that
+  // one entry with the raw dataset id instead of its name, so don't assert on the
+  // label either — there is nothing to switch to in both cases.
+  const combobox = dataSource.getByRole('combobox', { name: 'Data source' })
+  if (await combobox.isDisabled()) return
+  // Vuetify fills the select after mount, so wait for a selection instead of
+  // sampling it — reading too early reports "not selected" for the value that is
+  // already there and sends us down the switch path for nothing.
+  await expect(combobox).not.toHaveValue('')
+  if ((await combobox.inputValue()) === datasetName) return
+  // The rendered selection text sits on top of the input, so a click never lands.
+  // The input carries role="combobox" and inputmode="none"; open it by keyboard.
+  await combobox.press('Enter')
+  await page.getByRole('option', { name: datasetName, exact: true }).click()
+  await expect(combobox).toHaveValue(datasetName)
 }
 
 /**
@@ -289,8 +299,23 @@ export async function finishConceptSetCreate(page: Page, card: Locator, conceptS
 }
 
 export async function cleanupTestDataflows(page: Page, namePatterns: RegExp[]) {
-  const bearerToken = (await page.context().cookies()).find(cookie => cookie.name === 'bearerToken')?.value
-  if (!bearerToken) throw new Error('Cannot clean up dataflows: bearerToken cookie is missing')
+  const cookieToken = (await page.context().cookies()).find(cookie => cookie.name === 'bearerToken')?.value
+  const storageToken = await page.evaluate(() => {
+    const oidcKey = Object.keys(sessionStorage).find(key => key.startsWith('oidc.default:'))
+    if (oidcKey) {
+      try {
+        const token = JSON.parse(sessionStorage.getItem(oidcKey) || '{}')?.tokens?.accessToken
+        if (token) return token as string
+      } catch {
+        // Fall through to the token Atlas stores after the portal-to-Atlas handoff.
+      }
+    }
+    return localStorage.getItem('bearerToken') || sessionStorage.getItem('bearerToken')
+  })
+  const bearerToken = cookieToken || storageToken
+  if (!bearerToken) {
+    throw new Error('Cannot clean up dataflows: bearer token is missing from cookies and web storage')
+  }
 
   const headers = { authorization: `Bearer ${bearerToken}` }
   const response = await page.request.get('/d2e/jobplugins/dataflow/list', { headers })

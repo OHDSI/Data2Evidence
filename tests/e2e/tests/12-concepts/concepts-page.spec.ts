@@ -1,6 +1,8 @@
 import { test, expect, openAtlasDataset } from '../fixtures'
 
 const TEST_NAME = 'Concepts page'
+const SHOULD_SKIP = false
+test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
 
 test(TEST_NAME, async ({ page }) => {
   await page.goto('/d2e/portal')

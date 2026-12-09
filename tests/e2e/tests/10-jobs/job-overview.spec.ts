@@ -1,6 +1,8 @@
 import { test, expect, openAdminPortalFromAtlas } from '../fixtures'
 
 const TEST_NAME = 'jobs-overview'
+const SHOULD_SKIP = false
+test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
 
 test(TEST_NAME, async ({ page }) => {
   // Sign in
