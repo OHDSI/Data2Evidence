@@ -1,4 +1,5 @@
 import time
+import dataclasses
 import duckdb
 from typing import Any
 from psycopg2 import connect
@@ -588,6 +589,8 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
 
     adapter = build_source_adapter(read_conn)
     config = build_chunk_config(dialect, copy_params)
+    utc_columns = adapter.timezone_columns(source_schema, table)
+    query_columns = dataclasses.replace(query_columns, utc_timestamp_columns=utc_columns)
 
     # A snapshot table_filter can narrow the copy to a subset of columns. The
     # chunk column has to come from that subset: every chunk runs
@@ -646,6 +649,7 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
             timestamp_filter_col=find_column_case_insensitive(
                 actual_columns, CDM_COLUMN_FILTER_MAP.get(table, {}).get("timestamp_column")
             ),
+            utc_timestamp_columns=utc_columns,
         )
 
     elif plan.strategy is ChunkStrategy.PAGE_RANGE:
@@ -663,6 +667,7 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
             timestamp_filter_col=find_column_case_insensitive(
                 catalog_columns, query_columns.timestamp_filter_col
             ) if query_columns.timestamp_filter_col else None,
+            utc_timestamp_columns=utc_columns,
         )
 
     checkpoint = read_checkpoint(write_conn, database, schema, table)
@@ -832,10 +837,25 @@ def create_select_query(copy_params: CopyParameters, query_columns: QueryColumns
     database = copy_params.source_database
     schema = source_schema
 
+    # TODO(#3142): the cache stores datetimes without a time zone, as OMOP defines them
+    # Databricks' default TIMESTAMP carries one (the official OMOP Spark DDL uses it)
+    utc = {col.lower() for col in query_columns.utc_timestamp_columns}
+
+    def utc_column(col: str) -> str:
+        return f'timezone(\'UTC\', "{col}") AS "{col}"'
+
     if not columns_to_copy or columns_to_copy == ["*"]:
         columns_sql = "*"
+        if utc:
+            columns_sql += (
+                " REPLACE ("
+                + ", ".join(utc_column(col) for col in query_columns.utc_timestamp_columns)
+                + ")"
+            )
     else:
-        columns_sql = ", ".join(f'"{col}"' for col in columns_to_copy)
+        columns_sql = ", ".join(
+            utc_column(col) if col.lower() in utc else f'"{col}"' for col in columns_to_copy
+        )
 
     base_query = f'SELECT {columns_sql} FROM "{database}"."{schema}"."{table}"'
 

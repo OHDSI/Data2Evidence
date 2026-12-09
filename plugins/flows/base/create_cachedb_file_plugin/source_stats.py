@@ -611,6 +611,18 @@ def dbx_candidates_sql(catalog: str, schema: str, table: str) -> str:
     )
 
 
+def dbx_timezone_columns_sql(catalog: str, schema: str, table: str) -> str:
+    """Columns of Databricks type TIMESTAMP, which carries a time zone (TIMESTAMP_NTZ does not)."""
+    _check_identifier(catalog, "catalog")
+    _check_identifier(schema, "schema")
+    _check_identifier(table, "table")
+    return (
+        f"SELECT column_name FROM `{catalog}`.information_schema.columns "
+        f"WHERE table_schema = '{schema}' AND table_name = '{table}' AND data_type = 'TIMESTAMP' "
+        "ORDER BY ordinal_position"
+    )
+
+
 def dbx_exact_count_sql(catalog: str, schema: str, table: str) -> str:
     # Delta answers count(*) from file statistics, so this is cheap and exact.
     return f"SELECT count(*) AS row_count FROM {_dbx_table(catalog, schema, table)}"
@@ -711,6 +723,10 @@ class _BaseAdapter:
 
     def count_nulls(self, schema: str, table: str, column: str) -> int:
         raise NotImplementedError
+
+    def timezone_columns(self, schema: str, table: str) -> tuple[str, ...]:
+        """Source columns whose type carries a time zone; none unless a dialect says so."""
+        return ()
 
     # ----------------------------------------------------------------------
 
@@ -949,6 +965,10 @@ class DatabricksSourceAdapter(_BaseAdapter):
 
     def count_nulls(self, schema: str, table: str, column: str) -> int:
         return int(self._scalar(dbx_null_count_sql(self._catalog, schema, table, column)) or 0)
+
+    def timezone_columns(self, schema: str, table: str) -> tuple[str, ...]:
+        rows = self._rows(dbx_timezone_columns_sql(self._catalog, schema, table))
+        return tuple(row[0] for row in rows)
 
 
 def plan_table(

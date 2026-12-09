@@ -16,6 +16,7 @@ from create_cachedb_file_plugin.source_stats import (
     dbx_boundaries_sql,
     dbx_candidates_sql,
     dbx_exact_count_sql,
+    dbx_timezone_columns_sql,
     dbx_null_count_sql,
     pick_dbx_candidate,
     plan_table,
@@ -130,3 +131,81 @@ def test_a_large_table_is_chunked_on_the_mapped_id_with_sorted_bounds():
     assert list(stats.boundaries) == sorted(stats.boundaries)
     assert plan.strategy is not ChunkStrategy.SINGLE_STATEMENT
     assert not any("IS NULL" in s for s in conn.statements)  # NOT NULL column: no null scan
+
+
+# ---------------------------------------------------------------------------
+# Time-zone columns are copied as plain TIMESTAMP (UTC)
+# ---------------------------------------------------------------------------
+
+def test_timezone_columns_sql_asks_for_databricks_timestamp_only():
+    sql = dbx_timezone_columns_sql("workspace", "cdm", "visit_occurrence")
+    assert "data_type = 'TIMESTAMP'" in sql  # TIMESTAMP_NTZ carries no time zone
+    assert "FROM `workspace`.information_schema.columns" in sql
+
+
+def test_the_adapter_reports_the_timezone_columns():
+    class Conn(StubReadConn):
+        def answer(self, statement):
+            if "data_type = 'TIMESTAMP'" in statement:
+                return [("visit_start_datetime",)]
+            return super().answer(statement)
+
+    assert StubAdapter(Conn(row_count=1)).timezone_columns("cdm", "visit_occurrence") == (
+        "visit_start_datetime",
+    )
+
+
+def _create_select_query():
+    # Loaded from source: copy.py imports prefect, which this virtualenv does not have.
+    import ast
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent.parent / "copy.py"
+    source = path.read_text()
+    node = next(
+        n for n in ast.parse(source).body
+        if isinstance(n, ast.FunctionDef) and n.name == "create_select_query"
+    )
+    namespace = {"CopyParameters": object, "QueryColumns": object}
+    exec(ast.get_source_segment(source, node), namespace)
+    return namespace["create_select_query"]
+
+
+@pytest.mark.parametrize("columns", [["*"], ["visit_occurrence_id", "visit_start_datetime"]])
+def test_timezone_columns_land_in_the_cache_as_utc_timestamp(columns):
+    import duckdb
+    from types import SimpleNamespace
+
+    from create_cachedb_file_plugin.types import QueryColumns
+
+    con = duckdb.connect()
+    con.execute("SET TimeZone = 'Asia/Singapore'")  # the result must not depend on it
+    con.execute("ATTACH ':memory:' AS src; CREATE SCHEMA src.cdm")
+    con.execute(
+        "CREATE TABLE src.cdm.visit_occurrence AS SELECT 1 AS visit_occurrence_id, "
+        "TIMESTAMPTZ '2020-03-24 10:00:00+00' AS visit_start_datetime"
+    )
+    params = SimpleNamespace(source_database="src", patient_filter=None, timestamp_filter=None)
+    query_columns = QueryColumns(
+        table="visit_occurrence", columns_to_copy=columns, patient_filter_col=None,
+        timestamp_filter_col=None, utc_timestamp_columns=("visit_start_datetime",),
+    )
+    sql = _create_select_query()(params, query_columns, "cdm")
+    con.execute(f"CREATE TABLE copied AS {sql}")
+    assert con.execute(
+        "SELECT data_type FROM information_schema.columns "
+        "WHERE table_name = 'copied' AND column_name = 'visit_start_datetime'"
+    ).fetchone()[0] == "TIMESTAMP"
+    assert str(con.execute("SELECT visit_start_datetime FROM copied").fetchone()[0]) == "2020-03-24 10:00:00"
+
+
+def test_without_timezone_columns_the_select_is_unchanged():
+    from types import SimpleNamespace
+
+    from create_cachedb_file_plugin.types import QueryColumns
+
+    params = SimpleNamespace(source_database="src", patient_filter=None, timestamp_filter=None)
+    query_columns = QueryColumns(
+        table="person", columns_to_copy=["*"], patient_filter_col=None, timestamp_filter_col=None,
+    )
+    assert _create_select_query()(params, query_columns, "cdm") == 'SELECT * FROM "src"."cdm"."person"'
