@@ -48,14 +48,13 @@
       "name": "Wizard",
       "version": "1.0.0",
       "entryPoint": "/resources/wizards/lifecycles.js",
-      "menuItems": [],
-      "mountPoints": [
+      "menuItems": [
         {
-          "id": "wizards",
-          "surface": "analysis-tabs",
+          "id": "wizards.main",
           "name": "Wizard",
+          "route": "/plugins/wizards/",
           "icon": "mdi-auto-fix",
-          "insertBefore": "feature-analyses"
+          "order": 50
         }
       ],
       "metadata": { "author": "D2E", "description": "Guided D2E analysis workflows" }
@@ -169,7 +168,7 @@
     "loadTimeout": 30000,
     "showLoadingIndicators": true,
     "navigation": {
-      "disabledCoreItems": ["datasources"]
+      "disabledCoreItems": ["datasources", "cohorts", "analysis"]
     },
     "theme": {
       "enableDarkMode": false,
