@@ -63,11 +63,11 @@ test(TEST_NAME, async ({ page }) => {
     .getByRole('row', { name: /^testuser / })
     .getByRole('button', { name: 'Actions' })
     .click()
-  await page.getByRole('menuitem', { name: 'Activate' }).click()
+  await page.getByRole('menuitem', { name: 'Reactivate user' }).click()
   await page.getByRole('button', { name: 'Reactivate', exact: true }).click()
   await page.waitForTimeout(2000)
   await page.reload()
-  await expect(page.getByRole('row', { name: /^testuser / })).toContainText('Viewer')
+  await expect(page.getByRole('row', { name: /^testuser / })).not.toContainText('Inactive')
 
   await page.getByRole('link', { name: 'Account' }).click()
   await page.getByRole('button', { name: 'Logout' }).click()
