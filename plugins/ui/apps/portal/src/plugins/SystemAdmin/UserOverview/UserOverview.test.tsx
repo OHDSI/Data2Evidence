@@ -198,7 +198,7 @@ test("reactivates an inactive user and shows the reactivate success toast", asyn
 
   await waitFor(() =>
     expect(mockSetFeedback).toHaveBeenCalledWith(
-      expect.objectContaining({ variant: "alert", type: "success", message: "USER_OVERVIEW__ACTIVATE_SUCCESS:alice" })
+      expect.objectContaining({ variant: "alert", type: "success", message: "USER_OVERVIEW__REACTIVATE_SUCCESS:alice" })
     )
   );
   expect(api.userMgmt.activateUser).toHaveBeenCalledWith("u1", true);

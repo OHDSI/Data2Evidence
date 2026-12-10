@@ -36,7 +36,7 @@ export const MoreActionButton: FC<MoreActionButtonProps> = ({
       { value: "password", label: getText(i18nKeys.MORE_ACTION_BUTTON__CHANGE_PASSWORD) },
       {
         value: user.active ? "deactivate" : "reactivate",
-        label: getText(user.active ? i18nKeys.USER_OVERVIEW__DEACTIVATE : i18nKeys.USER_OVERVIEW__ACTIVATE),
+        label: getText(user.active ? i18nKeys.USER_OVERVIEW__DEACTIVATE : i18nKeys.USER_OVERVIEW__REACTIVATE),
       }
     );
     if (canDelete) {
