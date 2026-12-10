@@ -42,7 +42,7 @@ export class DatasetRepository extends Repository<Dataset> {
   async updateRowShape(
     trxMgr: EntityManager,
     id: string,
-    fields: { visibilityStatus?: string; type?: string },
+    fields: { visibilityStatus?: string; type?: string; cacheId?: string },
   ): Promise<void> {
     await trxMgr.update(Dataset, { id }, fields)
   }
