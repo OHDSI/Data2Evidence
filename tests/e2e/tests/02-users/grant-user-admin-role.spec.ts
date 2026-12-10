@@ -1,9 +1,17 @@
+import type { Locator, Page } from '@playwright/test'
 import { test, expect, openAdminPortalFromAtlas, resetPortalSession } from '../fixtures'
 
 const TEST_NAME = 'grant-user-admin-role'
-const USERNAME = `useradmin${Date.now().toString().slice(-8)}`
+const USERNAME = 'researcher_1'
 const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
+
+async function deleteUser(page: Page, row: Locator) {
+  await row.getByRole('button', { name: 'Actions' }).click()
+  await page.getByRole('menuitem', { name: 'Delete user' }).click()
+  await page.getByRole('button', { name: 'Yes, delete' }).click()
+  await expect(page.getByText('Delete userAre you sure you')).toBeHidden()
+}
 
 test(TEST_NAME, async ({ page }) => {
   await page.goto('/d2e/portal')
@@ -14,8 +22,17 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in' }).click()
   await openAdminPortalFromAtlas(page)
 
+  // Clear any leftover first.
+  const addUser = page.getByRole('button', { name: 'Add new user' })
+  await expect(addUser).toBeVisible()
+  const leftover = page.getByRole('row').filter({ hasText: USERNAME })
+  if (await leftover.isVisible()) {
+    await deleteUser(page, leftover)
+    await expect(leftover).toBeHidden()
+  }
+
   //create a new user
-  await page.getByRole('button', { name: 'Add new user' }).click()
+  await addUser.click()
   await page.getByRole('textbox', { name: 'Username' }).click()
   await page.getByRole('textbox', { name: 'Username' }).fill(USERNAME)
   await page.getByRole('textbox', { name: 'Password' }).click()
@@ -48,8 +65,5 @@ test(TEST_NAME, async ({ page }) => {
   await expect(page).toHaveScreenshot()
 
   // Delete the user
-  await userRow.getByRole('button', { name: 'Actions' }).click()
-  await page.getByRole('menuitem', { name: 'Delete user' }).click()
-  await page.getByRole('button', { name: 'Yes, delete' }).click()
-  await expect(page.getByText('Delete userAre you sure you')).toBeHidden()
+  await deleteUser(page, userRow)
 })
