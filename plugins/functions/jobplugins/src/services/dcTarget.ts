@@ -1,6 +1,6 @@
 // Decides where a DC run executes and which results schema it writes to.
 // webapi-typed datasets on a direct-connectable source dialect run on the
-// SOURCE database and write into the dataset's registered resultsSchemaName —
+// SOURCE database (postgres, bigquery, databricks) and write into the dataset's registered resultsSchemaName —
 // verbatim, because Atlas reads Achilles results from the WebAPI Results
 // daimon schema and the name must byte-match the registered tableQualifier.
 // HANA datasets default to the SOURCE database: the trex pgwire passthrough
@@ -10,7 +10,7 @@
 // without a redeploy, for when that passthrough is fixed.
 // Any other dataset runs through trex unless the caller explicitly asks for the
 // source connection.
-const SOURCE_DIALECTS = new Set(["postgres", "bigquery"]);
+const SOURCE_DIALECTS = new Set(["postgres", "bigquery", "databricks"]);
 
 /** Dialects that cannot be reached through the trex pgwire passthrough. */
 const DIRECT_ONLY_DIALECTS = new Set(["hana"]);
