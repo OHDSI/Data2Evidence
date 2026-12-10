@@ -19,17 +19,17 @@ export const NODE_FILE_MESSAGES = {
   listFailed: "The uploaded files couldn't be loaded. Try again later.",
 };
 
-/** "512 B", "100 kB", "2.4 MB": decimal units, as the File Uploader design shows. */
+/** "512 B", "100 KB", "2.4 MB": 1 KB = 1024 bytes, as the server file list and the portal resource upload (#3508) use. */
 export function formatFileSize(bytes?: number): string | undefined {
   if (bytes === undefined || bytes === null || !Number.isFinite(bytes) || bytes < 0) {
     return undefined;
   }
-  if (bytes < 1000) return `${bytes} B`;
-  const units = ["kB", "MB", "GB"];
-  let value = bytes / 1000;
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
   let unit = 0;
-  while (value >= 1000 && unit < units.length - 1) {
-    value /= 1000;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
     unit++;
   }
   return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;

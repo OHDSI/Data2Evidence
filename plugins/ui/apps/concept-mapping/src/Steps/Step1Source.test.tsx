@@ -139,7 +139,7 @@ describe("Step1Source", () => {
     chooseFile(container, csvFile());
 
     expect(await screen.findByText("codes.csv")).toBeInTheDocument();
-    expect(screen.getByText(/2\.0 kB · Uploading 0%/)).toBeInTheDocument();
+    expect(screen.getByText(/2\.0 KB · Uploading 0%/)).toBeInTheDocument();
     expect(container.querySelector(".d2e-file-upload")).toBeNull();
     expect(screen.queryByText(/Connect an SQL or Python output node/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove file" })).toBeEnabled();
@@ -147,7 +147,7 @@ describe("Step1Source", () => {
     act(() => progress(45));
     expect(screen.getByText(/Uploading 45%/)).toBeInTheDocument();
     act(() => progress(100));
-    expect(screen.getByText(/2\.0 kB · Processing/)).toBeInTheDocument();
+    expect(screen.getByText(/2\.0 KB · Processing/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove file" })).toBeDisabled();
   });
 
@@ -159,7 +159,7 @@ describe("Step1Source", () => {
     );
     chooseFile(container, csvFile());
 
-    expect(await screen.findByText(/2\.0 kB · Complete/)).toBeInTheDocument();
+    expect(await screen.findByText(/2\.0 KB · Complete/)).toBeInTheDocument();
     expect(screen.getByTestId("CheckCircleIcon")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download file" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete file" })).toBeInTheDocument();
