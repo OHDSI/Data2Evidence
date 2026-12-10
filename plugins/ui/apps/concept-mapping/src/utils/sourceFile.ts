@@ -18,9 +18,18 @@ export function formatFileSize(bytes?: number): string | undefined {
   return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
 }
 
+/** The CSV has no content: 0 bytes, or only blank lines and spaces (#3624). */
+export class EmptyCsvFileError extends Error {
+  constructor() {
+    super("The file is empty");
+    this.name = "EmptyCsvFileError";
+  }
+}
+
 /**
- * Reads and parses a CSV file in the browser, as CsvReader did. Rejects when the file
- * can't be read or has no columns.
+ * Reads and parses a CSV file in the browser, as CsvReader did. Rejects with
+ * EmptyCsvFileError when the file has no content, and with an Error when it can't be read
+ * or has no columns.
  */
 export function readCsvFile(
   file: File,
@@ -32,6 +41,10 @@ export function readCsvFile(
     reader.onerror = () => reject(reader.error ?? new Error("The file could not be read"));
     reader.onload = () => {
       try {
+        if ((reader.result as string).trim() === "") {
+          reject(new EmptyCsvFileError());
+          return;
+        }
         const result = PapaParse.parse<Record<string, any>>(reader.result as string, parseOptions);
         if (!result.meta.fields || result.meta.fields.length === 0) {
           reject(new Error("The file has no columns"));

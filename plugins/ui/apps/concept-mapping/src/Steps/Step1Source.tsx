@@ -21,7 +21,7 @@ import { DispatchType, ACTION_TYPES } from "../Context/reducers";
 import { useTranslation } from "../hooks";
 import { i18nKeys } from "../Context/state";
 import { api } from "../axios/api";
-import { formatFileSize, readCsvFile, saveBase64File } from "../utils/sourceFile";
+import { EmptyCsvFileError, formatFileSize, readCsvFile, saveBase64File } from "../utils/sourceFile";
 import { buildCsvSourceData, buildNodeSourceData, extractColumns, sourceDataToCsvData } from "../source/source-adapter";
 import { AutoSaveResult, SourceData, SourceNodeDTO } from "../types/source";
 import { Study } from "../types";
@@ -33,6 +33,9 @@ import "./Step1Source.scss";
 // Step 1 stays gated). Each state is a card that takes the drop zone's place. Kept local to this
 // component: it's purely presentational card state, not something downstream steps or a
 // reopened drawer need beyond what's already rehydrated from wizard.sourceData below.
+// Why a picked CSV couldn't become the source; picks the message on the error card.
+type FailedStep = "read" | "empty" | "upload" | "too-large";
+
 interface CsvUploadState {
   name: string;
   size: number;
@@ -257,16 +260,21 @@ export const Step1Source: FC<Step1SourceProps> = ({
   // when both succeed does it become the source; then the dataflow is saved (#3624).
   const handleFileSelected = async (file: File) => {
     setFileError(null);
+    // An empty file is turned away before anything is stored, as for #3508 resource uploads.
+    if (file.size === 0) {
+      setCsvUpload({ name: file.name, size: 0, status: "failed", error: getText(i18nKeys.CSV_CARD__EMPTY) });
+      return;
+    }
     setCsvUpload({ name: file.name, size: file.size, status: "uploading", progress: 0 });
     const abort = new AbortController();
     uploadAbort.current = abort;
     userCancelled.current = false;
     let stored = false;
-    let failedStep: "read" | "upload" | "too-large" = "read";
+    let failedStep: FailedStep = "read";
 
     try {
       const read = readCsvFile(file).catch((error) => {
-        failedStep = "read";
+        failedStep = error instanceof EmptyCsvFileError ? "empty" : "read";
         abort.abort(); // don't store a file that can't be used
         throw error;
       });
@@ -281,7 +289,8 @@ export const Step1Source: FC<Step1SourceProps> = ({
               stored = true;
             })
             .catch((error) => {
-              if (failedStep !== "read") failedStep = "upload";
+              // A read failure (unreadable or empty) cancels the upload; keep its reason.
+              if (failedStep !== "read" && failedStep !== "empty") failedStep = "upload";
               throw error;
             })
         : Promise.resolve();
@@ -317,19 +326,23 @@ export const Step1Source: FC<Step1SourceProps> = ({
       // A failed upload must never leave a stale source behind - canProceedStep1 has to see
       // sourceData go back to null.
       clearSource();
+      // Widened on purpose: the read and upload callbacks also set it, which TypeScript can't see.
+      const step = failedStep as FailedStep;
       setCsvUpload({
         name: file.name,
         size: file.size,
         status: "failed",
         error: getText(
-          failedStep === "read"
+          step === "read"
             ? i18nKeys.CSV_CARD__UNREADABLE
-            : failedStep === "too-large"
+            : step === "empty"
+            ? i18nKeys.CSV_CARD__EMPTY
+            : step === "too-large"
             ? i18nKeys.CSV_CARD__TOO_LARGE
             : i18nKeys.CSV_CARD__UPLOAD_ERROR
         ),
         // The too-large card follows the design: "File too large · Failed".
-        errorStatus: failedStep === "too-large" ? getText(i18nKeys.CSV_CARD__FAILED) : undefined,
+        errorStatus: step === "too-large" ? getText(i18nKeys.CSV_CARD__FAILED) : undefined,
       });
     }
   };

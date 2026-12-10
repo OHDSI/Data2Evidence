@@ -114,6 +114,8 @@ export const i18nDefault = {
     CSV_CARD__REMOVE_ERROR: "This file couldn't be removed. Try again later.",
     CSV_CARD__DOWNLOAD_ERROR: "This file couldn't be downloaded. Try again later.",
     CSV_CARD__TOO_LARGE: "File too large",
+    // The same wording as the #3508 resource upload dialog.
+    CSV_CARD__EMPTY: "This file is empty. Check the file or choose a different one.",
     CSV_CARD__SAVE_ERROR: "Your change couldn't be saved. Save the dataflow to try again.",
   },
 };

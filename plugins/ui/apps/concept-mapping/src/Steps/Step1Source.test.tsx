@@ -43,6 +43,7 @@ function chooseFile(container: HTMLElement, file: File) {
 import { Step1Source } from "./Step1Source";
 import { ConceptMappingContext, ConceptMappingDispatchContext, initialState } from "../Context/ConceptMappingContext";
 import type { AutoSaveResult } from "../types/source";
+import { EmptyCsvFileError } from "../utils/sourceFile";
 import { ACTION_TYPES } from "../Context/reducers";
 
 const datasets = [{ id: "ds-1", studyDetail: { name: "Demo" }, databaseCode: "db", schemaName: "s" } as any];
@@ -210,6 +211,40 @@ describe("Step1Source", () => {
     expect(await screen.findByText(/It may be damaged or saved in a unsupported format/)).toBeInTheDocument();
     expect(signal?.aborted).toBe(true);
     expect(dispatch).toHaveBeenCalledWith({ type: ACTION_TYPES.SET_SOURCE_DATA, payload: null });
+  });
+
+  // #3624: the same wording as #3508 resource uploads.
+  const EMPTY_MESSAGE = "This file is empty. Check the file or choose a different one.";
+
+  test("a 0-byte CSV shows the empty message without reading or storing it", async () => {
+    const { container } = renderWithProviders(
+      <Step1Source datasets={datasets} onResetDownstream={vi.fn()} nodeId="node-1" />
+    );
+    chooseFile(container, new File([], "codes.csv", { type: "text/csv" }));
+
+    expect(await screen.findByText(EMPTY_MESSAGE)).toBeInTheDocument();
+    expect(screen.getByText("Upload failed.")).toBeInTheDocument();
+    expect(mockRead).not.toHaveBeenCalled();
+    expect(mockApi.nodeFile.upload).not.toHaveBeenCalled();
+  });
+
+  test("a CSV with only blank lines shows the empty message and cancels the upload", async () => {
+    mockRead.mockRejectedValue(new EmptyCsvFileError());
+    let signal: AbortSignal | undefined;
+    mockApi.nodeFile.upload.mockImplementation(
+      (_n: string, _f: File, options: any) =>
+        new Promise((_resolve, reject) => {
+          signal = options.signal;
+          options.signal.addEventListener("abort", () => reject(new Error("canceled")));
+        })
+    );
+    const { container } = renderWithProviders(
+      <Step1Source datasets={datasets} onResetDownstream={vi.fn()} nodeId="node-1" />
+    );
+    chooseFile(container, csvFile());
+
+    expect(await screen.findByText(EMPTY_MESSAGE)).toBeInTheDocument();
+    expect(signal?.aborted).toBe(true);
   });
 
   test("a failed upload shows the 'couldn't be uploaded' message and sets no source", async () => {
