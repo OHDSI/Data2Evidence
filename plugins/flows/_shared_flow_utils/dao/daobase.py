@@ -44,6 +44,23 @@ def build_bigquery_r_connection_string(
     )
 
 
+def build_databricks_r_connection_string(
+    host: str, port: Optional[int], warehouse: str, catalog: str, token: str, path_to_driver: str
+) -> str:
+    """Build R DatabaseConnector connection string for Databricks (dbms 'spark', personal access token)."""
+    conn_url = (
+        f"jdbc:databricks://{host}:{port or 443}/default;"
+        "transportMode=http;ssl=1;AuthMech=3;"
+        f"httpPath=/sql/1.0/warehouses/{warehouse};"
+        f"ConnCatalog={catalog}"
+    )
+    return (
+        "connectionDetails <- DatabaseConnector::createConnectionDetails("
+        f"dbms = 'spark', connectionString = '{conn_url}', "
+        f"user = 'token', password = '{token}', pathToDriver = '{path_to_driver}')"
+    )
+
+
 class DialectDrivers(BaseModel):
     class jdbc:
         postgres: str = "jdbc:postgresql"
@@ -71,6 +88,7 @@ class DialectDrivers(BaseModel):
         postgres: str = "postgresql"
         hana: str = "hana"
         bigquery: str = "bigquery"
+        databricks: str = "spark"
         trex: str = "postgresql"
 
     class cachedb:
@@ -443,6 +461,30 @@ class DaoBase(ABC):
                     project=host,
                     client_email=database_credentials.client_email,
                     key_path=key_path,
+                    path_to_driver=DaoBase.path_to_driver,
+                )
+            case SupportedDatabaseDialects.DATABRICKS:
+                user = database_credentials.adminUser if user_type == UserType.ADMIN_USER else database_credentials.readUser
+                user_str = (user.get_secret_value() if hasattr(user, "get_secret_value") else user) or ""
+                if user_str.strip().lower() not in ("", "token"):
+                    raise ValueError(
+                        "Databricks flows support personal access token auth only "
+                        "(user 'token'); service-principal credentials are not supported."
+                    )
+                warehouse = getattr(database_credentials, "warehouse", None)
+                if not warehouse:
+                    raise ValueError("Databricks requires the SQL warehouse id in the database's extra")
+                password = (
+                    database_credentials.adminPassword
+                    if user_type == UserType.ADMIN_USER
+                    else database_credentials.readPassword
+                )
+                return build_databricks_r_connection_string(
+                    host=host,
+                    port=port,
+                    warehouse=warehouse,
+                    catalog=database_name,
+                    token=password.get_secret_value(),
                     path_to_driver=DaoBase.path_to_driver,
                 )
 
