@@ -1,15 +1,21 @@
 import { Button, Dialog, DialogTitle, FormControlLabel, FormGroup, InputLabel, TextField } from "@mui/material";
 import Checkbox from "@mui/material/Checkbox";
 import Divider from "@mui/material/Divider";
+import IconButton from "@mui/material/IconButton";
+import RefreshIcon from "@mui/icons-material/Refresh";
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import FormControl from "@mui/material/FormControl";
 import MenuItem from "@mui/material/MenuItem";
 import Select, { SelectChangeEvent } from "@mui/material/Select";
 import React, { FC, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { AlertToast } from "ui-react";
 import { api } from "../../axios/api";
+import { NodeStoredFile } from "../../axios/node-file";
 import request from "../../axios/request";
 import { AppContext } from "../../contexts/AppContext";
 import { ScanDataDBConnectionForm } from "../../types/scanDataDialog";
 import { ConnectionErrorDialog } from "../ConnectionErrorDialog/ConnectionErrorDialog";
+import { ScanDataCsvFiles } from "./ScanDataCsvFiles";
 
 import "./ScanDataDialog.scss";
 
@@ -18,6 +24,9 @@ interface ScanDataDialogProps {
   open: boolean;
   onClose?: (type: CloseDialogType) => void;
   setScanId: (id: string) => void;
+  // The last scan failed and the user came back here: show the "Scan failed" toast once.
+  lastScanFailed?: boolean;
+  onLastScanFailedSeen?: () => void;
 }
 
 const EMPTY_DBCONNECTION_FORM_DATA = {
@@ -48,8 +57,13 @@ const DELIMITERS = [
   },
 ];
 
-export const ScanDataDialog: FC<ScanDataDialogProps> = ({ open, onClose, setScanId }) => {
-  const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
+export const ScanDataDialog: FC<ScanDataDialogProps> = ({
+  open,
+  onClose,
+  setScanId,
+  lastScanFailed,
+  onLastScanFailedSeen,
+}) => {
   const [availableTables, setAvailableTables] = useState<string[]>([]);
   const [selectedTables, setSelectedTables] = useState<string[]>([]);
   const [dataType, setDataType] = useState("");
@@ -60,12 +74,44 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({ open, onClose, setScan
   const [canConnect, setCanConnect] = useState(false);
   const [connectionErrorDialogVisible, setConnectionErrorDialogVisible] = useState(false);
   const [connectionErrorMessage, setConnectionErrorMesssage] = useState<string>("");
-  const hiddenFileInput = useRef<HTMLInputElement>(null);
+  const [scanFailedToast, setScanFailedToast] = useState(false);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const { nodeId } = useContext(AppContext);
 
   const [databases, setDatabases] = useState<{ id: string; code: string; name: string; dialect: string }[]>([]);
   const [isLoadingDatabases, setIsLoadingDatabases] = useState(false);
+
+  // The CSVs stored on the node (#3624). Files are stored when picked, and the scan reads
+  // every CSV on the node, so this list is what gets scanned.
+  const [nodeFiles, setNodeFiles] = useState<NodeStoredFile[]>([]);
+  const [listFailed, setListFailed] = useState(false);
+  const refetchNodeFiles = useCallback(async () => {
+    if (!nodeId) return;
+    try {
+      const files = await api.nodeFile.list(nodeId);
+      setNodeFiles(Array.isArray(files) ? files : []);
+      setListFailed(false);
+    } catch (error) {
+      console.error("Failed to list the node's files", error);
+      setListFailed(true);
+    }
+  }, [nodeId]);
+
+  useEffect(() => {
+    if (open && dataType === "csv") {
+      refetchNodeFiles();
+    }
+  }, [open, dataType, refetchNodeFiles]);
+
+  const storedCsvFiles = useMemo(() => nodeFiles.filter((file) => file.type === "CSV"), [nodeFiles]);
+  const storedCsvNames = useMemo(() => storedCsvFiles.map((file) => file.name), [storedCsvFiles]);
+
+  useEffect(() => {
+    if (open && lastScanFailed) {
+      setScanFailedToast(true);
+      typeof onLastScanFailedSeen === "function" && onLastScanFailedSeen();
+    }
+  }, [open, lastScanFailed, onLastScanFailedSeen]);
 
   useEffect(() => {
     const fetchDatabases = async () => {
@@ -97,17 +143,10 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({ open, onClose, setScan
     [onClose]
   );
 
-  const uploadCsvData = useCallback(async () => {
-    if (uploadedFiles && nodeId) {
-      await Promise.all(uploadedFiles.map((file) => api.Dataflow.uploadCsv(nodeId, file)));
-    }
-  }, [uploadedFiles]);
-
   const handleApply = useCallback(async () => {
     try {
       setLoading(true);
       if (dataType === "csv") {
-        await uploadCsvData();
         await scanData();
       } else {
         await scanDBData();
@@ -115,27 +154,21 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({ open, onClose, setScan
       handleClose("success");
     } catch (err: any) {
       console.error("err", err);
+      // The scan couldn't be started: stay here and say so, instead of opening the
+      // progress dialog for a scan that doesn't exist.
+      setScanFailedToast(true);
     } finally {
       setLoading(false);
     }
-  }, [selectedTables, dataType]);
+  }, [selectedTables, dataType, delimiter, dbConnectionForm, canConnect, nodeId]);
 
   const handleDataTypeChange = useCallback(
     (event: SelectChangeEvent<string>) => {
-      handleClear();
+      resetForm();
       setDataType(event.target.value);
     },
     [dataType]
   );
-
-  const handleSelectFile = useCallback((_event: any) => {
-    hiddenFileInput.current && hiddenFileInput.current.click();
-  }, []);
-
-  const handleFileUpload = useCallback((event: any) => {
-    const files = Array.from(event.target.files).map((file: any) => file);
-    setUploadedFiles(files);
-  }, []);
 
   const handleDelimiterChange = useCallback((event: SelectChangeEvent<string>) => {
     setDelimiter(event.target.value as string);
@@ -146,7 +179,7 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({ open, onClose, setScan
       setTestingConnection(true);
 
       if (dataType === "csv") {
-        setAvailableTables(uploadedFiles.map((file) => file.name));
+        setAvailableTables(storedCsvNames);
       } else {
         try {
           const res = await api.whiteRabbit.testDBConnection(dbConnectionForm);
@@ -169,19 +202,37 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({ open, onClose, setScan
     } finally {
       setTestingConnection(false);
     }
-  }, [dbConnectionForm, uploadedFiles, dataType]);
+  }, [dbConnectionForm, storedCsvNames, dataType]);
 
-  const handleClear = useCallback(() => {
+  // Resets the form as "Clear all" always did. Changing the data type uses this too, so it
+  // doesn't delete anything.
+  const resetForm = useCallback(() => {
     if (dataType === "csv") {
       setDataType("");
       setSelectedTables([]);
       setAvailableTables([]);
-      setUploadedFiles([]);
       setDelimiter(DELIMITERS[0].value);
     } else {
       setDbConnectionForm(EMPTY_DBCONNECTION_FORM_DATA);
     }
   }, [dataType]);
+
+  // "Clear all": for CSV files it also deletes every CSV stored on the node, since those
+  // are what a scan reads (#3624). No confirmation, like the form reset before.
+  const handleClear = useCallback(async () => {
+    if (dataType === "csv" && nodeId) {
+      // One file that can't be removed doesn't stop the others; it stays in the list.
+      await Promise.all(
+        storedCsvNames.map((fileName) =>
+          api.nodeFile
+            .delete(nodeId, fileName)
+            .catch((error) => console.error(`Clear all: ${fileName} couldn't be removed`, error))
+        )
+      );
+      refetchNodeFiles();
+    }
+    resetForm();
+  }, [dataType, storedCsvNames, nodeId, refetchNodeFiles, resetForm]);
 
   const handleSelectedFile = useCallback((event: React.ChangeEvent<HTMLInputElement>, file: string) => {
     if (event.target.checked) {
@@ -194,13 +245,12 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({ open, onClose, setScan
   const handleSelectedFileAll = useCallback(
     (select: boolean) => {
       if (select) {
-        const tables = dataType === "csv" ? uploadedFiles.map((file) => file.name) : availableTables;
-        setSelectedTables(tables);
+        setSelectedTables(availableTables);
       } else {
         setSelectedTables([]);
       }
     },
-    [dataType, uploadedFiles, availableTables]
+    [availableTables]
   );
 
   const checkSelectedFile = useCallback(
@@ -211,18 +261,19 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({ open, onClose, setScan
   const scanData = useCallback(async () => {
     try {
       setLoading(true);
-      if (uploadedFiles && nodeId) {
+      if (selectedTables.length > 0 && nodeId) {
         const response = await api.whiteRabbit.createScanReport(nodeId, selectedTables, delimiter);
         const flowRunId = response.flowRunId;
         setScanId(flowRunId);
       } else {
-        console.error("No file was uploaded");
+        console.error("No tables selected");
       }
     } catch (error) {
       console.error("Failed to create scan report from CSV", error);
       setLoading(false);
+      throw error;
     }
-  }, [uploadedFiles, delimiter, nodeId]);
+  }, [selectedTables, delimiter, nodeId]);
 
   const scanDBData = useCallback(async () => {
     try {
@@ -237,14 +288,16 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({ open, onClose, setScan
     } catch (error) {
       console.error("Failed to create scan report from DB", error);
       setLoading(false);
+      throw error;
     }
-  }, [dbConnectionForm, selectedTables, canConnect]);
-
-  const fileNames = useMemo(() => uploadedFiles.map((file) => file.name).join(", "), [uploadedFiles]);
+  }, [dbConnectionForm, selectedTables, canConnect, nodeId]);
 
   const isFormValid = (formData: ScanDataDBConnectionForm) => {
     return formData.databaseCode !== "" && formData.schema !== "";
   };
+
+  const canFindTables =
+    !testingConnection && (dataType === "csv" ? storedCsvNames.length > 0 : isFormValid(dbConnectionForm));
 
   return (
     <Dialog className="scan-data-dialog" title="Scan Data" open={open} maxWidth="md" fullWidth>
@@ -252,39 +305,27 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({ open, onClose, setScan
       <Divider />
       <div className="scan-data-dialog__content">
         <div className="scan-data-dialog__container">
-          <div className="container-header">Select Data Location</div>
+          <div className="container-header">1. Select data location</div>
           <div className="container-content-data">
             <div className="form-container">
               <FormControl fullWidth variant="standard" className="scan-data-dialog__form-control">
                 <InputLabel>Data type</InputLabel>
                 <Select value={dataType} label="Data type" onChange={handleDataTypeChange}>
-                  <MenuItem value="csv">CSV files</MenuItem>
+                  <MenuItem value="csv">CSV file</MenuItem>
                   <MenuItem value="postgresql">PostgreSQL</MenuItem>
                 </Select>
               </FormControl>
               {dataType === "csv" && (
                 <>
-                  <FormControl fullWidth className="scan-data-dialog__form-control">
-                    <TextField
-                      fullWidth
-                      variant="standard"
-                      InputProps={{
-                        readOnly: true,
-                      }}
-                      onClick={handleSelectFile}
-                      value={fileNames}
-                      label="Upload file"
+                  <div className="scan-data-dialog__form-control">
+                    <div className="scan-data-dialog__upload-label">Upload file (Select 1 or more files)</div>
+                    <ScanDataCsvFiles
+                      nodeId={nodeId}
+                      storedFiles={storedCsvFiles}
+                      listFailed={listFailed}
+                      onStoredFilesChanged={refetchNodeFiles}
                     />
-                    <input
-                      ref={hiddenFileInput}
-                      type="file"
-                      accept=".csv"
-                      onChange={handleFileUpload}
-                      style={{ display: "none" }}
-                      id="upload-csv"
-                      multiple
-                    />
-                  </FormControl>
+                  </div>
 
                   <FormControl fullWidth variant="standard" className="scan-data-dialog__form-control">
                     <InputLabel>Delimiter</InputLabel>
@@ -299,7 +340,7 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({ open, onClose, setScan
                   <Button onClick={handleClear}>Clear all</Button>
                 </>
               )}
-              {dataType !== "csv" && (
+              {dataType !== "csv" && dataType !== "" && (
                 <>
                   <FormControl fullWidth variant="standard" className="scan-data-dialog__form-control">
                     <InputLabel>Database</InputLabel>
@@ -335,24 +376,23 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({ open, onClose, setScan
           </div>
         </div>
         <div className="scan-data-dialog__container">
-          <div className="container-header">Table to Scan</div>
+          <div className="container-header">2. Select table to scan</div>
           <div className="container-content-scan">
-            <div className="button-group-container">
-              <div className="button-container">
-                <Button
-                  onClick={handleTestConnection}
-                  variant="outlined"
-                  disabled={testingConnection || (uploadedFiles.length === 0 && !isFormValid(dbConnectionForm))}
-                >
-                  {testingConnection ? "Scanning..." : "Scan tables"}
-                </Button>
-              </div>
-            </div>
             {availableTables.length ? (
               <>
-                <div className="button-container">
-                  <Button onClick={() => handleSelectedFileAll(true)}>Select all</Button>
-                  <Button onClick={() => handleSelectedFileAll(false)}>Deselect all</Button>
+                <div className="scan-data-dialog__table-actions">
+                  <div>
+                    <Button onClick={() => handleSelectedFileAll(true)}>Select all</Button>
+                    <Button onClick={() => handleSelectedFileAll(false)}>Deselect all</Button>
+                  </div>
+                  <IconButton
+                    aria-label="Find tables again"
+                    title="Find tables again"
+                    onClick={handleTestConnection}
+                    disabled={!canFindTables}
+                  >
+                    <RefreshIcon />
+                  </IconButton>
                 </div>
                 <FormGroup>
                   {availableTables.map((file) => (
@@ -370,7 +410,16 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({ open, onClose, setScan
                 </FormGroup>
               </>
             ) : (
-              <>No files to scan</>
+              <div className="scan-data-dialog__empty">
+                <DescriptionOutlinedIcon className="scan-data-dialog__empty-icon" />
+                <div className="scan-data-dialog__empty-text">
+                  Select a data location first then click the <strong>Find tables</strong> button below to see
+                  available tables to scan.
+                </div>
+                <Button onClick={handleTestConnection} variant="outlined" disabled={!canFindTables}>
+                  {testingConnection ? "Finding tables..." : "Find tables"}
+                </Button>
+              </div>
             )}
           </div>
         </div>
@@ -384,11 +433,18 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({ open, onClose, setScan
           onClick={handleApply}
           variant="contained"
           disabled={selectedTables.length === 0}
-          style={{ marginLeft: "20px" }}
         >
-          {loading ? "Loading..." : "Apply"}
+          {loading ? "Loading..." : "Scan data"}
         </Button>
       </div>
+      <AlertToast
+        open={scanFailedToast}
+        onClose={() => setScanFailedToast(false)}
+        severity="error"
+        title="Scan failed"
+      >
+        Check your source and rescan.
+      </AlertToast>
       {connectionErrorDialogVisible && (
         <ConnectionErrorDialog
           open={connectionErrorDialogVisible}

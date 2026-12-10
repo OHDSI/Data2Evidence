@@ -3,6 +3,7 @@ import { WhiteRabbit } from "./white-rabbit";
 import { SystemPortal } from "./system-portal";
 import { DataMapping } from "./data-mapping";
 import { Dataflow } from "./dataflow";
+import { NodeFile } from "./node-file";
 
 export const api = {
   backend: new Backend(),
@@ -10,4 +11,5 @@ export const api = {
   SystemPortal: new SystemPortal(),
   DataMapping: new DataMapping(),
   Dataflow: new Dataflow(),
+  nodeFile: new NodeFile(),
 };

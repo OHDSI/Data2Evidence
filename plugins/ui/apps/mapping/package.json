@@ -17,7 +17,8 @@
     "classnames": "^2.5.1",
     "lodash": "^4.18.1",
     "pako": "^2.1.0",
-    "reactflow": "^11.11.4"
+    "reactflow": "^11.11.4",
+    "ui-react": "workspace:*"
   },
   "peerDependencies": {
     "@mui/icons-material": "^5.8.3",
@@ -40,5 +41,15 @@
     "typescript": "^5.2.2",
     "vite": "^6.4.2",
     "vite-plugin-css-injected-by-js": "^3.5.1"
+  },
+  "nx": {
+    "targets": {
+      "build": {
+        "dependsOn": [{ "target": "build", "projects": ["ui-react"] }]
+      },
+      "build:dev": {
+        "dependsOn": [{ "target": "build", "projects": ["ui-react"] }]
+      }
+    }
   }
 }
