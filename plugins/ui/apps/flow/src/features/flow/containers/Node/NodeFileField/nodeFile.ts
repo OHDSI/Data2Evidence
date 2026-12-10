@@ -15,6 +15,8 @@ export const NODE_FILE_MESSAGES = {
   downloadFailed: "This file couldn't be downloaded. Try again later.",
   // The file changed but the dataflow couldn't be saved; the user can save it later.
   saveFailed: "Your change couldn't be saved. Save the dataflow to try again.",
+  // The files stored on a node couldn't be listed.
+  listFailed: "The uploaded files couldn't be loaded. Try again later.",
 };
 
 /** "512 B", "100 kB", "2.4 MB": decimal units, as the File Uploader design shows. */
@@ -31,6 +33,17 @@ export function formatFileSize(bytes?: number): string | undefined {
     unit++;
   }
   return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
+}
+
+/**
+ * The storage list gives sizes already formatted, 1024-based ("4.5 MB", "33 B").
+ * Turns one back into bytes (approximately) so it can be shown like the others.
+ */
+export function bytesFromStorageSize(size?: string): number | undefined {
+  const match = /^([0-9.]+)\s*(B|KB|MB|GB)$/i.exec((size ?? "").trim());
+  if (!match) return undefined;
+  const power = ["B", "KB", "MB", "GB"].indexOf(match[2].toUpperCase());
+  return Math.round(parseFloat(match[1]) * Math.pow(1024, power));
 }
 
 /**

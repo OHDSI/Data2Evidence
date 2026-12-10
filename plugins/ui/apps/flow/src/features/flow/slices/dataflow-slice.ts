@@ -28,6 +28,15 @@ import {
 } from "~/features/flow/types/white-rabbit";
 
 /** What `GET dataflow/node/file` returns: the stored file, base64-encoded. */
+// One file stored on a node, as GET dataflow/node/file/list returns it (#3624).
+export interface NodeStoredFileDto {
+  name: string;
+  // Formatted by the storage service, e.g. "4.5 MB" (1024-based).
+  size: string;
+  // The upper-case extension, e.g. "CSV"; the White Rabbit scan uses only these.
+  type: string;
+}
+
 export interface NodeFileDownloadDto {
   fileName: string;
   contentType?: string;
@@ -271,6 +280,11 @@ export const dataflowApiSlice = createApi({
         method: "GET",
       }),
     }),
+    // The files stored on a node (#3624): name, a formatted size such as "4.5 MB"
+    // (1024-based) and the upper-case extension as type, e.g. "CSV".
+    listNodeFiles: builder.query<NodeStoredFileDto[], string>({
+      query: (nodeId) => `dataflow/node/file/list?nodeId=${encodeURIComponent(nodeId)}`,
+    }),
     checkRemoteDiff: builder.query<RemoteDiffCheckResponseDto, string>({
       query: (id) => `dataflow/${id}/remote-diff-check`,
       providesTags: (result, error, id) => [
@@ -397,6 +411,7 @@ export const {
   useUploadNodeFileMutation,
   useDeleteNodeFileMutation,
   useDownloadNodeFileMutation,
+  useListNodeFilesQuery,
   useCheckRemoteDiffQuery,
   useOverwriteCanvasFromRemoteMutation,
   useGetTemplatesQuery,
