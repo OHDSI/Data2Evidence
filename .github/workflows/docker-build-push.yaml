@@ -3,7 +3,6 @@ name: d2e Docker Build
 permissions:
   contents: read
   packages: write
-  actions: read  # TEMP (PR 3648): download UI artifact from the reused image run. REVERT before merge.
 
 on:
   pull_request:
@@ -99,10 +98,6 @@ jobs:
             RUN_TAG="dispatch-${SHORT_SHA}"
             PLUGINS_TAG=""
           fi
-          # TEMP (PR 3648): reuse retained application images built by run 48451006227.
-          # This is the latest PR-3648 image set in GHCR as of 2026-12-10.
-          # The E2E image is overlaid below with the current tests. REVERT before merge.
-          RUN_TAG="pr-3648-cae9aac"
           IS_PUBLISH_PUSH=false
           if [[ "$IS_DEVELOP_PUSH" == "true" || "$IS_RELEASE_PUSH" == "true" ]]; then
             IS_PUBLISH_PUSH=true
@@ -199,7 +194,12 @@ jobs:
 
   build_images:
     needs: [setup]
-    if: false  # TEMP (PR 3648): reuse run 48451006227. REVERT before merge.
+    if: |
+      needs.setup.outputs.is_publish_push == 'true' ||
+      contains(github.base_ref, 'release/') ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'merge_group' ||
+      (github.event_name == 'pull_request' && (needs.setup.outputs.changes_src == 'true' || needs.setup.outputs.changes_plugins == 'true' || needs.setup.outputs.changes_e2e == 'true'))
     runs-on: ${{ needs.setup.outputs.random_runner }}
     env:
       RUN_TAG: ${{ needs.setup.outputs.run_tag }}
@@ -379,7 +379,12 @@ jobs:
   # from an existing image so the tag set stays complete.
   merge_worker_image:
     needs: [setup, build_images]
-    if: false  # TEMP (PR 3648): reuse run 48451006227. REVERT before merge.
+    if: |
+      needs.setup.outputs.is_publish_push == 'true' ||
+      contains(github.base_ref, 'release/') ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'merge_group' ||
+      (github.event_name == 'pull_request' && (needs.setup.outputs.changes_src == 'true' || needs.setup.outputs.changes_plugins == 'true' || needs.setup.outputs.changes_e2e == 'true'))
     runs-on: ubuntu-latest
     env:
       RUN_TAG: ${{ needs.setup.outputs.run_tag }}
@@ -440,7 +445,12 @@ jobs:
 
   build_plugins:
     needs: [setup]
-    if: false  # TEMP (PR 3648): reuse run 48451006227. REVERT before merge.
+    if: |
+      needs.setup.outputs.is_publish_push == 'true' ||
+      contains(github.base_ref, 'release/') ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'merge_group' ||
+      (github.event_name == 'pull_request' && (needs.setup.outputs.changes_plugins == 'true' || needs.setup.outputs.changes_e2e == 'true'))
     strategy:
       fail-fast: false
       matrix:
@@ -741,7 +751,12 @@ jobs:
 
   build_trex_image:
     needs: [setup, build_plugins]
-    if: false  # TEMP (PR 3648): reuse run 48451006227. REVERT before merge.
+    if: |
+      needs.setup.outputs.is_publish_push == 'true' ||
+      contains(github.base_ref, 'release/') ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'merge_group' ||
+      (github.event_name == 'pull_request' && (needs.setup.outputs.changes_src == 'true' || needs.setup.outputs.changes_plugins == 'true' || needs.setup.outputs.changes_e2e == 'true'))
     runs-on: ${{ needs.setup.outputs.random_runner }}
     env:
       RUN_TAG: ${{ needs.setup.outputs.run_tag }}
@@ -868,32 +883,22 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # TEMP (PR 3648): overlay current tests onto the reusable image from run
-      # 48451006227. Dependencies and Chromium are already installed, so this
-      # is an amd64-only test-content layer rather than a full E2E image build.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
       - uses: docker/setup-buildx-action@v3
         id: builder
-
-      - name: Write E2E test overlay Dockerfile
-        run: |
-          cat > ./tests/e2e/Dockerfile.overlay <<EOF
-          FROM ${REG_URL}/d2e-e2e:${RUN_TAG}
-          RUN rm -rf tests mock
-          COPY playwright.config.ts ./
-          COPY tests ./tests
-          COPY mock ./mock
-          EOF
-          cat ./tests/e2e/Dockerfile.overlay
 
       - name: Build and Push e2e image
         uses: docker/build-push-action@v6
         with:
           builder: ${{ steps.builder.outputs.name }}
           context: ./tests/e2e
-          file: ./tests/e2e/Dockerfile.overlay
-          platforms: linux/amd64
+          file: ./tests/e2e/Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: true
-          pull: true
           tags: ${{ env.REG_URL }}/d2e-e2e:${{ env.RUN_TAG }}
           provenance: false
           sbom: false
@@ -1106,12 +1111,12 @@ jobs:
         run: helm uninstall "$RELEASE" -n "$NAMESPACE" || true
 
   test_demosetup_dev:
-    needs: [setup, build_e2e_image]  # TEMP (PR 3648): reuse product images. REVERT before merge.
+    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins, build_e2e_image]
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        attempt: [1]  # TEMP (PR 3648): one pass over the focused specs.
+        attempt: [1, 2]
     env:
       VERSION: develop
       DOCKER_TAG_NAME: ${{ needs.setup.outputs.run_tag }}
@@ -1176,8 +1181,6 @@ jobs:
         with:
           name: ui-tgz
           path: ./plugins/ui
-          run-id: 48451006227  # TEMP (PR 3648): artifact matching the reused images.
-          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract UI package
         run: |
@@ -1357,10 +1360,9 @@ jobs:
             -v "$(pwd)/ctrf:/work/ctrf" \
             -e D2E_BASE_URL=https://localhost:443 \
             -e CI=true \
-            -e E2E_SINGLE_PASS=1 \
             -e GITHUB_ACTIONS=true \
             -e SKIP_IDP_SPECS=1 \
-            d2e-e2e npm test -- tests/09-patient-analytics/  # TEMP (PR 3648): folder-load probe. REVERT: d2e-e2e npm test
+            d2e-e2e npm test
 
       - name: Mark e2e attempt success
         if: success()
@@ -1621,13 +1623,12 @@ jobs:
         run: ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v develop logs
 
   test_demosetup_hana:
-    needs: [setup, build_e2e_image]  # TEMP (PR 3648): reuse product images. REVERT before merge.
-    if: false  # TEMP (PR 3648): blocked on the deleted saplabs/hanaexpress tag; rerun DuckDB specs only.
+    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins]
     runs-on: ${{ needs.setup.outputs.random_runner }}
     strategy:
       fail-fast: false
       matrix:
-        attempt: [1]  # TEMP (PR 3648): one exhaustive diagnostic pass.
+        attempt: [1, 2]
     env:
       VERSION: develop
       DOCKER_TAG_NAME: ${{ needs.setup.outputs.run_tag }}
@@ -1647,10 +1648,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-
-      - name: Pin available HANA Express image
-        # TEMP (PR 3648): develop currently references an unpublished 2.00.089 tag.
-        run: sed -i 's#saplabs/hanaexpress:2.00.089.05.20261022.1#saplabs/hanaexpress:2.00.088.00.20251110.1#' docker-compose.yml
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -1779,10 +1776,16 @@ jobs:
           [ -n "$name" ] && docker logs "$name" || true
           exit 1
 
-      - name: Pull e2e Docker image
+      # build_e2e_image only runs when e2e or plugin sources change, and d2e-e2e
+      # has no canonical tag to fall back on, so build it here when this run did
+      # not publish one.
+      - name: Get e2e Docker image
         run: |
-          docker pull ${REG_URL}/d2e-e2e:${DOCKER_TAG_NAME}
-          docker tag ${REG_URL}/d2e-e2e:${DOCKER_TAG_NAME} d2e-e2e
+          if docker pull ${REG_URL}/d2e-e2e:${DOCKER_TAG_NAME}; then
+            docker tag ${REG_URL}/d2e-e2e:${DOCKER_TAG_NAME} d2e-e2e
+          else
+            docker build -t d2e-e2e ./tests/e2e
+          fi
 
       - name: Disable IPv6 to prevent ERR_NETWORK_CHANGED
         run: sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1
@@ -1797,7 +1800,6 @@ jobs:
             -v "$(pwd)/ctrf:/work/ctrf" \
             -e D2E_BASE_URL=https://localhost:443 \
             -e E2E_DB_DIALECT=hana \
-            -e E2E_SINGLE_PASS=1 \
             -e SKIP_IDP_SPECS=1 \
             -e CI=true \
             -e GITHUB_ACTIONS=true \
