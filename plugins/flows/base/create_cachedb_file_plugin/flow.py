@@ -28,8 +28,7 @@ def create_cachedb_file_plugin(options: CreateCacheOptions):
     match options.flow_action_type:
         case CacheFlowAction.CREATE_DATAMART_CACHE:
             create_cache_flow(options)
-            has_snapshot_config = bool(options.snapshot_copy_config)
-            if options.results_schema_name and options.schema_name != options.results_schema_name and not has_snapshot_config:
+            if options.runs_results_pass:
                 create_results_cache_flow(options)
 
         case CacheFlowAction.GET_VERSION_INFO:
@@ -47,7 +46,8 @@ def create_results_cache_flow(options: CreateCacheOptions):
     new_options = update_parameters(new_options, 'vocab_schema_name', None)
     new_options = update_parameters(new_options, 'snapshot_copy_config', None)
     final_options = update_parameters(new_options, 'snapshot_schema_name', new_options.schema_name)
-    create_cache_flow(final_options, protect_webapi_results=True)
+    create_cache_flow(final_options, protect_webapi_results=True,
+                      structure_only=options.results_structure_only)
 
 def normalize_columns_to_lowercase(file_conn, copy_params: CopyParameters, logger):
     """
@@ -81,7 +81,8 @@ def normalize_columns_to_lowercase(file_conn, copy_params: CopyParameters, logge
     )
 
 
-def create_cache_flow(options: CreateCacheOptions, protect_webapi_results: bool = False):
+def create_cache_flow(options: CreateCacheOptions, protect_webapi_results: bool = False,
+                      structure_only: bool = False):
     logger = get_run_logger()
     # Log parameters excluding sensitive patient and timestamp data
     log_data = options.model_dump(exclude={
@@ -120,6 +121,7 @@ def create_cache_flow(options: CreateCacheOptions, protect_webapi_results: bool 
         fresh_copy=bool(options.fresh_copy),
         dry_run=bool(options.dry_run),
         protect_webapi_results=protect_webapi_results,
+        structure_only=structure_only,
     )
 
     duckdb_file_path = resolve_duckdb_file_path(

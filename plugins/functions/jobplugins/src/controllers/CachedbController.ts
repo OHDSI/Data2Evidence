@@ -5,6 +5,19 @@ import { CachedbService } from "../services/CachedbService.ts";
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
 import { resolveCacheWriteTarget } from "../utils/cacheWriteTarget.ts";
 
+// A WebAPI data mart's snapshot config may only narrow it to chosen tables and
+// columns. The flow accepts each filter under two names, so this allows keys
+// rather than listing the refused ones.
+const DATAMART_CONFIG_KEYS = new Set(["tableConfig", "table_config"]);
+
+function hasUnsupportedDatamartFilter(snapshotCopyConfig: unknown): boolean {
+  return (
+    snapshotCopyConfig != null &&
+    (typeof snapshotCopyConfig !== "object" ||
+      Object.keys(snapshotCopyConfig).some((k) => !DATAMART_CONFIG_KEYS.has(k)))
+  );
+}
+
 export class CachedbController {
   private cachedbService: CachedbService;
   public router = Router();
@@ -68,9 +81,38 @@ export class CachedbController {
       let snapshotSchemaName;
       let cacheDataset;
 
+      // A data mart's cache is built from its parent (datasetId = parent,
+      // cacheDatasetId = data mart). Built on its own id it would get a copy of
+      // the parent's results data. The portal response names the parent
+      // sourceStudyId, not sourceDatasetId.
+      if (!cacheDatasetId && dataset.sourceStudyId) {
+        return res.status(400).json({
+          message:
+            "This dataset is a data mart. Rebuild it with Create cache, which builds it from its source dataset.",
+        });
+      }
+
       if (cacheDatasetId) {
         cacheDataset = await portalServerApi.getDataset(cacheDatasetId);
         snapshotSchemaName = cacheDataset.schemaName;
+      }
+
+      // A data mart of a WebAPI dataset gets the parent's results tables empty:
+      // Atlas, Data Characterization and Patient Analytics fill them, and a
+      // rebuild must keep what they wrote.
+      const resultsStructureOnly =
+        !!cacheDataset &&
+        cacheDataset.id !== dataset.id &&
+        dataset.type === "webapi";
+
+      if (
+        resultsStructureOnly &&
+        hasUnsupportedDatamartFilter(params.snapshotCopyConfig)
+      ) {
+        return res.status(400).json({
+          message:
+            "Patient and date filters are not supported for WebAPI data marts",
+        });
       }
 
       // params.cacheId, when present, overrides the derived write target. Portal sends it
@@ -96,7 +138,8 @@ export class CachedbController {
           resultsSchemaName,
           snapshotSchemaName,
           snapshotCopyConfig,
-          vocabSchemaName
+          vocabSchemaName,
+          resultsStructureOnly,
         },
         token
       );

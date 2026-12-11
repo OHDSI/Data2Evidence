@@ -195,7 +195,9 @@ def create_schema_tables(write_conn: Any, read_conn: Any, copy_params: CopyParam
         dry_run=copy_params.dry_run,
     )
 
-    if copy_params.fresh_copy:
+    # A structure-only pass never discards anything: rows written into those
+    # tables by other tools must survive every rebuild.
+    if copy_params.fresh_copy and not copy_params.structure_only:
         # Keyed on (flow_run_id, target_schema): that is what makes this safe
         # under create_schema_tables_task's retries=3 -- attempt 2 must not
         # destroy what attempt 1 copied -- and what gives the datamart schema
@@ -246,6 +248,11 @@ def create_schema_tables(write_conn: Any, read_conn: Any, copy_params: CopyParam
         logger.info(
             f"Found {len(tables_to_copy)} tables/views to copy from schema '{copy_params.source_schema}': {tables_to_copy}"
         )
+
+    if copy_params.structure_only:
+        # The vocabulary lives in the CDM schema only. A second `concept` table in
+        # the same cache would make the vocabulary schema lookup ambiguous.
+        tables_to_copy = [table for table in tables_to_copy if table not in VOCAB_TABLES]
 
     # WebAPI writes these into the cache itself; copy them only the first time.
     webapi_owned = webapi_owned_tables_to_skip(
@@ -301,6 +308,10 @@ def create_schema_tables(write_conn: Any, read_conn: Any, copy_params: CopyParam
             patient_filter_col=patient_col if patient_col in columns_to_copy else None,
             timestamp_filter_col=timestamp_col if timestamp_col in columns_to_copy else None
         )
+
+        if copy_params.structure_only:
+            create_table_shell(write_conn, read_conn, copy_params, query_columns, source_schema_for_table, logger)
+            continue
 
         with stage(logger, StageName.TABLE_TOTAL, summary=summary, table=table) as table_stage:
             # Call copy_table directly
@@ -379,6 +390,24 @@ def _completed_tables(write_conn: Any, copy_params: CopyParameters, logger) -> l
             "treating every table as not yet copied."
         )
         return []
+
+
+def create_table_shell(write_conn: Any, read_conn: Any, copy_params: CopyParameters, query_columns: QueryColumns, source_schema: str, logger):
+    """Create the target table empty, with its indexes, and copy no rows.
+
+    Nothing is dropped or emptied: a table that already exists keeps its rows.
+    """
+    table = query_columns.table
+    if copy_params.dry_run:
+        logger.info(f"[dry run] would create '{table}' empty if it does not exist.")
+        return
+    database = copy_params.target_database
+    schema = copy_params.target_schema
+    mark_in_progress(write_conn, database, schema, table, "structure-only", 0, 0)
+    create_empty_target_table_if_absent(write_conn, copy_params, query_columns, source_schema)
+    copy_indexes(write_conn, read_conn, copy_params, query_columns, source_schema, logger)
+    mark_complete(write_conn, database, schema, table)
+    logger.info(f"Created '{table}' empty, or left the existing table as it was.")
 
 
 def create_empty_target_table_if_absent(write_conn: Any, copy_params: CopyParameters, query_columns: QueryColumns, source_schema: str):

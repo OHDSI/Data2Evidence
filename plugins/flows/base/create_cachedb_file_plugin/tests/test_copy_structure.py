@@ -175,8 +175,19 @@ def test_only_the_results_pass_protects_webapi_tables():
 
     func = function_node(FLOW_SOURCE_PATH, "create_results_cache_flow")
     call = calls_to(func, "create_cache_flow")[0]
-    assert [k.arg for k in call.keywords] == ["protect_webapi_results"]
+    assert [k.arg for k in call.keywords] == ["protect_webapi_results", "structure_only"]
     assert call.keywords[0].value.value is True
+
+
+def test_only_the_results_pass_is_built_structure_only():
+    """The CDM pass always copies rows; only the results pass honours the option."""
+    from .copy_source import FLOW_SOURCE_PATH
+
+    results_call = calls_to(function_node(FLOW_SOURCE_PATH, "create_results_cache_flow"), "create_cache_flow")[0]
+    assert ast.unparse(results_call.keywords[1].value) == "options.results_structure_only"
+
+    plugin_calls = calls_to(function_node(FLOW_SOURCE_PATH, "create_cachedb_file_plugin"), "create_cache_flow")
+    assert [ast.unparse(c) for c in plugin_calls] == ["create_cache_flow(options)"]
 
 
 # ---------------------------------------------------------------------------
