@@ -1,6 +1,7 @@
 # Shell scripts
 - [check-setupdemo-flow.mjs](check-setupdemo-flow.mjs) - check flows for setupdemo
 - [check-setupdemohana-flow.mjs](check-setupdemohana-flow.mjs) - check flows for setupdemohana
+- [check-hana-demo-data.mjs](check-hana-demo-data.mjs) - check that the HANA demo dataset has data (run by setupdemohana)
 - [cli.sh](cli.sh) - shell script for d2e cli
 - [cli.ts](cli.ts) - typescript for d2e cli
 - [create-cdm-schema.sh](create-cdm-schema.sh) - triggers plugin to create cdm schema and load synpuf data

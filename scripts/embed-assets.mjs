@@ -52,6 +52,7 @@ const SCRIPT_MAP = {
   "setuphttptestenv.mjs":         { fn: "setupHTTPTestEnv" },
   "setupdemohana.mjs":            { fn: "setupDemoHana" },
   "check-setupdemohana-flow.mjs": { fn: "checkSetupDemoHanaFlow" },
+  "check-hana-demo-data.mjs":     { fn: "checkHanaDemoData" },
   "syncroles.mjs":                { fn: "syncRoles" },
   "get-noproxy.mjs":              { fn: "getNoProxy", paramExpr: "nodeModulesPath", argvBlock: "NOPROXY" },
 };
