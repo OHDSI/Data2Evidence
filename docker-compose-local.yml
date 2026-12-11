@@ -200,6 +200,10 @@ services:
     environment:
       CADDY__FHIR_SERVER__PUBLIC_FQDN: ${CADDY__FHIR_SERVER__PUBLIC_FQDN:-localhost}
       CADDY__CORS_LOCAL_UI: "import cors"
+      # Caddy 2.10+ is built with a Go version that rejects certificates with a
+      # negative serial number. scripts/lib.ts can create an internal CA with
+      # one, and Caddy then fails to start. This lets Caddy accept it.
+      GODEBUG: x509negativeserial=1
 
   alp-dataflow-gen:
     build:

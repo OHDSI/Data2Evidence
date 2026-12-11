@@ -722,7 +722,7 @@ services:
     container_name: &c1 ${PROJECT_NAME:-d2e}-caddy
     hostname: ${PROJECT_NAME:-d2e}-caddy.${TLS__INTERNAL__DOMAIN:-d2e.local}
     platform: linux/amd64
-    image: caddy:2.8-alpine
+    image: caddy:2.11-alpine
     logging:
       options:
         tag: *c1
