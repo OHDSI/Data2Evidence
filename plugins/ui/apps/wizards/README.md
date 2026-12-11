@@ -13,17 +13,16 @@ The Wizards app provides template-based cohort creation with a 4-step guided wor
 
 ## Tech Stack
 
-- React 18
+- Vue 3 with Pinia (state) and Vuetify / `@d2e/ui` components
 - TypeScript
-- Single-SPA (micro-frontend framework)
-- Vite (build tool)
-- React Hook Form (form management)
+- Single-SPA via `single-spa-vue` (micro-frontend framework)
+- Vite (build tool), Vitest (tests)
 
 ## Development
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 24 (see `plugins/ui/.nvmrc`; the tests need it)
 - bun
 
 ### Local Development
@@ -96,10 +95,13 @@ The app is registered in the portal via `REACT_APP_PLUGINS` configuration:
 ```
 wizards/
 ├── src/
-│   ├── lifecycles.tsx      # Single-SPA entry point
-│   ├── App.tsx             # Root component
-│   ├── context/            # React Context for state
+│   ├── lifecycles.ts       # Single-SPA entry point
+│   ├── main.ts             # Standalone development entry (index.html)
+│   ├── App.vue             # Root component
+│   ├── stores/             # Pinia stores (wizard state, portal props)
+│   ├── composables/        # Form state and dashboard flow
 │   ├── components/         # UI components
+│   ├── __parity__/         # Shared behaviour and markup scenarios
 │   ├── config/             # Wizard definitions
 │   ├── types/              # TypeScript types
 │   └── utils/              # Helper functions
@@ -111,8 +113,8 @@ wizards/
 ## Architecture
 
 - **Single-SPA Integration**: Exports bootstrap, mount, unmount and update lifecycle functions; update keeps the mount props (see `src/utils/parcelLifecycles.ts`)
-- **State Management**: React Context API
-- **Form Handling**: React Hook Form
+- **State Management**: Pinia (`src/stores/`)
+- **Form Handling**: `useWizardForm` (`src/composables/useWizardForm.ts`)
 - **Authentication**: Handled by portal (OIDC)
 - **Authorization**: RESEARCHER role required
 

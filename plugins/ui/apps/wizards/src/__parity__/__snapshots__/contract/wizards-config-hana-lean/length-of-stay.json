@@ -1,0 +1,673 @@
+{
+  "payload": {
+    "bookmark": {
+      "filter": {
+        "configMetadata": {
+          "id": "config-1",
+          "version": "1"
+        },
+        "cards": {
+          "type": "BooleanContainer",
+          "op": "AND",
+          "content": [
+            {
+              "type": "BooleanContainer",
+              "op": "OR",
+              "content": [
+                {
+                  "type": "FilterCard",
+                  "configPath": "patient",
+                  "instanceNumber": 1,
+                  "instanceID": "patient",
+                  "name": "Basic Data",
+                  "inactive": false,
+                  "attributes": {
+                    "type": "BooleanContainer",
+                    "op": "AND",
+                    "content": [
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.attributes.Age",
+                        "instanceID": "patient.attributes.Age",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "BooleanContainer",
+                              "op": "AND",
+                              "content": [
+                                {
+                                  "type": "Expression",
+                                  "operator": ">=",
+                                  "value": 50
+                                },
+                                {
+                                  "type": "Expression",
+                                  "operator": "<=",
+                                  "value": 80
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.attributes.Gender",
+                        "instanceID": "patient.attributes.Gender",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "Expression",
+                              "operator": "=",
+                              "value": "Hypertension"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.attributes.ethnicity",
+                        "instanceID": "patient.attributes.ethnicity",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "Expression",
+                              "operator": "=",
+                              "value": "Hypertension"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.attributes.race",
+                        "instanceID": "patient.attributes.race",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "Expression",
+                              "operator": "=",
+                              "value": "Hypertension"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BooleanContainer",
+              "op": "OR",
+              "content": [
+                {
+                  "type": "FilterCard",
+                  "configPath": "patient.interactions.measurement",
+                  "instanceNumber": 1,
+                  "instanceID": "patient.interactions.measurement.1",
+                  "name": "Measurement A",
+                  "inactive": false,
+                  "attributes": {
+                    "type": "BooleanContainer",
+                    "op": "AND",
+                    "content": [
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.interactions.measurement.attributes.numval",
+                        "instanceID": "patient.interactions.measurement.1.attributes.numval",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "BooleanContainer",
+                              "op": "AND",
+                              "content": [
+                                {
+                                  "type": "Expression",
+                                  "operator": ">=",
+                                  "value": 50
+                                },
+                                {
+                                  "type": "Expression",
+                                  "operator": "<=",
+                                  "value": 80
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.interactions.measurement.attributes.measurementconceptname",
+                        "instanceID": "patient.interactions.measurement.1.attributes.measurementconceptname",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "Expression",
+                              "operator": "=",
+                              "value": "Body Height"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BooleanContainer",
+              "op": "OR",
+              "content": [
+                {
+                  "type": "FilterCard",
+                  "configPath": "patient.interactions.measurement",
+                  "instanceNumber": 2,
+                  "instanceID": "patient.interactions.measurement.2",
+                  "name": "Measurement B",
+                  "inactive": false,
+                  "attributes": {
+                    "type": "BooleanContainer",
+                    "op": "AND",
+                    "content": [
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.interactions.measurement.attributes.numval",
+                        "instanceID": "patient.interactions.measurement.2.attributes.numval",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "BooleanContainer",
+                              "op": "AND",
+                              "content": [
+                                {
+                                  "type": "Expression",
+                                  "operator": ">=",
+                                  "value": 50
+                                },
+                                {
+                                  "type": "Expression",
+                                  "operator": "<=",
+                                  "value": 80
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.interactions.measurement.attributes.measurementconceptname",
+                        "instanceID": "patient.interactions.measurement.2.attributes.measurementconceptname",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "Expression",
+                              "operator": "=",
+                              "value": "Body Weight"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BooleanContainer",
+              "op": "OR",
+              "content": [
+                {
+                  "type": "FilterCard",
+                  "configPath": "patient.interactions.measurement",
+                  "instanceNumber": 3,
+                  "instanceID": "patient.interactions.measurement.3",
+                  "name": "Measurement C",
+                  "inactive": false,
+                  "attributes": {
+                    "type": "BooleanContainer",
+                    "op": "AND",
+                    "content": [
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.interactions.measurement.attributes.numval",
+                        "instanceID": "patient.interactions.measurement.3.attributes.numval",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "BooleanContainer",
+                              "op": "AND",
+                              "content": [
+                                {
+                                  "type": "Expression",
+                                  "operator": ">=",
+                                  "value": 50
+                                },
+                                {
+                                  "type": "Expression",
+                                  "operator": "<=",
+                                  "value": 80
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.interactions.measurement.attributes.measurementconceptname",
+                        "instanceID": "patient.interactions.measurement.3.attributes.measurementconceptname",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "Expression",
+                              "operator": "=",
+                              "value": "Body mass index"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BooleanContainer",
+              "op": "OR",
+              "content": [
+                {
+                  "type": "FilterCard",
+                  "configPath": "patient.interactions.measurement",
+                  "instanceNumber": 4,
+                  "instanceID": "patient.interactions.measurement.4",
+                  "name": "Measurement D",
+                  "inactive": false,
+                  "attributes": {
+                    "type": "BooleanContainer",
+                    "op": "AND",
+                    "content": [
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.interactions.measurement.attributes.numval",
+                        "instanceID": "patient.interactions.measurement.4.attributes.numval",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "BooleanContainer",
+                              "op": "AND",
+                              "content": [
+                                {
+                                  "type": "Expression",
+                                  "operator": ">=",
+                                  "value": 50
+                                },
+                                {
+                                  "type": "Expression",
+                                  "operator": "<=",
+                                  "value": 80
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.interactions.measurement.attributes.measurementconceptname",
+                        "instanceID": "patient.interactions.measurement.4.attributes.measurementconceptname",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "Expression",
+                              "operator": "=",
+                              "value": "Systolic blood pressure"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BooleanContainer",
+              "op": "OR",
+              "content": [
+                {
+                  "type": "FilterCard",
+                  "configPath": "patient.interactions.measurement",
+                  "instanceNumber": 5,
+                  "instanceID": "patient.interactions.measurement.5",
+                  "name": "Measurement E",
+                  "inactive": false,
+                  "attributes": {
+                    "type": "BooleanContainer",
+                    "op": "AND",
+                    "content": [
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.interactions.measurement.attributes.numval",
+                        "instanceID": "patient.interactions.measurement.5.attributes.numval",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "BooleanContainer",
+                              "op": "AND",
+                              "content": [
+                                {
+                                  "type": "Expression",
+                                  "operator": ">=",
+                                  "value": 50
+                                },
+                                {
+                                  "type": "Expression",
+                                  "operator": "<=",
+                                  "value": 80
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.interactions.measurement.attributes.measurementconceptname",
+                        "instanceID": "patient.interactions.measurement.5.attributes.measurementconceptname",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "Expression",
+                              "operator": "=",
+                              "value": "Diastolic blood pressure"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BooleanContainer",
+              "op": "OR",
+              "content": [
+                {
+                  "type": "FilterCard",
+                  "configPath": "patient.interactions.measurement",
+                  "instanceNumber": 6,
+                  "instanceID": "patient.interactions.measurement.6",
+                  "name": "Measurement F",
+                  "inactive": false,
+                  "attributes": {
+                    "type": "BooleanContainer",
+                    "op": "AND",
+                    "content": [
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.interactions.measurement.attributes.numval",
+                        "instanceID": "patient.interactions.measurement.6.attributes.numval",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "BooleanContainer",
+                              "op": "AND",
+                              "content": [
+                                {
+                                  "type": "Expression",
+                                  "operator": ">=",
+                                  "value": 50
+                                },
+                                {
+                                  "type": "Expression",
+                                  "operator": "<=",
+                                  "value": 80
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.interactions.measurement.attributes.measurementconceptname",
+                        "instanceID": "patient.interactions.measurement.6.attributes.measurementconceptname",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "Expression",
+                              "operator": "=",
+                              "value": "Pulse rate"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BooleanContainer",
+              "op": "OR",
+              "content": [
+                {
+                  "type": "FilterCard",
+                  "configPath": "patient.interactions.measurement",
+                  "instanceNumber": 7,
+                  "instanceID": "patient.interactions.measurement.7",
+                  "name": "Measurement G",
+                  "inactive": false,
+                  "attributes": {
+                    "type": "BooleanContainer",
+                    "op": "AND",
+                    "content": [
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.interactions.measurement.attributes.numval",
+                        "instanceID": "patient.interactions.measurement.7.attributes.numval",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "BooleanContainer",
+                              "op": "AND",
+                              "content": [
+                                {
+                                  "type": "Expression",
+                                  "operator": ">=",
+                                  "value": 50
+                                },
+                                {
+                                  "type": "Expression",
+                                  "operator": "<=",
+                                  "value": 80
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "Attribute",
+                        "configPath": "patient.interactions.measurement.attributes.measurementconceptname",
+                        "instanceID": "patient.interactions.measurement.7.attributes.measurementconceptname",
+                        "constraints": {
+                          "type": "BooleanContainer",
+                          "op": "OR",
+                          "content": [
+                            {
+                              "type": "Expression",
+                              "operator": "=",
+                              "value": "Respiratory rate"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "chartType": "stacked",
+      "axisSelection": [
+        {
+          "attributeId": "n/a",
+          "axis": "x1",
+          "configPath": "n/a",
+          "instanceID": "n/a",
+          "seq": 0
+        },
+        {
+          "attributeId": "n/a",
+          "axis": "x2",
+          "configPath": "n/a",
+          "instanceID": "n/a",
+          "seq": 1
+        },
+        {
+          "attributeId": "n/a",
+          "axis": "x3",
+          "configPath": "n/a",
+          "instanceID": "n/a",
+          "seq": 2
+        },
+        {
+          "attributeId": "n/a",
+          "axis": "stack",
+          "configPath": "n/a",
+          "instanceID": "n/a",
+          "seq": 3
+        },
+        {
+          "attributeId": "n/a",
+          "axis": "y",
+          "configPath": "n/a",
+          "instanceID": "n/a",
+          "seq": 4
+        }
+      ],
+      "metadata": {
+        "version": 3
+      },
+      "datasetId": "dataset-1"
+    },
+    "wizardConfig": {
+      "dashboardType": "length-of-stay",
+      "year": {
+        "from": "2010",
+        "to": "2020"
+      },
+      "visitType": {
+        "value": "Hypertension",
+        "displayName": "Visit type display"
+      },
+      "conditions": [
+        {
+          "value": "Hypertension",
+          "displayName": "Condition 1 display",
+          "useDescendants": false
+        },
+        {
+          "value": "Hypertension",
+          "displayName": "Condition 2 display",
+          "useDescendants": true
+        },
+        {
+          "value": "Hypertension",
+          "displayName": "Condition 3 display",
+          "useDescendants": true
+        }
+      ],
+      "displayValues": {
+        "fields": {
+          "patient.attributes.Age": {
+            "value": "[50-80]",
+            "displayName": "Age Range display"
+          },
+          "patient.attributes.Gender": {
+            "value": "Hypertension",
+            "displayName": "Gender display"
+          },
+          "patient.attributes.ethnicity": {
+            "value": "Hypertension",
+            "displayName": "Ethnicity display"
+          },
+          "patient.attributes.race": {
+            "value": "Hypertension",
+            "displayName": "Race display"
+          },
+          "patient.interactions.measurement.1.attributes.numval": {
+            "value": "[50-80]",
+            "displayName": "Height display"
+          },
+          "patient.interactions.measurement.2.attributes.numval": {
+            "value": "[50-80]",
+            "displayName": "Weight display"
+          },
+          "patient.interactions.measurement.3.attributes.numval": {
+            "value": "[50-80]",
+            "displayName": "BMI display"
+          },
+          "patient.interactions.measurement.4.attributes.numval": {
+            "value": "[50-80]",
+            "displayName": "Systolic Blood Pressure display"
+          },
+          "patient.interactions.measurement.5.attributes.numval": {
+            "value": "[50-80]",
+            "displayName": "Diastolic Blood Pressure display"
+          },
+          "patient.interactions.measurement.6.attributes.numval": {
+            "value": "[50-80]",
+            "displayName": "Pulse Rate display"
+          },
+          "patient.interactions.measurement.7.attributes.numval": {
+            "value": "[50-80]",
+            "displayName": "Respiratory Rate display"
+          }
+        }
+      }
+    }
+  },
+  "deepLink": "/d2e/portal/researcher/cohort?datasetId=dataset-1&linkType=cohort-definition&query=eJztml1vmzAUhv8K8jXNCuRjirZJSdOvi3ZVO2kXUy8cOEmsgWHYVImq_PcdnCyhHYx43QZlKLkgx8evz3nxYymSH8mM-RJiMnwkbshnbH4FknpU0jTCPDLcho8sYpIHiAULOQYtsjaJS2NPpHlyFQEGx2HoA-UnIZeUcRQ1SRhhfHQ9wUfUkcAlGX4pnfDxNj__TNV6gstuxrGuGyoXOBJRydJkkzAuJOUuXCfBNO3L2ocuJ08yOQ1UEVQw15ikLaep1JXsAeMz6gswCZUyZtNEwosaHf1QKai7s1-mM5oDya_55yzUEjLGGuQh5RXZqt3O6TKKQaitkKZCTGWIVpMP79NNQv0Ek3rHa7N0wrvMhLfH63v8ZGbpuHYO3FOVlxm3S_wz3hV1lmmMXGBqjBNV1u-3CHLBmcvk6oAus7mvrtGYuocgsE2rsD31Nf_ecdbBprASPJGwx04AVCQxBFrnXKFEx9ofgVf7sDGq8BQsrDXz1nkS4Pso2h7F3eZq_Ofn5yF-Z8Ko4UIk1aZ5kf-Fmv-O5XHorYwLYPOFrB3Ktq65dj7K42aibLcoV4qyXUeUP9cTZUfXXCcf5ZNmouy0KFeKslNHlAMqhMHwX9qydjh3dQ3u5uM8aSbO3RbnSnHu1gznu5WQoc9cY-qHoWeoCVhS7bDu6Rrdy8f6tJlY91qsK8W6VzOsJ4y-Dq77uk7387k-aybX_ZbrSrnu14zrmwQ3toEj9SN5oOvtIJ_k82aSPGhJrpTkQc1IvgURMTWwesZzaiFxFzSWnzZy2Kb7FVJG6ZKJO_BB9adW3DV1mV4E4G_oNgt_LK3ntm-Gn_i2CQn4Robqff9Kz9bTs8r0HD09u0RP2aQn6ZRIrvTkuut7kwSZ2xm72xi4EEmDAqRaZft8ZJH1d2UP3Hs&wizards=eJyllMFugkAQhl-F7BkNYm0bb7U2tYc2xjb2YDyMMMImsEt2BxNifPcOWI22pgLltDDzf99mWNiKEGy80mDCjyJDMRQJqojijl53LEEhXFEgGDHcirXRKdd9r-fxU9LV2vfEzhUbaSXt81uxgSQvQRO-N4TKSq04EEqbJVC8QVoW52XCIW5xvgslJ9AqlMT9VgwXNUmPh4zTO6JckVscow1QhaCIaWtILO7cxkz_DyaZvA2yfw25PGbnJdlWw5eYhNUqA5KoqAtERq5yQtt9iM4Gvxh4nXtv-WsL3ObMQEVnI7-Ae-btoKn9KvftV5hIsZKBpKI29umQuEI2ENQ_djNuvsSTipBB1dHrpgg2N5iWhd6pSuUpW-qMeoIyiqmRyW9n-mxu6rczjV5fGmlu2mneC0s6kYEzSrQOnalBWyIbqQft1GMJ_3fftnNPc_5B8edJzWx37WwztJk0QNoUP5x8fQFjFCg_"
+}

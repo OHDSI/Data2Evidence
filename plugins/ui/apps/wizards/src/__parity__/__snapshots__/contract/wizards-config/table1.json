@@ -1,0 +1,83 @@
+{
+  "payload": {
+    "bookmark": {
+      "filter": {
+        "configMetadata": {
+          "id": "config-1",
+          "version": "1"
+        },
+        "cards": {
+          "type": "BooleanContainer",
+          "op": "AND",
+          "content": [
+            {
+              "type": "BooleanContainer",
+              "op": "OR",
+              "content": [
+                {
+                  "type": "FilterCard",
+                  "configPath": "patient",
+                  "instanceNumber": 1,
+                  "instanceID": "patient",
+                  "name": "Basic Data",
+                  "inactive": false,
+                  "attributes": {
+                    "type": "BooleanContainer",
+                    "op": "AND",
+                    "content": []
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "chartType": "stacked",
+      "axisSelection": [
+        {
+          "attributeId": "n/a",
+          "axis": "x1",
+          "configPath": "n/a",
+          "instanceID": "n/a",
+          "seq": 0
+        },
+        {
+          "attributeId": "n/a",
+          "axis": "x2",
+          "configPath": "n/a",
+          "instanceID": "n/a",
+          "seq": 1
+        },
+        {
+          "attributeId": "n/a",
+          "axis": "x3",
+          "configPath": "n/a",
+          "instanceID": "n/a",
+          "seq": 2
+        },
+        {
+          "attributeId": "n/a",
+          "axis": "stack",
+          "configPath": "n/a",
+          "instanceID": "n/a",
+          "seq": 3
+        },
+        {
+          "attributeId": "n/a",
+          "axis": "y",
+          "configPath": "n/a",
+          "instanceID": "n/a",
+          "seq": 4
+        }
+      ],
+      "metadata": {
+        "version": 3
+      },
+      "datasetId": "dataset-1"
+    },
+    "wizardConfig": {
+      "dashboardType": "table1"
+    }
+  },
+  "deepLink": "/d2e/portal/researcher/cohort?datasetId=dataset-1&linkType=cohort-definition&query=eJydU8FOwzAM_RXkcxB049QbbELagYGAG-rBS10W0Sal8aZNU_4dp60GQ2hVUS7J88t7flZygMKUTA2kB9DOFub9gRhzZIyIySHt4csEFGyp8cZZARMICjQ2uY883tck4J1zJaGdOctorIgqcLXgt8u5bEWHyTKkb4MXHp__5t-3vc7EtqtLX0_Ia6nUyCaSFRjrGa2m5aZaxVzJN7SYnzAtVm0T6I2-mMfIkYqazVbwAktPCpC5MasN03-CZiFksuKo1tjwa3dbmtEfFCPgzvgXKkks41Ql6NFuEUdvr7BnyWGX_A7dlU_SdZCnT0ivgzqvNxmnlwzpTcfpTQb02jGNk5wOSO7Hyd2ETEH14z8c378YQQQ9cevS7-WThC9rvxLm&wizards=eJyrVkpJLM5Iyk8sSgmpLEhVslIqSUzKSTVUqgUAgW0JPg"
+}
