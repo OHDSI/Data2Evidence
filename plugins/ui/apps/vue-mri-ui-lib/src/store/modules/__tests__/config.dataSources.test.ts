@@ -61,8 +61,11 @@ describe('store - config: data sources', () => {
         throw new Error(`Unexpected URL ${url}`)
       })
 
+    const listCalls = (commit: ReturnType<typeof vi.fn>) =>
+      commit.mock.calls.filter(([type]) => type === types.SET_DATA_SOURCES)
+
     const expectClearedThenCommitted = (commit: ReturnType<typeof vi.fn>, dataSources: unknown[]) =>
-      expect(commit.mock.calls).toEqual([
+      expect(listCalls(commit)).toEqual([
         [types.SET_DATA_SOURCES, []],
         [types.SET_DATA_SOURCES, dataSources],
       ])
@@ -94,7 +97,7 @@ describe('store - config: data sources', () => {
 
       const pending = configModule.actions.fireGetDataSources({ commit, dispatch } as never)
 
-      expect(commit.mock.calls).toEqual([[types.SET_DATA_SOURCES, []]])
+      expect(listCalls(commit)).toEqual([[types.SET_DATA_SOURCES, []]])
 
       resolveSources({ data: sources })
       await pending
@@ -145,8 +148,11 @@ describe('store - config: data sources', () => {
       // failure here must not reach the user or break the page.
       const commit = vi.fn()
       const dispatch = vi.fn().mockRejectedValue(new Error('401'))
+      const state = { noDataset: false }
 
-      await expect(configModule.actions.fireGetDataSources({ commit, dispatch } as never)).resolves.toBeUndefined()
+      await expect(
+        configModule.actions.fireGetDataSources({ state, commit, dispatch } as never)
+      ).resolves.toBeUndefined()
 
       expectClearedThenCommitted(commit, [])
     })
@@ -157,8 +163,11 @@ describe('store - config: data sources', () => {
         if (url === '/d2e-webapi/source/sources') return { data: sources }
         throw new Error('403')
       })
+      const state = { noDataset: false }
 
-      await expect(configModule.actions.fireGetDataSources({ commit, dispatch } as never)).resolves.toBeUndefined()
+      await expect(
+        configModule.actions.fireGetDataSources({ state, commit, dispatch } as never)
+      ).resolves.toBeUndefined()
 
       expectClearedThenCommitted(commit, [])
     })

@@ -798,6 +798,11 @@ export const i18n = {
     MRI_PA_CONFIG_SELECTION_DIALOG_TITLE: 'Configuration Selection',
     MRI_PA_CONFIG_SELECTION_AS_DEFAULT: 'Save as Default',
     MRI_PA_NO_CONFIG_ASSIGNED: "There's no configuration assigned to you. Please contact your system administrator.",
+    MRI_PA_NO_DATASOURCE_TITLE: 'No data source available for Data Exploration',
+    MRI_PA_NO_DATASOURCE_BODY:
+      'To start exploring, you need access to at least one data source that is assigned to a Data Exploration configuration. Browse data sources to request access.',
+    MRI_PA_BROWSE_DATASOURCES: 'Browse data sources',
+    MRI_PA_CONFIG_LOAD_FAILED: "Couldn't load the data exploration configuration. Please try again later.",
     MRI_PA_CONFIG_ERROR_MISSING_APPLICATION_PRIVILEGE:
       "You don't have the necessary privileges to perform the specified action.",
     MRI_PA_PATIENT_INSPECTOR_TITLE: 'Patient Summary',
@@ -1981,6 +1986,12 @@ export const i18n = {
     MRI_PA_CONFIG_SELECTION_AS_DEFAULT: 'Als Standard sichern',
     MRI_PA_NO_CONFIG_ASSIGNED:
       'Ihnen ist keine Konfiguration zugeordnet. Wenden Sie sich an Ihren Systemadministrator.',
+    MRI_PA_NO_DATASOURCE_TITLE: 'Keine Datenquelle für die Datenerkundung verfügbar',
+    MRI_PA_NO_DATASOURCE_BODY:
+      'Um mit der Erkundung zu beginnen, benötigen Sie Zugriff auf mindestens eine Datenquelle, der eine Konfiguration für die Datenerkundung zugewiesen ist. Durchsuchen Sie die Datenquellen, um Zugriff anzufordern.',
+    MRI_PA_BROWSE_DATASOURCES: 'Datenquellen durchsuchen',
+    MRI_PA_CONFIG_LOAD_FAILED:
+      'Die Konfiguration der Datenexploration konnte nicht geladen werden. Bitte versuchen Sie es später erneut.',
     MRI_PA_CONFIG_ERROR_MISSING_APPLICATION_PRIVILEGE:
       'Sie haben nicht die erforderliche Berechtigung zum Ausführen der angegebenen Aktion.',
     MRI_PA_PATIENT_INSPECTOR_TITLE: 'Patientenübersicht',
@@ -3095,6 +3106,10 @@ export const i18n = {
     MRI_PA_CONFIG_SELECTION_DIALOG_TITLE: '配置选择',
     MRI_PA_CONFIG_SELECTION_AS_DEFAULT: '另存为缺省值',
     MRI_PA_NO_CONFIG_ASSIGNED: '没有为您分配配置。请联系您的系统管理员。',
+    MRI_PA_NO_DATASOURCE_TITLE: '没有可用于数据探索的数据源',
+    MRI_PA_NO_DATASOURCE_BODY: '要开始探索，您需要至少访问一个已分配数据探索配置的数据源。浏览数据源以申请访问权限。',
+    MRI_PA_BROWSE_DATASOURCES: '浏览数据源',
+    MRI_PA_CONFIG_LOAD_FAILED: '无法加载数据探索配置。请稍后重试。',
     MRI_PA_CONFIG_ERROR_MISSING_APPLICATION_PRIVILEGE: '您没有执行指定操作所需的权限。',
     MRI_PA_PATIENT_INSPECTOR_TITLE: '病患摘要',
     MRI_PA_SAVE_AS_TILE: '添加至快速启动板',

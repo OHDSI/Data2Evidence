@@ -15,6 +15,9 @@
         <p class="exploration-empty-state__title">{{ title }}</p>
         <p class="exploration-empty-state__body">{{ body }}</p>
       </div>
+      <div v-if="$slots.default" class="exploration-empty-state__actions">
+        <slot />
+      </div>
     </div>
   </div>
 </template>
@@ -58,6 +61,12 @@ defineProps<Props>()
     font-weight: var(--d2e-font-subtitle1-weight);
     line-height: var(--d2e-font-subtitle1-line-height);
     color: var(--d2e-color-neutral);
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: center;
+    margin-top: var(--d2e-spacing-xs);
   }
 
   &__body {
