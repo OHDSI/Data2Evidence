@@ -586,7 +586,7 @@ cmd_build_ui() {
 
     # Run the build with plugins/ui folder mounted (existing resources visible for cache)
     log_info "Running bun install and build-all..."
-    docker run --rm -v "$(pwd):/app" "$image_name"
+    docker run --rm -v "$ROOT_DIR/plugins:/plugins" -w /plugins/ui "$image_name"
 
     # Fix ownership of resources folder (Docker creates files as root)
     log_info "Fixing resources ownership..."

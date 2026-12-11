@@ -8,15 +8,15 @@ import { createRequire } from 'module';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 
-// @d2e/ui (plugins/ui/libs/d2e-ui) is private and unpublished, so it is
+// @d2e/ui (plugins/atlas/libs/d2e-ui) is private and unpublished, so it is
 // consumed as source, the same way vue-mri-ui-lib does (its vite.config.ts).
 // Its Vuetify imports resolve to this plugin's installed copy: the library sits
-// outside this package, where node resolution would find plugins/ui's copy, or
+// outside this package, where node resolution would find the library's own copy, or
 // none in the isolated CI install - and two Vuetify copies in one bundle break
 // provide/inject. `vue` needs no alias: it is external wherever it is imported
 // from, and the host supplies it through the SystemJS import map. Aliasing it
 // to a path would defeat the external and bundle a second Vue.
-const D2E_UI_SRC = resolve(__dirname, '../../../ui/libs/d2e-ui/src');
+const D2E_UI_SRC = resolve(__dirname, '../../libs/d2e-ui/src');
 const vuetifyDir = dirname(require.resolve('vuetify/package.json'));
 
 // Mirrors trex-notebook/plugins/studies: a SystemJS lib build that Atlas3's

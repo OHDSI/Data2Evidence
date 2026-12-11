@@ -54,7 +54,7 @@ jobs:
         filters: |
           vue_mri_ui_lib_changed:
             - 'plugins/ui/apps/vue-mri-ui-lib/**'
-            - 'plugins/ui/libs/d2e-ui/**'
+            - 'plugins/atlas/libs/d2e-ui/**'
             - '.github/workflows/ui-test-vue.yml'
 
     - name: Setup bun if vue files have changed
@@ -86,13 +86,20 @@ jobs:
         bun install
         bunx nx run vue-mri:test:ci
 
+    - name: Setup Node for the @d2e/ui library checks
+      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
+      uses: actions/setup-node@v4
+      with:
+        node-version: "22.x"
+
     - name: Run @d2e/ui library checks
       if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
+      working-directory: ./plugins/atlas/libs/d2e-ui
       run: |
-        cd libs/d2e-ui
+        npm ci
         # fails if tokens.css has drifted from tokens.ts
-        bun run tokens:check
-        bun run test
+        npm run tokens:check
+        npm test
         # build the distributable and check its contract
-        bun run build
-        bun run verify:dist
+        npm run build
+        npm run verify:dist

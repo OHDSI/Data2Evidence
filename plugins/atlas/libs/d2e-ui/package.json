@@ -20,8 +20,7 @@
     "tokens:build": "tsx scripts/build-tokens.ts",
     "tokens:check": "tsx scripts/build-tokens.ts && git diff --exit-code src/tokens/tokens.css",
     "test": "vitest run",
-    "lint": "prettier --write .",
-    "build": "vite build --config vite.config.lib.ts && bun run build:types",
+    "build": "vite build --config vite.config.lib.ts && npm run build:types",
     "build:types": "vue-tsc --declaration --emitDeclarationOnly --outDir dist/types -p tsconfig.build.json",
     "verify:dist": "node scripts/verify-dist.mjs"
   },
@@ -30,7 +29,9 @@
     "vuetify": "^3.12.0"
   },
   "devDependencies": {
+    "@types/node": "^24.19.2",
     "@vitejs/plugin-vue": "^5.0.0",
+    "sass": "^1.107.1",
     "tsx": "^4.0.0",
     "typescript": "^5.9.3",
     "vite": "^6.4.2",
