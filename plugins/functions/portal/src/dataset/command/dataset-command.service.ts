@@ -1,4 +1,4 @@
-import { HttpException, Injectable, SCOPE } from "@danet/core";
+import { BadRequestException, HttpException, Injectable, SCOPE } from "@danet/core";
 import { EntityManager, In } from "npm:typeorm";
 import { v4 as uuidv4 } from "uuid";
 import { TransactionRunner } from "../../common/data-source/transaction-runner.ts";
@@ -240,10 +240,12 @@ export class DatasetCommandService {
           where: { sourceDatasetId: id },
         });
         if (datamarts > 0) {
-          throw new HttpException(
-            400,
-            `Dataset ${id} still has ${datamarts} data mart(s); delete them first.`,
-          );
+          // The transaction runner turns every HttpException except
+          // BadRequestException into a 500, and Danet's BadRequestException
+          // takes no message, so the message is set after construction.
+          const error = new BadRequestException();
+          error.message = `400 - Dataset ${id} still has ${datamarts} data mart(s); delete them first.`;
+          throw error;
         }
       }
       const result = await entityMgr.getRepository(Dataset).delete(id);

@@ -208,3 +208,57 @@ def test_structure_only_resumes_without_recreating_completed_tables(copy_module)
 
     assert "cohort_definition" not in shells
     assert sorted(shells) == sorted(t for t in SOURCE_RESULTS if t not in ("concept", "cohort_definition"))
+
+
+# ---------------------------------------------------------------------------
+# Vocabulary tables in a data mart's CDM pass
+# ---------------------------------------------------------------------------
+
+CDM = "cdm"
+CDM_SOURCE_TABLES = ["person", "observation_period", "measurement", "concept", "vocabulary", "concept_ancestor"]
+TABLE_FILTER = {"person": ["person_id"], "observation_period": ["person_id"]}
+
+
+def _run_cdm_pass(copy_module, conn, **kw):
+    """The CDM pass with vocab and CDM in one schema; the stubbed copy creates each target table."""
+    read_conn = SimpleNamespace(
+        get_table_names=lambda schema: list(CDM_SOURCE_TABLES),
+        tenant_configs=SimpleNamespace(dialect="postgres"),
+    )
+    copied = []
+
+    def fake_copy(w, r, p, q, s):
+        copied.append(q.table)
+        w.execute(f'CREATE TABLE "{DB}"."{CDM}"."{q.table}" (id BIGINT)')
+
+    copy_module.prefect_flow_run = SimpleNamespace(id="run-1")
+    params = _params(source_schema=CDM, target_schema=CDM, vocab_schema=CDM, table_filter=TABLE_FILTER, **kw)
+    with mock.patch.object(copy_module, "copy_table_task", fake_copy), \
+         mock.patch.object(copy_module, "copy_indexes", lambda *a, **k: None):
+        copy_module.create_schema_tables(conn, read_conn, params, logging.getLogger("t"))
+    return copied
+
+
+def test_data_mart_build_copies_the_vocabulary_once_even_when_the_table_filter_omits_it(copy_module):
+    conn = _structure_only_conn(seed_target=False)
+    conn.execute(f'CREATE SCHEMA "{DB}"."{CDM}"')
+
+    copied = _run_cdm_pass(copy_module, conn, include_vocab_tables=True)
+    _run_structure_only(copy_module, conn)
+
+    assert sorted(copied) == sorted(["person", "observation_period", "concept", "vocabulary", "concept_ancestor"])
+    concept_schemas = conn.execute(
+        "SELECT table_schema FROM information_schema.tables "
+        f"WHERE table_catalog = '{DB}' AND table_name = 'concept'"
+    ).fetchall()
+    assert concept_schemas == [(CDM,)]
+
+
+def test_a_normal_build_copies_only_the_tables_in_the_table_filter(copy_module):
+    conn = duckdb.connect()
+    conn.execute(f"ATTACH ':memory:' AS {DB}")
+    conn.execute(f'CREATE SCHEMA "{DB}"."{CDM}"')
+
+    copied = _run_cdm_pass(copy_module, conn)
+
+    assert sorted(copied) == ["observation_period", "person"]

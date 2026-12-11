@@ -245,6 +245,13 @@ def create_schema_tables(write_conn: Any, read_conn: Any, copy_params: CopyParam
         else:
             logger.info("No vocabulary schema provided - copying all tables from source schema")
 
+        if copy_params.include_vocab_tables and copy_params.table_filter:
+            schema_tables = read_conn.get_table_names(source_schema)
+            added = [t for t in VOCAB_TABLES if t in schema_tables and t not in tables_to_copy]
+            if added:
+                logger.info(f"Adding the vocabulary tables a data mart always needs: {added}")
+                tables_to_copy.extend(added)
+
         logger.info(
             f"Found {len(tables_to_copy)} tables/views to copy from schema '{copy_params.source_schema}': {tables_to_copy}"
         )

@@ -2,6 +2,7 @@ import { describe, it } from '@std/testing/bdd'
 import { assertEquals, assertRejects } from '@std/assert'
 import { HttpException } from '@danet/core'
 import { DatasetCommandService } from './dataset-command.service.ts'
+import { TransactionRunner } from '../../common/data-source/transaction-runner.ts'
 import { DATAMART_CASES } from '../../../../_shared/testing/webapi-datamart-cases.ts'
 
 // A data mart is an `omop` row cut from a `webapi` dataset. It is registered as
@@ -106,7 +107,7 @@ function buildService(rows: Row[]) {
   )
   ;(svc as any).logger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} }
 
-  return { svc, syncs, sourceDeletes, roles, rowDeletes, rowShapeUpdates }
+  return { svc, syncs, sourceDeletes, roles, rowDeletes, rowShapeUpdates, entityMgr }
 }
 
 function rowsFor(c: (typeof DATAMART_CASES)[number]): Row[] {
@@ -164,6 +165,27 @@ describe('offboardDataset — data marts', () => {
 
     const error = await assertRejects(() => svc.offboardDataset(datamartCase.parent!.id), HttpException)
     assertEquals((error as HttpException).status, 400)
+    assertEquals(rowDeletes, [])
+    assertEquals(sourceDeletes, [])
+  })
+
+  it('answers 400 through the real transaction runner, which rolls back', async () => {
+    const { svc, rowDeletes, sourceDeletes, entityMgr } = buildService(rowsFor(datamartCase))
+    const calls: string[] = []
+    const queryRunner = {
+      manager: entityMgr,
+      startTransaction: () => Promise.resolve(calls.push('start')),
+      commitTransaction: () => Promise.resolve(calls.push('commit')),
+      rollbackTransaction: () => Promise.resolve(calls.push('rollback')),
+      release: () => Promise.resolve(calls.push('release')),
+    }
+    const dataSource = { isInitialized: true, createQueryRunner: () => queryRunner }
+    ;(svc as any).transactionRunner = new TransactionRunner({ getDataSource: () => dataSource } as any)
+
+    const error = await assertRejects(() => svc.offboardDataset(datamartCase.parent!.id), HttpException)
+    assertEquals((error as HttpException).status, 400)
+    assertEquals(error.message, `400 - Dataset ${datamartCase.parent!.id} still has 1 data mart(s); delete them first.`)
+    assertEquals(calls, ['start', 'rollback', 'release'])
     assertEquals(rowDeletes, [])
     assertEquals(sourceDeletes, [])
   })

@@ -50,6 +50,9 @@ class CopyParameters:
     # Create every table as an empty shell and copy no rows. Tables that already
     # exist are left as they are, rows included.
     structure_only: bool = False
+    # Data mart CDM pass: copy the vocabulary tables even when the table filter
+    # leaves them out, so the data mart always has its own vocabulary.
+    include_vocab_tables: bool = False
 
 
 class DatamartTableConfig(BaseModel):

@@ -187,7 +187,17 @@ def test_only_the_results_pass_is_built_structure_only():
     assert ast.unparse(results_call.keywords[1].value) == "options.results_structure_only"
 
     plugin_calls = calls_to(function_node(FLOW_SOURCE_PATH, "create_cachedb_file_plugin"), "create_cache_flow")
-    assert [ast.unparse(c) for c in plugin_calls] == ["create_cache_flow(options)"]
+    assert [ast.unparse(c) for c in plugin_calls] == [
+        "create_cache_flow(options, include_vocab_tables=options.results_structure_only)"
+    ]
+
+
+def test_only_the_cdm_pass_adds_the_vocabulary_tables():
+    """Only a data mart build sets results_structure_only; the results pass never adds them."""
+    from .copy_source import FLOW_SOURCE_PATH
+
+    results_call = calls_to(function_node(FLOW_SOURCE_PATH, "create_results_cache_flow"), "create_cache_flow")[0]
+    assert "include_vocab_tables" not in [k.arg for k in results_call.keywords]
 
 
 # ---------------------------------------------------------------------------

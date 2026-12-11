@@ -27,7 +27,7 @@ os.environ["plugin_name"] = "create_cachedb_file_plugin"
 def create_cachedb_file_plugin(options: CreateCacheOptions):
     match options.flow_action_type:
         case CacheFlowAction.CREATE_DATAMART_CACHE:
-            create_cache_flow(options)
+            create_cache_flow(options, include_vocab_tables=options.results_structure_only)
             if options.runs_results_pass:
                 create_results_cache_flow(options)
 
@@ -82,7 +82,7 @@ def normalize_columns_to_lowercase(file_conn, copy_params: CopyParameters, logge
 
 
 def create_cache_flow(options: CreateCacheOptions, protect_webapi_results: bool = False,
-                      structure_only: bool = False):
+                      structure_only: bool = False, include_vocab_tables: bool = False):
     logger = get_run_logger()
     # Log parameters excluding sensitive patient and timestamp data
     log_data = options.model_dump(exclude={
@@ -122,6 +122,7 @@ def create_cache_flow(options: CreateCacheOptions, protect_webapi_results: bool 
         dry_run=bool(options.dry_run),
         protect_webapi_results=protect_webapi_results,
         structure_only=structure_only,
+        include_vocab_tables=include_vocab_tables,
     )
 
     duckdb_file_path = resolve_duckdb_file_path(
