@@ -383,11 +383,9 @@ test(TEST_NAME, async ({ page }) => {
     await page.getByRole('button', { name: 'Download SQL' }).click()
     const download2 = await download2Promise
   })
-  // The "Create ATLAS cohort definition" step is gone. The entry point is not
-  // supported any more: FilterCardSummary.vue renders the button under
-  // `v-if="enableAtlasCohortDefinition"`, which reads
-  // panelOptions.atlasCohortDefinition, and the seeded config sets it false.
-  // develop removed these steps in #3270.
+  // No "Create ATLAS cohort definition" step. The button shows in the filter
+  // summary (FilterCardSummary.vue, SHOW_CREATE_ATLAS_COHORT_DEFINITION), but the
+  // created definition goes to Atlas3, not to this list (#3697).
   //Create another user to verify bookmark visibility
   await test.step('Switch to admin portal', async () => {
     await openAdminPortalFromAtlas(page)

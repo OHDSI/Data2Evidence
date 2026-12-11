@@ -1,8 +1,6 @@
 import * as types from '../mutation-types'
-import StringToBinary from '@/utils/StringToBinary'
 import QueryString from '@/utils/QueryString'
 import { useNotificationStore } from '../../stores/notifications'
-
 
 const state = {
   response: {},
@@ -19,35 +17,7 @@ const actions = {
   cancelCohortDefinitionQuery() {
     // Callers are responsible for cancelling their own requests via cancelToken.
   },
-  fireD2EToAtlasCohortDefinitionQuery({ commit, dispatch, getters, rootGetters }, { cancelToken } = {}) {
-
-    const params = {
-      datasetId: rootGetters.getSelectedDataset.id,
-      mriquery: StringToBinary(JSON.stringify(rootGetters.getPLRequest({ bmkId: this.bookmarkId }))),
-    }
-    return dispatch('ajaxAuth', {
-      url: '/analytics-svc/api/services/generate-cohort-definition',
-      params,
-      cancelToken,
-    })
-      .then(response => {
-        if (response.data.noDataReason) {
-          response.data.noDataReason = getters.getText(response.data.noDataReason)
-        }
-        commit(types.COHORT_DEFINITION_RESPONSE_SET, { response: { data: response.data } })
-        return response.data
-      })
-      .catch(error => {
-        commit(types.COHORT_DEFINITION_RESPONSE_SET, {
-          response: {
-            data: 'An error occurred',
-          },
-        })
-        throw error
-      })
-  },
-  fireCreateAtlasCohortDefinitionQuery({ commit, dispatch, getters, rootGetters }, { cancelToken,  content }) {
-
+  fireCreateAtlasCohortDefinitionQuery({ commit, dispatch, getters, rootGetters }, { cancelToken, content }) {
     const params = JSON.stringify(content)
 
     return dispatch('ajaxAuth', {
@@ -64,9 +34,6 @@ const actions = {
           response.data.noDataReason = getters.getText(response.data.noDataReason)
         }
         commit(types.COHORT_DEFINITION_RESPONSE_SET, { response: { data: response.data } })
-        useNotificationStore().setToastMessage({
-          text: rootGetters.getText('MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_SUCCESS'),
-        })
         return response.data
       })
       .catch(error => {
@@ -82,7 +49,6 @@ const actions = {
       })
   },
   fireRenameMaterializedCohortQuery({ commit, dispatch, getters, rootGetters }, { cancelToken,  cohortDefinitionId, newName }) {
-
     const params = {
       datasetId: rootGetters.getSelectedDataset.id,
       cohortDefinitionId: cohortDefinitionId,
@@ -108,7 +74,6 @@ const actions = {
       })
   },
   fireDeleteMaterializedCohortQuery({ commit, dispatch, getters, rootGetters }, cohortDefinitionId) {
-
     const datasetId = rootGetters.getSelectedDataset.id
 
     let url = QueryString({

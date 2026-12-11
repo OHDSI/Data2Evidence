@@ -1108,7 +1108,6 @@ export const i18n = {
       'Note that conversion to cohort definition is an approximation, and currently does not support "datetime" and "text" types and advanced time filtering. Your cohort definition will be available as an "Atlas Cohort Definition" in the Cohorts overview screen.',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION_DOWNLOAD: 'Create',
     MRI_PA_FILTERCARD_CLEAR_ALL_BTN: 'Clear All',
-    MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_SUCCESS: 'ATLAS cohort definition created successfully and added to Cohorts.',
     MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_ERROR: 'An error occurred while creating the ATLAS cohort definition.',
     MRI_PA_IMPORT_ATLAS_COHORT_DEFINITION_JSON_TEXT: 'Paste Atlas Cohort Definition JSON here..',
     MRI_PA_BMK_COMPATIBLE_ERROR: 'Saved filter incompatible',
@@ -2298,8 +2297,6 @@ export const i18n = {
       'Beachten Sie, dass die Konvertierung in die Kohortendefinition eine Näherung ist und derzeit weder die Datentypen „Datum/Uhrzeit“ und „Text“ noch erweiterte Zeitfilter unterstützt. Ihre Kohortendefinition wird als „Atlas-Kohortendefinition“ in der Kohortenübersicht verfügbar sein.',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION_DOWNLOAD: 'Erstellen',
     MRI_PA_FILTERCARD_CLEAR_ALL_BTN: 'Alle löschen',
-    MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_SUCCESS:
-      'ATLAS-Kohortendefinition erfolgreich erstellt und zu Kohorten hinzugefügt.',
     MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_ERROR:
       'Beim Erstellen der ATLAS-Kohortendefinition ist ein Fehler aufgetreten.',
     MRI_PA_IMPORT_ATLAS_COHORT_DEFINITION_JSON_TEXT: 'Fügen Sie hier die Atlas-Kohortendefinition im JSON-Format ein.',
@@ -3388,7 +3385,6 @@ export const i18n = {
       '请注意，转换为同类群组定义是一种近似值，目前不支持“日期时间”和“文本”类型以及高级时间过滤功能。您的同类群组定义将以“Atlas 同类群组定义”的形式显示在同类群组概览屏幕中。',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION_DOWNLOAD: '下载',
     MRI_PA_FILTERCARD_CLEAR_ALL_BTN: '全部清除',
-    MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_SUCCESS: 'ATLAS 群组定义已成功创建并添加到群组。',
     MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_ERROR: '创建 ATLAS 群组定义时发生错误。',
     MRI_PA_IMPORT_ATLAS_COHORT_DEFINITION_JSON_TEXT: '将 Atlas Cohort Definition JSON 粘贴到这里..',
     MRI_PA_BMK_COMPATIBLE_ERROR: '保存的过滤器不兼容',

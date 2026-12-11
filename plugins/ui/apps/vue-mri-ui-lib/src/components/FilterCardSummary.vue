@@ -122,6 +122,8 @@ import bsBadge from '../lib/ui/bs-badge.vue'
 import CreateCohortDefinitionDialog from './CreateCohortDefinitionDialog.vue'
 import { getAttributeName, getAdvanceTimeFilterFormatted } from '../utils/filterCardUtils'
 
+const SHOW_CREATE_ATLAS_COHORT_DEFINITION = true
+
 export default {
   name: 'filterCardSummary',
   /**
@@ -276,7 +278,7 @@ export default {
       return this.getMriFrontendConfig._internalConfig.panelOptions.cohortEntryExit
     },
     enableAtlasCohortDefinition() {
-      return !!this.getMriFrontendConfig?._internalConfig?.panelOptions?.atlasCohortDefinition
+      return SHOW_CREATE_ATLAS_COHORT_DEFINITION
     },
   },
   methods: {
