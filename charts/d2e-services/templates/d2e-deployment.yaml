@@ -531,6 +531,11 @@ spec:
                 configMapKeyRef:
                   name: "{{ .Release.Name }}-{{ .Chart.Name }}"
                   key: ACHILLES_THREAD_COUNT
+            - name: HANA_MAX_ROWS
+              valueFrom:
+                configMapKeyRef:
+                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  key: HANA_MAX_ROWS
             - name: AUTO_GRANT_RESEARCHER_BY_DATASET_CODES
               valueFrom:
                 configMapKeyRef:
