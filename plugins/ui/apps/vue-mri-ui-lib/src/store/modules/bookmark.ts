@@ -8,7 +8,6 @@ import { useNotificationStore } from '../../stores/notifications'
 import {
   formatBookmark,
   formatCohortDefinition,
-  formatAtlasCohortDefinition,
   processBookmarksData,
 } from '@/utils/BookmarkUtils'
 import { getEffectiveBarChartMode, modeOrder } from '@/components/StackBarModes/modes'
@@ -18,7 +17,6 @@ const CancelToken = axios.CancelToken
 const state = {
   bookmarks: [],
   materializedCohorts: [],
-  atlasCohortDefinitions: [],
   filterSummaryVisible: false,
   schemaName: '',
   activeBookmark: null,
@@ -252,7 +250,6 @@ const getters = {
     try {
       const bookmarks: FormattedBookmark[] = modulestate.bookmarks
       const materializedCohorts: FormattedMaterializedCohort[] = modulestate.materializedCohorts
-      const atlasCohortDefinitions: FormattedAtlasCohortDefinition[] = modulestate.atlasCohortDefinitions
 
       let displayBookmarks = []
 
@@ -267,8 +264,7 @@ const getters = {
             bookmark?.cohortDefinitionId === cohortDefinition.id &&
             bookmark.bookmarkname === cohortDefinition?.cohortDefinitionName
         )
-        const atlasCohortDefinition = atlasCohortDefinitions.find(cd => cd.cohortDefinitionId === cohortDefinition.id)
-        if (!bookmark && !atlasCohortDefinition) {
+        if (!bookmark) {
           return displayBookmarks.push({
             displayName: cohortDefinition.cohortDefinitionName,
             bookmark: null,
@@ -291,25 +287,7 @@ const getters = {
             })
           }
         }
-        if (atlasCohortDefinition) {
-          displayBookmarks.push({
-            displayName: atlasCohortDefinition.name,
-            cohortDefinition: formatCohortDefinition(cohortDefinition),
-            atlasCohortDefinition: formatAtlasCohortDefinition(atlasCohortDefinition),
-          })
-        }
       })
-
-      // Atlas Cohort Definitions without a materialized cohort
-      atlasCohortDefinitions
-        .filter(cd => !materializedCohorts.find(mc => mc.id === cd.cohortDefinitionId))
-        .forEach(cd => {
-          displayBookmarks.push({
-            displayName: cd.name,
-            cohortDefinition: null,
-            atlasCohortDefinition: formatAtlasCohortDefinition(cd),
-          })
-        })
 
       // bookmarks without a materialized cohort
       bookmarks.forEach(bookmark => {
@@ -388,16 +366,12 @@ const actions = {
           latestAppliedLoadAllRequestId = loadAllRequestId
           commit(types.SET_BOOKMARKS_LOAD_ERROR, { loadError: false })
           commit(types.RESET_ALL_BOOKMARKS)
-          const { bookmarks, materializedCohorts, atlasCohortDefinitions } = processBookmarksData(
+          const { bookmarks, materializedCohorts } = processBookmarksData(
             data,
             rootGetters.getMriFrontendConfig.getPaConfigId()
           )
-          const isAtlasEnabled = rootGetters.getMriFrontendConfig._internalConfig.panelOptions.atlasCohortDefinition
           commit(types.SET_BOOKMARKS, bookmarks)
           commit(types.SET_MATERIALIZED_COHORTS, materializedCohorts)
-          if (isAtlasEnabled) {
-            commit(types.SET_ATLAS_COHORT_DEFINITIONS, atlasCohortDefinitions)
-          }
           commit(types.SET_BOOKMARKS_DATASET_ID, { datasetId: requestDatasetId })
         }
         if (params.cmd === 'delete') {
@@ -461,7 +435,7 @@ const actions = {
    * not materialised.
    *
    * Reloading with `loadAll` is how every other mutation here refreshes. Do not
-   * insert the copy optimistically — the list is derived from three record types
+   * insert the copy optimistically — the list is derived from two record types
    * and a synthetic row will not match what the server returns.
    */
   async fireDuplicateBookmarkQuery({ dispatch, rootGetters }, { bookmarkId, newName }) {
@@ -800,9 +774,6 @@ const mutations = {
   [types.SET_MATERIALIZED_COHORTS](modulestate, materializedCohorts) {
     modulestate.materializedCohorts = materializedCohorts ?? []
   },
-  [types.SET_ATLAS_COHORT_DEFINITIONS](modulestate, atlasCohortDefinitions) {
-    modulestate.atlasCohortDefinitions = atlasCohortDefinitions ?? []
-  },
   [types.SET_FILTERSUMMARY](modulestate, { filterSummaryVisibility }) {
     modulestate.filterSummaryVisible = filterSummaryVisibility
   },
@@ -825,7 +796,6 @@ const mutations = {
   [types.RESET_ALL_BOOKMARKS](modulestate) {
     modulestate.bookmarks = []
     modulestate.materializedCohorts = []
-    modulestate.atlasCohortDefinitions = []
     modulestate.bookmarksDatasetId = ''
   },
   [types.RESET_DATASET_CACHE](modulestate) {

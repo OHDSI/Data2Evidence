@@ -1,6 +1,12 @@
 import { D2eExplorationCardStatus } from '@d2e/ui'
 import { BookmarkSchema } from '@/schema/bookmarksSchema'
-import { canModifyBookmark, formatBookmark, isBookmarkSaveSuccess, processBookmarksData } from '../BookmarkUtils'
+import {
+  canModifyBookmark,
+  formatBookmark,
+  getBookmarkType,
+  isBookmarkSaveSuccess,
+  processBookmarksData,
+} from '../BookmarkUtils'
 
 describe('BookmarkUtils - canModifyBookmark', () => {
   describe('canModifyBookmark', () => {
@@ -101,12 +107,6 @@ describe('BookmarkUtils - canModifyBookmark', () => {
 
       expect(canModifyBookmark(bookmark, currentUsername)).toBe(false)
     })
-
-    it('works with AtlasCohortDefinition structure', () => {
-      const atlasCohortDef = { username: 'alice', id: 123, name: 'Test Cohort' }
-      expect(canModifyBookmark(atlasCohortDef, 'alice')).toBe(true)
-      expect(canModifyBookmark(atlasCohortDef, 'bob')).toBe(false)
-    })
   })
 })
 
@@ -166,5 +166,61 @@ describe('BookmarkUtils - materializationStatus', () => {
       const item = { ...rawBookmark(), version: 2, materializationStatus }
       expect(BookmarkSchema.safeParse(item).success).toBe(true)
     }
+  })
+})
+
+const validBookmark = (): IBookmark => ({
+  bmkId: 'bmk-1',
+  bookmarkname: 'SNRI Users',
+  bookmark: JSON.stringify({ filter: { cards: { content: [] } }, chartType: 'stacked' }),
+  viewname: null,
+  modified: '2026-10-20T10:00:00.000Z',
+  version: 2,
+  user_id: 'alice',
+  shared: false,
+  paConfigId: 'pa-1',
+})
+
+const validCohort = () => ({ id: 3, patientCount: 10, cohortDefinitionName: 'c', createdOn: '2026-01-01', description: '' })
+
+describe('BookmarkUtils - getBookmarkType', () => {
+  it("returns 'D' for a bookmark", () => {
+    expect(getBookmarkType({ displayName: 'x', bookmark: { id: 'b1' } } as any)).toBe('D')
+  })
+
+  it("returns 'M' for a cohort with no bookmark", () => {
+    expect(getBookmarkType({ displayName: 'x', cohortDefinition: { id: 3 } } as any)).toBe('M')
+  })
+
+  it("returns 'D+M' for a bookmark with its cohort", () => {
+    expect(getBookmarkType({ displayName: 'x', bookmark: { id: 'b1' }, cohortDefinition: { id: 3 } } as any)).toBe(
+      'D+M'
+    )
+  })
+
+  it('returns undefined for a record with an atlasCohortDefinition only', () => {
+    expect(getBookmarkType({ displayName: 'x', atlasCohortDefinition: { id: 1 } } as any)).toBeUndefined()
+  })
+})
+
+describe('BookmarkUtils - processBookmarksData', () => {
+  it('returns only bookmarks and materialized cohorts', () => {
+    const result = processBookmarksData([], 'pa-1')
+    expect(Object.keys(result).sort()).toEqual(['bookmarks', 'materializedCohorts'])
+  })
+
+  it('keeps the bookmarks of the PA config and every materialized cohort', () => {
+    const otherConfig = { ...validBookmark(), bmkId: 'bmk-2', paConfigId: 'pa-2' }
+    const { bookmarks, materializedCohorts } = processBookmarksData(
+      [validBookmark(), otherConfig, validCohort() as any],
+      'pa-1'
+    )
+    expect(bookmarks.map(b => b.bmkId)).toEqual(['bmk-1'])
+    expect(materializedCohorts.map(c => c.id)).toEqual([3])
+  })
+
+  it('drops an item in the Atlas cohort definition shape', () => {
+    const atlasItem = { id: 7, name: 'A', createdDate: 1, hasWriteAccess: true, hasReadAccess: true, tags: [] }
+    expect(processBookmarksData([atlasItem as any], 'pa-1')).toEqual({ bookmarks: [], materializedCohorts: [] })
   })
 })

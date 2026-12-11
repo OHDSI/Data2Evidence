@@ -17,8 +17,7 @@ vi.mock('@/store', () => ({
 vi.mock('@/utils/BookmarkUtils', () => ({
   formatBookmark: vi.fn(bookmark => bookmark),
   formatCohortDefinition: vi.fn(cohortDefinition => cohortDefinition),
-  formatAtlasCohortDefinition: vi.fn(atlasCohortDefinition => atlasCohortDefinition),
-  processBookmarksData: vi.fn(() => ({ bookmarks: [], materializedCohorts: [], atlasCohortDefinitions: [] })),
+  processBookmarksData: vi.fn(() => ({ bookmarks: [], materializedCohorts: [] })),
 }))
 
 import bookmarkModule from '../bookmark'
@@ -30,7 +29,6 @@ describe('store - bookmark', () => {
     let state: {
       bookmarks: any[]
       materializedCohorts: any[]
-      atlasCohortDefinitions: any[]
       filterSummaryVisible: boolean
       schemaName: string
       activeBookmark: any
@@ -48,7 +46,6 @@ describe('store - bookmark', () => {
       state = {
         bookmarks: [],
         materializedCohorts: [],
-        atlasCohortDefinitions: [],
         filterSummaryVisible: false,
         schemaName: '',
         activeBookmark: null,
@@ -126,6 +123,36 @@ describe('store - bookmark', () => {
   })
 
   describe('getters', () => {
+    describe('getDisplayBookmarks', () => {
+      it('builds D, D+M and M cards from a state with no Atlas list', () => {
+        const state = {
+          bookmarks: [
+            {
+              bmkId: 'b1',
+              bookmarkname: 'with cohort',
+              user_id: 'alice',
+              shared: false,
+              cohortDefinitionId: 5,
+              bookmark: '{"filter":{"cards":{"content":[]}}}',
+            },
+            {
+              bmkId: 'b2',
+              bookmarkname: 'no cohort',
+              user_id: 'alice',
+              shared: false,
+              bookmark: '{"filter":{"cards":{"content":[]}}}',
+            },
+          ],
+          materializedCohorts: [
+            { id: 5, cohortDefinitionName: 'with cohort', createdOn: '2026-01-01', patientCount: 1, description: '' },
+            { id: 9, cohortDefinitionName: 'orphan', createdOn: '2026-01-01', patientCount: 1, description: '' },
+          ],
+        }
+        const cards = bookmarkModule.getters.getDisplayBookmarks(state)(false, 'alice')
+        expect(cards.map(c => c.displayName).sort()).toEqual(['no cohort', 'orphan', 'with cohort'])
+      })
+    })
+
     describe('getCurrentBookmarkHasChanges', () => {
       const createConfig = (overrides = {}) => ({
         _internalConfig: {
@@ -143,7 +170,6 @@ describe('store - bookmark', () => {
       const createState = () => ({
         bookmarks: [],
         materializedCohorts: [],
-        atlasCohortDefinitions: [],
         filterSummaryVisible: false,
         schemaName: '',
         activeBookmark: null,
@@ -342,7 +368,6 @@ describe('store - bookmark', () => {
       const rootGetters = {
         getMriFrontendConfig: {
           getPaConfigId: () => 'pa-config-id',
-          _internalConfig: { panelOptions: { atlasCohortDefinition: false } },
         },
         getSelectedDataset: { id: 'dataset-1' },
       }
@@ -370,6 +395,28 @@ describe('store - bookmark', () => {
         ).rejects.toThrow('Network Error')
         expect(commit).toHaveBeenCalledWith(types.SET_BOOKMARKS_LOAD_ERROR, { loadError: true })
         expect(commit).toHaveBeenCalledWith(types.SET_BOOKMARKS_LOADING, { loading: false })
+      })
+
+      it('does not commit Atlas cohort definitions, even when the old setting is on', async () => {
+        vi.mocked(processBookmarksData).mockReturnValueOnce({
+          bookmarks: [],
+          materializedCohorts: [],
+          atlasCohortDefinitions: [{ id: 1 }],
+        } as any)
+        const commit = vi.fn()
+        const dispatch = vi.fn().mockResolvedValue({ data: [] })
+        const getters = {
+          ...rootGetters,
+          getMriFrontendConfig: {
+            ...rootGetters.getMriFrontendConfig,
+            _internalConfig: { panelOptions: { atlasCohortDefinition: true } },
+          },
+        }
+        await bookmarkModule.actions.fireBookmarkQuery(
+          { state: { bookmarksDatasetId: 'dataset-1' }, commit, dispatch, rootGetters: getters },
+          { method: 'get', params: { cmd: 'loadAll' } }
+        )
+        expect(commit.mock.calls.map(([type]) => type)).not.toContain('SET_ATLAS_COHORT_DEFINITIONS')
       })
     })
 
@@ -453,7 +500,6 @@ describe('store - bookmark', () => {
           getPaConfigId: () => 'pa-config-id',
           getDatamodelConfigId: () => 'cdm-config-id',
           getVersion: () => 'v1',
-          _internalConfig: { panelOptions: { atlasCohortDefinition: false } },
         },
         getSelectedDataset: { id: datasetId },
         getText: (key: string) => key,
@@ -577,7 +623,6 @@ describe('store - bookmark', () => {
       const rootGetters = {
         getMriFrontendConfig: {
           getPaConfigId: () => 'pa-config-id',
-          _internalConfig: { panelOptions: { atlasCohortDefinition: false } },
         },
         getSelectedDataset: { id: 'dataset-1' },
         getText: (key: string) => key,
@@ -588,7 +633,6 @@ describe('store - bookmark', () => {
         vi.mocked(processBookmarksData).mockImplementation(() => ({
           bookmarks: [],
           materializedCohorts: [],
-          atlasCohortDefinitions: [],
         }))
       })
 
@@ -606,7 +650,6 @@ describe('store - bookmark', () => {
         vi.mocked(processBookmarksData).mockImplementation((data: any) => ({
           bookmarks: data.bookmarks,
           materializedCohorts: [],
-          atlasCohortDefinitions: [],
         }))
         const commit = vi.fn()
         const { older, newer, olderRun, newerRun } = startTwoLoads(commit)
@@ -636,7 +679,6 @@ describe('store - bookmark', () => {
         vi.mocked(processBookmarksData).mockImplementation((data: any) => ({
           bookmarks: data.bookmarks,
           materializedCohorts: [],
-          atlasCohortDefinitions: [],
         }))
         const commit = vi.fn()
         const { older, newer, olderRun, newerRun } = startTwoLoads(commit)

@@ -187,18 +187,6 @@ interface FormattedBookmark {
   cohortDefinitionId?: number | undefined
   materializationStatus?: string
 }
-interface FormattedAtlasCohortDefinition {
-  id: number
-  userId: string
-  username: string
-  createdOn: string
-  updatedOn: string
-  createdOnFormatted: string
-  updatedOnFormatted: string
-  cohortDefinitionId?: number | undefined
-  name: string
-}
-
 interface FormattedMaterializedCohort {
   id: number
   patientCount: number
@@ -274,16 +262,13 @@ type CohortDefinition = {
   description?: string
 }
 
-type IAtlasCohortDefinition = FormattedAtlasCohortDefinition
-
 type BookmarkDisplay = {
   displayName: string
   bookmark?: null | Bookmark
   cohortDefinition?: null | CohortDefinition
-  atlasCohortDefinition?: null | IAtlasCohortDefinition
 }
 
-type BookmarkType = 'A' | 'D' | 'M' | 'A+M' | 'D+M'
+type BookmarkType = 'D' | 'M' | 'D+M'
 
 interface IBookmark {
   bmkId: string
@@ -299,20 +284,6 @@ interface IBookmark {
   materializationStatus?: string
 }
 
-interface ICohortDefinition {
-  id: number
-  name: string
-  description?: string | null
-  createdBy?: string | null
-  createdDate: number | null
-  modifiedBy?: string | null
-  modifiedDate?: number | null
-  hasWriteAccess: boolean
-  hasReadAccess: boolean
-  tags: string[]
-  cohortDefinitionId?: number
-}
-
 interface IMaterializedCohort {
   id: number
   patientCount: number
@@ -322,4 +293,4 @@ interface IMaterializedCohort {
   syntax?: string
 }
 
-type ICombinedCohortDefnitionListItem = IBookmark | ICohortDefinition | IMaterializedCohort
+type ICombinedCohortDefnitionListItem = IBookmark | IMaterializedCohort
