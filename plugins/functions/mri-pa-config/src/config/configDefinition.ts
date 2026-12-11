@@ -802,14 +802,13 @@ function _getValidDefinition(cdwConfig) {
           type: "boolean",
           strict: false,
         },
-        // deprecated (#3657): no code reads it. Kept so that stored configs with the key stay valid.
+        // deprecated
         {
           name: "usePaAtlas",
           type: "boolean",
           strict: false,
           mandatory: false,
         },
-        // deprecated (#3697): no code reads it. Kept so that stored configs with the key stay valid.
         {
           name: "atlasCohortDefinition",
           type: "boolean",
