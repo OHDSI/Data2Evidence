@@ -25,7 +25,7 @@ jobs:
     runs-on: ${{ needs.pick_runner.outputs.random_runner }}
     defaults:
       run:
-        working-directory: ./plugins/ui
+        working-directory: ./plugins/atlas
     steps:
     - name: Free Disk Space (Ubuntu)
       uses: jlumbroso/free-disk-space@main
@@ -53,44 +53,32 @@ jobs:
       with:
         filters: |
           vue_mri_ui_lib_changed:
-            - 'plugins/ui/apps/vue-mri-ui-lib/**'
+            - 'plugins/atlas/subplugins/patient-analytics/**'
+            - 'plugins/atlas/subplugins/datasource/**'
             - 'plugins/atlas/libs/d2e-ui/**'
             - '.github/workflows/ui-test-vue.yml'
 
-    - name: Setup bun if vue files have changed
-      uses: oven-sh/setup-bun@v2
-      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
-      with:
-        bun-version: 1.2.23
-
-    - name: Get bun cache directory path
-      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
-      id: bun-cache-dir-path
-      run: echo "dir=$(bun pm cache)" >> $GITHUB_OUTPUT
-
-    - uses: actions/cache@v4
-      id: bun-cache # use this to check for `cache-hit` (`steps.bun-cache.outputs.cache-hit != 'true'`)
-      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
-      with:
-        path: ${{ steps.bun-cache-dir-path.outputs.dir }}
-        key: ${{ runner.os }}-bun-${{ hashFiles('./bun.lock') }}
-        restore-keys: |
-          ${{ runner.os }}-bun-
-
-    - name: Run unit tests with
-      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        bun install
-        bunx nx run vue-mri:test:ci
-
-    - name: Setup Node for the @d2e/ui library checks
+    - name: Setup Node
       if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
       uses: actions/setup-node@v4
       with:
         node-version: "22.x"
+
+    - name: Run patient-analytics unit tests
+      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
+      working-directory: ./plugins/atlas/subplugins/patient-analytics
+      run: |
+        npm install --legacy-peer-deps
+        npm run test:ci
+
+    - name: Run datasource unit tests
+      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
+      working-directory: ./plugins/atlas/subplugins/datasource
+      env:
+        NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        npm install --legacy-peer-deps
+        npm run test:unit
 
     - name: Run @d2e/ui library checks
       if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'

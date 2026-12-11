@@ -17,8 +17,8 @@ import { postcssWoff2Only } from './build/postcss-woff2-only'
 // the loader from there with a native dynamic import (Rollup's system format
 // rewrites import() to context.import(), and SystemJS cannot evaluate the ESM
 // loader), so only one Stencil runtime instance exists.
-// The package location is resolved through createRequire because bun hoists
-// workspace deps to plugins/ui/node_modules instead of the app folder.
+// The package location is resolved through createRequire rather than a
+// hardcoded node_modules path.
 function copyD4lStencilChunks(): PluginOption {
   return {
     name: 'copy-d4l-stencil-chunks',
@@ -107,12 +107,12 @@ export default defineConfig({
       // surfaced the gap.
       {
         find: '@d2e/ui/tokens.css',
-        replacement: path.resolve(__dirname, '../../../atlas/libs/d2e-ui/src/tokens/tokens.css'),
+        replacement: path.resolve(__dirname, '../../libs/d2e-ui/src/tokens/tokens.css'),
       },
-      { find: '@d2e/ui', replacement: path.resolve(__dirname, '../../../atlas/libs/d2e-ui/src/index.ts') },
+      { find: '@d2e/ui', replacement: path.resolve(__dirname, '../../libs/d2e-ui/src/index.ts') },
       // Aliasing @d2e/ui to its SOURCE means its own bare imports are resolved
       // from here, not from the library's folder -- and under the isolated
-      // install this build uses (npm install --workspaces=false) there is no
+      // install this build uses (npm install --legacy-peer-deps) there is no
       // vuetify to find, so the build died on:
       //
       //   [vite]: Rollup failed to resolve import "vuetify/components"
@@ -127,12 +127,8 @@ export default defineConfig({
       },
       { find: /^vuetify$/, replacement: path.join(vuetifyDir, 'lib/framework.js') },
       // Dedupe Vue to prevent multiple instances (matching webpack alias).
-      // Resolved through vite.resolve-deps rather than hardcoded to
-      // `<app>/node_modules/vue`: the bun workspace install that CI and local
-      // development use hoists vue to plugins/ui, so the hardcoded path builds
-      // only under the isolated atlas install and fails everywhere else with
-      // ENOENT. That helper exists for exactly this, and the portal config
-      // already uses it.
+      // Resolved through vite.resolve-deps, as vite.config.ts does, rather than
+      // hardcoded to `<app>/node_modules/vue`.
       { find: 'vue', replacement: vueDir },
       // D3 v3 wrapper - provides access to window.d3 (loaded from public/vendor)
       { find: 'd3', replacement: path.resolve(__dirname, './src/lib/d3.ts') },

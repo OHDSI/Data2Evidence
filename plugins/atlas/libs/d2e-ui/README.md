@@ -8,7 +8,7 @@ artifact — see below.
 ## Consuming the built package
 
 The application consumes this package as **source**, through aliases in
-`apps/vue-mri-ui-lib/vite.config*.ts`, and so does the Atlas data-quality
+`plugins/atlas/subplugins/patient-analytics/vite.config*.ts`, and so does the Atlas data-quality
 plugin, through `plugins/atlas/subplugins/data-quality/vite.config.mjs`. Any
 other consumer should use the built artifact:
 

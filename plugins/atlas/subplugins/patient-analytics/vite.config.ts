@@ -126,14 +126,14 @@ export default defineConfig(({ command, mode }) => {
     resolve: {
       alias: [
         // @d2e/ui is private and unpublished, so the CI atlas build (npm install
-        // --workspaces=false) cannot resolve it from the registry. Source-export it
+        // --legacy-peer-deps) cannot resolve it from the registry. Source-export it
         // from the lib and keep vue/vuetify on the app's installed copy so the
         // library's own bare imports resolve during the isolated install.
         {
           find: '@d2e/ui/tokens.css',
-          replacement: path.resolve(__dirname, '../../../atlas/libs/d2e-ui/src/tokens/tokens.css'),
+          replacement: path.resolve(__dirname, '../../libs/d2e-ui/src/tokens/tokens.css'),
         },
-        { find: '@d2e/ui', replacement: path.resolve(__dirname, '../../../atlas/libs/d2e-ui/src/index.ts') },
+        { find: '@d2e/ui', replacement: path.resolve(__dirname, '../../libs/d2e-ui/src/index.ts') },
         // Dedupe Vue to prevent multiple instances (matching webpack alias)
         { find: 'vue', replacement: vueDir },
         // Vuetify ships its entries under lib/ and routes subpaths through its
@@ -187,7 +187,7 @@ export default defineConfig(({ command, mode }) => {
     publicDir: 'public',
 
     build: {
-      outDir: isProduction ? path.resolve(__dirname, '../../resources/mri') : path.resolve(__dirname, 'dist'),
+      outDir: path.resolve(__dirname, 'dist'),
       emptyOutDir: true,
       sourcemap: !isProduction, // Disable source maps in production to reduce memory usage
       minify: isProduction,

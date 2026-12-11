@@ -7,11 +7,11 @@ const require = createRequire(path.join(__dirname, 'vite.resolve-deps.ts'))
 /**
  * Resolve a package's directory wherever it actually installed.
  *
- * `vue` and `vuetify` land app-locally under the isolated atlas build
- * (`npm install --workspaces=false`) but are hoisted to
- * `plugins/ui/node_modules` by the bun workspace install that CI and local
- * development use. Hardcoding `<app>/node_modules/<pkg>` therefore builds
- * fine in the atlas job and fails everywhere else with ENOENT.
+ * vuetify installs in this folder (`npm install --legacy-peer-deps`). The
+ * @d2e/ui components are bundled from source (see the vite alias) and import
+ * `vuetify/components` with a bare specifier; resolving that from libs/d2e-ui
+ * finds the library's own copy unless we point it at this app's copy. Mirrors
+ * vue-mri-ui-lib.
  */
 function packageDir(name: string): string {
   try {
@@ -21,10 +21,9 @@ function packageDir(name: string): string {
     if (existsSync(appLocal)) return appLocal
     throw new Error(
       `vite.resolve-deps: cannot resolve "${name}" from ${__dirname}. ` +
-        'Run the workspace install (bun install in plugins/ui) first.'
+        'Run npm install --legacy-peer-deps in this folder first.',
     )
   }
 }
 
-export const vueDir = packageDir('vue')
 export const vuetifyDir = packageDir('vuetify')

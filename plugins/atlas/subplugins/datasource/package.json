@@ -1,5 +1,5 @@
 {
-  "name": "datasource",
+  "name": "@data2evidence/atlas-datasource",
   "version": "0.0.1",
   "description": "Vue3 single-spa plugin for Atlas3 hosting D2E's datasource catalog and description screens",
   "type": "module",

@@ -43,7 +43,7 @@ this sub-project can move back into the library, and the stories do not change.
 
 ## Why the versions are pinned
 
-`vue` and `vuetify` must stay close to `apps/vue-mri-ui-lib`. The explorer
+`vue` and `vuetify` must stay close to `subplugins/patient-analytics`. The explorer
 shows what the application renders, so a large difference makes it lie.
 
 `vuetify` agrees exactly, at 3.12.0.

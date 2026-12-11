@@ -5,12 +5,12 @@
 ## Requirements
 
 - Node v14+
-- npm v5++ / yarn 1.9.4
+- npm
 
 ## Project setup
 
 ```
-yarn
+npm install --legacy-peer-deps
 ```
 
 ### Compiles and hot-reloads for development
@@ -18,7 +18,7 @@ yarn
 Uses Vite dev server with fast HMR (Hot Module Replacement):
 
 ```
-yarn serve
+npm run serve
 ```
 
 ### Compiles and minifies for production (files are copied over to MRI)
@@ -26,9 +26,9 @@ yarn serve
 Vite optimized production build:
 
 ```
-yarn build              # Standard production build
-yarn build:local        # Build with localhost host
-yarn build:watch        # Build in watch mode (for local single-spa dev)
+npm run build           # Standard production build
+npm run build:local     # Build with localhost host
+npm run build:watch     # Build in watch mode (for local single-spa dev)
 ```
 
 **Note:** Commit built files after running build commands.
@@ -38,7 +38,7 @@ yarn build:watch        # Build in watch mode (for local single-spa dev)
 To develop with import map overrides (loading the app inside the portal instead of standalone):
 
 ```
-yarn dev
+npm run dev
 ```
 
 This starts a watch build + preview server on `http://localhost:8085`, serving `lifecycles.js` for the portal's import map to consume.
@@ -46,7 +46,7 @@ This starts a watch build + preview server on `http://localhost:8085`, serving `
 ### Lints and fixes files
 
 ```
-yarn lint
+npm run lint
 ```
 
 ### Run your unit tests
@@ -54,8 +54,8 @@ yarn lint
 Uses Vitest (Vite-native test runner):
 
 ```
-yarn test:unit          # Run unit tests
-yarn test:ci            # Run tests with coverage
+npm run test:unit       # Run unit tests
+npm run test:ci         # Run tests with coverage
 ```
 
 ## Configuration
@@ -108,7 +108,7 @@ To develop the vue-mri app loaded inside the portal (as a single-spa microfronte
 **1. Start the lifecycles server:**
 
 ```bash
-yarn dev
+npm run dev
 ```
 
 This serves `lifecycles.js` on `http://localhost:8085/lifecycles.js` with watch mode (auto-rebuilds on changes).
