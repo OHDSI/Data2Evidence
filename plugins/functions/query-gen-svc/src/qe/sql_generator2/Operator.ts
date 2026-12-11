@@ -18,6 +18,16 @@ export class Operator extends AstElement {
     }
 
     public getSQL(format: number) {
+        if (this.op.trim() === "IN") {
+            // Built by collapseOrOfEqualsToIn (AstFactory): one property, then
+            // the numeric literals.
+            const [property, ...values] = this.node.operand;
+            return QueryObject.format(
+                "(%Q IN (%Q))",
+                property.getSQL(),
+                QueryObject.format(", ").join(values.map((x) => x.getSQL()))
+            );
+        }
         if (this.op.trim() === "IS NULL" || this.op.trim() === "IS NOT NULL") {
             return QueryObject.format(
                 "(%Q %UNSAFE)",

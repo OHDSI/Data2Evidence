@@ -13,6 +13,52 @@ import { Literal } from "./Literal";
 import { Aggregation } from "./Aggregation";
 import { Operator } from "./Operator";
 
+/**
+ * Rewrites, in place, an Or whose operands are all `Equal(<property>, <number>)`
+ * on the same property into `In(<property>, <number>, ...)`, and returns true.
+ * Any other Or is left alone and false is returned.
+ *
+ * A concept set expands to one such comparison per concept, often thousands
+ * once descendants are included. Kept as an Or, every comparison carries its
+ * own Property node, and each of those resolves its attribute config, registers
+ * its join and renders its column. As an In there is one Property, and the SQL
+ * is a single `<column> IN (...)`, which DuckDB also evaluates far faster than
+ * an OR chain. Each number stays a bound parameter.
+ *
+ * Text values are not collapsed, because their rendering depends on
+ * USE_LIKE_SEARCH and on case-insensitive ID matching.
+ */
+export function collapseOrOfEqualsToIn(node): boolean {
+    const comparisons = node?.operand;
+    if (!Array.isArray(comparisons) || comparisons.length < 2) {
+        return false;
+    }
+    let property = null;
+    let propertyKey: string = null;
+    const literals = [];
+    for (const comparison of comparisons) {
+        if (comparison?.type !== "Equal" || !Array.isArray(comparison.operand) || comparison.operand.length !== 2) {
+            return false;
+        }
+        const prop = comparison.operand.find((x) => x?.type === "Property");
+        const literal = comparison.operand.find((x) => x?.type === "Literal");
+        if (!prop || !literal || typeof literal.value !== "number") {
+            return false;
+        }
+        const key = JSON.stringify(prop);
+        if (propertyKey === null) {
+            property = prop;
+            propertyKey = key;
+        } else if (key !== propertyKey) {
+            return false;
+        }
+        literals.push(literal);
+    }
+    node.type = "In";
+    node.operand = [property, ...literals];
+    return true;
+}
+
 export function getAstFactory(config): AstFactory {
     AstElement.__astFactory = new AstFactory(config);
     return AstElement.__astFactory;
@@ -41,6 +87,7 @@ export class AstFactory {
         DurationBetween: (x, y, z, w) =>
             new Operator(x, y, z, w, " DAYS_BETWEEN "),
         Or: (x, y, z, w) => new Operator(x, y, z, w, " OR "),
+        In: (x, y, z, w) => new Operator(x, y, z, w, " IN "),
         IsNotNull: (x, y, z, w) => new Operator(x, y, z, w, " IS NOT NULL "),
         IsNull: (x, y, z, w) => new Operator(x, y, z, w, " IS NULL "),
         And: (x, y, z, w) => new Operator(x, y, z, w, " AND "),
@@ -61,6 +108,9 @@ export class AstFactory {
             return null;
         }
         let nodetype = this.getType(node, path, name);
+        if (nodetype === "Or" && collapseOrOfEqualsToIn(node)) {
+            nodetype = "In";
+        }
         if (nodetype in this.classmap) {
             let instance = this.classmap[nodetype](node, path, name, parent);
             return instance;
