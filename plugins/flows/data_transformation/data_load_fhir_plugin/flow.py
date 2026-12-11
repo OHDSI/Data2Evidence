@@ -23,22 +23,23 @@ def data_load_fhir_plugin(options: DataloadOptions):
     dataset_token = options.dataset_token
     try:
         fhir_database_code = Variable.get("fhir_database_code")
-        dbdao = DBDao(dialect=SupportedDatabaseDialects.TREX, database_code=fhir_database_code)   
-        fhir_dataset_schema = None
+        dbdao = DBDao(dialect=SupportedDatabaseDialects.TREX, database_code=fhir_database_code)
+
+        # Parse and validate every input file before touching the database
+        fhir_tables_all: list[str] = []
+        for incoming_file in files:
+            logger.info(f"Validating file '{incoming_file.path}'")
+            for table in get_unique_resource_types_from_file(incoming_file):
+                if table not in fhir_tables_all:
+                    fhir_tables_all.append(table)
+
         if truncate_tables:
             portal_server_api = PortalServerAPI()
             fhir_dataset_schema = get_fhir_dataset_schema(dataset_token, portal_server_api, logger)
-        fhir_tables_all = set()
+            if fhir_tables_all:
+                truncate_fhir_tables(fhir_tables_all, fhir_dataset_schema, dbdao, logger)
+
         for incoming_file in files:
-            if(truncate_tables):
-                logger.info(f"get_unique_resource_types_from_file '{incoming_file.path}'")
-                fhir_tables = get_unique_resource_types_from_file(incoming_file)
-                # Only truncate tables not already truncated
-                tables_to_truncate = [table for table in fhir_tables if table not in fhir_tables_all]
-                if tables_to_truncate:
-                    truncate_fhir_tables(tables_to_truncate, fhir_dataset_schema, dbdao, logger)
-                # Add only new tables to the set
-                fhir_tables_all.update(tables_to_truncate)
             load_data(dataset_token, incoming_file, logger)
     except Exception as e:
         logger.error(f"Error connecting to trex fhir database: {e}")
@@ -108,7 +109,6 @@ def load_data(dataset_token, json_file, logger):
             with open(json_file.path, "r") as f:
                 logger.debug(f"Processing JSON file '{json_file}'")
                 data = json.load(f)
-                logger.debug(data.get("resourceType"))
                 if isinstance(data, dict) and data.get("resourceType") == "Bundle":
                     logger.debug(f"Processing Bundle in file '{json_file}'")
                     response = fhir_api.post(studyToken=dataset_token, resourceType="", resource=data)
@@ -127,47 +127,65 @@ def load_data(dataset_token, json_file, logger):
         logger.error(f"Error loading data from file '{json_file}': {e}")
         raise e
 
-def get_unique_resource_types_from_file(json_file: FileType) -> list[str]:
+def _read_top_level_items(json_file: FileType) -> list:
     """
-    Returns a set of unique FHIR resourceType names from a .json or .ndjson file.
-    If the file is a Bundle, returns the resource types in its entries.
+    Parses a .json or .ndjson file into its top-level items.
+    - .ndjson: one item per non-empty line
+    - .json: a list yields its elements; a single object (resource or Bundle) yields one item
+    Raises ValueError for unsupported extensions, invalid JSON, or non-object items.
     """
-    resource_types = set()
-    if json_file.path.endswith('.ndjson'):
-        with open(json_file.path, "r") as f:
-            for line in f:
+    path = json_file.path
+    if path.endswith('.ndjson'):
+        items = []
+        with open(path, "r") as f:
+            for line_no, line in enumerate(f, start=1):
                 line = line.strip()
                 if not line:
                     continue
                 try:
-                    resource = json.loads(line)
-                    rtype = resource.get("resourceType") or resource.get("resource", {}).get("resourceType")
-                    if rtype == "Bundle" and "entry" in resource:
-                        for entry in resource["entry"]:
-                            entry_resource = entry.get("resource", {})
-                            entry_rtype = entry_resource.get("resourceType")
-                            if entry_rtype:
-                                resource_types.add(entry_rtype)
-                    elif rtype:
-                        resource_types.add(rtype)
-                except Exception:
-                    continue
-    elif json_file.path.endswith('.json'):
-        with open(json_file.path, "r") as f:
-            data = json.load(f)
-        if isinstance(data, dict) and data.get("resourceType") == "Bundle" and "entry" in data:
-            for entry in data["entry"]:
-                entry_resource = entry.get("resource", {})
-                entry_rtype = entry_resource.get("resourceType")
+                    items.append(json.loads(line))
+                except json.JSONDecodeError as e:
+                    raise ValueError(f"Invalid JSON on line {line_no} of '{path}': {e}") from e
+    elif path.endswith('.json'):
+        with open(path, "r") as f:
+            try:
+                data = json.load(f)
+            except json.JSONDecodeError as e:
+                raise ValueError(f"Invalid JSON in '{path}': {e}") from e
+        items = data if isinstance(data, list) else [data]
+    else:
+        raise ValueError(f"Unsupported file type for '{path}'. Only .ndjson and .json are supported.")
+
+    for idx, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise ValueError(
+                f"Expected a FHIR resource object at index {idx} in '{path}', got {type(item).__name__}"
+            )
+    return items
+
+
+def get_unique_resource_types_from_file(json_file: FileType) -> list[str]:
+    """
+    Returns the unique FHIR resourceType names found in a .json or .ndjson file.
+    Supports a single resource, a Bundle, a JSON array of resources/Bundles, and NDJSON.
+    For Bundles, the resource types of their entries are returned.
+    Raises ValueError if the file cannot be parsed or an item has no resourceType.
+    """
+    resource_types: list[str] = []
+
+    def add(rtype: str):
+        if rtype not in resource_types:
+            resource_types.append(rtype)
+
+    for idx, item in enumerate(_read_top_level_items(json_file)):
+        rtype = item.get("resourceType") or (item.get("resource") or {}).get("resourceType")
+        if rtype == "Bundle":
+            for entry in item.get("entry") or []:
+                entry_rtype = (entry.get("resource") or {}).get("resourceType")
                 if entry_rtype:
-                    resource_types.add(entry_rtype)
-        elif isinstance(data, list):
-            for entry in data:
-                rtype = entry.get("resourceType") or entry.get("resource", {}).get("resourceType")
-                if rtype:
-                    resource_types.add(rtype)
+                    add(entry_rtype)
+        elif rtype:
+            add(rtype)
         else:
-            rtype = data.get("resourceType") or data.get("resource", {}).get("resourceType")
-            if rtype:
-                resource_types.add(rtype)
-    return list(resource_types)
+            raise ValueError(f"No resourceType found for entry at index {idx} in file '{json_file.path}'")
+    return resource_types
