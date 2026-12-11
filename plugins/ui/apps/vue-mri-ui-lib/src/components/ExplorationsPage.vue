@@ -1336,7 +1336,6 @@ watch(dashboardFlowModalOpen, async (isOpen, wasOpen) => {
   }
 })
 
-// Materialize always materialises the D2E bookmark of the record.
 const materializeProps = computed(() => {
   const target = materializeTarget.value
   return {

@@ -181,7 +181,13 @@ const validBookmark = (): IBookmark => ({
   paConfigId: 'pa-1',
 })
 
-const validCohort = () => ({ id: 3, patientCount: 10, cohortDefinitionName: 'c', createdOn: '2026-01-01', description: '' })
+const validCohort = () => ({
+  id: 3,
+  patientCount: 10,
+  cohortDefinitionName: 'c',
+  createdOn: '2026-01-01',
+  description: '',
+})
 
 describe('BookmarkUtils - getBookmarkType', () => {
   it("returns 'D' for a bookmark", () => {

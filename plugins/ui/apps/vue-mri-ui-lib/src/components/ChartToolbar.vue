@@ -149,14 +149,7 @@ function getBookmarkKey(bookmark) {
     return null
   }
 
-  return (
-    bookmark.bmkId ||
-    bookmark.id ||
-    bookmark.cohortDefinitionId ||
-    bookmark.bookmarkname ||
-    bookmark.name ||
-    null
-  )
+  return bookmark.bmkId || bookmark.id || bookmark.cohortDefinitionId || bookmark.bookmarkname || bookmark.name || null
 }
 import VButton from './vuetify/VButton.vue'
 import { D2eDialog } from '@d2e/ui'

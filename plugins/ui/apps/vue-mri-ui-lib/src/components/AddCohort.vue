@@ -120,12 +120,7 @@ export default {
     },
   },
   methods: {
-    ...mapActions([
-      'onAddCohortOkButtonPress',
-      'loadOldCollections',
-      'fireQuery',
-      'fireBookmarkQuery',
-    ]),
+    ...mapActions(['onAddCohortOkButtonPress', 'loadOldCollections', 'fireQuery', 'fireBookmarkQuery']),
     ...mapMutations([types.SET_COHORT_TYPE, types.SET_COLLECTION_TYPE, types.COLLECTIONS_SET_HASEXISTINGCOLLECTION]),
     onOkButtonPress() {
       try {
