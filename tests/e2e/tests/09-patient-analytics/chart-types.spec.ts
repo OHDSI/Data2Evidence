@@ -25,7 +25,6 @@ import {
 const TEST_NAME = 'patient-analytics-chart-types'
 const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
-test.describe.configure({ mode: 'serial' })
 
 const WARNING_TEXT = "will be cleared as they're only supported on the stacked bar chart"
 const colourBy = (page: Page) => page.locator('.x-axis-color-button button.axisMenuButton')
@@ -104,6 +103,12 @@ async function expectOffsetBars(page: Page) {
     .toBe(true)
 }
 
+async function expectChartScreenshot(page: Page, name: string) {
+  await page.mouse.move(0, 0)
+  await page.waitForTimeout(500)
+  await expect.soft(page.locator('#pane-right .js-plotly-plot')).toHaveScreenshot(`chart-types-${name}.png`)
+}
+
 async function expectWarning(page: Page) {
   await expect(warningDialog(page)).toBeVisible()
   await expect(warningDialog(page)).toContainText('Change chart type?')
@@ -147,9 +152,11 @@ test('menu, warning and overlapping types', async ({ page }) => {
   await expect(page.getByTestId('pa-axis-menu-btn-x2')).toBeDisabled()
   await expect(colourBy(page)).toBeDisabled()
   await expect(page.getByText('2,694 / 2,694')).toBeVisible()
+  await expectChartScreenshot(page, 'overlapping-histogram')
 
   await switchQuietly(page, 'Overlapping Bar Chart')
   await expectOffsetBars(page)
+  await expectChartScreenshot(page, 'overlapping-bar-chart')
 
   await switchQuietly(page, 'Stacked Bar Chart')
   await expect.poll(() => barmode(page)).toBe('stack')
@@ -164,6 +171,7 @@ test('distribution curve', async ({ page }) => {
   await switchWithWarning(page, 'Overlapping Histogram')
   await addDistributionCurve(page)
   await expect.poll(() => curveCount(page)).toBeGreaterThan(0)
+  await expectChartScreenshot(page, 'histogram-distribution-curve')
 
   await switchQuietly(page, 'Overlapping Bar Chart')
   await expect.poll(() => curveCount(page)).toBeGreaterThan(0)
@@ -199,6 +207,7 @@ test('kernel density plot', async ({ page }) => {
   const kdpTicks = await xTicks(page)
   expect(kdpTicks).toContain('40')
   expect(kdpTicks).not.toContain('40 - 50')
+  await expectChartScreenshot(page, 'kernel-density-plot')
   await openChartTypeMenu(page)
   await expect(distributionCurve(page)).toBeDisabled()
 
@@ -216,6 +225,7 @@ test('kernel density plot', async ({ page }) => {
   await expect.poll(() => traceTypes(page)).toEqual(['bar'])
   expect(await yTitle(page)).toBe('Basic Data - Patient Count')
   await expect.poll(() => xTicks(page)).toEqual(['FEMALE'])
+  await expectChartScreenshot(page, 'kernel-density-one-value')
 })
 
 async function backToList(page: Page) {
@@ -304,11 +314,13 @@ test('saved exploration keeps its chart type', async ({ page, browser }, testInf
     await explorationBookmarkCard(page, NAME).click()
     await waitForChart(page)
     await expectSavedOverlappingBar(page)
+    await expectChartScreenshot(page, 'saved-overlapping-bar-chart')
     await changeTypeAndLeave(page)
 
     await setChartTypesAsAdmin(browser, baseURL, { histogram: true, barChart: false, kdp: true })
     await reopen(page, NAME)
     await expectStackedFallback(page)
+    await expectChartScreenshot(page, 'saved-stacked-fallback')
 
     await setChartTypesAsAdmin(browser, baseURL, ALL_ON)
     await reopen(page, NAME)
