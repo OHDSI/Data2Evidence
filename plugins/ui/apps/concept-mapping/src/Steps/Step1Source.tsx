@@ -321,8 +321,9 @@ export const Step1Source: FC<Step1SourceProps> = ({
         return;
       }
       console.error("Concept mapping source file failed:", error);
-      // A file that was stored but couldn't be used must not be left behind.
-      if (stored && nodeId) api.nodeFile.delete(nodeId, file.name).catch(() => undefined);
+      // A file that was stored but couldn't be used must not be left behind. Awaited, so the
+      // failed card (and with it a retry of the same file name) only appears once it's gone.
+      if (stored && nodeId) await api.nodeFile.delete(nodeId, file.name).catch(() => undefined);
       // A failed upload must never leave a stale source behind - canProceedStep1 has to see
       // sourceData go back to null.
       clearSource();
