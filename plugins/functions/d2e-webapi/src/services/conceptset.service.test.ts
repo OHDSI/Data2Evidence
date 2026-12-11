@@ -556,6 +556,63 @@ Deno.test("getIncludedConcepts resolves webapi concept sets via terminology-svc"
   }
 });
 
+Deno.test("getIncludedConcepts keeps the resolved order and skips ids missing from the vocabulary", async () => {
+  const originalGetConceptSetItems =
+    WebApiConceptSetAPI.prototype.getConceptSetItems;
+  const originalResolveConceptSetExpression =
+    TerminologySvcAPI.prototype.resolveConceptSetExpression;
+  const originalGetTrexDao = TrexDAO.getTrexDao;
+
+  const resolved = Array.from({ length: 2000 }, (_, i) => 100000 + i);
+  const missing = new Set([100005, 101999]);
+
+  try {
+    WebApiConceptSetAPI.prototype.getConceptSetItems = () =>
+      Promise.resolve([
+        {
+          conceptId: 100000,
+          isExcluded: 0,
+          includeDescendants: 1,
+          includeMapped: 0,
+        },
+      ]);
+    TerminologySvcAPI.prototype.resolveConceptSetExpression = () =>
+      Promise.resolve(resolved);
+    TrexDAO.getTrexDao = async (_token: string, _datasetId: string) => {
+      return {
+        // The DAO orders by name, not by the order the ids were asked in
+        getConceptsFromIdentifiers: (conceptIds: number[]) =>
+          Promise.resolve(
+            conceptIds
+              .filter((id) => !missing.has(id))
+              .reverse()
+              .map((id) => ({
+                CONCEPT_ID: id,
+                CONCEPT_NAME: `Concept ${id}`,
+                VALID_START_DATE: "2020-01-01",
+                VALID_END_DATE: "2099-12-31",
+              })),
+          ),
+      } as any;
+    };
+
+    const result = await getIncludedConcepts("token", "dataset-1", ["webapi:1"]);
+
+    assertEquals(
+      result.map((c) => c.CONCEPT_ID),
+      resolved.filter((id) => !missing.has(id)),
+    );
+    assertEquals(result[0].USEDESCENDANTS, true);
+    assertEquals(result[1].USEDESCENDANTS, false);
+  } finally {
+    WebApiConceptSetAPI.prototype.getConceptSetItems =
+      originalGetConceptSetItems;
+    TerminologySvcAPI.prototype.resolveConceptSetExpression =
+      originalResolveConceptSetExpression;
+    TrexDAO.getTrexDao = originalGetTrexDao;
+  }
+});
+
 Deno.test("getIncludedConcepts deduplicates concepts across mixed sources", async () => {
   const originalGetConceptSetById = TerminologySvcAPI.prototype.getConceptSetById;
   const originalResolveConceptSetExpressionTerm =
