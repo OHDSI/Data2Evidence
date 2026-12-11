@@ -304,6 +304,33 @@ describe("Step1Source", () => {
     expect(onRequestAutoSave).toHaveBeenLastCalledWith(null);
   });
 
+  // #3624: a replacement uploaded before the delete's save finished could be undone by that save.
+  test("after a delete, the card stays without download or delete until the save finishes", async () => {
+    mockRead.mockResolvedValue(parsed);
+    mockApi.nodeFile.upload.mockResolvedValue({});
+    mockApi.nodeFile.delete.mockResolvedValue({});
+    let finishSave: (result: string) => void = () => undefined;
+    const onRequestAutoSave = vi
+      .fn()
+      .mockResolvedValueOnce("saved") // after the upload
+      .mockImplementationOnce(() => new Promise((resolve) => (finishSave = resolve))); // after the delete
+    const { container } = renderWithProviders(
+      <Step1Source datasets={datasets} onResetDownstream={vi.fn()} nodeId="node-1" onRequestAutoSave={onRequestAutoSave} />
+    );
+    chooseFile(container, csvFile());
+    fireEvent.click(await screen.findByRole("button", { name: "Delete file" }));
+
+    await waitFor(() => expect(onRequestAutoSave).toHaveBeenLastCalledWith(null));
+    expect(screen.getByText("codes.csv")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete file" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download file" })).not.toBeInTheDocument();
+    expect(container.querySelector(".d2e-file-upload")).toBeNull();
+
+    finishSave("saved");
+    await waitFor(() => expect(container.querySelector(".d2e-file-upload")).not.toBeNull());
+    expect(screen.queryByText("codes.csv")).not.toBeInTheDocument();
+  });
+
   // #3624: a CSV so large the dataflow save is rejected can never be kept in the flow.
   test("a failed save after the upload undoes it: the stored file is removed and the error card shows", async () => {
     mockRead.mockResolvedValue(parsed);

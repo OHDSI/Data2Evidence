@@ -236,6 +236,8 @@ export const Step1Source: FC<Step1SourceProps> = ({
   );
   // A failed remove or download, shown under the stored file's card.
   const [fileError, setFileError] = useState<string | null>(null);
+  // The stored file is being deleted and the flow saved without it.
+  const [removing, setRemoving] = useState(false);
   // The upload in progress, and whether the user cancelled it (the uploading card's "×").
   const uploadAbort = useRef<AbortController | null>(null);
   const userCancelled = useRef(false);
@@ -368,20 +370,27 @@ export const Step1Source: FC<Step1SourceProps> = ({
   const handleDeleteCsvUpload = async () => {
     setFileError(null);
     const wasStoredSource = csvUpload?.status === "success";
-    if (wasStoredSource && csvUpload?.stored && nodeId) {
-      try {
-        await api.nodeFile.delete(nodeId, csvUpload.name);
-      } catch (error) {
-        console.error("Concept mapping source file remove failed:", error);
-        setFileError(getText(i18nKeys.CSV_CARD__REMOVE_ERROR));
-        return;
+    // The card stays, without its download and delete, until the file is gone and the flow
+    // is saved without it: a replacement uploaded sooner could be undone by this save.
+    setRemoving(true);
+    try {
+      if (wasStoredSource && csvUpload?.stored && nodeId) {
+        try {
+          await api.nodeFile.delete(nodeId, csvUpload.name);
+        } catch (error) {
+          console.error("Concept mapping source file remove failed:", error);
+          setFileError(getText(i18nKeys.CSV_CARD__REMOVE_ERROR));
+          return;
+        }
       }
-    }
-    setCsvUpload(null);
-    clearSource();
-    // The file is gone either way; if the save fails the flow stays a draft to save later.
-    if (wasStoredSource && onRequestAutoSave && (await onRequestAutoSave(null)) !== "saved") {
-      setFileError(getText(i18nKeys.CSV_CARD__SAVE_ERROR));
+      clearSource();
+      // The file is gone either way; if the save fails the flow stays a draft to save later.
+      if (wasStoredSource && onRequestAutoSave && (await onRequestAutoSave(null)) !== "saved") {
+        setFileError(getText(i18nKeys.CSV_CARD__SAVE_ERROR));
+      }
+      setCsvUpload(null);
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -485,8 +494,8 @@ export const Step1Source: FC<Step1SourceProps> = ({
                         status="complete"
                         statusText={getText(i18nKeys.CSV_CARD__COMPLETE)}
                         // Older nodes were only read in the browser: there's no file to download.
-                        onDownload={csvUpload.stored && nodeId ? handleDownload : undefined}
-                        onDelete={handleDeleteCsvUpload}
+                        onDownload={csvUpload.stored && nodeId && !removing ? handleDownload : undefined}
+                        onDelete={removing ? undefined : handleDeleteCsvUpload}
                       />
                     ) : (
                       <FileUploadItem
