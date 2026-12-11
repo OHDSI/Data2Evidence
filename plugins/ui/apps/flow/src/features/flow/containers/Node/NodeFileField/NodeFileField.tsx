@@ -84,6 +84,11 @@ export function NodeFileField<TData extends NodeFileData>({
   const nodes = useSelector(selectFlowNodes);
   const edges = useSelector(selectEdges);
   const nodeState = useSelector((state: RootState) => selectNodeById(state, nodeId));
+  // The flow settings as edited now, not as last saved: an auto-save mustn't undo an Apply (#3624).
+  const variables = useSelector((state: RootState) => state.flow.variables);
+  const importLibs = useSelector((state: RootState) => state.flow.importLibs);
+  const databases = useSelector((state: RootState) => state.flow.databases);
+  const schemas = useSelector((state: RootState) => state.flow.schemas);
   const { data: dataflow } = useGetLatestDataflowByIdQuery(dataflowId, {
     skip: !dataflowId,
   });
@@ -100,6 +105,10 @@ export function NodeFileField<TData extends NodeFileData>({
           ...dataflow?.flow,
           nodes: nodes.map((n) => (n.id === nodeId ? updatedNode : n)),
           edges,
+          variables,
+          importLibs,
+          databases,
+          schemas,
           comment: autoSaveComment,
         },
       };
@@ -113,7 +122,20 @@ export function NodeFileField<TData extends NodeFileData>({
       }
       dispatch(markStatusAsSaved());
     },
-    [nodeState, dataflowId, dataflow, nodes, edges, nodeId, autoSaveComment, saveDataflow]
+    [
+      nodeState,
+      dataflowId,
+      dataflow,
+      nodes,
+      edges,
+      variables,
+      importLibs,
+      databases,
+      schemas,
+      nodeId,
+      autoSaveComment,
+      saveDataflow,
+    ]
   );
 
   const handleSelect = useCallback(

@@ -60,6 +60,11 @@ export const ConceptMappingDrawer: FC<ConceptMappingDrawerProps> = ({
   const edges = useSelector(selectEdges);
   const dataflowId = useSelector((state: RootState) => state.flow.dataflowId);
   const nodes = useSelector(selectFlowNodes);
+  // The flow settings as edited now, not as last saved: an auto-save mustn't undo an Apply (#3624).
+  const variables = useSelector((state: RootState) => state.flow.variables);
+  const importLibs = useSelector((state: RootState) => state.flow.importLibs);
+  const databases = useSelector((state: RootState) => state.flow.databases);
+  const schemas = useSelector((state: RootState) => state.flow.schemas);
   const [saveDataflow] = useSaveDataflowMutation();
   const { data: dataflow } = useGetLatestDataflowByIdQuery(dataflowId, {
     skip: !dataflowId,
@@ -70,11 +75,12 @@ export const ConceptMappingDrawer: FC<ConceptMappingDrawerProps> = ({
   // Resolves to how the save went, so the plugin can undo a source the flow can't hold and
   // say why: "too-large" when the server rejects the save for its size (HTTP 413). The node on the canvas only changes once the
   // save worked. The latest values are read from a ref so the callback stays stable.
-  const latest = useRef({ formData, nodeState, nodes, edges, dataflow, dataflowId });
-  latest.current = { formData, nodeState, nodes, edges, dataflow, dataflowId };
+  const latest = useRef({ formData, nodeState, nodes, edges, dataflow, dataflowId, variables, importLibs, databases, schemas });
+  latest.current = { formData, nodeState, nodes, edges, dataflow, dataflowId, variables, importLibs, databases, schemas };
   const onRequestAutoSave = useCallback(
     async (data: ConceptMappingNodeData["data"]): Promise<"saved" | "too-large" | "failed"> => {
-      const { formData, nodeState, nodes, edges, dataflow, dataflowId } = latest.current;
+      const { formData, nodeState, nodes, edges, dataflow, dataflowId, variables, importLibs, databases, schemas } =
+        latest.current;
       const updated: NodeState<ConceptMappingNodeData> = {
         ...nodeState,
         data: { ...formData, data },
@@ -86,6 +92,10 @@ export const ConceptMappingDrawer: FC<ConceptMappingDrawerProps> = ({
           ...dataflow?.flow,
           nodes: nodes.map((n) => (n.id === updated.id ? updated : n)),
           edges,
+          variables,
+          importLibs,
+          databases,
+          schemas,
           comment: "Auto-saved after concept mapping source file change",
         },
       };
