@@ -185,11 +185,12 @@ export const UserOverview: FC<UserOverviewProps> = () => {
         else await api.userMgmt.activateUser(user.userId, kind === "reactivate");
       } catch (err) {
         console.error(`Error when trying to ${kind} user`, err);
+        const backendMessage = (err as any)?.data?.message;
         setFeedback({
           variant: "alert",
           type: "error",
           title: getText(k.errorTitle),
-          message: getText(k.error),
+          message: backendMessage ?? getText(k.error),
           autoClose: 5000,
         });
         return;

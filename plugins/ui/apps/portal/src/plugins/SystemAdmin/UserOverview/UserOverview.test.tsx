@@ -161,6 +161,22 @@ test("shows only the error toast and keeps the dialog open when the activate/dea
   expect(screen.getByText("USER_OVERVIEW__DEACTIVATE_TITLE")).toBeTruthy();
 });
 
+test("shows the backend's message when a refused deactivate carries one", async () => {
+  api.userMgmt.activateUser.mockRejectedValue({ data: { message: "User is the last admin" } });
+
+  await renderAndToggleUser();
+
+  await waitFor(() =>
+    expect(mockSetFeedback).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "error",
+        title: "USER_OVERVIEW__DEACTIVATE_ERROR_TITLE",
+        message: "User is the last admin",
+      })
+    )
+  );
+});
+
 test("does not show the success toast when the refresh after the mutation fails", async () => {
   api.userMgmt.activateUser.mockResolvedValue(undefined);
   api.userMgmt.getUsersWithRoles
@@ -262,5 +278,22 @@ describe("delete user", () => {
     expect(mockSetFeedback).not.toHaveBeenCalledWith(expect.objectContaining({ type: "success" }));
     expect(api.userMgmt.getUsersWithRoles).toHaveBeenCalledTimes(1);
     expect(screen.getByText("DELETE_USER_DIALOG__DELETE_USER")).toBeTruthy();
+  });
+
+  test("shows the backend's message when a refused delete carries one", async () => {
+    api.userMgmt.deleteUser.mockRejectedValue({ data: { message: "User is the last admin" } });
+
+    await openDeleteDialog();
+    fireEvent.click(screen.getByText("confirm-dialog"));
+
+    await waitFor(() =>
+      expect(mockSetFeedback).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "error",
+          title: "DELETE_USER_DIALOG__ERROR_TITLE",
+          message: "User is the last admin",
+        })
+      )
+    );
   });
 });
