@@ -20,6 +20,7 @@ import { setupHTTPTestEnv as runSetupHTTPTestEnv } from "./setuphttptestenv";
 import { syncRoles as runSyncRoles } from "./syncroles";
 import { setupDemoHana } from "./setupdemohana";
 import { checkSetupDemoHanaFlow } from "./check-setupdemohana-flow";
+import { checkHanaDemoData } from "./check-hana-demo-data";
 import { getNoProxy as runGetNoProxy } from "./get-noproxy";
 import {
   idpModeOf,
@@ -889,6 +890,7 @@ class D2ECli {
     process.env.PORT = this.port;
     await setupDemoHana(this.ENVFILE).catch((error) => this.fail(error));
     await checkSetupDemoHanaFlow(this.ENVFILE).catch((error) => this.fail(error));
+    await checkHanaDemoData(this.ENVFILE).catch((error) => this.fail(error));
   }
 
   async checkflow(): Promise<void> {

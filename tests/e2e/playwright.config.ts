@@ -12,9 +12,10 @@ dotenv.config({ quiet: true })
 dotenv.config({ path: '../../.env', quiet: true })
 dotenv.config({ path: '../../.env.local', quiet: true })
 
-// The HANA demo setup provisions "Demo dataset HANA" from CDMSYNPUF5PCT rather
-// than the DuckDB demo dataset, so specs that assert on demo data, cohort
-// counts or seed-patched screenshots cannot pass against it. Only specs that
+// The HANA demo setup provisions "Demo dataset HANA" (Eunomia GiBleed loaded
+// into a new CDM_DEMOHANA_<epoch> schema, PA config "OMOP_HANA") rather than the
+// Postgres "Demo dataset", so specs that name the demo dataset, assert on its
+// counts or compare screenshots cannot pass against it yet. Only specs that
 // exercise the platform independently of the dataset run there; extend this
 // list as further specs are made to pass on HANA.
 const HANA_SPECS = [
