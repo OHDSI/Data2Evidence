@@ -118,6 +118,9 @@ class SqlAlchemyDao(DaoBase):
 
     def get_indexes_for_table(self, schema: str, table: str) -> list[dict]:
         # Doesn't return indexes created on primary key
+        if self.dialect == SupportedDatabaseDialects.DATABRICKS:
+            # Delta tables have no secondary indexes
+            return []
         return self.inspector.get_indexes(schema=schema, table_name=table)
 
     def get_indexes_for_pk(self, schema: str, table: str) -> dict:
@@ -366,11 +369,11 @@ class SqlAlchemyDao(DaoBase):
             metadata_obj = sql.MetaData(schema=schema)
             table_obj = sql.Table(table, metadata_obj, autoload_with=connection)
 
-            # BigQuery has no DROP TABLE ... CASCADE — appending it turns every
-            # drop into a syntax error (first hit: repeat DC runs on a webapi
-            # BigQuery dataset). BQ tables have no dependent objects CASCADE
-            # would cover, so dropping plain is equivalent there.
-            supports_cascade = connection.dialect.name != "bigquery"
+            # BigQuery and Databricks have no DROP TABLE ... CASCADE — appending
+            # it turns every drop into a syntax error (first hit: repeat DC runs on
+            # a webapi BigQuery dataset). Their tables have no dependent objects
+            # CASCADE would cover, so dropping plain is equivalent there.
+            supports_cascade = connection.dialect.name not in ("bigquery", "databricks")
 
             @compiles(DropTable, connection.dialect.name)
             def _compile_drop_table(element, compiler, **kwargs):
