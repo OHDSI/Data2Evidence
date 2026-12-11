@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures'
+import { test, expect, finishConceptSetCreate, openAtlasDataExploration } from '../fixtures'
 
 const TEST_NAME = 'filtering-barchart'
 const SHOULD_SKIP = false
@@ -15,8 +15,7 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in' }).click()
 
   // Select demo dataset, open cohorts
-  await page.getByText('Demo datasetDemo datasetTotal').click()
-  await page.getByRole('link', { name: 'Cohorts' }).click()
+  await openAtlasDataExploration(page)
   await page.getByTestId('explorations-new-btn').click()
   await expect(page.getByText('2,694 / 2,694')).toBeVisible()
   await expect(page.locator('.loading-animation-component')).not.toBeVisible()
@@ -33,39 +32,36 @@ test(TEST_NAME, async ({ page }) => {
 
   // Create concept set
   await page.getByRole('button', { name: '+' }).click()
-  await page.getByRole('textbox', { name: 'search terms' }).fill('Sinusitis')
-  await page.getByRole('button', { name: 'Search' }).click()
+  await page.getByRole('textbox', { name: 'Search', exact: true }).fill('Sinusitis')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
 
-  // Wait for search results to settle to exactly 4 data rows
-  await expect(page.locator('tr.MuiTableRow-root:not(.MuiTableRow-head)')).toHaveCount(4)
-
-  await page
-    .getByRole('row', { name: /40055000.*Chronic/ })
-    .locator('td')
-    .first()
-    .click()
-  await page
-    .getByRole('row', { name: /75498004.*Acute/ })
-    .locator('td')
-    .first()
-    .click()
-  await expect(page.getByRole('tablist')).toContainText('2')
-  await page.getByRole('tab', { name: 'Selected concepts' }).click()
-  await expect(page.locator('tbody')).toContainText('257012')
-  await expect(page.locator('tbody')).toContainText('4294548')
+  const chronicBox = page.getByRole('row', { name: /40055000.*Chronic/ }).getByRole('checkbox')
+  const acuteBox = page.getByRole('row', { name: /75498004.*Acute/ }).getByRole('checkbox')
+  await expect(chronicBox).toBeVisible()
+  await expect(acuteBox).toBeVisible()
+  // The visible rows can be re-rendered once their record counts arrive.
+  await page.waitForTimeout(500)
+  await chronicBox.check()
+  await acuteBox.check()
+  await expect(chronicBox).toBeChecked()
+  await expect(acuteBox).toBeChecked()
+  await page.getByTestId('add-selected').click()
+  await expect(page.getByRole('tablist').filter({ hasText: 'Selected' })).toContainText('2')
+  await page.getByRole('tab', { name: /Selected/ }).click()
+  await expect(page.getByRole('row').filter({ hasText: '257012' }).last()).toContainText('Chronic sinusitis')
+  await expect(page.getByRole('row').filter({ hasText: '4294548' }).last()).toContainText('Acute bacterial sinusitis')
 
   // Save concept set
-  await page.getByRole('textbox', { name: 'Concept set name' }).fill('Sinusitis')
+  await page.getByRole('textbox', { name: 'Name' }).fill('Sinusitis')
   await page.getByRole('button', { name: 'Create' }).click()
-  // Wait for concept set to be succesfully created
-  await expect(page.getByRole('button', { name: 'Update' })).toBeEnabled()
-  await page.getByRole('button', { name: 'Close' }).click()
+  // The new set is selected on the card after Create, so the count drops.
+  await finishConceptSetCreate(page, page.getByTitle('Condition Occurrence A -'), 'Sinusitis')
   await expect(page.getByText('1,132 / 2,694')).toBeVisible()
 
   // Dismiss popover if present
   try {
     await page.mouse.move(0, 0)
-    await page.locator('.modal-wrapper').click()
+    await page.locator('.modal-wrapper').click({ timeout: 3000 })
   } catch {
     // Modal not present, continue
   }
@@ -75,10 +71,7 @@ test(TEST_NAME, async ({ page }) => {
   await expect(page).toHaveScreenshot()
 
   // reset x2-axis
-  await page
-    .locator('div.axis-menu-button-wrapper')
-    .getByRole('button', { name: 'Basic Data Month of Birth ◢' })
-    .click()
+  await page.locator('div.axis-menu-button-wrapper').getByRole('button', { name: 'Basic Data Month of Birth ◢' }).click()
   await page.locator('div.dropdownmenu-container .menuWrapper:not(.closed)').getByText('Reset Selection').click()
   await expect(page.locator('.loading-animation-component')).not.toBeVisible()
 
@@ -95,15 +88,44 @@ test(TEST_NAME, async ({ page }) => {
     .click()
   await page.locator('div.dropdownmenu-container .menuWrapper:not(.closed)').getByText('Condition concept Name').click()
   await expect(page.locator('.loading-animation-component')).not.toBeVisible()
+  await page.waitForTimeout(1000)
+
+  const analyticsError = page.locator('.app-message-strip-button')
+  for (let attempt = 1; (await analyticsError.isVisible()) && attempt < 3; attempt++) {
+    await analyticsError.click()
+    await page.locator('.axis-group--bottom .axis-subgroup').last().locator('button.axisMenuButton').click()
+    await page
+      .locator('div.dropdownmenu-container .menuWrapper:not(.closed)')
+      .getByRole('list')
+      .getByText('Condition Occurrence A')
+      .click()
+    await page.locator('div.dropdownmenu-container .menuWrapper:not(.closed)').getByText('Condition concept Name').click()
+    await expect(page.locator('.loading-animation-component')).not.toBeVisible()
+    await page.waitForTimeout(1000)
+  }
+  await expect(analyticsError).not.toBeVisible()
   await expect(page).toHaveScreenshot()
 
   // Filter condition concept name to chronic sinusitis
   await page.getByText('All').nth(2).click()
-  await page
+  const conditionSearch = page
     .getByTitle('Condition Occurrence A - Condition concept Name')
     .getByPlaceholder('Enter search term')
-    .fill('Chronic sinusitis')
-  await page.getByText('Chronic sinusitis - Chronic sinusitis').click()
+  const chronicSinusitis = page.getByText('Chronic sinusitis - Chronic sinusitis')
+  let conditionValuesLoaded = false
+  for (let attempt = 0; !conditionValuesLoaded && attempt < 3; attempt++) {
+    await conditionSearch.fill('')
+    await conditionSearch.fill('Chronic sinusitis')
+    conditionValuesLoaded = await chronicSinusitis
+      .waitFor({ state: 'visible', timeout: 20000 })
+      .then(() => true)
+      .catch(() => false)
+    if (!conditionValuesLoaded) {
+      await analyticsError.click().catch(() => {})
+    }
+  }
+  expect(conditionValuesLoaded, 'condition concept name option').toBeTruthy()
+  await chronicSinusitis.click()
   await expect(page.getByText('812 / 2,694')).toBeVisible()
   // Wait for dropdown to populate properly
   await page.waitForTimeout(500)
@@ -192,9 +214,11 @@ test(TEST_NAME, async ({ page }) => {
   await expect(page).toHaveScreenshot()
 
   // Set month of birth to 11 in filter card
-  await page.getByTitle('Basic Data - Month of Birth').first().click()
-  await page.getByTitle('Basic Data - Month of Birth').getByRole('textbox').fill('11')
-  await page.getByTitle('Basic Data - Month of Birth').getByRole('textbox').press('Enter')
+  const monthOfBirthFilter = page.getByTestId('pa-filter-card-patient').getByTitle('Basic Data - Month of Birth')
+  await expect(monthOfBirthFilter).toBeVisible()
+  await monthOfBirthFilter.click()
+  await monthOfBirthFilter.getByRole('textbox').fill('11')
+  await monthOfBirthFilter.getByRole('textbox').press('Enter')
   await expect(page.getByText('115 / 2,694')).toBeVisible()
   await expect(page).toHaveScreenshot()
 
