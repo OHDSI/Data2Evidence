@@ -567,7 +567,12 @@ export class PrefectAPI {
     }
 
     if (flowRun.state_type === FLOW_RUN_STATE_TYPES.COMPLETED) {
-      return { flowRunId: flowRun.id };
+      return {
+        flowRunId: flowRun.id,
+        startTime: flowRun.start_time as string | null | undefined,
+        endTime: flowRun.end_time as string | null | undefined,
+        totalRunTime: flowRun.total_run_time as number | null | undefined,
+      };
     }
     throw new Error(
       `Flow run did not complete within the polling window. Final state: ${flowRun.state_type}`,
