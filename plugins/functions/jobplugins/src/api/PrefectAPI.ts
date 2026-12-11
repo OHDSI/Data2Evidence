@@ -462,13 +462,15 @@ export class PrefectAPI {
       const url = `${this.baseURL}/flow_runs/${encodeURIComponent(
         id,
       )}/set_state`;
-      const data = { state: { type: "CANCELLED" } };
+      // CANCELLING makes the Prefect runner stop the process and then set
+      // CANCELLED itself. Setting CANCELLED directly only changes the label.
+      const data = { state: { type: "CANCELLING", name: "Cancelling" } };
       const options = this.createOptions("POST", data);
       const r = await fetch(url, options);
       if (!r.ok) {
         throw new Error(`${r.statusText}`);
       }
-      console.log(`cancelled prefect flowrun: ${id}`);
+      console.log(`requested cancellation of prefect flowrun: ${id}`);
       return await r.json();
     } catch (error) {
       console.info(`${errorMessage}: ${error}`);
@@ -486,6 +488,31 @@ export class PrefectAPI {
         throw new Error(`${r.statusText}`);
       }
       console.log(`fetched state of flowrun: ${id}`);
+      return await r.json();
+    } catch (error) {
+      console.info(`${errorMessage}: ${error}`);
+      throw new Error(errorMessage);
+    }
+  }
+
+  /**
+   * A flow run by id, or null when Prefect has no such run.
+   *
+   * Unlike getFlowRunState, a 404 is not an error here, so callers can tell
+   * "no such run" (answer 404) from "Prefect is unreachable" (answer 500).
+   */
+  async getFlowRunOrNull(id: string) {
+    const errorMessage = "Error while getting prefect flow run by id";
+    try {
+      const url = `${this.baseURL}/flow_runs/${encodeURIComponent(id)}`;
+      const options = this.createOptions("GET");
+      const r = await fetch(url, options);
+      if (r.status === 404) {
+        return null;
+      }
+      if (!r.ok) {
+        throw new Error(`${r.status} ${r.statusText}`);
+      }
       return await r.json();
     } catch (error) {
       console.info(`${errorMessage}: ${error}`);

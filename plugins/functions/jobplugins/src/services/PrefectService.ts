@@ -10,6 +10,27 @@ import { AnalysisService } from "./AnalysisService.ts";
 import { TransformationService } from "./DataTransformationService.ts";
 import { env } from "../env.ts";
 
+/** The run does not exist, or it is not a Strategus kernel run. */
+export class StrategusFlowRunNotFoundError extends Error {
+  constructor() {
+    super("Strategus flow run not found");
+    this.name = "StrategusFlowRunNotFoundError";
+  }
+}
+
+/** The run cannot be cancelled: it already finished, or Prefect refused. */
+export class StrategusFlowRunConflictError extends Error {
+  constructor(
+    public readonly state: string,
+    message = `Flow run already finished with state ${state}`,
+  ) {
+    super(message);
+    this.name = "StrategusFlowRunConflictError";
+  }
+}
+
+const FINISHED_FLOW_RUN_STATES = ["COMPLETED", "FAILED", "CRASHED", "CANCELLED"];
+
 export class PrefectService {
   private dataflowService;
   private prefectParamsTransformer;
@@ -326,6 +347,86 @@ export class PrefectService {
   public async cancelFlowRun(id: string, token) {
     const prefectApi = new PrefectAPI(token);
     return await prefectApi.cancelFlowRun(id);
+  }
+
+  /**
+   * The Prefect run for a Strategus run started from a notebook kernel.
+   * Throws StrategusFlowRunNotFoundError for an unknown id and for any other
+   * kind of run, so these routes never expose or cancel unrelated flow runs.
+   */
+  private async getStrategusKernelFlowRun(id: string, prefectApi: PrefectAPI) {
+    const flowRun = await prefectApi.getFlowRunOrNull(id);
+    if (!flowRun || flowRun.parameters?.options?.mode !== "kernel") {
+      throw new StrategusFlowRunNotFoundError();
+    }
+    // The start route creates the run on this deployment.
+    const { deploymentId } = await prefectApi.getDeployment(
+      PrefectDeploymentName.ANALYSIS_DATA_FLOW,
+      PrefectFlowName.ANALYSIS_DATA_FLOW,
+    );
+    if (flowRun.deployment_id !== deploymentId) {
+      throw new StrategusFlowRunNotFoundError();
+    }
+    return flowRun;
+  }
+
+  public async getStrategusFlowRunStatus(id: string, token) {
+    const prefectApi = new PrefectAPI(token);
+    const flowRun = await this.getStrategusKernelFlowRun(id, prefectApi);
+    return {
+      flowRunId: flowRun.id,
+      name: flowRun.name,
+      state: flowRun.state?.type,
+      stateName: flowRun.state?.name,
+      message: flowRun.state?.message ?? null,
+      createdAt: flowRun.created,
+      startTime: flowRun.start_time ?? null,
+      endTime: flowRun.end_time ?? null,
+      // Prefect only updates total_run_time when a run leaves RUNNING.
+      durationSeconds: flowRun.estimated_run_time ?? flowRun.total_run_time,
+    };
+  }
+
+  public async cancelStrategusFlowRun(id: string, token) {
+    const prefectApi = new PrefectAPI(token);
+    const flowRun = await this.getStrategusKernelFlowRun(id, prefectApi);
+    const state = flowRun.state?.type;
+    if (FINISHED_FLOW_RUN_STATES.includes(state)) {
+      throw new StrategusFlowRunConflictError(state);
+    }
+    // Already asked to stop; do not ask Prefect again.
+    if (state === "CANCELLING") {
+      return {
+        flowRunId: flowRun.id,
+        state,
+        status: "Flow run cancellation requested",
+      };
+    }
+    // Prefect answers 200/201 even when it refuses the new state. Decide by the
+    // returned state first: a run with no infrastructure (e.g. SCHEDULED) is
+    // answered REJECT with state CANCELLED, and a run that became CANCELLING
+    // meanwhile is answered REJECT with state CANCELLING. Both are success.
+    const result = await prefectApi.cancelFlowRun(flowRun.id);
+    const returnedState = result?.state?.type;
+    const cancelStarted =
+      returnedState === "CANCELLED" || returnedState === "CANCELLING";
+    if (!cancelStarted && result?.status && result.status !== "ACCEPT") {
+      throw new StrategusFlowRunConflictError(
+        state,
+        `Flow run could not be cancelled: ${result.details?.reason ?? result.status}`,
+      );
+    }
+    // A run with no process to stop goes straight to CANCELLED; a running one
+    // stays CANCELLING until the Prefect runner has stopped it.
+    const newState = returnedState ?? "CANCELLING";
+    return {
+      flowRunId: flowRun.id,
+      state: newState,
+      status:
+        newState === "CANCELLED"
+          ? "Flow run cancelled"
+          : "Flow run cancellation requested",
+    };
   }
 
   public async removeAnalysisResultsSchema(
