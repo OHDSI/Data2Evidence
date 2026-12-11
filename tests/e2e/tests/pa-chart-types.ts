@@ -29,14 +29,14 @@ export async function setChartTypes(page: Page, flags: ChartTypeFlags) {
   await page.locator('[id="__xmlview0--dataModelConfigurationsCombo-arrow"]').click()
   await page.getByRole('option', { name: 'OMOP_DM' }).click()
   await page.locator('[role="tab"][title="Charts"]').click()
-  const first = page.getByRole('checkbox', { name: FLAG_LABELS.histogram, exact: true })
+  const histogramBox = page.getByRole('checkbox', { name: FLAG_LABELS.histogram, exact: true })
   const panel = page.locator('.sapMPanel').filter({
     has: page.getByRole('checkbox', { name: FLAG_LABELS.histogram, exact: true, includeHidden: true })
   })
   const expander = panel.locator('[id$="-CollapsedImg"]')
   await expect(async () => {
     if ((await expander.getAttribute('aria-expanded')) === 'false') await expander.click()
-    await expect(first).toBeVisible({ timeout: 2000 })
+    await expect(histogramBox).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 30000 })
   for (const key of Object.keys(FLAG_LABELS) as (keyof ChartTypeFlags)[]) {
     const box = page.getByRole('checkbox', { name: FLAG_LABELS[key], exact: true })
@@ -52,32 +52,34 @@ export async function setChartTypes(page: Page, flags: ChartTypeFlags) {
   await expect(page.getByText('Configuration saved.')).toBeVisible()
 }
 
+export type ChartType = 'Stacked Bar Chart' | 'Overlapping Histogram' | 'Overlapping Bar Chart' | 'Kernel Density Plot'
+
 export const chartTypeButton = (page: Page): Locator => page.getByTitle('Chart type', { exact: true })
-const openMenu = (page: Page) =>
+const chartTypeMenu = (page: Page) =>
   page.locator('.bar-display-mode-axis-button .dropdownmenu-container').filter({ visible: true })
 export const distributionCurve = (page: Page): Locator => page.getByRole('checkbox', { name: 'Distribution Curve' })
 
 export async function openChartTypeMenu(page: Page) {
-  if (!(await openMenu(page).count())) await chartTypeButton(page).click()
-  await expect(openMenu(page)).toBeVisible()
+  if (!(await chartTypeMenu(page).count())) await chartTypeButton(page).click()
+  await expect(chartTypeMenu(page)).toBeVisible()
 }
 
 export async function closeChartTypeMenu(page: Page) {
-  if (await openMenu(page).count()) await chartTypeButton(page).click()
-  await expect(openMenu(page)).toHaveCount(0)
+  if (await chartTypeMenu(page).count()) await chartTypeButton(page).click()
+  await expect(chartTypeMenu(page)).toHaveCount(0)
 }
 
 export async function chartTypeMenuItems(page: Page): Promise<string[]> {
-  return openMenu(page)
+  return chartTypeMenu(page)
     .locator('.dropdownmenuitem-container')
     .evaluateAll(els =>
       els.map(e => (e.textContent ?? '').trim() + (e.classList.contains('selected') ? ' [selected]' : ''))
     )
 }
 
-export async function pickChartType(page: Page, label: string) {
+export async function pickChartType(page: Page, label: ChartType) {
   await openChartTypeMenu(page)
-  await openMenu(page)
+  await chartTypeMenu(page)
     .locator('.dropdownmenuitem-container')
     .filter({ hasText: new RegExp(`^\\s*${label}\\s*$`) })
     .click()
@@ -102,7 +104,7 @@ export async function setupAgeByGender(page: Page) {
   await pickAxis(page, 'stack', ['Basic Data', 'Gender'])
 }
 
-export type Trace = {
+type Trace = {
   type: string
   mode?: string
   fill?: string

@@ -4,6 +4,7 @@ import { deleteExploration, explorationBookmarkCard } from '../explorations'
 import {
   ALL_OFF,
   ALL_ON,
+  type ChartType,
   type ChartTypeFlags,
   chartTypeButton,
   chartTypeMenuItems,
@@ -29,7 +30,7 @@ test.describe.configure({ mode: 'serial', retries: 2 })
 const WARNING_TEXT = "will be cleared as they're only supported on the stacked bar chart"
 const colourBy = (page: Page) => page.locator('.x-axis-color-button button.axisMenuButton')
 
-async function withAdmin(browser: Browser, baseURL: string | undefined, flags: ChartTypeFlags) {
+async function setChartTypesAsAdmin(browser: Browser, baseURL: string | undefined, flags: ChartTypeFlags) {
   const page = await browser.newPage({ ignoreHTTPSErrors: true, baseURL })
   try {
     await signInAsAdmin(page)
@@ -40,8 +41,8 @@ async function withAdmin(browser: Browser, baseURL: string | undefined, flags: C
   }
 }
 
-test.beforeAll(async ({ browser }, testInfo) => withAdmin(browser, testInfo.project.use.baseURL, ALL_ON))
-test.afterAll(async ({ browser }, testInfo) => withAdmin(browser, testInfo.project.use.baseURL, ALL_OFF))
+test.beforeAll(async ({ browser }, testInfo) => setChartTypesAsAdmin(browser, testInfo.project.use.baseURL, ALL_ON))
+test.afterAll(async ({ browser }, testInfo) => setChartTypesAsAdmin(browser, testInfo.project.use.baseURL, ALL_OFF))
 
 async function openNewExploration(page: Page) {
   await page.getByTestId('explorations-new-btn').click()
@@ -73,18 +74,34 @@ async function curveCount(page: Page) {
   return (await figure(page)).traces.filter(t => t.type === 'scatter' && t.mode === 'lines').length
 }
 
-async function switchWithWarning(page: Page, label: string) {
+async function switchWithWarning(page: Page, label: ChartType) {
   await pickChartType(page, label)
   await page.getByTestId('pa-chart-type-warning-confirm-btn').click()
   await closeChartTypeMenu(page)
   await waitForChart(page)
 }
 
-async function switchQuietly(page: Page, label: string) {
+async function switchQuietly(page: Page, label: ChartType) {
   await pickChartType(page, label)
   await expect(warningDialog(page)).toBeHidden()
   await closeChartTypeMenu(page)
   await waitForChart(page)
+}
+
+async function addDistributionCurve(page: Page) {
+  await openChartTypeMenu(page)
+  await distributionCurve(page).check()
+  await closeChartTypeMenu(page)
+  await waitForChart(page)
+}
+
+async function expectOffsetBars(page: Page) {
+  await expect
+    .poll(async () => {
+      const bars = (await figure(page)).traces.filter(t => t.type === 'bar')
+      return bars.length > 0 && bars.every(t => typeof t.offset === 'number')
+    })
+    .toBe(true)
 }
 
 async function expectWarning(page: Page) {
@@ -132,11 +149,7 @@ test('menu, warning and overlapping types', async ({ page }) => {
   await expect(page.getByText('2,694 / 2,694')).toBeVisible()
 
   await switchQuietly(page, 'Overlapping Bar Chart')
-  await expect
-    .poll(async () =>
-      (await figure(page)).traces.filter(t => t.type === 'bar').every(t => typeof t.offset === 'number')
-    )
-    .toBe(true)
+  await expectOffsetBars(page)
 
   await switchQuietly(page, 'Stacked Bar Chart')
   await expect.poll(() => barmode(page)).toBe('stack')
@@ -149,10 +162,7 @@ test('distribution curve', async ({ page }) => {
   await startAgeByGender(page)
 
   await switchWithWarning(page, 'Overlapping Histogram')
-  await openChartTypeMenu(page)
-  await distributionCurve(page).check()
-  await closeChartTypeMenu(page)
-  await waitForChart(page)
+  await addDistributionCurve(page)
   await expect.poll(() => curveCount(page)).toBeGreaterThan(0)
 
   await switchQuietly(page, 'Overlapping Bar Chart')
@@ -227,81 +237,97 @@ async function reopen(page: Page, name: string) {
   await waitForChart(page)
 }
 
+async function reloadNewExploration(page: Page) {
+  await page.reload()
+  await openAtlasDataExploration(page)
+  await openNewExploration(page)
+}
+
+async function saveOverlappingBarWithCurve(page: Page, name: string) {
+  await startAgeByGender(page)
+  await switchWithWarning(page, 'Overlapping Bar Chart')
+  await addDistributionCurve(page)
+  await page.getByTestId('pa-save-cohort-btn').click()
+  await page.getByRole('textbox', { name: 'Enter name' }).fill(name)
+  await page.getByTestId('pa-save-dialog-save-btn').click()
+  await expect(page.getByText('Filters saved.')).toBeVisible()
+}
+
+async function expectSavedOverlappingBar(page: Page) {
+  await expect(chartTypeButton(page)).toContainText('Overlapping Bar Chart')
+  await expect.poll(() => barmode(page)).toBe('overlay')
+  await expectOffsetBars(page)
+  await expect.poll(() => curveCount(page)).toBeGreaterThan(0)
+}
+
+async function changeTypeAndLeave(page: Page) {
+  await pickChartType(page, 'Stacked Bar Chart')
+  await closeChartTypeMenu(page)
+  await backToList(page)
+  await expect(page.getByText('You have unsaved changes')).toBeVisible()
+  await page.getByRole('button', { name: 'Leave without saving' }).click()
+  await expect(page.getByTestId('explorations-page')).toBeVisible()
+}
+
+async function expectStackedFallback(page: Page) {
+  await expect(chartTypeButton(page)).toContainText('Stacked Bar Chart')
+  await expect.poll(() => barmode(page)).toBe('stack')
+  expect(await traceTypes(page)).not.toContain('scatter')
+  await openChartTypeMenu(page)
+  expect(await chartTypeMenuItems(page)).toEqual([
+    'Chart Types',
+    'Stacked Bar Chart [selected]',
+    'Overlapping Histogram',
+    'Kernel Density Plot',
+    'Overlay',
+    'Distribution Curve'
+  ])
+  await expect(distributionCurve(page)).not.toBeChecked()
+  await closeChartTypeMenu(page)
+}
+
+async function expectHistogramOnlyMenu(page: Page) {
+  await reloadNewExploration(page)
+  await openChartTypeMenu(page)
+  expect(await chartTypeMenuItems(page)).toEqual([
+    'Chart Types',
+    'Stacked Bar Chart [selected]',
+    'Overlapping Histogram',
+    'Overlay',
+    'Distribution Curve'
+  ])
+  await closeChartTypeMenu(page)
+}
+
 test('saved exploration keeps its chart type', async ({ page, browser }, testInfo) => {
   test.slow()
   const baseURL = testInfo.project.use.baseURL
   const NAME = `Chart type e2e ${Date.now().toString(36)}`
   let saved = false
   try {
-    await startAgeByGender(page)
-    await switchWithWarning(page, 'Overlapping Bar Chart')
-    await openChartTypeMenu(page)
-    await distributionCurve(page).check()
-    await closeChartTypeMenu(page)
-    await waitForChart(page)
-    await page.getByTestId('pa-save-cohort-btn').click()
-    await page.getByRole('textbox', { name: 'Enter name' }).fill(NAME)
-    await page.getByTestId('pa-save-dialog-save-btn').click()
-    await expect(page.getByText('Filters saved.')).toBeVisible()
+    await saveOverlappingBarWithCurve(page, NAME)
     saved = true
 
     await backToList(page)
     await explorationBookmarkCard(page, NAME).click()
     await waitForChart(page)
-    await expect(chartTypeButton(page)).toContainText('Overlapping Bar Chart')
-    await expect.poll(() => barmode(page)).toBe('overlay')
-    const bars = (await figure(page)).traces.filter(t => t.type === 'bar')
-    expect(bars.length).toBeGreaterThan(0)
-    for (const trace of bars) expect(typeof trace.offset).toBe('number')
-    expect(await curveCount(page)).toBeGreaterThan(0)
+    await expectSavedOverlappingBar(page)
+    await changeTypeAndLeave(page)
 
-    await pickChartType(page, 'Stacked Bar Chart')
-    await closeChartTypeMenu(page)
-    await backToList(page)
-    await expect(page.getByText('You have unsaved changes')).toBeVisible()
-    await page.getByRole('button', { name: 'Leave without saving' }).click()
-    await expect(page.getByTestId('explorations-page')).toBeVisible()
-
-    await withAdmin(browser, baseURL, { histogram: true, barChart: false, kdp: true })
+    await setChartTypesAsAdmin(browser, baseURL, { histogram: true, barChart: false, kdp: true })
     await reopen(page, NAME)
-    await expect(chartTypeButton(page)).toContainText('Stacked Bar Chart')
-    await expect.poll(() => barmode(page)).toBe('stack')
-    expect(await traceTypes(page)).not.toContain('scatter')
-    await openChartTypeMenu(page)
-    expect(await chartTypeMenuItems(page)).toEqual([
-      'Chart Types',
-      'Stacked Bar Chart [selected]',
-      'Overlapping Histogram',
-      'Kernel Density Plot',
-      'Overlay',
-      'Distribution Curve'
-    ])
-    await expect(distributionCurve(page)).not.toBeChecked()
-    await closeChartTypeMenu(page)
+    await expectStackedFallback(page)
 
-    await withAdmin(browser, baseURL, ALL_ON)
+    await setChartTypesAsAdmin(browser, baseURL, ALL_ON)
     await reopen(page, NAME)
     await expect(chartTypeButton(page)).toContainText('Overlapping Bar Chart')
     await expect.poll(() => curveCount(page)).toBeGreaterThan(0)
 
-    await withAdmin(browser, baseURL, { histogram: true, barChart: false, kdp: false })
-    await page.reload()
-    await openAtlasDataExploration(page)
-    await openNewExploration(page)
-    await openChartTypeMenu(page)
-    expect(await chartTypeMenuItems(page)).toEqual([
-      'Chart Types',
-      'Stacked Bar Chart [selected]',
-      'Overlapping Histogram',
-      'Overlay',
-      'Distribution Curve'
-    ])
-    await closeChartTypeMenu(page)
+    await setChartTypesAsAdmin(browser, baseURL, { histogram: true, barChart: false, kdp: false })
+    await expectHistogramOnlyMenu(page)
 
-    await withAdmin(browser, baseURL, ALL_OFF)
-    await page.reload()
-    await openAtlasDataExploration(page)
-    await openNewExploration(page)
+    await setChartTypesAsAdmin(browser, baseURL, ALL_OFF)
+    await reloadNewExploration(page)
     await expect(chartTypeButton(page)).toHaveCount(0)
   } finally {
     if (saved) {
