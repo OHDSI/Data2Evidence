@@ -9,7 +9,6 @@ import {
   isEmpty,
   keepKnownAuthors,
   matchesFilters,
-  visibleToUser,
   type ExplorationFilters,
 } from '../explorationFilters'
 
@@ -74,16 +73,15 @@ describe('hasNarrowingFilters', () => {
 })
 
 describe('authorOptions', () => {
-  it('returns distinct, sorted names, drops blanks and undefined, reads atlas username as fallback', () => {
+  it('returns distinct, sorted names, drops blanks and undefined', () => {
     const cards = [
       card({ bookmark: { username: 'Charlie' } }),
       card({ bookmark: { username: 'alice' } }),
       card({ bookmark: { username: '' } }),
       card({}),
-      card({ atlasCohortDefinition: { username: 'bob' } }),
       card({ bookmark: { username: 'alice' } }),
     ]
-    expect(authorOptions(cards)).toEqual(['alice', 'bob', 'Charlie'])
+    expect(authorOptions(cards)).toEqual(['alice', 'Charlie'])
   })
 
   it('reads the unfiltered list, not a filtered one', () => {
@@ -209,12 +207,6 @@ describe('lastUpdated range', () => {
     expect(matchesFilters(card({ bookmark: { dateModified: '2025-12-31T09:00:00' } }), filters)).toBe(false)
   })
 
-  it('falls back to the atlas updatedOn when there is no bookmark', () => {
-    const filters = { ...emptyFilters(), lastUpdated: { from: '2026-01-01', to: '2026-01-31' } }
-    expect(matchesFilters(card({ atlasCohortDefinition: { updatedOn: '2026-01-15T09:00:00' } }), filters)).toBe(true)
-    expect(matchesFilters(card({ atlasCohortDefinition: { updatedOn: '2026-03-01T09:00:00' } }), filters)).toBe(false)
-  })
-
   it('ignores the materialisation instant, which the card does not show as "last updated"', () => {
     // A type-'M' record: materialised, with no bookmark and no Atlas
     // definition. Its card renders "Last updated: -", so a LAST UPDATED range
@@ -327,12 +319,6 @@ describe('created filter (backend-blocked but plumbed)', () => {
     expect(matchesFilters(outside, filters)).toBe(false)
   })
 
-  it('falls back to the atlas createdOn when there is no bookmark dateCreated', () => {
-    const atlas = card({ displayName: 'atlas', atlasCohortDefinition: { createdOn: '2026-01-10T00:00:00' } })
-    const filters = { ...emptyFilters(), created: { from: '2026-01-01', to: '2026-01-31' } }
-    expect(matchesFilters(atlas, filters)).toBe(true)
-  })
-
   it('a card with no created value fails an active created range', () => {
     const filters = { ...emptyFilters(), created: { from: '2026-01-01', to: '2026-01-31' } }
     expect(matchesFilters(card({ displayName: 'no-created' }), filters)).toBe(false)
@@ -374,33 +360,5 @@ describe('keepKnownAuthors', () => {
     expect(filters.authors).toEqual(['alice', 'bob'])
     expect(next.authors).toEqual([])
     expect(next.statuses).toEqual([D2eExplorationCardStatus.READY])
-  })
-})
-
-describe('visibleToUser', () => {
-  const ownAtlas = card({ atlasCohortDefinition: { username: 'alice' } })
-  const otherAtlas = card({ atlasCohortDefinition: { username: 'bob' } })
-  const otherAtlasMaterialized = card({ atlasCohortDefinition: { username: 'bob' }, cohortDefinition: { id: 1 } })
-  const sharedBookmark = card({ bookmark: { username: 'bob', shared: true } })
-  const materializedOnly = card({ bookmark: null, cohortDefinition: { id: 2 } })
-
-  it("hides other users' Atlas definitions while shared is off", () => {
-    expect(visibleToUser([ownAtlas, otherAtlas, otherAtlasMaterialized], false, 'alice')).toEqual([ownAtlas])
-  })
-
-  it('shows every Atlas definition while shared is on', () => {
-    const cards = [ownAtlas, otherAtlas, otherAtlasMaterialized]
-    expect(visibleToUser(cards, true, 'alice')).toEqual(cards)
-  })
-
-  it('leaves bookmark rows and materialized-only rows to the store getter', () => {
-    expect(visibleToUser([sharedBookmark, materializedOnly], false, 'alice')).toEqual([
-      sharedBookmark,
-      materializedOnly,
-    ])
-  })
-
-  it('hides every Atlas definition while the username is unknown', () => {
-    expect(visibleToUser([ownAtlas, materializedOnly], false, '')).toEqual([materializedOnly])
   })
 })

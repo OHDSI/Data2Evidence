@@ -153,7 +153,6 @@ function getBookmarkKey(bookmark) {
     bookmark.bmkId ||
     bookmark.id ||
     bookmark.cohortDefinitionId ||
-    bookmark.atlasCohortDefinitionId ||
     bookmark.bookmarkname ||
     bookmark.name ||
     null

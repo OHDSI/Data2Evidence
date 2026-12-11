@@ -13,7 +13,7 @@
       @closeEv="resetMessageStrip"
     />
 
-    <div v-if="cohortDefinitionType === 'D2E'" class="cohort-dialog__description">
+    <div class="cohort-dialog__description">
       <D2eTextField
         v-model="cohortDescription"
         :label="getText('MRI_PA_COLL_COHORT_MATERIALIZATION_DESCRIPTION')"
@@ -21,11 +21,6 @@
         @keydown.enter="onOkButtonPress"
       />
     </div>
-
-    <!-- TODO: Customize dialog body for Atlas -->
-    <p v-if="cohortDefinitionType === 'Atlas' && !messageStrip.show">
-      {{ getText('MRI_PA_COLL_CONFIRM_MATERIALIZE') }}
-    </p>
 
     <template #actions>
       <D2eButton variant="secondary" :disabled="cohortBusy" @click="closeWindow">
@@ -50,7 +45,7 @@ import * as types from '../store/mutation-types'
 
 export default {
   name: 'addCohort',
-  props: ['bookmarkId', 'bookmarkName', 'modelValue', 'cohortDefinitionType', 'atlasCohortDefinitionId'],
+  props: ['bookmarkId', 'bookmarkName', 'modelValue'],
   data() {
     return {
       cohortDescription: '',
@@ -127,7 +122,6 @@ export default {
   methods: {
     ...mapActions([
       'onAddCohortOkButtonPress',
-      'fireCreateAtlasMaterializedCohortQuery',
       'loadOldCollections',
       'fireQuery',
       'fireBookmarkQuery',
@@ -157,26 +151,18 @@ export default {
           }
           return err
         }
-        if (this.cohortDefinitionType === 'D2E') {
-          this.onAddCohortOkButtonPress({
-            params: {
-              datasetId: this.getSelectedDataset.id,
-              mriquery: JSON.stringify(this.getPLRequest({ bmkId: this.bookmarkId })),
-              name: this.bookmarkName,
-              description: this.cohortDescription,
-              syntax: syntax,
-            },
-            url: '/analytics-svc/api/services/cohort',
-          })
-            .then(callbackSuccess)
-            .catch(failureCallback)
-        } else {
-          this.fireCreateAtlasMaterializedCohortQuery({
-            url: `/d2e-webapi/cohortdefinition/${this.atlasCohortDefinitionId}/generate/${this.getSelectedDataset.id}`,
-          })
-            .then(callbackSuccess)
-            .catch(failureCallback)
-        }
+        this.onAddCohortOkButtonPress({
+          params: {
+            datasetId: this.getSelectedDataset.id,
+            mriquery: JSON.stringify(this.getPLRequest({ bmkId: this.bookmarkId })),
+            name: this.bookmarkName,
+            description: this.cohortDescription,
+            syntax: syntax,
+          },
+          url: '/analytics-svc/api/services/cohort',
+        })
+          .then(callbackSuccess)
+          .catch(failureCallback)
       } catch (e) {
         console.error(e)
       }

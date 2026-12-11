@@ -28,8 +28,8 @@
 <script lang="ts">
 /**
  * The delete confirmation, extracted so the exploration page has a card entry
- * point for #3124. The delete branch is three-way: a materialized cohort, an
- * Atlas cohort definition and a D2E bookmark each take a different endpoint,
+ * point for #3124. The delete branch is two-way: a materialized cohort and a
+ * D2E bookmark each take a different endpoint,
  * and there is no batch equivalent.
  */
 import { mapActions, mapGetters, mapMutations } from 'vuex'
@@ -65,7 +65,6 @@ export default {
     ...mapActions([
       'fireBookmarkQuery',
       'fireDeleteMaterializedCohortQuery',
-      'fireDeleteAtlasCohortDefinitionQuery',
       'resetChart',
     ]),
     ...mapMutations([types.SET_ACTIVE_BOOKMARK]),
@@ -87,7 +86,6 @@ export default {
         await deleteExploration(bookmarkDisplay, {
           fireBookmarkQuery: this.fireBookmarkQuery,
           fireDeleteMaterializedCohortQuery: this.fireDeleteMaterializedCohortQuery,
-          fireDeleteAtlasCohortDefinitionQuery: this.fireDeleteAtlasCohortDefinitionQuery,
         })
 
         await this.fireBookmarkQuery({ method: 'get', params: { cmd: 'loadAll' } })
