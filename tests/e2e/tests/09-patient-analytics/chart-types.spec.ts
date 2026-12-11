@@ -252,6 +252,7 @@ async function saveOverlappingBarWithCurve(page: Page, name: string) {
   await page.getByRole('textbox', { name: 'Enter name' }).fill(name)
   await page.getByTestId('pa-save-dialog-save-btn').click()
   await expect(page.getByText('Filters saved.')).toBeVisible()
+  await expect(page.getByText('Filters saved.')).toBeHidden()
 }
 
 async function expectSavedOverlappingBar(page: Page) {
