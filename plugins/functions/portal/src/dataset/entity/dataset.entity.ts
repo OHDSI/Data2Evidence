@@ -20,8 +20,23 @@ export const SOURCE_DATASET_TYPE = 'source'
 // through trex's `<databaseCode>__srcdb` attach, so they qualify without a webapi transform.
 export const WEBAPI_SOURCE_DATASET_TYPES: readonly string[] = ['webapi', 'hana__omop']
 
-export function ownsWebApiSource(dataset: { type?: string | null; fhirDatasetId?: string | null }): boolean {
-  return !dataset.fhirDatasetId && !!dataset.type && WEBAPI_SOURCE_DATASET_TYPES.includes(dataset.type)
+type DatasetTypeInfo = { type?: string | null }
+
+// A data mart is an `omop` row cut from a `webapi` dataset. It is registered as its own
+// WebAPI source, but its cache is built by the data-mart flow, never by a WebAPI sync.
+// `parent` is the row named by the data mart's source_dataset_id, or null when there is none.
+export function isWebApiDatamart(dataset: DatasetTypeInfo, parent?: DatasetTypeInfo | null): boolean {
+  return dataset.type === 'omop' && parent?.type === 'webapi'
+}
+
+// Pass the parent row for a dataset that has a source_dataset_id: without it a data mart
+// reads as not owning a source.
+export function ownsWebApiSource(
+  dataset: DatasetTypeInfo & { fhirDatasetId?: string | null },
+  parent?: DatasetTypeInfo | null
+): boolean {
+  if (dataset.fhirDatasetId || !dataset.type) return false
+  return WEBAPI_SOURCE_DATASET_TYPES.includes(dataset.type) || isWebApiDatamart(dataset, parent)
 }
 
 export interface CacheIdInput {

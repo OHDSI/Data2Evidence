@@ -63,12 +63,12 @@ export class WebApiSourceService {
     if (!this.datasetLoader) throw new Error('No dataset loader configured for WebAPI resync')
     const synced: string[] = []
     const failed: { id: string; error: string }[] = []
-    for (const { dataset, detail, credentials } of await this.datasetLoader.listSyncTargets()) {
+    for (const { dataset, detail, credentials, startCacheBuild } of await this.datasetLoader.listSyncTargets()) {
       try {
         if (!credentials) {
           throw new Error(`No database credentials found for ${dataset.databaseCode}`)
         }
-        await this.syncSourceForDataset(dataset, detail, credentials, authToken)
+        await this.syncSourceForDataset(dataset, detail, credentials, authToken, startCacheBuild)
         synced.push(dataset.id)
       } catch (error) {
         failed.push({ id: dataset.id, error: error instanceof Error ? error.message : String(error) })
@@ -77,11 +77,14 @@ export class WebApiSourceService {
     return { synced, failed }
   }
 
+  // startCacheBuild is false for a data mart: its cache is built only by the
+  // data-mart flow (Create data mart, Create cache), never by a WebAPI sync.
   async syncSourceForDataset(
     dataset: Dataset,
     datasetDetail: DatasetDetail,
     dbCredentials: IDbCredentials,
-    authToken?: string
+    authToken?: string,
+    startCacheBuild = true
   ): Promise<void> {
     const sourceDialect = this.mapDialect(dataset.dialect)
     const isHana = sourceDialect === 'hana'
@@ -89,7 +92,7 @@ export class WebApiSourceService {
     const dialect = usesTrexsql ? 'trexdb' : sourceDialect
     if (!WEBAPI_SUPPORTED_DIALECTS.has(dialect)) {
       await this.warnUnsupportedDialect(dataset.id, dialect, authToken)
-      await this.startCacheBuild(dataset, isHana, authToken)
+      if (startCacheBuild) await this.startCacheBuild(dataset, isHana, authToken)
       return
     }
 
@@ -113,7 +116,7 @@ export class WebApiSourceService {
       sourceError = error
     }
 
-    await this.startCacheBuild(dataset, isHana, authToken)
+    if (startCacheBuild) await this.startCacheBuild(dataset, isHana, authToken)
     if (sourceError) throw sourceError
   }
 

@@ -7,6 +7,7 @@ import {
 } from "../../_shared/testing/http-doubles.ts";
 import { findHandler } from "../../_shared/testing/router-helpers.ts";
 import { DatasetRouter } from "../router.ts";
+import { getDatamartCreationError } from "../utils.ts";
 import { AnalyticsSvcAPI } from "../api/AnalyticsSvcAPI.ts";
 import { DbCredentialsAPI } from "../api/DbCredentialsAPI.ts";
 import { FhirGatewayAPI } from "../api/FhirGatewayAPI.ts";
@@ -257,4 +258,218 @@ Deno.test("create rejects an i2b2 dataset", async () => {
     "Dataset type 'i2b2' is not supported; create a WebAPI-managed dataset instead",
   );
   assertEquals(createCalls, 0);
+});
+
+// --- Create data mart from a WebAPI dataset --------------------------------
+
+const WEBAPI_PARENT = {
+  id: "parent-1",
+  type: "webapi",
+  dialect: "postgres",
+  schemaName: "demo_cdm",
+  vocabSchemaName: "demo_vocab",
+  resultsSchemaName: "demo_cdm_results",
+};
+
+interface SnapshotRun {
+  captured: ReturnType<typeof createMockResponse>["captured"];
+  copied: Record<string, unknown>[];
+  flowStarts: unknown[][];
+  registered: string[];
+  dataModelLookups: number;
+  errors: string[];
+}
+
+async function postSnapshot(
+  body: Record<string, unknown>,
+  options: {
+    parent?: Record<string, unknown>;
+    flowStart?: () => Promise<unknown>;
+    registration?: { synced: boolean; reason?: string };
+  } = {},
+): Promise<SnapshotRun> {
+  const copied: Record<string, unknown>[] = [];
+  const flowStarts: unknown[][] = [];
+  const registered: string[] = [];
+  const errors: string[] = [];
+  let dataModelLookups = 0;
+  const stubs = [
+    stub(PortalAPI.prototype, "getDataset", () =>
+      Promise.resolve((options.parent ?? WEBAPI_PARENT) as never)),
+    stub(PortalAPI.prototype, "copyDataset", (input) => {
+      copied.push(input as unknown as Record<string, unknown>);
+      return Promise.resolve({ id: input.id });
+    }),
+    stub(PortalAPI.prototype, "syncWebApiSource", (id: string) => {
+      registered.push(id);
+      return Promise.resolve(options.registration ?? { synced: true });
+    }),
+    stub(JobPluginsAPI.prototype, "getDatamodels", () => {
+      dataModelLookups++;
+      return Promise.resolve([]);
+    }),
+    stub(JobPluginsAPI.prototype, "createDatamartCacheFlowRun", (...args: unknown[]) => {
+      flowStarts.push(args);
+      return (options.flowStart ?? (() => Promise.resolve({ flowRunId: "run-1" })))();
+    }),
+    stub(console, "error", (...args: unknown[]) => {
+      errors.push(args.join(" "));
+    }),
+  ];
+  try {
+    const req = createMockRequest({
+      body: { sourceStudyId: WEBAPI_PARENT.id, newStudyName: "mart", type: "omop", ...body },
+      headers: AUTH,
+    });
+    const { res, captured } = createMockResponse();
+    await handlerFor("post", SNAPSHOT_PATH)(req, res);
+    return { captured, copied, flowStarts, registered, dataModelLookups, errors };
+  } finally {
+    stubs.forEach((s) => s.restore());
+  }
+}
+
+const FILTER_MESSAGE = "Patient and date filters are not supported for WebAPI data marts";
+
+for (const config of [
+  { patientsToBeCopied: ["1", "2"] },
+  { patients_to_be_copied: ["1", "2"] },
+  { timestamp: "2019-12-31 23:59:59" },
+  { tableConfig: [{ tableName: "person", columnsToBeCopied: ["person_id"] }], timestamp: "2019-12-31 23:59:59" },
+]) {
+  Deno.test(`snapshot of a WebAPI dataset refuses ${Object.keys(config).join(" + ")} without writing a row`, async () => {
+    const run = await postSnapshot({ snapshotCopyConfig: config });
+
+    assertEquals(run.captured.statusCode, 400);
+    assertEquals(run.captured.body, FILTER_MESSAGE);
+    assertEquals(run.copied.length, 0);
+    assertEquals(run.flowStarts.length, 0);
+    assertEquals(run.registered.length, 0);
+  });
+}
+
+for (const [name, config] of [
+  ["no snapshot config", undefined],
+  ["an empty snapshot config", {}],
+  ["a tableConfig", { tableConfig: [{ tableName: "person", columnsToBeCopied: ["person_id"] }] }],
+  ["a table_config", { table_config: [{ tableName: "person", columnsToBeCopied: ["person_id"] }] }],
+] as const) {
+  Deno.test(`snapshot of a WebAPI dataset accepts ${name}`, async () => {
+    const run = await postSnapshot({ snapshotCopyConfig: config });
+
+    assertEquals(run.captured.statusCode, 200);
+    assertEquals((run.captured.body as { flowRunId: string }).flowRunId, "run-1");
+    assertEquals(run.copied.length, 1);
+    assertEquals(run.flowStarts[0][2], config);
+  });
+}
+
+Deno.test("snapshot of a WebAPI dataset stores the data mart's own vocab schema and the parent's results schema, whatever the request sends", async () => {
+  const run = await postSnapshot({
+    vocabSchemaValue: "demo_vocab",
+    resultsSchemaValue: "someone_elses_results",
+  });
+
+  assertEquals(run.captured.statusCode, 200);
+  const row = run.copied[0];
+  assertEquals(row.schemaName, `cdm${String(row.id).replace(/-/g, "")}`);
+  assertEquals(row.vocabSchemaName, row.schemaName);
+  assertEquals(row.resultsSchemaName, "demo_cdm_results");
+});
+
+Deno.test("snapshot starts the data-mart build without looking up a data model flow", async () => {
+  const run = await postSnapshot({ dataModel: "omop5-4" });
+
+  assertEquals(run.dataModelLookups, 0);
+  assertEquals(run.flowStarts.length, 1);
+  const [datasetId, cacheDatasetId, , flowId] = run.flowStarts[0];
+  assertEquals(datasetId, WEBAPI_PARENT.id);
+  assertEquals(cacheDatasetId, run.copied[0].id);
+  assertEquals(flowId, undefined);
+});
+
+Deno.test("snapshot registers the data mart as a WebAPI source after its build starts", async () => {
+  const run = await postSnapshot({});
+
+  assertEquals(run.captured.statusCode, 200);
+  assertEquals(run.registered, [run.copied[0].id]);
+});
+
+Deno.test("snapshot whose build fails to start leaves only the row and registers nothing", async () => {
+  const run = await postSnapshot({}, { flowStart: () => Promise.reject(new Error("prefect down")) });
+
+  assertEquals(run.captured.statusCode, 500);
+  assertEquals(run.copied.length, 1);
+  assertEquals(run.registered.length, 0);
+});
+
+Deno.test("snapshot still answers 200 when the WebAPI registration fails, and logs how to retry", async () => {
+  const run = await postSnapshot({}, { registration: { synced: false, reason: "HTTP 502" } });
+
+  assertEquals(run.captured.statusCode, 200);
+  assertEquals((run.captured.body as { flowRunId: string }).flowRunId, "run-1");
+  const id = run.copied[0].id;
+  assertEquals(
+    run.errors.some((e) => e.includes("HTTP 502") && e.includes(`/system-portal/dataset/${id}/sync-webapi-source`)),
+    true,
+  );
+});
+
+for (const [name, parent, message] of [
+  ["an omop dataset", { ...WEBAPI_PARENT, type: "omop" }, "Data marts can only be created from WebAPI datasets"],
+  ["a HANA WebAPI dataset", { ...WEBAPI_PARENT, dialect: "hana" }, "Data marts cannot be created from HANA datasets"],
+  ["a WebAPI dataset with no CDM schema", { ...WEBAPI_PARENT, schemaName: " " }, "The dataset has no CDM schema to copy"],
+  ["a WebAPI dataset with no results schema", { ...WEBAPI_PARENT, resultsSchemaName: "" }, "The dataset needs a results schema that differs from its CDM schema"],
+  ["a WebAPI dataset whose results schema is its CDM schema", { ...WEBAPI_PARENT, resultsSchemaName: "DEMO_CDM" }, "The dataset needs a results schema that differs from its CDM schema"],
+] as const) {
+  Deno.test(`snapshot refuses ${name} without writing a row`, async () => {
+    const run = await postSnapshot({}, { parent: parent as Record<string, unknown> });
+
+    assertEquals(run.captured.statusCode, 400);
+    assertEquals(run.captured.body, message);
+    assertEquals(run.copied.length, 0);
+    assertEquals(run.flowStarts.length, 0);
+  });
+}
+
+Deno.test("getDatamartCreationError refuses a snapshot config that is not an object", () => {
+  assertEquals(getDatamartCreationError(WEBAPI_PARENT, "timestamp"), FILTER_MESSAGE);
+  assertEquals(getDatamartCreationError(WEBAPI_PARENT, [{ timestamp: "x" }]), FILTER_MESSAGE);
+  assertEquals(getDatamartCreationError(WEBAPI_PARENT, null), null);
+});
+
+// --- PortalAPI.syncWebApiSource --------------------------------------------
+
+async function syncWith(post: () => Promise<unknown>) {
+  const api = new PortalAPI("Bearer t");
+  const calls: string[] = [];
+  (api as unknown as { channel: unknown }).channel = {
+    post: (url: string) => {
+      calls.push(url);
+      return post();
+    },
+  };
+  return { result: await api.syncWebApiSource("dm-1"), calls };
+}
+
+Deno.test("syncWebApiSource posts to the portal's sync-webapi-source route", async () => {
+  const { result, calls } = await syncWith(() => Promise.resolve({ status: 200, data: { id: "dm-1", synced: true } }));
+  assertEquals(result, { synced: true });
+  assertEquals(calls, ["http://portal-server.test/dataset/dm-1/sync-webapi-source"]);
+});
+
+Deno.test("syncWebApiSource reports a non-2xx answer as not synced", async () => {
+  const { result } = await syncWith(() => Promise.resolve({ status: 502, data: { message: "boom" } }));
+  assertEquals(result, { synced: false, reason: "HTTP 502" });
+});
+
+Deno.test("syncWebApiSource reports synced: false as not synced", async () => {
+  const { result } = await syncWith(() => Promise.resolve({ status: 200, data: { id: "dm-1", synced: false } }));
+  assertEquals(result.synced, false);
+});
+
+Deno.test("syncWebApiSource reports a failed call as not synced instead of throwing", async () => {
+  const { result } = await syncWith(() => Promise.reject(new Error("channel closed")));
+  assertEquals(result.synced, false);
+  assertEquals(result.reason?.includes("channel closed"), true);
 });

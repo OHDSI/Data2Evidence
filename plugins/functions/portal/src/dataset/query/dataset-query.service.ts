@@ -1,5 +1,5 @@
 import { HttpException, Injectable, SCOPE } from "@danet/core";
-import { Brackets } from "npm:typeorm";
+import { Brackets, In } from "npm:typeorm";
 import { RequestContextService } from "../../common/request-context.service.ts";
 import { createLogger } from "../../logger.ts";
 import { TenantService } from "../../tenant/tenant.service.ts";
@@ -13,6 +13,7 @@ import {
 import { UserMgmtService } from "../../user-mgmt/user-mgmt.service.ts";
 import { DatasetFilterService } from "../dataset-filter.service.ts";
 import { Dataset } from "../entity/index.ts";
+import { ownsWebApiSource } from "../entity/dataset.entity.ts";
 import {
   DatasetCodeQueryRepository,
   DatasetCodeRepository,
@@ -58,7 +59,11 @@ export class DatasetQueryService {
     id?: string;
     tokenDatasetCode?: string;
   }): Promise<IDataset> {
-    const baseColumns = this.getDatasetBaseColumns();
+    // fhirDatasetId is read for the ownsWebApiSource flag.
+    const baseColumns = [
+      ...this.getDatasetBaseColumns(),
+      "dataset.fhirDatasetId",
+    ];
     const lookupValue = id ?? tokenDatasetCode;
 
     if (!lookupValue) {
@@ -108,8 +113,9 @@ export class DatasetQueryService {
     }
 
     const tenant = this.tenantService.getTenant();
+    const parentTypes = await this.getParentTypes([dataset]);
     const swapped = this.swapVariables(
-      await this.buildDatasetResponseDto(dataset, tenant),
+      this.buildDatasetResponseDto(dataset, tenant, parentTypes),
       SWAP_TO.STUDY,
     );
     return swapped as IDataset;
@@ -170,6 +176,7 @@ export class DatasetQueryService {
 
     const datasets = await query.getMany();
     const tenant = this.tenantService.getTenant();
+    const parentTypes = await this.getParentTypes(datasets);
 
     let dbFilterResults;
     if (isResearcher && hasFilterParams) {
@@ -186,7 +193,11 @@ export class DatasetQueryService {
     const datasetDtos = await datasets.reduce<Promise<IDatasetResponseDto[]>>(
       async (accP, dataset) => {
         const acc = await accP;
-        const datasetDto = await this.buildDatasetResponseDto(dataset, tenant);
+        const datasetDto = this.buildDatasetResponseDto(
+          dataset,
+          tenant,
+          parentTypes,
+        );
 
         const { databaseCode, schemaName, dataModel, ...rest } = datasetDto;
         const formattedDataModel = dataModel.replace(/\s*\[.*?\]/, "").trim();
@@ -411,11 +422,29 @@ export class DatasetQueryService {
     }));
   }
 
+  // Parent type by parent id, for the rows that have a source_dataset_id. The
+  // parent is looked up by id, so it counts even when the caller cannot list it.
+  private async getParentTypes(
+    datasets: Dataset[],
+  ): Promise<Map<string, string>> {
+    const parentIds = [
+      ...new Set(datasets.map((d) => d.sourceDatasetId).filter(Boolean)),
+    ];
+    if (parentIds.length === 0) return new Map();
+    const parents = await this.datasetRepo.find({
+      where: { id: In(parentIds) },
+      select: ["id", "type"],
+    });
+    return new Map(parents.map((p) => [p.id, p.type]));
+  }
+
   buildDatasetResponseDto(
     dataset: Dataset,
     tenant: ITenant,
+    parentTypes: Map<string, string> = new Map(),
   ): IDatasetResponseDto {
     const { databaseCode, flowParameters, ...entity } = dataset;
+    const parentType = parentTypes.get(dataset.sourceDatasetId);
     return {
       // TODO: Remove on 16 February 2024
       databaseName: databaseCode,
@@ -423,6 +452,10 @@ export class DatasetQueryService {
       ...entity,
       flowParameters,
       tenant,
+      ownsWebApiSource: ownsWebApiSource(
+        dataset,
+        parentType ? { type: parentType } : null,
+      ),
     };
   }
 

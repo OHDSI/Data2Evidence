@@ -6,6 +6,7 @@ import { LogtoAPI, PortalAPI } from '../api'
 import { resolveRoleStore } from '../services/UserGroupService'
 import { env } from '../env'
 import { permittedUserCheck } from '../middlewares/permitted-user-check'
+import { roleDatasetType } from '../const'
 
 @Service()
 export class DatasetRoleRouter {
@@ -92,7 +93,7 @@ export class DatasetRoleRouter {
 
           try {
             if (resolveRoleStore(env.IDP_ROLE_STORE) !== 'trex') {
-              await this.logtoApi.ensureDatasetRole(dataset.id, dataset.tokenStudyCode, dataset.type)
+              await this.logtoApi.ensureDatasetRole(dataset.id, dataset.tokenStudyCode, roleDatasetType(dataset))
             }
             results.synced++
           } catch (err) {
