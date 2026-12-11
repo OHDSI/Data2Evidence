@@ -32,6 +32,7 @@ dependencies = [
     "sqlalchemy-bigquery==1.14.1",
     "shinylive==0.8.5",
     "snowflake-sqlalchemy>=1.6,<2",
+    "databricks-sqlalchemy>=2.0,<3",
 ]
 
 [project.optional-dependencies]

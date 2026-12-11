@@ -658,6 +658,9 @@ const getTrexDbConnection = ({
         let direct_connection_suffix;
         switch (analyticsCredentials.dialect) {
             case ANALYTICS_DB_DIALECTS.POSTGRES:
+            case ANALYTICS_DB_DIALECTS.DATABRICKS:
+                // Databricks follows the Postgres pattern, saved cohorts live in
+                // the source, read through Trex's writable `<code>__srcdb` attach.
                 direct_connection_suffix = "__srcdb";
                 break;
             case ANALYTICS_DB_DIALECTS.BIGQUERY:

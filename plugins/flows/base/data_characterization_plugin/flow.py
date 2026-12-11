@@ -66,6 +66,9 @@ def data_characterization_plugin(options: DCOptionsType):
     # HANA-aware SQL (SYS.* catalogs, upper-case identifiers) instead of DuckDB's.
     dbdao.is_hana = is_hana
     use_trex_connection = options.use_trex_connection
+    # A webapi dataset's results schema holds WebAPI's cohorts, also in the cache
+    # (databricks): DC drops only its own tables there, never the schema.
+    owns_results_schema = use_trex_connection and not options.webapiSourceKey
 
     cdm_source = get_cdm_source(
         dbdao,
@@ -96,7 +99,10 @@ def data_characterization_plugin(options: DCOptionsType):
     prune_failed_output(achilles_params.outputFolder, logger)
     # Direct-BigQuery runs need SqlRender temp-table emulation (BQ has no temp
     # tables); emulate into the results schema.
-    if not use_trex_connection and dbdao.dialect == SupportedDatabaseDialects.BIGQUERY:
+    if not use_trex_connection and dbdao.dialect in (
+        SupportedDatabaseDialects.BIGQUERY,
+        SupportedDatabaseDialects.DATABRICKS,
+    ):
         achilles_params.tempEmulationSchema = achilles_params.resultsSchema
     # For TREX connections, set vocabSchemaName to schemaName
     if not is_hana and use_trex_connection:
@@ -119,6 +125,7 @@ def data_characterization_plugin(options: DCOptionsType):
         logger,
         is_hana=is_hana,
         use_trex_connection=use_trex_connection,
+        owns_results_schema=owns_results_schema,
     )
 
     if not is_hana and use_trex_connection:
@@ -133,7 +140,7 @@ def data_characterization_plugin(options: DCOptionsType):
             achilles_params.outputFolder = output_folder
             logger.info(f"Achilles output directory: {output_folder}")
             execute_achilles_wo = with_drop_schema_on_failure(
-                execute_achilles, dbdao, achilles_params.resultsSchema, use_trex_connection
+                execute_achilles, dbdao, achilles_params.resultsSchema, owns_results_schema
             )
 
             partial_failure = execute_achilles_wo(achilles_params, flow_run_id)
@@ -143,7 +150,7 @@ def data_characterization_plugin(options: DCOptionsType):
                     execute_concept_record_count,
                     dbdao,
                     achilles_params.resultsSchema,
-                    use_trex_connection,
+                    owns_results_schema,
                 )
                 execute_concept_record_count_wo(
                     achilles_params.resultsSchema,
@@ -168,7 +175,7 @@ def data_characterization_plugin(options: DCOptionsType):
                     execute_export_to_ares,
                     dbdao,
                     achilles_params.resultsSchema,
-                    use_trex_connection,
+                    owns_results_schema,
                 )
 
                 if not execute_export_to_ares_wo(achilles_params, cdm_source):
@@ -230,11 +237,10 @@ def invalidate_trex_source_cache(options: DCOptionsType, dialect: str, logger):
     this run dropped. A stale cache only costs the reader correct results, never the
     run itself — so a failure here is logged, not raised.
     """
-    clear_sql = (
-        "CALL bigquery_clear_cache()"
-        if dialect == SupportedDatabaseDialects.BIGQUERY
-        else "CALL postgres_clear_cache()"
-    )
+    clear_sql = {
+        SupportedDatabaseDialects.BIGQUERY: "CALL bigquery_clear_cache()",
+        SupportedDatabaseDialects.DATABRICKS: "CALL databricks_clear_cache()",
+    }.get(dialect, "CALL postgres_clear_cache()")
     try:
         TrexDao(
             database_code=options.databaseCode, cache_id=options.cacheId
@@ -272,6 +278,7 @@ def create_results_schema(
     logger,
     is_hana: bool = False,
     use_trex_connection: bool = True,
+    owns_results_schema: bool = True,
 ):
     try:
         # create results schema
@@ -281,7 +288,7 @@ def create_results_schema(
             logger.warning(
                 f"Results schema '{results_schema}' already exists. This will drop existing achilles tables."
             )
-            drop_existing_achilles_tables(results_schema, dbdao, use_trex_connection)
+            drop_existing_achilles_tables(results_schema, dbdao, owns_results_schema)
         else:
             create_schema_task(dbdao, results_schema)
 
@@ -310,7 +317,7 @@ def create_results_schema(
         sql_script = sql_template.safe_substitute(schema_params)
 
         create_tables_wo = with_drop_schema_on_failure(
-            create_results_tables, dbdao, results_schema, use_trex_connection
+            create_results_tables, dbdao, results_schema, owns_results_schema
         )
 
         create_tables_wo(sql_script, dbdao)
@@ -321,14 +328,14 @@ def create_results_schema(
                 enable_and_create_audit_policies_task,
                 dbdao,
                 results_schema,
-                use_trex_connection,
+                owns_results_schema,
             )
 
             enable_audit_policies_wo(dbdao, results_schema)
 
         if use_trex_connection:
             create_and_assign_roles_wo = with_drop_schema_on_failure(
-                create_and_assign_roles_task, dbdao, results_schema, use_trex_connection
+                create_and_assign_roles_task, dbdao, results_schema, owns_results_schema
             )
 
             create_and_assign_roles_wo(dbdao, results_schema)

@@ -569,6 +569,113 @@ def page_range_ineligible(facts, server_version: int) -> str | None:
     return None
 
 
+#: Databricks types worth cutting on. ``information_schema.columns.data_type``
+#: reports some under their internal names (BIGINT as LONG), so both are listed.
+ORDERABLE_DBX_TYPES = {
+    "TINYINT",
+    "BYTE",
+    "SMALLINT",
+    "SHORT",
+    "INT",
+    "INTEGER",
+    "BIGINT",
+    "LONG",
+    "DECIMAL",
+    "DATE",
+    "TIMESTAMP",
+    "TIMESTAMP_NTZ",
+}
+
+
+def is_orderable_dbx_type(data_type) -> bool:
+    return _base_type(data_type).upper() in ORDERABLE_DBX_TYPES
+
+
+def _dbx_table(catalog: str, schema: str, table: str) -> str:
+    _check_identifier(catalog, "catalog")
+    _check_identifier(schema, "schema")
+    _check_identifier(table, "table")
+    return f"`{catalog}`.`{schema}`.`{table}`"
+
+
+def dbx_candidates_sql(catalog: str, schema: str, table: str) -> str:
+    """Columns of one table: name, Databricks type, nullable."""
+    _check_identifier(catalog, "catalog")
+    _check_identifier(schema, "schema")
+    _check_identifier(table, "table")
+    return (
+        "SELECT column_name, data_type, is_nullable = 'YES' AS nullable "
+        f"FROM `{catalog}`.information_schema.columns "
+        f"WHERE table_schema = '{schema}' AND table_name = '{table}' "
+        "ORDER BY ordinal_position"
+    )
+
+
+def dbx_timezone_columns_sql(catalog: str, schema: str, table: str) -> str:
+    """Columns of Databricks type TIMESTAMP, which carries a time zone (TIMESTAMP_NTZ does not)."""
+    _check_identifier(catalog, "catalog")
+    _check_identifier(schema, "schema")
+    _check_identifier(table, "table")
+    return (
+        f"SELECT column_name FROM `{catalog}`.information_schema.columns "
+        f"WHERE table_schema = '{schema}' AND table_name = '{table}' AND data_type = 'TIMESTAMP' "
+        "ORDER BY ordinal_position"
+    )
+
+
+def dbx_exact_count_sql(catalog: str, schema: str, table: str) -> str:
+    # Delta answers count(*) from file statistics, so this is cheap and exact.
+    return f"SELECT count(*) AS row_count FROM {_dbx_table(catalog, schema, table)}"
+
+
+def dbx_null_count_sql(catalog: str, schema: str, table: str, column: str) -> str:
+    _check_identifier(column, "column")
+    return (
+        f"SELECT count(*) AS null_count FROM {_dbx_table(catalog, schema, table)} "
+        f"WHERE `{column}` IS NULL"
+    )
+
+
+def dbx_boundaries_sql(catalog: str, schema: str, table: str, column: str, chunk_count: int) -> str:
+    """Approximate quantile cuts, one row per cut, minimum and maximum included."""
+    _check_identifier(column, "column")
+    count = max(int(chunk_count), 1)
+    fractions = ", ".join(f"{i / count:.6f}" for i in range(count + 1))
+    return (
+        f"SELECT explode(percentile_approx(`{column}`, array({fractions}))) AS bound "
+        f"FROM {_dbx_table(catalog, schema, table)}"
+    )
+
+
+def pick_dbx_candidate(
+    rows: Iterable[Sequence],
+    mapped_column: str | None,
+    allowed_columns: Iterable | None = None,
+):
+    """Choose a chunk column for a Databricks table.
+
+    ``rows`` are ``(column_name, data_type, nullable)``. Databricks has
+    no primary keys or indexes to prefer, so only the mapped surrogate id is
+    used; without one a large table is left unchunkable, as on Postgres.
+    """
+    if not mapped_column:
+        return None
+    allowed = normalise_allowed_columns(allowed_columns)
+    for row in rows:
+        name, data_type, nullable = row[:3]
+        if str(name).lower() != str(mapped_column).lower():
+            continue
+        if not is_orderable_dbx_type(data_type) or not _is_allowed(name, allowed):
+            return None
+        return ChunkColumnCandidate(
+            name=name,
+            kind=ColumnKind.MAPPED_ID,
+            data_type=str(data_type),
+            nullable=bool(nullable),
+        )
+    return None
+
+
 class _BaseAdapter:
     """Runs the statements above against a source connection.
 
@@ -616,6 +723,10 @@ class _BaseAdapter:
 
     def count_nulls(self, schema: str, table: str, column: str) -> int:
         raise NotImplementedError
+
+    def timezone_columns(self, schema: str, table: str) -> tuple[str, ...]:
+        """Source columns whose type carries a time zone; none unless a dialect says so."""
+        return ()
 
     # ----------------------------------------------------------------------
 
@@ -820,6 +931,46 @@ class PostgresSourceAdapter(_BaseAdapter):
 MAX_PLAN_ATTEMPTS = 3
 
 
+class DatabricksSourceAdapter(_BaseAdapter):
+    """Statistics for a Databricks source, computed inside the SQL warehouse.
+
+    ``read_conn`` is a ``SqlAlchemyDao`` on the warehouse; names are three-part
+    ``catalog.schema.table``, the catalog being the database's ``databaseName``.
+    """
+
+    dialect = "databricks"
+
+    @property
+    def _catalog(self) -> str:
+        return self.read_conn.tenant_configs.databaseName
+
+    def count_rows(self, schema: str, table: str) -> tuple[int, bool]:
+        return self.count_rows_exact(schema, table), True
+
+    def count_rows_exact(self, schema: str, table: str) -> int:
+        return int(self._scalar(dbx_exact_count_sql(self._catalog, schema, table)) or 0)
+
+    def pick_chunk_column(
+        self, schema: str, table: str, allowed_columns=None, excluded_columns=(), row_count=0
+    ):
+        excluded = {str(name).lower() for name in excluded_columns}
+        rows = _without(self._rows(dbx_candidates_sql(self._catalog, schema, table)), excluded)
+        return pick_dbx_candidate(
+            rows, mapped_column=CHUNK_COLUMN_MAP.get(table), allowed_columns=allowed_columns
+        )
+
+    def column_boundaries(self, schema: str, table: str, column: str, chunk_count: int) -> list:
+        rows = self._rows(dbx_boundaries_sql(self._catalog, schema, table, column, chunk_count))
+        return sorted(row[0] for row in rows if row[0] is not None)
+
+    def count_nulls(self, schema: str, table: str, column: str) -> int:
+        return int(self._scalar(dbx_null_count_sql(self._catalog, schema, table, column)) or 0)
+
+    def timezone_columns(self, schema: str, table: str) -> tuple[str, ...]:
+        rows = self._rows(dbx_timezone_columns_sql(self._catalog, schema, table))
+        return tuple(row[0] for row in rows)
+
+
 def plan_table(
     adapter: _BaseAdapter,
     dialect: str,
@@ -954,6 +1105,8 @@ def build_source_adapter(read_conn) -> _BaseAdapter:
         return BigQuerySourceAdapter(read_conn)
     if dialect == SupportedDatabaseDialects.POSTGRES.value:
         return PostgresSourceAdapter(read_conn)
+    if dialect == SupportedDatabaseDialects.DATABRICKS.value:
+        return DatabricksSourceAdapter(read_conn)
     raise PlannerError(
         f"Chunked copy has no source statistics adapter for dialect '{dialect}'."
     )
