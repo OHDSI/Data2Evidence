@@ -3,8 +3,8 @@ import MenuItem from "@mui/material/MenuItem";
 import Select from "@mui/material/Select";
 import { SelectChangeEvent } from "@mui/material/Select";
 import { FormControl } from "@mui/material";
-import { Study, DatasetType, ActionValue } from "../../../../types";
-import { ActionSelectorMap } from "../../../../constant";
+import { Study, ActionValue } from "../../../../types";
+import { getAllowedActions } from "../../../../constant";
 import { SxProps } from "@mui/system";
 import { useTranslation, useUser } from "../../../../contexts";
 
@@ -100,9 +100,9 @@ const ActionSelector: FC<ActionSelectorProps> = ({
   );
 
   const filteredActions: Action[] = useMemo(() => {
-    const allowedValues: ActionValue[] = ActionSelectorMap[dataset.type as DatasetType] ?? [];
+    const allowedValues = getAllowedActions(dataset.type, dataset.dialect);
     return actionsList.filter((action) => allowedValues.includes(action.value as ActionValue));
-  }, [dataset.type, actionsList]);
+  }, [dataset.type, dataset.dialect, actionsList]);
 
   const handleActionChange = useCallback(
     (event: SelectChangeEvent<string>) => {

@@ -43,6 +43,7 @@ export interface DatasetAttribute {
 export interface DatasetListItem {
   id: string
   type: string
+  ownsWebApiSource?: boolean
   visibilityStatus: string
   dataModel: string
   studyDetail?: {
@@ -54,10 +55,11 @@ export interface DatasetListItem {
   attributes?: DatasetAttribute[]
 }
 
-// The Data Sources overview shows only WebAPI ("webapi") and HANA
-// ("hana__omop" / "hana__non_omop") datasets — not source/fhir/study/etc.
+// The Data Sources overview shows datasets that are their own WebAPI source
+// (WebAPI datasets, HANA OMOP datasets and their data marts) and HANA
+// datasets — not source/fhir/study/etc.
 export function isOverviewDataset(d: DatasetListItem): boolean {
-  return d.type === 'webapi' || (d.type?.startsWith('hana') ?? false)
+  return d.ownsWebApiSource === true || (d.type?.startsWith('hana') ?? false)
 }
 
 function onlyOverviewDatasets(list: DatasetListItem[]): DatasetListItem[] {

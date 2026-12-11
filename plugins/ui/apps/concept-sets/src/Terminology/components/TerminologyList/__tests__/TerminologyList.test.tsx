@@ -165,7 +165,7 @@ function setupDefaultMocks() {
   mockGetConceptRecordCounts.mockResolvedValue([{ "1": [10, 20, 5, 8] }]);
   mockGetFilterOptions.mockResolvedValue(sampleFilterOptions);
   mockGetRecommendedConcepts.mockResolvedValue([]);
-  mockGetDataset.mockResolvedValue({ type: "webapi" });
+  mockGetDataset.mockResolvedValue({ type: "webapi", ownsWebApiSource: true });
   mockGetNativeTerminologies.mockResolvedValue({
     expansion: { total: 1, contains: [sampleMappedConcept] },
   });
@@ -887,7 +887,7 @@ describe("TerminologyList", () => {
   describe("dataset routing", () => {
     // Distinct ids: the dataset-type lookup is cached per dataset id.
     it("routes hana__omop datasets through WebAPI search and record counts", async () => {
-      mockGetDataset.mockResolvedValue({ type: "hana__omop" });
+      mockGetDataset.mockResolvedValue({ type: "hana__omop", ownsWebApiSource: true });
       const setConceptsResult = vi.fn();
 
       await act(async () => {
@@ -935,10 +935,26 @@ describe("TerminologyList", () => {
       expect(mockGetConceptRecordCounts).not.toHaveBeenCalled();
     });
 
+    it("uses WebAPI search for a data mart that owns a WebAPI source", async () => {
+      mockGetDataset.mockResolvedValue({ type: "omop", ownsWebApiSource: true });
+
+      await act(async () => {
+        render(
+          <TerminologyList {...conceptsPageProps} datasetId="datamart" />,
+        );
+      });
+
+      await waitFor(() => {
+        expect(mockGetTerminologies).toHaveBeenCalled();
+      });
+      expect(mockGetNativeTerminologies).not.toHaveBeenCalled();
+    });
+
     it("uses d2e-native search for FHIR-backed datasets", async () => {
       mockGetDataset.mockResolvedValue({
         type: "webapi",
         fhirDatasetId: "fhir-1",
+        ownsWebApiSource: false,
       });
 
       await act(async () => {

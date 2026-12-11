@@ -1,4 +1,4 @@
-import { ActionValue, CacheDatasetType, DatasetInfoTab, DatasetType, SourceDatasetType } from "./types";
+import { ActionValue, CacheDatasetType, DatasetInfoTab, DatasetType, SourceDatasetType, WebApiDatasetType } from "./types";
 
 export const I2B2_PLUGIN = "i2b2_plugin";
 
@@ -35,7 +35,7 @@ export enum ConfigTypes {
 
 export const PUB_SLOT_NAME = "data2evidence";
 
-export const DatasetMap: Record<SourceDatasetType, CacheDatasetType[]> = {
+export const DatasetMap: Record<SourceDatasetType | WebApiDatasetType, CacheDatasetType[]> = {
   [SourceDatasetType.SOURCE]: [
     CacheDatasetType.OMOP,
     CacheDatasetType.STUDY,
@@ -44,6 +44,7 @@ export const DatasetMap: Record<SourceDatasetType, CacheDatasetType[]> = {
   ],
   [SourceDatasetType.FHIR]: [CacheDatasetType.NON_OMOP],
   [SourceDatasetType.STRATEGUS_ANALYSIS]: [CacheDatasetType.NON_OMOP],
+  [WebApiDatasetType.WEBAPI]: [CacheDatasetType.OMOP],
 };
 
 export const ResearcherFeatures = ["Notebooks", "Results", "Concepts", "Cohorts", "Analysis"];
@@ -80,6 +81,7 @@ export const ActionSelectorMap: Record<DatasetType, ActionValue[]> = {
   webapi: [
     "info",
     "metadata", "manage-metadata",
+    "version",
     "permissions",
     "resources",
     "delete",
@@ -91,6 +93,13 @@ export const ActionSelectorMap: Record<DatasetType, ActionValue[]> = {
   ],
   i2b2: ["metadata", "manage-metadata", "permissions", "resources", "delete"],
 };
+
+// Actions offered for a dataset. A HANA WebAPI dataset cannot have data marts,
+// so "version" is dropped there rather than shown disabled.
+export const getAllowedActions = (type?: string, dialect?: string): ActionValue[] =>
+  (ActionSelectorMap[type as DatasetType] ?? []).filter(
+    (action) => !(action === "version" && type === "webapi" && dialect === "hana")
+  );
 
 export const InformationPageMap: Record<DatasetType, DatasetInfoTab[]> = {
   source: [],

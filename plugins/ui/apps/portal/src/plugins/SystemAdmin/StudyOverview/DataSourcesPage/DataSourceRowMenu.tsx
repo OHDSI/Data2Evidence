@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { IconButton, Menu, type MenuItem } from "ui-react";
-import { Study, DatasetType, ActionValue } from "../../../../types";
-import { ActionSelectorMap } from "../../../../constant";
+import { Study, ActionValue } from "../../../../types";
+import { getAllowedActions } from "../../../../constant";
 import { useTranslation, useUser } from "../../../../contexts";
 import { useDataSourceController } from "../useDataSourceController";
 
@@ -58,7 +58,7 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
   );
 
   const items: MenuItem[] = useMemo(() => {
-    const allowed = ActionSelectorMap[dataset.type as DatasetType] ?? [];
+    const allowed = getAllowedActions(dataset.type, dataset.dialect);
     const toItems = (group: { value: ActionValue; label: string }[]): MenuItem[] =>
       group
         .filter((action) => allowed.includes(action.value))

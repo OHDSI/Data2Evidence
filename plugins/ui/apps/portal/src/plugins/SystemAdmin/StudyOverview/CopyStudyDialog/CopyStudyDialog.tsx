@@ -19,6 +19,7 @@ import {
   CohortMapping,
   CloseDialogType,
   SourceDatasetType,
+  WebApiDatasetType,
   CacheDatasetType,
 } from "../../../../types";
 import webComponentWrapper from "../../../../webcomponents/webComponentWrapper";
@@ -167,6 +168,9 @@ const CopyStudyDialog: FC<CopyStudyDialogProps> = ({ study, open, onClose, loadi
       setIsFetchingCohortDefinition(false);
     }
   }, [fetchCopyStudyMetadata, fetchCohortDefinitionList, study]);
+
+  // Patient and date filters are not supported for WebAPI data marts.
+  const isWebApiParent = study?.type === WebApiDatasetType.WEBAPI;
 
   const [feedback, setFeedback] = useState<Feedback>({});
   const [flowRunId, setFlowRunId] = useState<string | null>(null);
@@ -409,48 +413,52 @@ const CopyStudyDialog: FC<CopyStudyDialogProps> = ({ study, open, onClose, loadi
           {/* Hide filters for FHIR datasets */}
           {study?.type !== SourceDatasetType.FHIR && (
             <>
-              <div className="snapshotdate__filtergroup">
-                <Checkbox
-                  checked={rootFilterCheckbox.isDateFilterSelected}
-                  checkbox-id={"isDateFilterSelected"}
-                  label={getText(i18nKeys.COPY_STUDY_DIALOG__DATE_FILTER)}
-                  onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                    handleRootFilterCheckboxChange(event);
-                  }}
-                />
-                {rootFilterCheckbox.isDateFilterSelected && (
-                  <TextField
-                    variant="standard"
-                    id="date"
-                    type="date"
-                    value={formData.date}
-                    InputLabelProps={{
-                      shrink: true,
+              {!isWebApiParent && (
+                <div className="snapshotdate__filtergroup">
+                  <Checkbox
+                    checked={rootFilterCheckbox.isDateFilterSelected}
+                    checkbox-id={"isDateFilterSelected"}
+                    label={getText(i18nKeys.COPY_STUDY_DIALOG__DATE_FILTER)}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                      handleRootFilterCheckboxChange(event);
                     }}
-                    onChange={handleTimestampChange}
-                    disabled={!rootFilterCheckbox.isDateFilterSelected}
                   />
-                )}
-              </div>
-              <div className="u-padding-vertical--normal snapshotcohort__filtergroup">
-                <Checkbox
-                  checked={rootFilterCheckbox.isCohortFilterSelected}
-                  checkbox-id={"isCohortFilterSelected"}
-                  label={getText(i18nKeys.COPY_STUDY_DIALOG__COHORT_FILTER)}
-                  onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                    handleRootFilterCheckboxChange(event);
-                  }}
-                />
-                {rootFilterCheckbox.isCohortFilterSelected && (
-                  <CohortFilter
-                    cohortDefinitionId={formData.cohortDefinitionId}
-                    cohortDefinitionList={cohortDefinitionList}
-                    handleCohortDefinitionChange={handleCohortDefinitionChange}
-                    loading={isFetchingCohortDefinition}
-                    error={cohortDefinitionFetchError}
-                  ></CohortFilter>
-                )}
-              </div>
+                  {rootFilterCheckbox.isDateFilterSelected && (
+                    <TextField
+                      variant="standard"
+                      id="date"
+                      type="date"
+                      value={formData.date}
+                      InputLabelProps={{
+                        shrink: true,
+                      }}
+                      onChange={handleTimestampChange}
+                      disabled={!rootFilterCheckbox.isDateFilterSelected}
+                    />
+                  )}
+                </div>
+              )}
+              {!isWebApiParent && (
+                <div className="u-padding-vertical--normal snapshotcohort__filtergroup">
+                  <Checkbox
+                    checked={rootFilterCheckbox.isCohortFilterSelected}
+                    checkbox-id={"isCohortFilterSelected"}
+                    label={getText(i18nKeys.COPY_STUDY_DIALOG__COHORT_FILTER)}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                      handleRootFilterCheckboxChange(event);
+                    }}
+                  />
+                  {rootFilterCheckbox.isCohortFilterSelected && (
+                    <CohortFilter
+                      cohortDefinitionId={formData.cohortDefinitionId}
+                      cohortDefinitionList={cohortDefinitionList}
+                      handleCohortDefinitionChange={handleCohortDefinitionChange}
+                      loading={isFetchingCohortDefinition}
+                      error={cohortDefinitionFetchError}
+                    ></CohortFilter>
+                  )}
+                </div>
+              )}
               <div className="snapshotmetadata__filtergroup">
                 <Checkbox
                   checked={rootFilterCheckbox.isTableFilterSelected}
@@ -474,7 +482,9 @@ const CopyStudyDialog: FC<CopyStudyDialogProps> = ({ study, open, onClose, loadi
           )}
           <div className="snapshotmetadata__filtergroup">
             <FormControl sx={styles} className="select" variant="standard" fullWidth>
-              <InputLabel htmlFor="cache-dataset-option">{getText(i18nKeys.COPY_STUDY_DIALOG__CACHE_DATASET_TYPE)}</InputLabel>
+              <InputLabel htmlFor="cache-dataset-option">
+                {getText(i18nKeys.COPY_STUDY_DIALOG__CACHE_DATASET_TYPE)}
+              </InputLabel>
               <Select
                 sx={styles}
                 value={formData.type}
@@ -486,7 +496,7 @@ const CopyStudyDialog: FC<CopyStudyDialogProps> = ({ study, open, onClose, loadi
                   id: "cache-dataset-option",
                 }}
               >
-                {DatasetMap[study?.type as SourceDatasetType]?.map((type) => (
+                {DatasetMap[study?.type as SourceDatasetType | WebApiDatasetType]?.map((type) => (
                   <MenuItem sx={styles} key={type} value={type}>
                     {type}
                   </MenuItem>
