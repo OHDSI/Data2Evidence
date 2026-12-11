@@ -1,9 +1,9 @@
 {
-  "name": "wizards",
+  "name": "@data2evidence/atlas-wizards",
   "version": "1.0.0",
   "scripts": {
     "start": "vite",
-    "dev": "concurrently --kill-others \"bun build:watch\" \"bun preview\"",
+    "dev": "concurrently --kill-others \"npm run build:watch\" \"npm run preview\"",
     "build": "vite build",
     "build:dev": "vite build --mode=development",
     "build:watch": "vite build --mode=development --watch",

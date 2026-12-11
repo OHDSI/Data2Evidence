@@ -56,7 +56,7 @@
 /plugins/ui/apps/portal/src/plugins/Researcher/ConceptSets   @data2evidence/analyze
 /plugins/ui/apps/portal/src/plugins/Researcher/Terminology   @data2evidence/analyze
 /plugins/ui/apps/concept-sets                                @data2evidence/analyze
-/plugins/ui/apps/wizards                                              @data2evidence/analyze
+/plugins/atlas/subplugins/wizards                                     @data2evidence/analyze
 /tests/e2e/tests/02-users                                     @data2evidence/integrate
 /tests/e2e/tests/03-researcher                                @data2evidence/integrate
 /tests/e2e/tests/04-attribute                                 @data2evidence/integrate

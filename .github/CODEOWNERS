@@ -56,7 +56,7 @@
 /plugins/ui/apps/portal/src/plugins/Researcher/ConceptSets   @brandantck @jerome-ng @LSriragavan @khairul-syazwan @p-hoffmann @maggie-li-yd
 /plugins/ui/apps/portal/src/plugins/Researcher/Terminology   @brandantck @jerome-ng @LSriragavan @khairul-syazwan @p-hoffmann @maggie-li-yd
 /plugins/ui/apps/concept-sets                                @brandantck @jerome-ng @LSriragavan @khairul-syazwan @p-hoffmann @maggie-li-yd
-/plugins/ui/apps/wizards                                              @brandantck @jerome-ng @LSriragavan @khairul-syazwan @p-hoffmann @maggie-li-yd
+/plugins/atlas/subplugins/wizards                                     @brandantck @jerome-ng @LSriragavan @khairul-syazwan @p-hoffmann @maggie-li-yd
 /tests/e2e/tests/02-users                                     @hengxian-jiang @SantanM @suwarnoong @p-hoffmann
 /tests/e2e/tests/03-researcher                                @hengxian-jiang @SantanM @suwarnoong @p-hoffmann
 /tests/e2e/tests/04-attribute                                 @hengxian-jiang @SantanM @suwarnoong @p-hoffmann
