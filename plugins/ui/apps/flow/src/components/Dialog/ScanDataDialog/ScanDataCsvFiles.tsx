@@ -36,6 +36,8 @@ export interface ScanDataCsvFilesProps {
   listFailed: boolean;
   // Lists the stored files again, after an upload or a delete.
   onStoredFilesChanged: () => void;
+  // "Clear all" couldn't remove every file; the ones left are still listed.
+  clearFailed?: boolean;
 }
 
 /**
@@ -48,6 +50,7 @@ export const ScanDataCsvFiles: FC<ScanDataCsvFilesProps> = ({
   storedFiles,
   listFailed,
   onStoredFilesChanged,
+  clearFailed,
 }) => {
   const [pending, setPending] = useState<PendingFile[]>([]);
   const [busyNames, setBusyNames] = useState<string[]>([]);
@@ -210,6 +213,7 @@ export const ScanDataCsvFiles: FC<ScanDataCsvFilesProps> = ({
         )}
       </div>
       {listFailed && <FormHelperText error>{NODE_FILE_MESSAGES.listFailed}</FormHelperText>}
+      {clearFailed && <FormHelperText error>{NODE_FILE_MESSAGES.removeFailed}</FormHelperText>}
       {fieldError && <FormHelperText error>{fieldError}</FormHelperText>}
     </div>
   );

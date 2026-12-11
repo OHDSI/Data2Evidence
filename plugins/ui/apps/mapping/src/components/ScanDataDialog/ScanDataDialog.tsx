@@ -66,6 +66,8 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({
 }) => {
   const [availableTables, setAvailableTables] = useState<string[]>([]);
   const [selectedTables, setSelectedTables] = useState<string[]>([]);
+  // "Clear all" couldn't remove every stored CSV (#3624).
+  const [clearFailed, setClearFailed] = useState(false);
   const [dataType, setDataType] = useState("");
   const [loading, setLoading] = useState(false);
   const [testingConnection, setTestingConnection] = useState(false);
@@ -218,6 +220,7 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({
   // Resets the form as "Clear all" always did. Changing the data type uses this too, so it
   // doesn't delete anything.
   const resetForm = useCallback(() => {
+    setClearFailed(false);
     if (dataType === "csv") {
       setDataType("");
       setSelectedTables([]);
@@ -231,16 +234,26 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({
   // "Clear all": for CSV files it also deletes every CSV stored on the node, since those
   // are what a scan reads (#3624). No confirmation, like the form reset before.
   const handleClear = useCallback(async () => {
+    setClearFailed(false);
     if (dataType === "csv" && nodeId) {
-      // One file that can't be removed doesn't stop the others; it stays in the list.
-      await Promise.all(
+      // One file that can't be removed doesn't stop the others.
+      const removed = await Promise.all(
         storedCsvNames.map((fileName) =>
           api.nodeFile
             .delete(nodeId, fileName)
-            .catch((error) => console.error(`Clear all: ${fileName} couldn't be removed`, error))
+            .then(() => true)
+            .catch((error) => {
+              console.error(`Clear all: ${fileName} couldn't be removed`, error);
+              return false;
+            })
         )
       );
       refetchNodeFiles();
+      // A file left behind would still be scanned: keep the list showing it, with the reason.
+      if (removed.includes(false)) {
+        setClearFailed(true);
+        return;
+      }
     }
     resetForm();
   }, [dataType, storedCsvNames, nodeId, refetchNodeFiles, resetForm]);
@@ -335,6 +348,7 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({
                       storedFiles={storedCsvFiles}
                       listFailed={listFailed}
                       onStoredFilesChanged={refetchNodeFiles}
+                      clearFailed={clearFailed}
                     />
                   </div>
 
