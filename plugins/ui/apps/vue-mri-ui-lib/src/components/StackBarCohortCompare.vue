@@ -10,7 +10,7 @@ import axios from 'axios'
 import Plotly from '../lib/CustomPlotly'
 import chartErrorMessage from './ChartErrorMessage.vue'
 import Constants from '../utils/Constants'
-import { withEmptyCohorts } from './helpers/cohortCompareBarData'
+import { buildCompareLayout, withEmptyCohorts } from './helpers/cohortCompareBarData'
 
 export default {
   name: 'StackBarCohortCompare',
@@ -34,7 +34,7 @@ export default {
   },
   mounted() {
     this.setUpSelectedAxis()
-    this.layout = Constants.PlotlyConsts.layout
+    this.layout = buildCompareLayout(Constants.PlotlyConsts.layout, 'category', '')
     this.config = Constants.PlotlyConsts.config
     if (this.barCompareChart) {
       Plotly.purge(this.barCompareChart)
@@ -211,7 +211,11 @@ export default {
       })
 
       this.chartData = this.dataToTraces(data)
-      this.layout.xaxis.type = this.chartData.axisType
+      this.layout = buildCompareLayout(
+        Constants.PlotlyConsts.layout,
+        this.chartData.axisType,
+        this.chartData.measures?.[0]?.name || ''
+      )
       Plotly.react(this.barCompareChart, this.chartData.traces, this.layout, this.config)
     },
     getLowerAxisProperties() {
