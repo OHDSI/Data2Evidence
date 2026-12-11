@@ -134,7 +134,6 @@ export const UserOverview: FC<UserOverviewProps> = () => {
         setUserOverview(overview);
         setAlpDataAdmins(overview.filter((u) => u.roles.some((r) => Object.keys(DATA_ADMIN_ROLES).includes(r))));
         setAlpUsers(overview.filter((u) => u.roles.some((r) => Object.keys(ALP_ROLES).includes(r))));
-        return true;
       } catch (err: any) {
         if (err.data?.message) {
           setFeedback({ type: "error", message: err.data?.message });
@@ -142,7 +141,6 @@ export const UserOverview: FC<UserOverviewProps> = () => {
           setGenericErrorFeedback();
         }
         console.error("err", err);
-        return false;
       } finally {
         if (withLoading) setLoading(false);
       }
@@ -204,14 +202,8 @@ export const UserOverview: FC<UserOverviewProps> = () => {
           richMessage: withNames(getText(k.success), [{ bold: user.username }]),
           autoClose: 5000,
         });
-      if (kind === "delete") {
-        showSuccess();
-        await fetchUserOverview();
-        return;
-      }
-      // fetchUserOverview handles its own errors (and shows its own error feedback),
-      // so only show the success toast when the refresh also succeeded.
-      if (await fetchUserOverview()) showSuccess();
+      await fetchUserOverview();
+      showSuccess(); // display success toast even if fetchUserOverview fails
     },
     [fetchUserOverview, setFeedback, getText, i18nKeys]
   );

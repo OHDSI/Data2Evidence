@@ -177,7 +177,19 @@ test("shows the backend's message when a refused deactivate carries one", async 
   );
 });
 
-test("does not show the success toast when the refresh after the mutation fails", async () => {
+// Feedback holds a single message, so the toast set last is the one the user sees.
+const expectSuccessToastIsLast = async () => {
+  await waitFor(() => expect(mockSetGenericErrorFeedback).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(mockSetFeedback).toHaveBeenCalledWith(expect.objectContaining({ type: "success" }))
+  );
+  const successCall = mockSetFeedback.mock.calls.findIndex(([f]: any) => f.type === "success");
+  expect(mockSetGenericErrorFeedback.mock.invocationCallOrder[0]).toBeLessThan(
+    mockSetFeedback.mock.invocationCallOrder[successCall]
+  );
+};
+
+test("deactivate: the success toast is set after a failed refresh, so it is the one left visible", async () => {
   api.userMgmt.activateUser.mockResolvedValue(undefined);
   api.userMgmt.getUsersWithRoles
     .mockResolvedValueOnce([activeUser]) // initial mount fetch
@@ -185,8 +197,18 @@ test("does not show the success toast when the refresh after the mutation fails"
 
   await renderAndToggleUser();
 
-  await waitFor(() => expect(mockSetGenericErrorFeedback).toHaveBeenCalled());
-  expect(mockSetFeedback).not.toHaveBeenCalledWith(expect.objectContaining({ type: "success" }));
+  await expectSuccessToastIsLast();
+});
+
+test("reactivate: the success toast is set after a failed refresh, so it is the one left visible", async () => {
+  api.userMgmt.activateUser.mockResolvedValue(undefined);
+  api.userMgmt.getUsersWithRoles
+    .mockResolvedValueOnce([{ ...activeUser, active: false }]) // initial mount fetch
+    .mockRejectedValueOnce(new Error("refresh failed"));
+
+  await renderAndToggleUser();
+
+  await expectSuccessToastIsLast();
 });
 
 test("shows the success toast and closes the dialog when deactivate and refresh succeed", async () => {
@@ -262,6 +284,18 @@ describe("delete user", () => {
     );
     await waitFor(() => expect(api.userMgmt.getUsersWithRoles).toHaveBeenCalledTimes(2));
     expect(screen.queryByText("DELETE_USER_DIALOG__DELETE_USER")).toBeNull();
+  });
+
+  test("the success toast is set after a failed refresh, so it is the one left visible", async () => {
+    api.userMgmt.deleteUser.mockResolvedValue(undefined);
+    api.userMgmt.getUsersWithRoles
+      .mockResolvedValueOnce([activeUser]) // initial mount fetch
+      .mockRejectedValueOnce(new Error("refresh failed"));
+
+    await openDeleteDialog();
+    fireEvent.click(screen.getByText("confirm-dialog"));
+
+    await expectSuccessToastIsLast();
   });
 
   test("shows the error toast, skips the refresh and keeps the dialog open when delete fails", async () => {
