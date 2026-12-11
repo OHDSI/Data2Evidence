@@ -105,7 +105,6 @@ async function expectOffsetBars(page: Page) {
 
 async function expectChartScreenshot(page: Page, name: string) {
   await page.mouse.move(0, 0)
-  await page.waitForTimeout(500)
   await expect.soft(page.locator('#pane-right .js-plotly-plot')).toHaveScreenshot(`chart-types-${name}.png`)
 }
 
