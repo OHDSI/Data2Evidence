@@ -1,0 +1,108 @@
+{
+  "bookmark": {
+    "filter": {
+      "configMetadata": {
+        "id": "config-1",
+        "version": "1"
+      },
+      "cards": {
+        "type": "BooleanContainer",
+        "op": "AND",
+        "content": [
+          {
+            "type": "BooleanContainer",
+            "op": "OR",
+            "content": [
+              {
+                "type": "FilterCard",
+                "configPath": "patient",
+                "instanceNumber": 1,
+                "instanceID": "patient",
+                "name": "Basic Data",
+                "inactive": false,
+                "attributes": {
+                  "type": "BooleanContainer",
+                  "op": "AND",
+                  "content": [
+                    {
+                      "type": "Attribute",
+                      "configPath": "patient.attributes.Age",
+                      "instanceID": "patient.attributes.Age",
+                      "constraints": {
+                        "type": "BooleanContainer",
+                        "op": "OR",
+                        "content": [
+                          {
+                            "type": "Expression",
+                            "operator": ">=",
+                            "value": 60
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "chartType": "stacked",
+    "axisSelection": [
+      {
+        "attributeId": "n/a",
+        "axis": "x1",
+        "configPath": "n/a",
+        "instanceID": "n/a",
+        "seq": 0
+      },
+      {
+        "attributeId": "n/a",
+        "axis": "x2",
+        "configPath": "n/a",
+        "instanceID": "n/a",
+        "seq": 1
+      },
+      {
+        "attributeId": "n/a",
+        "axis": "x3",
+        "configPath": "n/a",
+        "instanceID": "n/a",
+        "seq": 2
+      },
+      {
+        "attributeId": "n/a",
+        "axis": "stack",
+        "configPath": "n/a",
+        "instanceID": "n/a",
+        "seq": 3
+      },
+      {
+        "attributeId": "n/a",
+        "axis": "y",
+        "configPath": "n/a",
+        "instanceID": "n/a",
+        "seq": 4
+      }
+    ],
+    "metadata": {
+      "version": 3
+    },
+    "datasetId": "dataset-1"
+  },
+  "wizardConfig": {
+    "dashboardType": "calculate-incidence",
+    "year": {
+      "from": "2010",
+      "to": "2020"
+    },
+    "conditions": [
+      {
+        "value": "Diabetes",
+        "displayName": "Diabetes",
+        "useDescendants": true
+      }
+    ]
+  }
+}

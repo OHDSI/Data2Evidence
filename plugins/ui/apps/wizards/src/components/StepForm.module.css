@@ -211,34 +211,12 @@
   gap: 6px;
 }
 
-.fieldGrid .label {
-  width: auto;
-  min-width: 0;
-  color: #374151;
-  font-size: 12px;
-  font-weight: 500;
-  text-align: left;
-}
-
-.fieldGrid .fieldLabelRow {
-  width: auto;
-  min-width: 0;
-  justify-content: flex-start;
-}
-
-.fieldGrid .input,
-.fieldGrid .numericInputAnchor,
-.fieldGrid .groupInputs,
-.fieldGrid .typeaheadWrapper {
-  width: 100%;
-}
-
 .fieldGrid .inputWithToggle {
   width: 100%;
   flex-wrap: wrap;
 }
 
-.fieldGrid .inputWithToggle .typeaheadWrapper {
+.fieldGrid .inputWithToggle .outlinedField {
   flex: 1 1 320px;
 }
 
@@ -264,37 +242,10 @@
   box-sizing: border-box;
 }
 
-.groupInputs .input {
-  flex: 1;
-  width: auto;
-}
-
 .groupSeparator {
   color: #333;
   font-size: 14px;
   padding: 0 4px;
-}
-
-.label {
-  width: 220px;
-  min-width: 220px;
-  font-size: 14px;
-  color: #1a237e;
-  text-align: right;
-}
-
-.fieldLabelRow {
-  display: flex;
-  width: 220px;
-  min-width: 220px;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 5px;
-}
-
-.fieldLabelRow .label {
-  width: auto;
-  min-width: 0;
 }
 
 .infoTooltip {
@@ -357,17 +308,6 @@
   transform: rotate(45deg);
 }
 
-.threeColumns .fieldGroup:nth-child(3n) .infoTooltipContent {
-  right: 0;
-  left: auto;
-  transform: none;
-}
-
-.threeColumns .fieldGroup:nth-child(3n) .infoTooltipContent::before {
-  right: 12px;
-  left: auto;
-}
-
 .infoTooltipContent ul {
   margin: 4px 0 10px;
   padding-left: 20px;
@@ -384,17 +324,6 @@
   display: block;
 }
 
-.numericInputAnchor {
-  position: relative;
-  width: 600px;
-  flex: none;
-  box-sizing: border-box;
-}
-
-.numericInputAnchor .input {
-  width: 100%;
-}
-
 .numericInputAnchor:focus-visible {
   outline: 2px solid var(--color-mri-brand, #000080);
   outline-offset: 2px;
@@ -406,57 +335,12 @@
 }
 
 .requiredAsterisk {
-  color: #c00;
-  font-weight: bold;
+  color: var(--d2e-color-alarm, #d53939);
 }
 
 .required {
   color: #c00;
   font-weight: bold;
-}
-
-.input {
-  padding: 10px 12px;
-  font-size: 14px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  background: #fff;
-  color: #333;
-  transition: border-color 0.2s ease;
-  width: 600px;
-  flex: none;
-  box-sizing: border-box;
-}
-
-.input:focus {
-  outline: none;
-  border-color: #0066cc;
-  box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
-}
-
-.input:hover:not(:focus):not(:disabled) {
-  border-color: #bbb;
-}
-
-.input:disabled {
-  border-color: #e1e3e6;
-  background: #f6f6f6;
-  color: #a0a4aa;
-  cursor: not-allowed;
-}
-
-.inputError {
-  border-color: #c00;
-}
-
-.inputError:focus {
-  border-color: #c00;
-  box-shadow: 0 0 0 3px rgba(204, 0, 0, 0.1);
-}
-
-.errorMessage {
-  font-size: 13px;
-  color: #c00;
 }
 
 .unsupported {
@@ -549,17 +433,6 @@
   color: #c00;
 }
 
-.typeaheadWrapper {
-  position: relative;
-  width: 600px;
-  flex-shrink: 0;
-}
-
-.typeaheadWrapper .input {
-  width: 100%;
-  box-sizing: border-box;
-}
-
 .inputWithToggle {
   display: flex;
   align-items: center;
@@ -621,6 +494,181 @@
   cursor: pointer;
 }
 
+/*
+ * Form fields: the design system's Outlined field, size MD (project#131,
+ * Figma "D2E Design System" 67:1583). The label sits inside the outline and
+ * moves onto the border when the field has focus or a value.
+ */
+.outlinedField {
+  position: relative;
+  width: 600px;
+  flex: none;
+  box-sizing: border-box;
+  font-family: var(--d2e-font-family);
+}
+
+/* The field itself fades; a tooltip explaining why it is disabled does not. */
+.outlinedFieldDisabled > .input,
+.outlinedFieldDisabled > .floatingLabel,
+.outlinedFieldDisabled > .trailing {
+  opacity: 0.38;
+}
+
+.input {
+  width: 100%;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  border: 1px solid rgba(0, 0, 0, 0.38);
+  border-radius: var(--d2e-radius-sm, 4px);
+  background: #fff;
+  color: var(--d2e-color-neutral-black, #000);
+  font-family: inherit;
+  font-size: var(--d2e-font-body1-size, 16px);
+}
+
+.input:hover:not(:focus):not(:disabled) {
+  border-color: rgba(0, 0, 0, 0.87);
+}
+
+/* 2px border without moving the text: take the extra pixel from the padding. */
+.input:focus {
+  outline: none;
+  border: 2px solid var(--d2e-color-primary, #000080);
+  padding: 0 15px;
+}
+
+.input:disabled {
+  cursor: not-allowed;
+}
+
+.inputError,
+.inputError:hover:not(:focus):not(:disabled) {
+  border-color: var(--d2e-color-alarm, #d53939);
+}
+
+.inputError:focus {
+  border-color: var(--d2e-color-alarm, #d53939);
+}
+
+/* The placeholder (an example or "Search …") shows once the label has moved up. */
+.input::placeholder {
+  color: rgba(0, 0, 0, 0.38);
+  opacity: 0;
+}
+
+.input:focus::placeholder {
+  opacity: 1;
+}
+
+.floatingLabel {
+  position: absolute;
+  top: 20px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  padding: 0 4px;
+  background: #fff;
+  color: rgba(0, 0, 0, 0.6);
+  font-size: var(--d2e-font-body1-size, 16px);
+  line-height: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition:
+    top 0.15s ease,
+    font-size 0.15s ease;
+}
+
+.input:focus + .floatingLabel,
+.input:not(:placeholder-shown) + .floatingLabel,
+.input[type="date"] + .floatingLabel {
+  top: 0;
+  font-size: var(--d2e-font-caption1-size, 12px);
+}
+
+.input:focus + .floatingLabel {
+  color: var(--d2e-color-primary, #000080);
+}
+
+.inputError + .floatingLabel {
+  color: var(--d2e-color-alarm, #d53939);
+}
+
+/* Fields with a trailing icon (info button, chevron) keep text clear of it. */
+.hasTrailing .input {
+  padding-right: 44px;
+}
+
+.hasTrailing .input:focus {
+  padding-right: 43px;
+}
+
+.trailing {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: inline-flex;
+  transform: translateY(-50%);
+}
+
+/* The selection chevron: a triangle that points up while the list is open. */
+.chevron {
+  width: 0;
+  height: 0;
+  border-top: 5px solid rgba(0, 0, 0, 0.54);
+  border-right: 5px solid transparent;
+  border-left: 5px solid transparent;
+  pointer-events: none;
+  transition: transform 0.15s ease;
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+/* The info tooltip opens from the right end of its field, so it aligns right. */
+.trailing .infoTooltipContent {
+  right: -12px;
+  left: auto;
+  transform: none;
+}
+
+.trailing .infoTooltipContent::before {
+  right: 14px;
+  left: auto;
+}
+
+/* The Atlas data source beside the title: as wide as its name, at least 208px. */
+.dataSource {
+  flex: 0 1 auto;
+  min-width: 208px;
+}
+
+.errorMessage {
+  padding-left: 16px;
+  color: var(--d2e-color-alarm, #d53939);
+  font-size: var(--d2e-font-caption1-size, 12px);
+}
+
+/* Caption above a pair of controls (a year range), which has no single field to label. */
+.fieldCaption {
+  color: var(--d2e-color-text-secondary, rgba(0, 0, 0, 0.6));
+  font-size: var(--d2e-font-caption1-size, 12px);
+  font-weight: 500;
+}
+
+.groupInputs > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.fieldGrid .outlinedField,
+.fieldGrid .groupInputs {
+  width: 100%;
+}
+
 @media (max-width: 768px) {
   .titleBar {
     flex-wrap: wrap;
@@ -646,32 +694,7 @@
     align-items: flex-start;
   }
 
-  .label {
-    width: 100%;
-    text-align: left;
-    margin-bottom: 6px;
-  }
-
-  .fieldLabelRow {
-    width: 100%;
-    min-width: 0;
-    justify-content: flex-start;
-    margin-bottom: 6px;
-  }
-
-  .fieldLabelRow .label {
-    width: auto;
-    margin-bottom: 0;
-  }
-
-  .input {
-    width: 100%;
-  }
-
-  .numericInputAnchor {
-    width: 100%;
-  }
-
+  .outlinedField,
   .groupInputs {
     width: 100%;
   }
