@@ -1,8 +1,8 @@
 import React, { FC, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Box,
-  CircularProgress,
   FormControl,
+  FormHelperText,
   IconButton,
   MenuItem,
   Select,
@@ -12,37 +12,41 @@ import {
   Typography,
 } from "@mui/material";
 import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
-import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import LinkOffOutlinedIcon from "@mui/icons-material/LinkOffOutlined";
-import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import { Checkbox } from "@portal/components";
+import { FileUpload, FileUploadItem } from "ui-react";
 import { ConceptMappingContext, ConceptMappingDispatchContext } from "../Context/ConceptMappingContext";
 import { DispatchType, ACTION_TYPES } from "../Context/reducers";
 import { useTranslation } from "../hooks";
 import { i18nKeys } from "../Context/state";
-import { CsvFileInfo, CsvReader } from "../components/CsvReader/CsvReader";
+import { api } from "../axios/api";
+import { EmptyCsvFileError, formatFileSize, readCsvFile, saveBase64File } from "../utils/sourceFile";
 import { buildCsvSourceData, buildNodeSourceData, extractColumns, sourceDataToCsvData } from "../source/source-adapter";
-import { SourceData, SourceNodeDTO } from "../types/source";
-import { Study, csvData } from "../types";
+import { AutoSaveResult, SourceData, SourceNodeDTO } from "../types/source";
+import { Study } from "../types";
 import "./Step1Source.scss";
 
-// A CSV upload goes through 3 states in the UI: "uploading" (file picked, FileReader parse in
-// flight), "success" (parsed - a source has been set) and "failed" (unsupported type / parse
-// error - no source is set, so Step 1 stays gated). Kept local to this component: it's purely
-// presentational card state, not something downstream steps or a reopened drawer need beyond
-// what's already rehydrated from wizard.sourceData below.
+// A CSV upload goes through 3 states in the UI (#3624): "uploading" (the file is being read in
+// the browser and its original stored on the node), "success" (both done - a source has been
+// set) and "failed" (unsupported type, unreadable file or failed upload - no source is set, so
+// Step 1 stays gated). Each state is a card that takes the drop zone's place. Kept local to this
+// component: it's purely presentational card state, not something downstream steps or a
+// reopened drawer need beyond what's already rehydrated from wizard.sourceData below.
+// Why a picked CSV couldn't become the source; picks the message on the error card.
+type FailedStep = "read" | "empty" | "upload" | "too-large";
+
 interface CsvUploadState {
   name: string;
   size: number;
   status: "uploading" | "success" | "failed";
+  // Percentage of the file sent while uploading; at 100% the server is storing it.
+  progress?: number;
   error?: string;
-}
-
-function formatFileSize(bytes: number): string {
-  return `${Math.round(bytes / 1024)}kb`;
+  // Shown after the error as "<error> · <errorStatus>" (only the too-large card has it).
+  errorStatus?: string;
+  // The original file is stored on the node, so it can be downloaded (absent for older nodes).
+  stored?: boolean;
 }
 
 interface Step1SourceProps {
@@ -53,6 +57,12 @@ interface Step1SourceProps {
   // app's ConceptMappingDrawer). Undefined in hosts that don't support it (e.g. this app's
   // own local dev harness) - the unlink icon then renders but does nothing, same as before.
   onDisconnectSource?: () => void;
+  // The node the original CSV is stored on. Without it (e.g. the local dev harness) the file
+  // is only read in the browser, as before #3624.
+  nodeId?: string;
+  // Asks for the dataflow to be saved once the source is the given one (#3624): the new
+  // CSV source after an upload, or null after a delete. Resolves to how the save went.
+  onRequestAutoSave?: (expectedSource: SourceData | null) => Promise<AutoSaveResult>;
 }
 
 // Structural equality for the subset of SourceData that a connected node can produce
@@ -98,6 +108,8 @@ export const Step1Source: FC<Step1SourceProps> = ({
   datasets,
   onResetDownstream,
   onDisconnectSource,
+  nodeId,
+  onRequestAutoSave,
 }) => {
   const { getText } = useTranslation();
   const state = useContext(ConceptMappingContext);
@@ -218,48 +230,191 @@ export const Step1Source: FC<Step1SourceProps> = ({
           name: state.wizard.sourceData.name ?? "",
           size: state.wizard.sourceData.size ?? 0,
           status: "success",
+          stored: !!state.wizard.sourceData.stored,
         }
       : null
   );
+  // A failed remove or download, shown under the stored file's card.
+  const [fileError, setFileError] = useState<string | null>(null);
+  // The stored file is being deleted and the flow saved without it.
+  const [removing, setRemoving] = useState(false);
+  // The upload in progress, and whether the user cancelled it (the uploading card's "×").
+  const uploadAbort = useRef<AbortController | null>(null);
+  const userCancelled = useRef(false);
 
   useEffect(() => {
     const sd = state.wizard.sourceData;
     if (sd?.type === "csv") {
       // Functional update + `prev ??` so a rehydrate never clobbers an in-flight
       // uploading/failed card or a just-uploaded one.
-      setCsvUpload((prev) => prev ?? { name: sd.name ?? "", size: sd.size ?? 0, status: "success" });
+      setCsvUpload(
+        (prev) => prev ?? { name: sd.name ?? "", size: sd.size ?? 0, status: "success", stored: !!sd.stored }
+      );
     }
   }, [state.wizard.sourceData]);
 
-  const handleCsvFileSelected = (fileInfo: CsvFileInfo) => {
-    setCsvUpload({ name: fileInfo.name, size: fileInfo.size, status: "uploading" });
-  };
-
-  const handleCsvLoaded = (loaded: csvData) => {
-    onResetDownstream();
-    const columns = loaded.data.meta.fields ?? [];
-    applySource(buildCsvSourceData(loaded.name, columns, loaded.data.data, loaded.size));
-    setCsvUpload({ name: loaded.name, size: loaded.size ?? 0, status: "success" });
-  };
-
-  const handleCsvError = (error: Error, fileInfo?: CsvFileInfo) => {
-    // A failed upload must never leave a stale source behind (e.g. re-uploading a bad file
-    // after a prior successful one) - canProceedStep1 has to see sourceData go back to null.
+  const clearSource = () => {
     onResetDownstream();
     dispatch({ type: ACTION_TYPES.SET_SOURCE_DATA, payload: null });
-    const isUnsupportedType = error.message === getText(i18nKeys.CSV_READER__UNSUPPORTED_FILE_TYPE);
+  };
+
+  // Reads the CSV in the browser and stores the original on the node at the same time. Only
+  // when both succeed does it become the source; then the dataflow is saved (#3624).
+  const handleFileSelected = async (file: File) => {
+    setFileError(null);
+    // An empty file is turned away before anything is stored, as for #3508 resource uploads.
+    if (file.size === 0) {
+      setCsvUpload({ name: file.name, size: 0, status: "failed", error: getText(i18nKeys.CSV_CARD__EMPTY) });
+      return;
+    }
+    setCsvUpload({ name: file.name, size: file.size, status: "uploading", progress: 0 });
+    const abort = new AbortController();
+    uploadAbort.current = abort;
+    userCancelled.current = false;
+    let stored = false;
+    let failedStep: FailedStep = "read";
+    let sentPercent = 0;
+
+    try {
+      const read = readCsvFile(file).catch((error) => {
+        failedStep = error instanceof EmptyCsvFileError ? "empty" : "read";
+        // Don't store a file that can't be used. Below 100% the server doesn't have the whole
+        // file, so cancelling stores nothing. At 100% it stores the file whatever the browser
+        // does: let the upload finish so the stored file is removed below.
+        if (sentPercent < 100) abort.abort();
+        throw error;
+      });
+      const upload = nodeId
+        ? api.nodeFile
+            .upload(nodeId, file, {
+              signal: abort.signal,
+              onProgress: (progress) => {
+                sentPercent = progress;
+                setCsvUpload((prev) => (prev?.status === "uploading" ? { ...prev, progress } : prev));
+              },
+            })
+            .then(() => {
+              stored = true;
+            })
+            .catch((error) => {
+              // A read failure (unreadable or empty) cancels the upload; keep its reason.
+              if (failedStep !== "read" && failedStep !== "empty") failedStep = "upload";
+              throw error;
+            })
+        : Promise.resolve();
+      failedStep = "upload";
+      // Both settle before going on, so a file that was stored is known about and can be removed.
+      const [readResult, uploadResult] = await Promise.allSettled([read, upload]);
+      if (readResult.status === "rejected") throw readResult.reason;
+      if (uploadResult.status === "rejected") throw uploadResult.reason;
+      const parsed = readResult.value;
+      uploadAbort.current = null;
+
+      onResetDownstream();
+      const source = buildCsvSourceData(file.name, parsed.meta.fields ?? [], parsed.data, file.size, stored);
+      applySource(source);
+      if (onRequestAutoSave) {
+        // "Processing" until the dataflow is saved with the new source. If it can't be saved
+        // (e.g. the file is so large the save is rejected), the flow could never hold this
+        // source, so it is undone like a failed upload.
+        setCsvUpload({ name: file.name, size: file.size, status: "uploading", progress: 100 });
+        const saveResult = await onRequestAutoSave(source);
+        if (saveResult !== "saved") {
+          if (saveResult === "too-large") failedStep = "too-large";
+          throw new Error(`The dataflow couldn't be saved with this file (${saveResult})`);
+        }
+      }
+      setCsvUpload({ name: file.name, size: file.size, status: "success", stored });
+    } catch (error) {
+      uploadAbort.current = null;
+      if (userCancelled.current) {
+        // Cancelled while sending: nothing was stored. Back to the drop zone.
+        setCsvUpload(null);
+        return;
+      }
+      console.error("Concept mapping source file failed:", error);
+      // A file that was stored but couldn't be used must not be left behind. Awaited, so the
+      // failed card (and with it a retry of the same file name) only appears once it's gone.
+      if (stored && nodeId) await api.nodeFile.delete(nodeId, file.name).catch(() => undefined);
+      // A failed upload must never leave a stale source behind - canProceedStep1 has to see
+      // sourceData go back to null.
+      clearSource();
+      // Widened on purpose: the read and upload callbacks also set it, which TypeScript can't see.
+      const step = failedStep as FailedStep;
+      setCsvUpload({
+        name: file.name,
+        size: file.size,
+        status: "failed",
+        error: getText(
+          step === "read"
+            ? i18nKeys.CSV_CARD__UNREADABLE
+            : step === "empty"
+            ? i18nKeys.CSV_CARD__EMPTY
+            : step === "too-large"
+            ? i18nKeys.CSV_CARD__TOO_LARGE
+            : i18nKeys.CSV_CARD__UPLOAD_ERROR
+        ),
+        // The too-large card follows the design: "File too large · Failed".
+        errorStatus: step === "too-large" ? getText(i18nKeys.CSV_CARD__FAILED) : undefined,
+      });
+    }
+  };
+
+  const handleFileRejected = (files: File[]) => {
+    setFileError(null);
     setCsvUpload({
-      name: fileInfo?.name ?? "",
-      size: fileInfo?.size ?? 0,
+      name: files[0]?.name ?? "",
+      size: files[0]?.size ?? 0,
       status: "failed",
-      error: isUnsupportedType ? getText(i18nKeys.CSV_CARD__UNSUPPORTED_FORMAT) : error.message,
+      error: getText(i18nKeys.CSV_CARD__TYPE_NOT_SUPPORTED),
     });
   };
 
-  const handleDeleteCsvUpload = () => {
-    setCsvUpload(null);
-    onResetDownstream();
-    dispatch({ type: ACTION_TYPES.SET_SOURCE_DATA, payload: null });
+  const handleCancelUpload = () => {
+    userCancelled.current = true;
+    uploadAbort.current?.abort();
+  };
+
+  // Delete: removes the stored file, clears the source and brings the drop zone back. For a
+  // failed card it just dismisses the card.
+  const handleDeleteCsvUpload = async () => {
+    setFileError(null);
+    const wasStoredSource = csvUpload?.status === "success";
+    // The card stays, without its download and delete, until the file is gone and the flow
+    // is saved without it: a replacement uploaded sooner could be undone by this save.
+    setRemoving(true);
+    try {
+      if (wasStoredSource && csvUpload?.stored && nodeId) {
+        try {
+          await api.nodeFile.delete(nodeId, csvUpload.name);
+        } catch (error) {
+          console.error("Concept mapping source file remove failed:", error);
+          setFileError(getText(i18nKeys.CSV_CARD__REMOVE_ERROR));
+          return;
+        }
+      }
+      clearSource();
+      // The file is gone either way; if the save fails the flow stays a draft to save later.
+      if (wasStoredSource && onRequestAutoSave && (await onRequestAutoSave(null)) !== "saved") {
+        setFileError(getText(i18nKeys.CSV_CARD__SAVE_ERROR));
+      }
+      setCsvUpload(null);
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!nodeId || !csvUpload) return;
+    setFileError(null);
+    try {
+      const file = await api.nodeFile.download(nodeId, csvUpload.name);
+      if (!file?.data) throw new Error("The download returned no file content");
+      saveBase64File(csvUpload.name, file.data, file.contentType);
+    } catch (error) {
+      console.error("Concept mapping source file download failed:", error);
+      setFileError(getText(i18nKeys.CSV_CARD__DOWNLOAD_ERROR));
+    }
   };
 
   const handleDataset = (e: SelectChangeEvent) => {
@@ -321,82 +476,88 @@ export const Step1Source: FC<Step1SourceProps> = ({
               </>
             ) : (
               <>
-                <Typography sx={{ mb: 2 }}>{getText(i18nKeys.STEP1__IMPORT_TWO_WAYS)}</Typography>
-
-                {/* Connecting an upstream SQL/Python node is disabled for now: the node's
-                    input handle is removed (see ConceptMappingNode), so this option is greyed
-                    out and non-interactive. CSV upload is the only supported source. */}
-                <Box
-                  className="concept-mapping__step1-card"
-                  sx={{ opacity: 0.5, pointerEvents: "none", cursor: "not-allowed" }}
-                  aria-disabled
-                >
-                  <AccountTreeOutlinedIcon className="concept-mapping__step1-card-icon" />
-                  <Typography className="concept-mapping__step1-card-title">
-                    {getText(i18nKeys.STEP1__CONNECT_NODE_OPTION)}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {getText(i18nKeys.STEP1__CONNECT_NODE_DESC)}
-                  </Typography>
-                </Box>
-
-                <div className="concept-mapping__step1-divider">
-                  <span>{getText(i18nKeys.STEP1__OR)}</span>
-                </div>
-
                 {csvUpload ? (
+                  // A chosen file - uploading, stored or failed - is a card that takes the
+                  // place of both ways to add a source (#3624): delete it to choose again.
                   <>
-                    <Box
-                      className={`concept-mapping__step1-card concept-mapping__step1-file-card${
-                        csvUpload.status === "failed" ? " concept-mapping__step1-file-card--failed" : ""
-                      }`}
-                    >
-                      <div className="concept-mapping__step1-file-card-row">
-                        <InsertDriveFileOutlinedIcon className="concept-mapping__step1-file-card-icon" />
-                        <div className="concept-mapping__step1-file-card-info">
-                          <Typography className="concept-mapping__step1-file-card-name">
-                            {csvUpload.status === "failed" ? getText(i18nKeys.CSV_CARD__UPLOAD_FAILED) : csvUpload.name}
-                          </Typography>
-                          <Typography variant="body2" className="concept-mapping__step1-file-card-sub">
-                            {csvUpload.status === "failed"
-                              ? `${csvUpload.error} · ${getText(i18nKeys.CSV_CARD__FAILED)}`
-                              : csvUpload.status === "uploading"
-                              ? `${formatFileSize(csvUpload.size)} · ${getText(i18nKeys.CSV_CARD__UPLOADING)}`
-                              : formatFileSize(csvUpload.size)}
-                          </Typography>
-                        </div>
-                        <div className="concept-mapping__step1-file-card-actions">
-                          {csvUpload.status === "uploading" && <CircularProgress size={20} />}
-                          {csvUpload.status === "success" && (
-                            <CheckCircleIcon className="concept-mapping__step1-file-card-success-icon" />
-                          )}
-                          <IconButton size="small" aria-label="Remove uploaded file" onClick={handleDeleteCsvUpload}>
-                            <DeleteOutlineIcon fontSize="small" />
-                          </IconButton>
-                        </div>
-                      </div>
-                    </Box>
-
-                    <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                      {getText(i18nKeys.CSV_CARD__HELPER)}
-                    </Typography>
+                    {csvUpload.status === "uploading" ? (
+                      <FileUploadItem
+                        variant="card"
+                        name={csvUpload.name}
+                        size={formatFileSize(csvUpload.size)}
+                        status="uploading"
+                        // At 100% the server has the whole file and is storing it. That can't
+                        // be cancelled, so the card says "Processing" and the "×" is greyed out.
+                        statusText={
+                          (csvUpload.progress ?? 0) < 100
+                            ? getText(i18nKeys.CSV_CARD__UPLOADING_PERCENT, [String(csvUpload.progress ?? 0)])
+                            : getText(i18nKeys.CSV_CARD__PROCESSING)
+                        }
+                        onRemove={handleCancelUpload}
+                        removeDisabled={(csvUpload.progress ?? 0) >= 100}
+                      />
+                    ) : csvUpload.status === "success" ? (
+                      <FileUploadItem
+                        variant="card"
+                        name={csvUpload.name}
+                        size={formatFileSize(csvUpload.size)}
+                        status="complete"
+                        statusText={getText(i18nKeys.CSV_CARD__COMPLETE)}
+                        // Older nodes were only read in the browser: there's no file to download.
+                        onDownload={csvUpload.stored && nodeId && !removing ? handleDownload : undefined}
+                        onDelete={removing ? undefined : handleDeleteCsvUpload}
+                      />
+                    ) : (
+                      <FileUploadItem
+                        variant="card"
+                        name={getText(i18nKeys.CSV_CARD__ERROR_TITLE)}
+                        status="error"
+                        errorText={csvUpload.error}
+                        statusText={csvUpload.errorStatus}
+                        onDelete={handleDeleteCsvUpload}
+                      />
+                    )}
+                    {fileError && <FormHelperText error>{fileError}</FormHelperText>}
+                    {csvUpload.status !== "failed" && (
+                      <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                        {getText(i18nKeys.CSV_CARD__HELPER)}
+                      </Typography>
+                    )}
                   </>
                 ) : (
-                  <Box className="concept-mapping__step1-card">
-                    <UploadFileOutlinedIcon className="concept-mapping__step1-card-icon" />
-                    <Typography className="concept-mapping__step1-card-title">
-                      {getText(i18nKeys.STEP1__UPLOAD_CSV_OPTION)}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                      {getText(i18nKeys.STEP1__UPLOAD_CSV_DESC)}
-                    </Typography>
-                    <CsvReader
-                      onFileSelected={handleCsvFileSelected}
-                      onFileLoaded={handleCsvLoaded}
-                      onError={handleCsvError}
-                      parseOptions={{ header: true, skipEmptyLines: true }}
+                  <>
+                    <Typography sx={{ mb: 2 }}>{getText(i18nKeys.STEP1__IMPORT_TWO_WAYS)}</Typography>
+
+                    {/* Connecting an upstream SQL/Python node is disabled for now: the node's
+                        input handle is removed (see ConceptMappingNode), so this option is greyed
+                        out and non-interactive. CSV upload is the only supported source. */}
+                    <Box
+                      className="concept-mapping__step1-card"
+                      sx={{ opacity: 0.5, pointerEvents: "none", cursor: "not-allowed" }}
+                      aria-disabled
+                    >
+                      <AccountTreeOutlinedIcon className="concept-mapping__step1-card-icon" />
+                      <Typography className="concept-mapping__step1-card-title">
+                        {getText(i18nKeys.STEP1__CONNECT_NODE_OPTION)}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {getText(i18nKeys.STEP1__CONNECT_NODE_DESC)}
+                      </Typography>
+                    </Box>
+
+                    <div className="concept-mapping__step1-divider">
+                      <span>{getText(i18nKeys.STEP1__OR)}</span>
+                    </div>
+
+                    <FileUpload
+                      density="compact"
+                      accept=".csv"
+                      hint={getText(i18nKeys.CSV_READER__SUPPORTED_FILE_TYPES)}
+                      onFilesSelected={(files) => handleFileSelected(files[0])}
+                      onFilesRejected={handleFileRejected}
                     />
-                  </Box>
+                    {fileError && <FormHelperText error>{fileError}</FormHelperText>}
+                  </>
                 )}
               </>
             )}

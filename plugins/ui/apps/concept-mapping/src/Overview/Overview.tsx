@@ -1,10 +1,10 @@
-import React, { FC, useContext, useEffect } from "react";
+import React, { FC, useCallback, useContext, useEffect, useRef } from "react";
 import { useDatasets, useFeedback } from "../hooks";
 import { Snackbar } from "@portal/components";
 import { ConceptMappingContext, ConceptMappingDispatchContext } from "../Context/ConceptMappingContext";
 import { useTranslation } from "../hooks/use-translation";
 import { ConceptMappingState } from "../types";
-import { SourceNodeDTO } from "../types/source";
+import { AutoSaveResult, SourceData, SourceNodeDTO } from "../types/source";
 import { DispatchType, ACTION_TYPES } from "../Context/reducers";
 import { StepFlow } from "../Steps/StepFlow";
 import "./Overview.scss";
@@ -18,6 +18,7 @@ interface OverviewProps {
   onSaveAndClose?: () => void;
   dataflowId?: string;
   nodeId?: string;
+  onRequestAutoSave?: (data: Partial<ConceptMappingState>) => Promise<AutoSaveResult | boolean | void> | void;
 }
 
 export const Overview: FC<OverviewProps> = ({
@@ -29,6 +30,7 @@ export const Overview: FC<OverviewProps> = ({
   onSaveAndClose,
   dataflowId,
   nodeId,
+  onRequestAutoSave,
 }) => {
   const { changeLocale } = useTranslation();
   const dispatch: React.Dispatch<DispatchType> = useContext(ConceptMappingDispatchContext);
@@ -75,17 +77,40 @@ export const Overview: FC<OverviewProps> = ({
     }
   }, [data]);
 
+  // Auto-save (#3624): Step 1 asks for a save right after it changes the source, before that
+  // change has rendered. Wait until the state holds the expected source, then hand the host
+  // the same data onChange sends, so it saves exactly that.
+  // The request resolves to how the host's save went.
+  const pendingAutoSave = useRef<{ source: SourceData | null; resolve: (result: AutoSaveResult) => void } | null>(null);
+  const requestAutoSave = useCallback(
+    (source: SourceData | null) =>
+      new Promise<AutoSaveResult>((resolve) => {
+        // A newer request replaces one still waiting; the older change was superseded, not lost.
+        pendingAutoSave.current?.resolve("saved");
+        pendingAutoSave.current = { source, resolve };
+      }),
+    []
+  );
+
   useEffect(() => {
     const { columnMapping, csvData, wizard } = conceptMappingState;
-    typeof onChange === "function" &&
-      onChange({
-        columnMapping,
-        csvData,
-        databaseCode: selectedDataset?.databaseCode,
-        schemaName: selectedDataset?.schemaName,
-        sourceVocabularyId: csvData.name,
-        wizard,
-      });
+    const data = {
+      columnMapping,
+      csvData,
+      databaseCode: selectedDataset?.databaseCode,
+      schemaName: selectedDataset?.schemaName,
+      sourceVocabularyId: csvData.name,
+      wizard,
+    };
+    typeof onChange === "function" && onChange(data);
+    const pending = pendingAutoSave.current;
+    if (pending && pending.source === wizard.sourceData) {
+      pendingAutoSave.current = null;
+      Promise.resolve(onRequestAutoSave?.(data)).then(
+        (result) => pending.resolve(result === false ? "failed" : result === true || !result ? "saved" : result),
+        () => pending.resolve("failed")
+      );
+    }
   }, [onChange, conceptMappingState, selectedDataset]);
 
   return (
@@ -106,6 +131,7 @@ export const Overview: FC<OverviewProps> = ({
         onSaveAndClose={onSaveAndClose}
         dataflowId={dataflowId}
         nodeId={nodeId}
+        onRequestAutoSave={onRequestAutoSave ? requestAutoSave : undefined}
       />
     </div>
   );

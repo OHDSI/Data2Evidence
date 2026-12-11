@@ -1,4 +1,5 @@
 import { createApi } from "@reduxjs/toolkit/dist/query/react";
+import type { FetchBaseQueryError } from "@reduxjs/toolkit/dist/query";
 import {
   CreateFromTemplateDto,
   DataflowDto,
@@ -25,6 +26,37 @@ import {
   ScanDataDBConnectionForm,
   ScannedSchemaState,
 } from "~/features/flow/types/white-rabbit";
+
+/** What `GET dataflow/node/file` returns: the stored file, base64-encoded. */
+// One file stored on a node, as GET dataflow/node/file/list returns it (#3624).
+export interface NodeStoredFileDto {
+  name: string;
+  // Formatted by the storage service, e.g. "4.5 MB" (1024-based).
+  size: string;
+  // The upper-case extension, e.g. "CSV"; the White Rabbit scan uses only these.
+  type: string;
+}
+
+export interface NodeFileDownloadDto {
+  fileName: string;
+  contentType?: string;
+  contentDisposition?: string;
+  data: string;
+}
+
+// Shown when a dataflow save fails without a readable reason (#3624). Generic for now,
+// until UX confirms the wording.
+export const DATAFLOW_SAVE_FAILED_MESSAGE =
+  "The dataflow couldn't be saved. Try again later.";
+
+// The HTTP status of a failed request. When the response body can't be read (trex cuts off
+// the body of its 413 for a too-large save), RTK reports "PARSING_ERROR" and keeps the real
+// status in originalStatus.
+export const httpStatusOf = (error: unknown): number | undefined => {
+  const e = error as { status?: unknown; originalStatus?: unknown } | undefined;
+  if (typeof e?.status === "number") return e.status;
+  return typeof e?.originalStatus === "number" ? e.originalStatus : undefined;
+};
 
 export const dataflowApiSlice = createApi({
   reducerPath: "dataflowApi",
@@ -80,17 +112,27 @@ export const dataflowApiSlice = createApi({
         method: "POST",
         body: dataflow,
       }),
-      transformErrorResponse: (error: {
-        status: number;
-        data: { message: string[] };
-      }) => {
-        const { message } = error.data;
+      transformErrorResponse: (error: FetchBaseQueryError) => {
+        // Not every failure has a JSON body: a save that is too large (413) gets an HTML
+        // page, and a network failure has no body. Give those a generic message instead
+        // of failing here, so the caller can still show something (#3624).
+        const data = "data" in error ? error.data : undefined;
+        if (!data || typeof data !== "object") {
+          return {
+            ...error,
+            data: {
+              statusCode: httpStatusOf(error),
+              message: [DATAFLOW_SAVE_FAILED_MESSAGE],
+            },
+          };
+        }
+        const body = data as { message: string | string[] };
         const nodeDataRegex = /^dataflow.nodes.([0-9]+).data./;
         const dataflowRegex = /^dataflow./;
 
-        const messages = Array.isArray(message) ? message : [message];
+        const messages = Array.isArray(body.message) ? body.message : [body.message];
 
-        error.data.message = messages.map((msg) => {
+        body.message = messages.map((msg) => {
           if (nodeDataRegex.test(msg)) {
             return msg.replace(nodeDataRegex, "");
           } else if (dataflowRegex.test(msg)) {
@@ -196,7 +238,7 @@ export const dataflowApiSlice = createApi({
       { nodeId: string; fileName: string }
     >({
       query: ({ nodeId, fileName }) => ({
-        url: `dataflow/node/file?nodeId=${nodeId}&fileName=${fileName}`,
+        url: `dataflow/node/file?nodeId=${nodeId}&fileName=${encodeURIComponent(fileName)}`,
         method: "DELETE",
       }),
       invalidatesTags: [{ type: "Dataflow", id: "LIST" }],
@@ -222,10 +264,26 @@ export const dataflowApiSlice = createApi({
       { nodeId: string; fileName: string; file_type?: string }
     >({
       query: ({ nodeId, fileName }) => ({
-        url: `dataflow/node/file?nodeId=${nodeId}&fileName=${fileName}`,
+        url: `dataflow/node/file?nodeId=${nodeId}&fileName=${encodeURIComponent(fileName)}`,
         method: "DELETE",
       }),
       invalidatesTags: [{ type: "Dataflow", id: "LIST" }],
+    }),
+    // A mutation rather than a query, so the file's base64 content isn't kept in
+    // the RTK Query cache after the download.
+    downloadNodeFile: builder.mutation<
+      NodeFileDownloadDto,
+      { nodeId: string; fileName: string }
+    >({
+      query: ({ nodeId, fileName }) => ({
+        url: `dataflow/node/file?nodeId=${nodeId}&fileName=${encodeURIComponent(fileName)}`,
+        method: "GET",
+      }),
+    }),
+    // The files stored on a node (#3624): name, a formatted size such as "4.5 MB"
+    // (1024-based) and the upper-case extension as type, e.g. "CSV".
+    listNodeFiles: builder.query<NodeStoredFileDto[], string>({
+      query: (nodeId) => `dataflow/node/file/list?nodeId=${encodeURIComponent(nodeId)}`,
     }),
     checkRemoteDiff: builder.query<RemoteDiffCheckResponseDto, string>({
       query: (id) => `dataflow/${id}/remote-diff-check`,
@@ -352,6 +410,8 @@ export const {
   useDeleteNodeCsvFileMutation,
   useUploadNodeFileMutation,
   useDeleteNodeFileMutation,
+  useDownloadNodeFileMutation,
+  useListNodeFilesQuery,
   useCheckRemoteDiffQuery,
   useOverwriteCanvasFromRemoteMutation,
   useGetTemplatesQuery,

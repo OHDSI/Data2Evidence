@@ -150,7 +150,7 @@ export class PortalServerAPI {
       const url = `${this.baseURL}/supabase-storage/get/file`;
       const options = this.createOptions("GET");
       const result = await this.channel.get(
-        `${url}?nodeId=${nodeId}&fileName=${fileName}`,
+        `${url}?nodeId=${nodeId}&fileName=${encodeURIComponent(fileName)}`,
         options
       );
       return result.data;
@@ -170,7 +170,7 @@ export class PortalServerAPI {
       const url = `${this.baseURL}/supabase-storage/delete/file`;
       const options = this.createOptions("DELETE");
       const result = await this.channel.delete(
-        `${url}?nodeId=${nodeId}&fileName=${fileName}`,
+        `${url}?nodeId=${nodeId}&fileName=${encodeURIComponent(fileName)}`,
         options
       );
       return result.data;

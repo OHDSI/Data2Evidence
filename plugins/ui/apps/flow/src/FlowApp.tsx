@@ -10,6 +10,10 @@ import { FlowMetadataParams } from ".";
 import { PortalProps } from "./types";
 import "./monaco";
 import "./theme/main.scss";
+// Design-system components (#3624). The portal already loads these, but the
+// flow app bundles its own copy of ui-react, so its styles must match it.
+import "ui-react/tokens.css";
+import "ui-react/style.css";
 import "reactflow/dist/style.css";
 
 export interface FlowAppProps

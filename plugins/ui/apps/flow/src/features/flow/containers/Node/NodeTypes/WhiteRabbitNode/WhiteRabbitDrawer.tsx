@@ -75,7 +75,11 @@ export const WhiteRabbitDrawer: FC<WhiteRabbitDrawerProps> = ({
     }
   };
 
-  const handleBack = () => {
+  // Back from the progress dialog. After a failed scan the Scan data dialog shows a
+  // "Scan failed" toast (#3624).
+  const [lastScanFailed, setLastScanFailed] = useState(false);
+  const handleBack = (failed: boolean) => {
+    setLastScanFailed(failed);
     setScanProgressDialogOpen(false);
     setIsScanDataDialogOpen(true);
   };
@@ -148,6 +152,8 @@ export const WhiteRabbitDrawer: FC<WhiteRabbitDrawerProps> = ({
         nodeId={node.id}
         setScanId={setScanId}
         setScanMetadata={setScanMetadata}
+        lastScanFailed={lastScanFailed}
+        onLastScanFailedSeen={() => setLastScanFailed(false)}
       />
       <ScanProgressDialog
         open={isScanProgressDialogOpen}

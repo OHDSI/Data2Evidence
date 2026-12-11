@@ -9,6 +9,8 @@ import "./FileNode.scss";
 
 export interface FileNodeData extends NodeDataState {
   file: string;
+  /** Size in bytes, stored since #3624; absent on older nodes. */
+  fileSize?: number;
   encoding?: string;
 }
 

@@ -102,6 +102,21 @@ export const i18nDefault = {
     CSV_CARD__FAILED: "Failed",
     CSV_CARD__UNSUPPORTED_FORMAT: "Not supported format",
     CSV_CARD__HELPER: "You uploaded a CSV file as your source data.",
+    // File upload cards (#3624): same wording as the CSV and File nodes, in the #3508 style.
+    CSV_CARD__COMPLETE: "Complete",
+    CSV_CARD__UPLOADING_PERCENT: "Uploading {0}%",
+    CSV_CARD__PROCESSING: "Processing",
+    CSV_CARD__ERROR_TITLE: "Upload failed.",
+    CSV_CARD__TYPE_NOT_SUPPORTED: "This file type isn't supported. Only these file types can be added: CSV.",
+    CSV_CARD__UNREADABLE:
+      "This file can't be added. It may be damaged or saved in a unsupported format. Check the file or choose a different one.",
+    CSV_CARD__UPLOAD_ERROR: "This file couldn't be uploaded. Try again, or choose a different file.",
+    CSV_CARD__REMOVE_ERROR: "This file couldn't be removed. Try again later.",
+    CSV_CARD__DOWNLOAD_ERROR: "This file couldn't be downloaded. Try again later.",
+    CSV_CARD__TOO_LARGE: "File too large",
+    // The same wording as the #3508 resource upload dialog.
+    CSV_CARD__EMPTY: "This file is empty. Check the file or choose a different one.",
+    CSV_CARD__SAVE_ERROR: "Your change couldn't be saved. Save the dataflow to try again.",
   },
 };
 
