@@ -132,6 +132,7 @@ export class DatasetRouter {
           cacheDatasetName,
           cacheDatasetType,
           webApiManaged,
+          loadCsvs,
         } = req.body;
 
         // Token study code validation
@@ -333,6 +334,7 @@ export class DatasetRouter {
                   vocab_schema: vocabSchema,
                   results_schema: resultsSchemaName,
                   plugin: plugin,
+                  ...(typeof loadCsvs === "boolean" && { load_csvs: loadCsvs }),
                 },
               };
               const datamodelFlowRunDto = {
