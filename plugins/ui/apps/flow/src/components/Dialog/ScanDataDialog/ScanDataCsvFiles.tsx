@@ -148,7 +148,8 @@ export const ScanDataCsvFiles: FC<ScanDataCsvFilesProps> = ({
       setFieldError(null);
       try {
         const result = await downloadFile({ nodeId, fileName }).unwrap();
-        if (!result?.data) throw new Error("The download returned no file content");
+        // An empty file downloads as "", which is still a file.
+        if (typeof result?.data !== "string") throw new Error("The download returned no file content");
         saveBase64File(fileName, result.data, result.contentType);
       } catch (error) {
         console.error("Scan data file download failed:", error);

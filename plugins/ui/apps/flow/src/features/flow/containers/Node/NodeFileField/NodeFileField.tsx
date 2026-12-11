@@ -188,7 +188,8 @@ export function NodeFileField<TData extends NodeFileData>({
     setFieldError(null);
     try {
       const result = await downloadFile({ nodeId, fileName: formData.file }).unwrap();
-      if (!result?.data) throw new Error("The download returned no file content");
+      // An empty file downloads as "", which is still a file.
+      if (typeof result?.data !== "string") throw new Error("The download returned no file content");
       saveBase64File(formData.file, result.data, result.contentType);
     } catch (error) {
       console.error("Node file download failed:", error);
