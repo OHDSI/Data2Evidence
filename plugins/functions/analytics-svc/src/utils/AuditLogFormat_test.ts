@@ -9,7 +9,7 @@ import {
 import { CdmSqlAuditLogger } from "./CdmSqlAuditLogger.ts";
 
 for (const destination of ["console", "file"]) {
-    Deno.test(`audit ${destination} output adds routing fields and preserves existing payloads`, async () => {
+    Deno.test(`audit ${destination} output adds flat envelope fields and preserves existing payloads`, async () => {
         const directory = await Deno.makeTempDir({ prefix: "audit-format-" });
         const previousPatientFlag = env.IS_AUDIT_LOG_ENABLED;
         const originalInfo = console.info;
@@ -68,24 +68,40 @@ for (const destination of ["console", "file"]) {
                 }
             }
             assert.equal(lines.length, 3);
+            const envelopes: Record<string, unknown>[] = [];
             const payloads = lines.map((line) => {
                 const {
                     "log-type": logType,
                     "audit-log-type": auditLogType,
                     "service-name": serviceName,
+                    timestamp,
                     message,
                     ...rest
                 } = JSON.parse(line);
                 assert.equal(logType, "audit");
                 assert.equal(auditLogType, "access");
                 assert.equal(serviceName, "analytics-svc");
-                // The routing fields are the only top-level keys; the event
-                // payload is carried entirely under `message`.
-                assert.deepEqual(rest, {});
                 const { occurredAt, ...payload } = message;
                 assert.equal(new Date(occurredAt).toISOString(), occurredAt);
+                // The flat timestamp mirrors the event time in `message`.
+                assert.equal(timestamp, occurredAt);
+                envelopes.push(rest);
                 return payload;
             });
+            assert.deepEqual(envelopes[0], {
+                "event-type": "patient.access",
+                "resource-type": "patient",
+                "subject-id": "user-1",
+            });
+            for (const index of [1, 2]) {
+                assert.deepEqual(envelopes[index], {
+                    "event-type": "cdm.sql",
+                    "resource-type": "dataset",
+                    "subject-id": "user-1",
+                    "trace-id": "correlation-1",
+                    "req-url": "/patient",
+                });
+            }
             assert.deepEqual(payloads[0], {
                 action: "read",
                 personId: "patient-1",
