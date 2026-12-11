@@ -320,6 +320,7 @@ let encryptionKeysObjDataset = {
     resultsSchemaValue: "cdmdemohana",
     dataModel: "omop5-3",
     plugin: "hana_load_plugin",
+    loadCsvs: true,
     databaseCode: "demo_database_hana",
     dialect: "hana",
     paConfigId: "92d7c6f8-3118-4256-ab22-f2f7fd19d4e7",
