@@ -1370,13 +1370,12 @@ const moreItems = (card: { source: BookmarkDisplay }) => {
   // and the action would be offered as permanently disabled rather than as not
   // yet known.
   const disabled = usernamePending.value || !canModifyBookmark(owner, portalContext.username)
-  const renameDisabled = disabled
   return [
     {
       label: getText('MRI_PA_BUTTON_RENAME'),
       value: 'rename',
       icon: 'mdi-square-edit-outline',
-      disabled: renameDisabled,
+      disabled,
     },
     // #3123. Duplicate copies the bookmark's filters, so it needs a D2E
     // bookmark to read: a materialized-only cohort has none. Disable rather

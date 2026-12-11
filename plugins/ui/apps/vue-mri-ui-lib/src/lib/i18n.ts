@@ -1104,7 +1104,7 @@ export const i18n = {
     MRI_PA_FILTER_SUMMARY_CREATE_ATLAS_COHORT_DEFINITION: 'Create ATLAS cohort definition',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION: 'Create cohort definition',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION_WARNING:
-      'Note that conversion to cohort definition is an approximation, and currently does not support "datetime" and "text" types and advanced time filtering. Your cohort definition will be available as an "Atlas Cohort Definition" in the Cohorts overview screen.',
+      'Note that conversion to cohort definition is an approximation, and currently does not support "datetime" and "text" types and advanced time filtering. Your cohort definition will be available in Atlas under "Cohort Definitions".',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION_DOWNLOAD: 'Create',
     MRI_PA_FILTERCARD_CLEAR_ALL_BTN: 'Clear All',
     MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_ERROR: 'An error occurred while creating the ATLAS cohort definition.',
@@ -2293,7 +2293,7 @@ export const i18n = {
     MRI_PA_FILTER_SUMMARY_CREATE_ATLAS_COHORT_DEFINITION: 'ATLAS-Kohortendefinition erstellen',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION: 'Kohortendefinition erstellen',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION_WARNING:
-      'Beachten Sie, dass die Konvertierung in die Kohortendefinition eine Näherung ist und derzeit weder die Datentypen „Datum/Uhrzeit“ und „Text“ noch erweiterte Zeitfilter unterstützt. Ihre Kohortendefinition wird als „Atlas-Kohortendefinition“ in der Kohortenübersicht verfügbar sein.',
+      'Beachten Sie, dass die Konvertierung in die Kohortendefinition eine Näherung ist und derzeit weder die Datentypen „Datum/Uhrzeit“ und „Text“ noch erweiterte Zeitfilter unterstützt. Ihre Kohortendefinition wird in Atlas unter „Kohortendefinitionen“ verfügbar sein.',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION_DOWNLOAD: 'Erstellen',
     MRI_PA_FILTERCARD_CLEAR_ALL_BTN: 'Alle löschen',
     MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_ERROR:
@@ -3381,7 +3381,7 @@ export const i18n = {
     MRI_PA_FILTER_SUMMARY_CREATE_ATLAS_COHORT_DEFINITION: '创建 ATLAS 群组定义',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION: '创建群组定义',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION_WARNING:
-      '请注意，转换为同类群组定义是一种近似值，目前不支持“日期时间”和“文本”类型以及高级时间过滤功能。您的同类群组定义将以“Atlas 同类群组定义”的形式显示在同类群组概览屏幕中。',
+      '请注意，转换为同类群组定义是一种近似值，目前不支持“日期时间”和“文本”类型以及高级时间过滤功能。您的同类群组定义将显示在 Atlas 的“同类群组定义”中。',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION_DOWNLOAD: '下载',
     MRI_PA_FILTERCARD_CLEAR_ALL_BTN: '全部清除',
     MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_ERROR: '创建 ATLAS 群组定义时发生错误。',

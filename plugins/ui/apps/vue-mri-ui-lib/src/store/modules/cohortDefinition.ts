@@ -49,6 +49,7 @@ const actions = {
       })
   },
   fireRenameMaterializedCohortQuery({ commit, dispatch, getters, rootGetters }, { cancelToken,  cohortDefinitionId, newName }) {
+
     const params = {
       datasetId: rootGetters.getSelectedDataset.id,
       cohortDefinitionId: cohortDefinitionId,
