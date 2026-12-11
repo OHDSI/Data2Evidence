@@ -293,4 +293,11 @@ interface IMaterializedCohort {
   syntax?: string
 }
 
-type ICombinedCohortDefnitionListItem = IBookmark | IMaterializedCohort
+interface IExplorationListItem extends IBookmark {
+  materializedCohort: IMaterializedCohort | null
+}
+
+interface IExplorationListResponse {
+  canMaterialize: boolean
+  explorations: IExplorationListItem[]
+}

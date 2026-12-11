@@ -229,8 +229,7 @@ describe('lastUpdated range', () => {
 
 /**
  * Real timestamps are UTC: `getDisplayBookmarks` normalises
- * `cohortDefinition.createdOn` with `.toISOString()`, and `processBookmarksData`
- * does the same for the Atlas `createdOn` / `updatedOn`. The naive local
+ * `cohortDefinition.createdOn` with `.toISOString()`. The naive local
  * strings used above never exercise that, and the whole point of comparing
  * local calendar days is that a `Z` timestamp lands on the day the card
  * displays. Expectations are derived from the running timezone so the

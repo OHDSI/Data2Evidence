@@ -60,31 +60,16 @@ export function getBookmarkType(obj: BookmarkDisplay): BookmarkType | undefined 
   return undefined
 }
 
-export const processBookmarksData = (data: ICombinedCohortDefnitionListItem[], paConfigId: string) => {
-  const filterBookmarkByConfigId = (bookmark: IBookmark, paConfigId: string) => {
-    if (bookmark.paConfigId === paConfigId) {
-      return bookmark
-    }
-  }
-
-  const formattedBookmarks: { bookmarks: IBookmark[]; materializedCohorts: IMaterializedCohort[] } = {
-    bookmarks: [],
-    materializedCohorts: [],
-  }
-
-  data.forEach(item => {
-    if (BookmarkSchema.safeParse(item).success) {
-      const filtered = filterBookmarkByConfigId(item as IBookmark, paConfigId)
-      if (filtered !== undefined) {
-        formattedBookmarks.bookmarks.push(filtered)
-      }
-    }
-    if (MaterializedCohortSchema.safeParse(item).success) {
-      formattedBookmarks.materializedCohorts.push(item as IMaterializedCohort)
-    }
-  })
-
-  return formattedBookmarks
+export const processExplorationList = (data: IExplorationListResponse, paConfigId: string) => {
+  const explorations = Array.isArray(data?.explorations) ? data.explorations : []
+  const bookmarks: IBookmark[] = explorations
+    .filter(item => BookmarkSchema.safeParse(item).success && item.paConfigId === paConfigId)
+    .map(({ materializedCohort, ...bookmark }) => bookmark)
+  const materializedCohorts: IMaterializedCohort[] = explorations
+    .map(item => item?.materializedCohort)
+    .filter(cohort => MaterializedCohortSchema.safeParse(cohort).success)
+    .sort((x, y) => x.id - y.id)
+  return { bookmarks, materializedCohorts, canMaterialize: data?.canMaterialize === true }
 }
 
 /**

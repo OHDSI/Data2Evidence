@@ -8,7 +8,7 @@ import { useNotificationStore } from '../../stores/notifications'
 import {
   formatBookmark,
   formatCohortDefinition,
-  processBookmarksData,
+  processExplorationList,
 } from '@/utils/BookmarkUtils'
 import { getEffectiveBarChartMode, modeOrder } from '@/components/StackBarModes/modes'
 
@@ -31,7 +31,7 @@ const state = {
 }
 
 const bookmarkURL = '/analytics-svc/api/services/bookmark'
-const webApiCohortDefinitionURL = '/d2e-webapi/cohortdefinition'
+const webApiExplorationsURL = '/d2e-webapi/explorations'
 let latestLoadAllRequestId = 0
 let latestAppliedLoadAllRequestId = 0
 let latestSettledLoadAllRequestId = 0
@@ -337,7 +337,7 @@ const actions = {
     }
     let url = ''
     if (isLoadAll) {
-      url = `${webApiCohortDefinitionURL}?source=pa`
+      url = webApiExplorationsURL
     } else {
       url = `${bookmarkURL}/${bookmarkId || ''}`
       params.paConfigId = rootGetters.getMriFrontendConfig.getPaConfigId()
@@ -366,12 +366,16 @@ const actions = {
           latestAppliedLoadAllRequestId = loadAllRequestId
           commit(types.SET_BOOKMARKS_LOAD_ERROR, { loadError: false })
           commit(types.RESET_ALL_BOOKMARKS)
-          const { bookmarks, materializedCohorts } = processBookmarksData(
+          const { bookmarks, materializedCohorts, canMaterialize } = processExplorationList(
             data,
             rootGetters.getMriFrontendConfig.getPaConfigId()
           )
           commit(types.SET_BOOKMARKS, bookmarks)
           commit(types.SET_MATERIALIZED_COHORTS, materializedCohorts)
+          commit(types.SET_CAN_DATASET_MATERIALIZE_COHORTS, {
+            canDatasetMaterializeCohorts: canMaterialize,
+            datasetId: requestDatasetId,
+          })
           commit(types.SET_BOOKMARKS_DATASET_ID, { datasetId: requestDatasetId })
         }
         if (params.cmd === 'delete') {
@@ -395,6 +399,7 @@ const actions = {
           // Cohort list load failures surface as an in-list error state (see ExplorationsPage.vue).
           // Keep rethrowing so awaiting callers retain their current control flow.
           commit(types.SET_BOOKMARKS_LOAD_ERROR, { loadError: true })
+          commit(types.SET_CAN_DATASET_MATERIALIZE_COHORTS, { canDatasetMaterializeCohorts: false, datasetId: '' })
         }
         let errorMessage = ''
         if (params.cmd === 'delete') {
@@ -454,8 +459,6 @@ const actions = {
     await dispatch('fireBookmarkQuery', { method: 'get', params: { cmd: 'loadAll' } })
   },
   async refreshBookmarksForDatasetSwitch({ dispatch, rootGetters }) {
-    // Non-blocking: buttons stay disabled until the check resolves and commits.
-    dispatch('fireCheckIfDatasetCanMaterializeCohorts')
     await dispatch('fireBookmarkQuery', { method: 'get', params: { cmd: 'loadAll' } })
 
     const chartConfig = rootGetters.getAllChartConfigs
@@ -717,39 +720,6 @@ const actions = {
           reject()
         })
     })
-  },
-  fireCheckIfDatasetCanMaterializeCohorts({ state, commit, dispatch, rootGetters }) {
-    const currentDatasetId = rootGetters.getSelectedDataset.id
-    // Skip if already loaded for this dataset
-    if (state.canMaterializeCohortDatasetId === currentDatasetId && currentDatasetId) {
-      return Promise.resolve()
-    }
-    return dispatch('ajaxAuth', {
-      url: `/analytics-svc/api/services/cohort/can-materialize-cohort?datasetId=${currentDatasetId}`,
-      method: 'GET',
-    })
-      .then(response => {
-        // Ignore stale responses: the user may have switched datasets while this
-        // non-blocking request was in flight.
-        if (rootGetters.getSelectedDataset.id !== currentDatasetId) {
-          return
-        }
-        commit(types.SET_CAN_DATASET_MATERIALIZE_COHORTS, {
-          canDatasetMaterializeCohorts: response.data,
-          datasetId: currentDatasetId,
-        })
-      })
-      .catch(error => {
-        console.error(error)
-        useNotificationStore().setAlertMessage({
-          message: rootGetters.getText('MRI_PA_CHECK_MATERIALIZE_COHORT_ERROR'),
-        })
-        // Upon error on api request, disable materialize cohort for dataset
-        commit(types.SET_CAN_DATASET_MATERIALIZE_COHORTS, {
-          canDatasetMaterializeCohorts: false,
-          datasetId: '',
-        })
-      })
   },
 }
 
