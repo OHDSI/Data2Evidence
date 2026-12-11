@@ -17,12 +17,12 @@ Deno.test("webapi + bigquery runs on the source with the registered results sche
   assertEquals(target, { useSourceConnection: true, resultsSchema: "cdm_results" });
 });
 
-Deno.test("webapi + databricks runs on the source with the registered results schema", () => {
+Deno.test("webapi + databricks runs on the cache with the registered results schema", () => {
   const target = resolveDcTarget(
     { id: "ds1", type: "webapi", dialect: "databricks", resultsSchemaName: "cdm_results" },
-    undefined,
+    "ignored_override",
   );
-  assertEquals(target, { useSourceConnection: true, resultsSchema: "cdm_results" });
+  assertEquals(target, { useSourceConnection: false, resultsSchema: "cdm_results" });
 });
 
 Deno.test("webapi dataset without a results schema fails fast as a client error", () => {

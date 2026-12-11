@@ -357,17 +357,9 @@ class DaoBase(ABC):
                 }
             case SupportedDatabaseDialects.DATABRICKS:
                 # host = workspace host, database_name = Unity Catalog catalog, extra
-                # `warehouse` = SQL warehouse id. Personal access token auth: user
-                # "token" (or blank) + the token as password, as in Trex's attach.
-                user_str = (user.get_secret_value() if hasattr(user, "get_secret_value") else user) or ""
-                if user_str.strip().lower() not in ("", "token"):
-                    raise ValueError(
-                        "Databricks flows support personal access token auth only "
-                        "(user 'token'); service-principal credentials are not supported."
-                    )
+                # `warehouse` = SQL warehouse id. Personal access token auth: the
+                # token is the password, as in Trex's attach.
                 warehouse = getattr(db_credentials, "warehouse", None)
-                if not warehouse:
-                    raise ValueError("Databricks requires the SQL warehouse id in the database's extra")
                 token = quote(password.get_secret_value(), safe="")
                 base_url = (
                     f"{getattr(DialectDrivers.sqlalchemy, dialect)}://token:{token}@{host}"
@@ -464,16 +456,6 @@ class DaoBase(ABC):
                     path_to_driver=DaoBase.path_to_driver,
                 )
             case SupportedDatabaseDialects.DATABRICKS:
-                user = database_credentials.adminUser if user_type == UserType.ADMIN_USER else database_credentials.readUser
-                user_str = (user.get_secret_value() if hasattr(user, "get_secret_value") else user) or ""
-                if user_str.strip().lower() not in ("", "token"):
-                    raise ValueError(
-                        "Databricks flows support personal access token auth only "
-                        "(user 'token'); service-principal credentials are not supported."
-                    )
-                warehouse = getattr(database_credentials, "warehouse", None)
-                if not warehouse:
-                    raise ValueError("Databricks requires the SQL warehouse id in the database's extra")
                 password = (
                     database_credentials.adminPassword
                     if user_type == UserType.ADMIN_USER
@@ -482,7 +464,7 @@ class DaoBase(ABC):
                 return build_databricks_r_connection_string(
                     host=host,
                     port=port,
-                    warehouse=warehouse,
+                    warehouse=getattr(database_credentials, "warehouse", None),
                     catalog=database_name,
                     token=password.get_secret_value(),
                     path_to_driver=DaoBase.path_to_driver,
