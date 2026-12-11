@@ -31,6 +31,8 @@ export async function uploadNodeFileWithProgress(
 ): Promise<void> {
   if (signal?.aborted) throw new UploadCancelledError();
   const token = pluginMetadata ? await pluginMetadata.getToken() : null;
+  // Cancelled while the token was loading: the abort listener below would come too late.
+  if (signal?.aborted) throw new UploadCancelledError();
 
   const formData = new FormData();
   formData.append("file", file);
