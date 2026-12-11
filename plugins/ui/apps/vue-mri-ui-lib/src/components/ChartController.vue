@@ -65,7 +65,7 @@
         <div v-if="showTooLargePlaceholder" class="min-cohort-placeholder" data-testid="pa-chart-too-large">
           <CohortDefinitionIcon class="min-cohort-placeholder__icon" />
           <div class="min-cohort-placeholder__title">{{ getText('MRI_PA_CHART_TOO_LARGE_TITLE') }}</div>
-          <div class="min-cohort-placeholder__message">{{ getText('MRI_PA_CHART_TOO_LARGE_MESSAGE') }}</div>
+          <div class="min-cohort-placeholder__message">{{ tooLargeMessage }}</div>
         </div>
         <loadingAnimation v-if="showChartLoadingAnimation"></loadingAnimation>
         <stackBarChart
@@ -146,6 +146,7 @@ export default {
       pendingCancelRevert: null as (() => void) | null,
       patientListRequestError: false,
       stackedChartNoDataState: ChartNoDataState.NONE,
+      stackedChartResultSizeLimit: null as number | null,
     }
   },
   created() {
@@ -240,6 +241,9 @@ export default {
         this.stackedChartNoDataState === ChartNoDataState.NONE
       )
     },
+    tooLargeMessage() {
+      return this.getText('MRI_PA_CHART_TOO_LARGE_MESSAGE', formatNumber(this.stackedChartResultSizeLimit))
+    },
     showTooLargePlaceholder() {
       return (
         this.getActiveChart === 'stacked' &&
@@ -330,8 +334,9 @@ export default {
     setPatientListRequestError(status) {
       this.patientListRequestError = status
     },
-    setStackedChartNoDataState(state: ChartNoDataState) {
+    setStackedChartNoDataState(state: ChartNoDataState, resultSizeLimit: number | null = null) {
       this.stackedChartNoDataState = state
+      this.stackedChartResultSizeLimit = state === ChartNoDataState.TOO_LARGE ? resultSizeLimit : null
     },
     updateDisplay() {
       this.setKMDisplayInfo({
