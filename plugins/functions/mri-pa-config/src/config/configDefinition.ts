@@ -793,11 +793,6 @@ function _getValidDefinition(cdwConfig) {
           strict: false,
         },
         {
-          name: "atlasCohortDefinition",
-          type: "boolean",
-          strict: false,
-        },
-        {
           name: "inclusionReport",
           type: "boolean",
           strict: false,
@@ -807,9 +802,16 @@ function _getValidDefinition(cdwConfig) {
           type: "boolean",
           strict: false,
         },
-        // deprecated
+        // deprecated (#3657): no code reads it. Kept so that stored configs with the key stay valid.
         {
           name: "usePaAtlas",
+          type: "boolean",
+          strict: false,
+          mandatory: false,
+        },
+        // deprecated (#3697): no code reads it. Kept so that stored configs with the key stay valid.
+        {
+          name: "atlasCohortDefinition",
           type: "boolean",
           strict: false,
           mandatory: false,
