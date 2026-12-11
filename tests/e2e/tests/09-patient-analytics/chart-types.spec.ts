@@ -1,5 +1,6 @@
 import type { Browser, Page } from '@playwright/test'
 import { test, expect, openAdminPortalFromAtlas, openAtlasDataExploration } from '../fixtures'
+import { deleteExploration, explorationBookmarkCard } from '../explorations'
 import {
   ALL_OFF,
   ALL_ON,
@@ -213,4 +214,101 @@ test('kernel density plot', async ({ page }) => {
   await expect.poll(() => traceTypes(page)).toEqual(['bar'])
   expect(await yTitle(page)).toBe('Basic Data - Patient Count')
   await expect.poll(() => xTicks(page)).toEqual(['FEMALE'])
+})
+
+async function backToList(page: Page) {
+  await page.locator('#pane-left').getByRole('link', { name: 'Data exploration' }).click()
+}
+
+async function reopen(page: Page, name: string) {
+  await page.reload()
+  await openAtlasDataExploration(page)
+  await explorationBookmarkCard(page, name).click()
+  await waitForChart(page)
+}
+
+test('saved exploration keeps its chart type', async ({ page, browser }, testInfo) => {
+  test.slow()
+  const baseURL = testInfo.project.use.baseURL
+  const NAME = `Chart type e2e ${Date.now().toString(36)}`
+  let saved = false
+  try {
+    await startAgeByGender(page)
+    await switchWithWarning(page, 'Overlapping Bar Chart')
+    await openChartTypeMenu(page)
+    await distributionCurve(page).check()
+    await closeChartTypeMenu(page)
+    await waitForChart(page)
+    await page.getByTestId('pa-save-cohort-btn').click()
+    await page.getByRole('textbox', { name: 'Enter name' }).fill(NAME)
+    await page.getByTestId('pa-save-dialog-save-btn').click()
+    await expect(page.getByText('Filters saved.')).toBeVisible()
+    saved = true
+
+    await backToList(page)
+    await explorationBookmarkCard(page, NAME).click()
+    await waitForChart(page)
+    await expect(chartTypeButton(page)).toContainText('Overlapping Bar Chart')
+    await expect.poll(() => barmode(page)).toBe('overlay')
+    const bars = (await figure(page)).traces.filter(t => t.type === 'bar')
+    expect(bars.length).toBeGreaterThan(0)
+    for (const trace of bars) expect(typeof trace.offset).toBe('number')
+    expect(await curveCount(page)).toBeGreaterThan(0)
+
+    await pickChartType(page, 'Stacked Bar Chart')
+    await closeChartTypeMenu(page)
+    await backToList(page)
+    await expect(page.getByText('You have unsaved changes')).toBeVisible()
+    await page.getByRole('button', { name: 'Leave without saving' }).click()
+    await expect(page.getByTestId('explorations-page')).toBeVisible()
+
+    await withAdmin(browser, baseURL, { histogram: true, barChart: false, kdp: true })
+    await reopen(page, NAME)
+    await expect(chartTypeButton(page)).toContainText('Stacked Bar Chart')
+    await expect.poll(() => barmode(page)).toBe('stack')
+    expect(await traceTypes(page)).not.toContain('scatter')
+    await openChartTypeMenu(page)
+    expect(await chartTypeMenuItems(page)).toEqual([
+      'Chart Types',
+      'Stacked Bar Chart [selected]',
+      'Overlapping Histogram',
+      'Kernel Density Plot',
+      'Overlay',
+      'Distribution Curve'
+    ])
+    await expect(distributionCurve(page)).not.toBeChecked()
+    await closeChartTypeMenu(page)
+
+    await withAdmin(browser, baseURL, ALL_ON)
+    await reopen(page, NAME)
+    await expect(chartTypeButton(page)).toContainText('Overlapping Bar Chart')
+    await expect.poll(() => curveCount(page)).toBeGreaterThan(0)
+
+    await withAdmin(browser, baseURL, { histogram: true, barChart: false, kdp: false })
+    await page.reload()
+    await openAtlasDataExploration(page)
+    await openNewExploration(page)
+    await openChartTypeMenu(page)
+    expect(await chartTypeMenuItems(page)).toEqual([
+      'Chart Types',
+      'Stacked Bar Chart [selected]',
+      'Overlapping Histogram',
+      'Overlay',
+      'Distribution Curve'
+    ])
+    await closeChartTypeMenu(page)
+
+    await withAdmin(browser, baseURL, ALL_OFF)
+    await page.reload()
+    await openAtlasDataExploration(page)
+    await openNewExploration(page)
+    await expect(chartTypeButton(page)).toHaveCount(0)
+  } finally {
+    if (saved) {
+      await page.reload()
+      await openAtlasDataExploration(page)
+      await deleteExploration(page, NAME)
+      await expect(page.getByText('Saved filter deleted.')).toBeVisible()
+    }
+  }
 })
