@@ -106,6 +106,17 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({
   const storedCsvFiles = useMemo(() => nodeFiles.filter((file) => file.type === "CSV"), [nodeFiles]);
   const storedCsvNames = useMemo(() => storedCsvFiles.map((file) => file.name), [storedCsvFiles]);
 
+  // A table whose CSV was deleted can't be scanned: drop it from the list and the selection (#3624).
+  useEffect(() => {
+    if (dataType !== "csv") return;
+    const keepStored = (names: string[]) => {
+      const remaining = names.filter((name) => storedCsvNames.includes(name));
+      return remaining.length === names.length ? names : remaining;
+    };
+    setAvailableTables(keepStored);
+    setSelectedTables(keepStored);
+  }, [dataType, storedCsvNames]);
+
   useEffect(() => {
     if (open && lastScanFailed) {
       setScanFailedToast(true);
