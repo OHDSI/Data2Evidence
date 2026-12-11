@@ -29,6 +29,7 @@
   "MAPPING_TABLE__DATASET_REFERENCE": "Datensatz für Konzeptreferenz",
   "MAPPING_TABLE__SOURCE": "Quelle",
   "MAPPING_TABLE__STATUS": "Status",
+  "MAPPING_TABLE__CHECKED_BY": "Geprüft von",
   "MAPPING_TABLE__VOCABULARY": "Terminologien",
   "MAPPING_TABLE__MATCH_SCORE": "Übereinstimmungswert",
   "STATUS__UNCHECKED": "Ungeprüft",

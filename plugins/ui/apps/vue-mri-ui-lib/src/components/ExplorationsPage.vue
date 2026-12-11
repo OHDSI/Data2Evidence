@@ -867,7 +867,7 @@ const cards = computed(() => {
       // A never-materialised exploration keeps its rows and shows a dash, rather
       // than dropping them and changing the card's height (Figma 1810:241322).
       metadata: [
-        { label: getText('MRI_PA_EXPLORATIONS_LAST_MATERIALISED'), value: lastMaterialized },
+        { label: getText('MRI_PA_EXPLORATIONS_LAST_MATERIALIZED'), value: lastMaterialized },
         // The frame's id row is the materialised cohort's id, so a card that has
         // never been materialised shows a dash (Figma 1798:192928).
         { label: idLabel, value: cohortId },

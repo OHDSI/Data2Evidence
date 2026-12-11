@@ -181,7 +181,7 @@ describe('PatientListContainer busy-state lifecycle', () => {
     await wrapper.vm.$nextTick()
 
     expect((wrapper.vm as any).loadError).toBeNull()
-    expect((wrapper.vm as any).errorMessage).toBe('MRI_PA_PATIENT_LIT_NO_COLUMNS_SELECTED_MESSAGE')
+    expect((wrapper.vm as any).errorMessage).toBe('MRI_PA_PATIENT_LIST_NO_COLUMNS_SELECTED_MESSAGE')
     expect(fireQuery).toHaveBeenCalledTimes(1)
   })
 
