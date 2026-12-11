@@ -213,6 +213,36 @@ describe("Step1Source", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: ACTION_TYPES.SET_SOURCE_DATA, payload: null });
   });
 
+  // #3624: at 100% the server stores the file even if the browser cancels, so it must be removed instead.
+  test("an unreadable CSV that was already fully sent isn't cancelled: it's stored, then removed", async () => {
+    let failRead: (error: Error) => void = () => undefined;
+    mockRead.mockImplementation(() => new Promise((_resolve, reject) => (failRead = reject)));
+    let signal: AbortSignal | undefined;
+    let finishUpload: () => void = () => undefined;
+    mockApi.nodeFile.upload.mockImplementation(
+      (_n: string, _f: File, options: any) =>
+        new Promise((resolve, reject) => {
+          signal = options.signal;
+          options.onProgress(100);
+          finishUpload = () => resolve({});
+          options.signal.addEventListener("abort", () => reject(new Error("canceled")));
+        })
+    );
+    mockApi.nodeFile.delete.mockResolvedValue({});
+    const { container } = renderWithProviders(
+      <Step1Source datasets={datasets} onResetDownstream={vi.fn()} nodeId="node-1" />
+    );
+    chooseFile(container, csvFile());
+
+    await waitFor(() => expect(mockApi.nodeFile.upload).toHaveBeenCalled());
+    failRead(new Error("The file has no columns"));
+    finishUpload();
+
+    expect(await screen.findByText(/It may be damaged or saved in a unsupported format/)).toBeInTheDocument();
+    expect(signal?.aborted).toBe(false);
+    expect(mockApi.nodeFile.delete).toHaveBeenCalledWith("node-1", "codes.csv");
+  });
+
   // #3624: the same wording as #3508 resource uploads.
   const EMPTY_MESSAGE = "This file is empty. Check the file or choose a different one.";
 

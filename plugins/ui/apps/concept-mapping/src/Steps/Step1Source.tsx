@@ -273,19 +273,25 @@ export const Step1Source: FC<Step1SourceProps> = ({
     userCancelled.current = false;
     let stored = false;
     let failedStep: FailedStep = "read";
+    let sentPercent = 0;
 
     try {
       const read = readCsvFile(file).catch((error) => {
         failedStep = error instanceof EmptyCsvFileError ? "empty" : "read";
-        abort.abort(); // don't store a file that can't be used
+        // Don't store a file that can't be used. Below 100% the server doesn't have the whole
+        // file, so cancelling stores nothing. At 100% it stores the file whatever the browser
+        // does: let the upload finish so the stored file is removed below.
+        if (sentPercent < 100) abort.abort();
         throw error;
       });
       const upload = nodeId
         ? api.nodeFile
             .upload(nodeId, file, {
               signal: abort.signal,
-              onProgress: (progress) =>
-                setCsvUpload((prev) => (prev?.status === "uploading" ? { ...prev, progress } : prev)),
+              onProgress: (progress) => {
+                sentPercent = progress;
+                setCsvUpload((prev) => (prev?.status === "uploading" ? { ...prev, progress } : prev));
+              },
             })
             .then(() => {
               stored = true;
@@ -297,7 +303,11 @@ export const Step1Source: FC<Step1SourceProps> = ({
             })
         : Promise.resolve();
       failedStep = "upload";
-      const [parsed] = await Promise.all([read, upload]);
+      // Both settle before going on, so a file that was stored is known about and can be removed.
+      const [readResult, uploadResult] = await Promise.allSettled([read, upload]);
+      if (readResult.status === "rejected") throw readResult.reason;
+      if (uploadResult.status === "rejected") throw uploadResult.reason;
+      const parsed = readResult.value;
       uploadAbort.current = null;
 
       onResetDownstream();
