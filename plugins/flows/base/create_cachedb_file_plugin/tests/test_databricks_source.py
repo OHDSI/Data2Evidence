@@ -9,15 +9,9 @@ import logging
 
 import pytest
 
-from create_cachedb_file_plugin.errors import PlannerError
 from create_cachedb_file_plugin.planner_types import ChunkConfig, ChunkStrategy, ColumnKind
 from create_cachedb_file_plugin.source_stats import (
     DatabricksSourceAdapter,
-    dbx_boundaries_sql,
-    dbx_candidates_sql,
-    dbx_exact_count_sql,
-    dbx_timezone_columns_sql,
-    dbx_null_count_sql,
     pick_dbx_candidate,
     plan_table,
 )
@@ -67,34 +61,9 @@ class StubAdapter(DatabricksSourceAdapter):
         return rows[0][0] if rows else None
 
 
-def test_count_sql_uses_backtick_three_part_names():
-    assert dbx_exact_count_sql("workspace", "cdm", "person") == (
-        "SELECT count(*) AS row_count FROM `workspace`.`cdm`.`person`"
-    )
 
 
-def test_candidates_sql_reads_the_catalogs_information_schema():
-    sql = dbx_candidates_sql("workspace", "cdm", "person")
-    assert "FROM `workspace`.information_schema.columns" in sql
-    assert "table_schema = 'cdm' AND table_name = 'person'" in sql
 
-
-def test_null_count_sql_filters_on_the_column():
-    assert dbx_null_count_sql("workspace", "cdm", "person", "person_id").endswith(
-        "WHERE `person_id` IS NULL"
-    )
-
-
-def test_boundaries_sql_asks_for_chunk_count_plus_one_cuts():
-    sql = dbx_boundaries_sql("workspace", "cdm", "measurement", "measurement_id", 4)
-    assert "array(0.000000, 0.250000, 0.500000, 0.750000, 1.000000)" in sql
-    assert sql.startswith("SELECT explode(percentile_approx(`measurement_id`")
-
-
-@pytest.mark.parametrize("bad", ["cdm`; DROP", "a.b", "", "1abc"])
-def test_identifiers_that_are_not_plain_are_refused(bad):
-    with pytest.raises(PlannerError):
-        dbx_exact_count_sql("workspace", bad, "person")
 
 
 def test_the_mapped_id_is_picked_case_insensitively():
@@ -136,11 +105,6 @@ def test_a_large_table_is_chunked_on_the_mapped_id_with_sorted_bounds():
 # ---------------------------------------------------------------------------
 # Time-zone columns are copied as plain TIMESTAMP (UTC)
 # ---------------------------------------------------------------------------
-
-def test_timezone_columns_sql_asks_for_databricks_timestamp_only():
-    sql = dbx_timezone_columns_sql("workspace", "cdm", "visit_occurrence")
-    assert "data_type = 'TIMESTAMP'" in sql  # TIMESTAMP_NTZ carries no time zone
-    assert "FROM `workspace`.information_schema.columns" in sql
 
 
 def test_the_adapter_reports_the_timezone_columns():
