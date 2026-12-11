@@ -25,7 +25,7 @@ import {
 const TEST_NAME = 'patient-analytics-chart-types'
 const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
-test.describe.configure({ mode: 'serial', retries: 2 })
+test.describe.configure({ mode: 'serial' })
 
 const WARNING_TEXT = "will be cleared as they're only supported on the stacked bar chart"
 const colourBy = (page: Page) => page.locator('.x-axis-color-button button.axisMenuButton')
@@ -211,16 +211,8 @@ test('kernel density plot', async ({ page }) => {
   await page.keyboard.press('Escape')
   await waitForChart(page)
   await pickAxis(page, 'x1', ['Basic Data', 'Gender'])
-  await pickChartType(page, 'Kernel Density Plot')
-  const warned = await warningDialog(page)
-    .waitFor({ state: 'visible', timeout: 2000 })
-    .then(
-      () => true,
-      () => false
-    )
-  if (warned) await page.getByTestId('pa-chart-type-warning-confirm-btn').click()
-  await closeChartTypeMenu(page)
-  await waitForChart(page)
+  await switchWithWarning(page, 'Kernel Density Plot')
+  await expect(chartTypeButton(page)).toContainText('Kernel Density Plot')
   await expect.poll(() => traceTypes(page)).toEqual(['bar'])
   expect(await yTitle(page)).toBe('Basic Data - Patient Count')
   await expect.poll(() => xTicks(page)).toEqual(['FEMALE'])
