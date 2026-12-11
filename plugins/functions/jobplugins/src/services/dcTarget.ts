@@ -1,6 +1,6 @@
 // Decides where a DC run executes and which results schema it writes to.
 // webapi-typed datasets on a direct-connectable source dialect run on the
-// SOURCE database (postgres, bigquery) and write into the dataset's registered resultsSchemaName —
+// SOURCE database and write into the dataset's registered resultsSchemaName —
 // verbatim, because Atlas reads Achilles results from the WebAPI Results
 // daimon schema and the name must byte-match the registered tableQualifier.
 // HANA datasets default to the SOURCE database: the trex pgwire passthrough
@@ -73,10 +73,7 @@ export function resolveDcTarget(
     throw error;
   }
   // The DTO override is deliberately ignored for webapi datasets.
-  return {
-    useSourceConnection: !onCache,
-    resultsSchema: dataset.resultsSchemaName,
-  };
+  return { useSourceConnection: !onCache, resultsSchema: dataset.resultsSchemaName };
 }
 
 /**
