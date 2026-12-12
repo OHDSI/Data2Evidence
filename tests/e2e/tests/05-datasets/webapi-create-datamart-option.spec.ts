@@ -29,7 +29,7 @@ test(TEST_NAME, async ({ page }) => {
   await expect(dialog.getByText('Date filter')).toHaveCount(0)
 
   // The only offered data mart type is OMOP.
-  await dialog.getByRole('combobox', { name: 'Cache dataset type' }).click()
+  await dialog.getByRole('combobox', { name: 'omop' }).click()
   const options = page.getByRole('option')
   await expect(options).toHaveCount(1)
   await expect(options.first()).toHaveText('omop')
