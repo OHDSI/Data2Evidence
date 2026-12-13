@@ -266,14 +266,10 @@ def derived(cur):
 def session_setup(conn):
     cur = conn.cursor()
     ex(cur, f"SET SCHEMA {CDM}")
-    defs = '"PERSON_ID" INTEGER, "person_id" INTEGER GENERATED ALWAYS AS "PERSON_ID"'
-    if not ex(cur, f"CREATE LOCAL TEMPORARY COLUMN TABLE {PLUGIN_TABLE} ({defs})"):
-        ex(cur, f'CREATE LOCAL TEMPORARY COLUMN TABLE {PLUGIN_TABLE} ("PERSON_ID" INTEGER, "person_id" INTEGER)')
-        ex(cur, f'INSERT INTO {PLUGIN_TABLE} SELECT TOP {PLUGIN_PATIENTS} PERSON_ID, PERSON_ID '
-                f'FROM {DATA}.PERSON ORDER BY PERSON_ID')
-    else:
-        ex(cur, f'INSERT INTO {PLUGIN_TABLE} ("PERSON_ID") SELECT TOP {PLUGIN_PATIENTS} PERSON_ID '
-                f'FROM {DATA}.PERSON ORDER BY PERSON_ID')
+    # The plugin INSERTs fill this table with "pTable".* of the person table.
+    ex(cur, f'CREATE LOCAL TEMPORARY COLUMN TABLE {PLUGIN_TABLE} AS (SELECT * FROM {CDM}."person") WITH NO DATA')
+    ex(cur, f'INSERT INTO {PLUGIN_TABLE} SELECT * FROM {CDM}."person" WHERE PERSON_ID IN '
+            f'(SELECT TOP {PLUGIN_PATIENTS} PERSON_ID FROM {DATA}.PERSON ORDER BY PERSON_ID)')
     conn.commit()
 
 
