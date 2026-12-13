@@ -22,13 +22,13 @@ let placeholderMap: PholderTableMapType;
 let QUERY;
 const log = Logger.CreateLogger("cdw-svc: configSuggestion");
 
-function initializeSettings(settingsObj: Settings, dialect?: string) {
+function initializeSettings(settingsObj: Settings) {
   settings = settingsObj.getSettings();
   placeholder = settingsObj.getPlaceholder();
   placeholderMap = settingsObj.getPlaceholderMap();
 
   QUERY = {
-    GENERATE_CONFIG_DEFAULTS_DETAILS: `SELECT DISTINCT inter.${
+    GENERATE_CONFIG_DEFAULTS_DETAILS: (dialect?: string) => `SELECT DISTINCT inter.${
       placeholderMap["@INTERACTION.INTERACTION_TYPE"]
     } AS "INTERACTION_TYPE",
          interDetails.${placeholderMap["@CODE.ATTRIBUTE"]} AS "ATTRIBUTE",
@@ -62,7 +62,7 @@ function initializeSettings(settingsObj: Settings, dialect?: string) {
     GENERATE_CONFIG_BASIC_DATA_OBS: `SELECT DISTINCT ${placeholderMap["@OBS.OBS_TYPE"]} AS BASIC_TYPE,
         'OBS' AS origin, 'NVARCHAR' as DATATYPE FROM ${placeholder.observation}`,
 
-    GENERATE_CONFIG_BASIC_DATA_PATIENT: `${patientViewColumnsSelect(
+    GENERATE_CONFIG_BASIC_DATA_PATIENT: (dialect?: string) => `${patientViewColumnsSelect(
       dialect,
       parseDbObjectName(placeholderMap[placeholder.patient]).tableName
     )}
@@ -108,10 +108,16 @@ function translateDBType(dbType: string): string {
  * Returns the query after replacing the schema with an alternative one, if provided.
  * @param   {String}   query             Query Name
  * @param   {[String]} alternativeSchema Optional, Alternative Schema to replace the default "CDMDEFAULT".
+ * @param   {String}   dialect           Dialect of the connection that will run the query.
  * @returns {String}   SQL Statement, after optional replacement.
  */
-function getQueryString(queryName, alternativeSchema?) {
-  let query = QUERY[queryName];
+function getQueryString(queryName, alternativeSchema?, dialect?: string) {
+  // Catalog queries are built per call from the caller's dialect, so the shared
+  // QUERY state never depends on which connection initialised it.
+  let query =
+    typeof QUERY[queryName] === "function"
+      ? QUERY[queryName](dialect)
+      : QUERY[queryName];
   if (alternativeSchema) {
     query = query.replace("CDMDEFAULT", alternativeSchema);
   } else {
@@ -153,7 +159,11 @@ function addBasicDataRecommendationToConfig(
   } else {
     //conn = new Connection($.hdb.getConnection({ isolationLevel: $.hdb.isolation.SERIALIZABLE }));
   }
-  const queryPatient = getQueryString("GENERATE_CONFIG_BASIC_DATA_PATIENT");
+  const queryPatient = getQueryString(
+    "GENERATE_CONFIG_BASIC_DATA_PATIENT",
+    undefined,
+    connection.dialect
+  );
 
   let query =
     getQueryString("GENERATE_CONFIG_BASIC_DATA_OBS") +
@@ -259,7 +269,11 @@ function addRecommendationToConfig(
     //conn = new Connection($.hdb.getConnection({ isolationLevel: $.hdb.isolation.SERIALIZABLE }));
   }
 
-  let query = `${getQueryString("GENERATE_CONFIG_DEFAULTS_DETAILS")}  union all
+  let query = `${getQueryString(
+    "GENERATE_CONFIG_DEFAULTS_DETAILS",
+    undefined,
+    connection.dialect
+  )}  union all
          ${getQueryString("GENERATE_CONFIG_DEFAULTS_MEASURES")}
          order by "INTERACTION_TYPE", "ATTRIBUTE"`;
 
@@ -505,7 +519,7 @@ export function suggestConfig(
   settingsObj: Settings,
   callback: CallBackInterface
 ) {
-  initializeSettings(settingsObj, connection.dialect);
+  initializeSettings(settingsObj);
   let suggestedConfig = generateDefaultAttributes(placeholderMap);
   suggestedConfig = applySettingsToConfig(settingsObj, suggestedConfig);
   addRecommendationToConfig(

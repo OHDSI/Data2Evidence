@@ -107,3 +107,20 @@ Deno.test("patientViewColumnsSelect on HANA and DuckDB", () => {
   assertStringIncludes(duck, "pg_attribute");
   assert(!HANA_CATALOG_VIEWS.test(duck));
 });
+
+Deno.test("every non-HANA dialect, postgresql included, gets the DuckDB SQL", () => {
+  for (const [fn, args] of [
+    [columnNamesQuery, ["DB", "S", "T"]],
+    [columnValuesQuery, ["DB", "S", "T"]],
+  ] as const) {
+    assertEquals(fn("postgresql", ...args), fn("duckdb", ...args));
+  }
+  assertEquals(
+    columnDataTypeSubquery("postgresql", "CODE", "VAL"),
+    columnDataTypeSubquery("duckdb", "CODE", "VAL"),
+  );
+  assertEquals(
+    patientViewColumnsSelect("postgresql", "PAT"),
+    patientViewColumnsSelect("duckdb", "PAT"),
+  );
+});
