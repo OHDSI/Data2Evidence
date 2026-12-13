@@ -6,8 +6,9 @@ export class WorkerUnavailableError extends Error {
   constructor(readonly workQueue: string) {
     super(
       `No dataflow worker is running for the '${workQueue}' work queue. ` +
-        `Start it with \`d2e --${workQueue} start\` (docker compose profile '${workQueue}') ` +
-        `or set dataflowWorker.${workQueue}.enabled in the Helm values.`,
+        `With the d2e CLI, unset D2E_${workQueue.toUpperCase()}_WORKER and start without --no-${workQueue}; ` +
+        `with docker compose, enable the '${workQueue}' profile; ` +
+        `with Helm, set dataflowWorker.${workQueue}.enabled to true.`,
     );
     this.name = "WorkerUnavailableError";
   }

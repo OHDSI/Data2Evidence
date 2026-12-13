@@ -257,6 +257,8 @@ spec:
               value: postgresql+asyncpg://$(PG__USER):$(PG__PASSWORD)@$(PG__HOST):5432/$(PG__DB_NAME)
             - name: PREFECT_API_URL
               value: https://dataflow-gen.{{ $.Release.Namespace }}.svc.cluster.local:443/d2e/api
+            - name: D2E_WORKER_QUEUE
+              value: {{ $w.queue | quote }}
             - name: INSTALL_SQLALCHEMY_HANA
               value: "true"
             - name: TREX_STORAGE_URL

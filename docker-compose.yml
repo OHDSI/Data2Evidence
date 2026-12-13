@@ -1070,6 +1070,7 @@ services:
       <<:
         - *x-tls
       D2E_WORKER_QUEUE: default
+      D2E_WORKER_POOL: ${PREFECT_POOL:-process-pool}
       PREFECT_API_URL: https://${PROJECT_NAME:-d2e}-dataflow-gen-1.${TLS__INTERNAL__DOMAIN:-d2e.local}:41120/d2e/api
       PREFECT_API_ENABLE_HTTP2: False
       # Trust the internal self-signed CA across all Python HTTP stacks. The
