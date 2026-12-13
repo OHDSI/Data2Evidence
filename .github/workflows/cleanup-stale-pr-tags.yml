@@ -20,7 +20,6 @@ jobs:
       matrix:
         image:
           - d2e/flow-base
-          - d2e/flow-i2b2
           - d2e/flow-search-embedding
           - d2e/flow-data-management
           - d2e/flow-loyalty-score
