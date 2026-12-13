@@ -170,8 +170,8 @@ concurrency limit), since the DAO layer doesn't guarantee it there.
 expected to match - `database_code` is the tenant's connection credentials key,
 while `omop_dataset_id` is the dataset's own id (a sanitized UUID for a real
 cache/snapshot dataset). This plugin reads/writes the dataset's live CDM tables
-directly (the same convention `phenotype_plugin`, `loyalty_score_plugin`, and
-`i2b2_plugin` use), so `omop_dataset_id` isn't used for connection routing here -
+directly (the same convention `phenotype_plugin` and `loyalty_score_plugin`
+use), so `omop_dataset_id` isn't used for connection routing here -
 only `database_code` is.
 
 The "EQ-5D-5L index value" measurement concept id (`42537273`), its
