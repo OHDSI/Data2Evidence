@@ -1,0 +1,105 @@
+name: HANA ground truth
+
+# Runs the HANA statement corpus of sqlrender-rs natively on HANA Express over the Eunomia
+# CDM (synthetic data) and uploads the rows per statement as the hana-expected-rows artifact.
+# sqlrender-rs keeps a copy in fixtures/hana/expected_rows, refreshed by hand from that artifact.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/hana-ground-truth.yml
+      - .github/hana-ground-truth/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hana-ground-truth-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CORPUS_SHA: d5762d028dad7ca9e6e73f37bea7a6af23f0a248 # p-hoffmann/sqlrender-rs
+  EUNOMIA_SHA: 3d349dcdd79cc346b8e36eb837e49feffe7f7497 # OHDSI/EunomiaDatasets, GiBleed 5.3
+  CDM_SHA: b90ae94430e9a266891890a549ac188137fd7f00 # OHDSI/CommonDataModel
+  HANA_HOST: localhost
+  HANA_PORT: "39041"
+  HANA_USER: SYSTEM
+  HANA_PASSWORD: TestPW1234
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start HANA Express
+        run: |
+          image=$(yq '.services.hana.image' docker-compose.yml)
+          echo "HANA_IMAGE=$image" >> "$GITHUB_ENV"
+          docker run -d --name hana -p 39041:39041 \
+            --ulimit nofile=1048576:1048576 \
+            --sysctl kernel.shmmax=1073741824 \
+            --sysctl net.ipv4.ip_local_port_range='40000 60999' \
+            --sysctl kernel.shmmni=4096 \
+            --sysctl kernel.shmall=8388608 \
+            "$image" --master-password "$HANA_PASSWORD" --agree-to-sap-license
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the HANA client
+        run: pip install hdbcli==2.30.32
+
+      - name: Fetch the corpus, Eunomia and the CDM DDL
+        run: |
+          mkdir -p "$RUNNER_TEMP/in/eunomia"
+          cd "$RUNNER_TEMP/in"
+          curl -sfL -o corpus.jsonl "https://raw.githubusercontent.com/p-hoffmann/sqlrender-rs/$CORPUS_SHA/fixtures/hana/corpus.jsonl"
+          curl -sfL -o gibleed.zip "https://raw.githubusercontent.com/OHDSI/EunomiaDatasets/$EUNOMIA_SHA/datasets/GiBleed/GiBleed_5.3.zip"
+          unzip -q -j gibleed.zip 'GiBleed_5.3/*.csv' -d eunomia
+          for v in 5.3 5.4; do
+            curl -sfL -o "cdm$v.sql" "https://raw.githubusercontent.com/OHDSI/CommonDataModel/$CDM_SHA/inst/ddl/$v/postgresql/OMOPCDM_postgresql_${v}_ddl.sql"
+          done
+          wc -l corpus.jsonl && ls eunomia | wc -l
+
+      - name: Wait for HANA
+        run: |
+          for i in $(seq 1 90); do
+            if docker logs hana 2>&1 | grep -q "Startup finished"; then
+              python -c "from hdbcli import dbapi; import os; dbapi.connect(address='localhost', port=39041, user='SYSTEM', password=os.environ['HANA_PASSWORD']).close()" && exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' hana)" != "true" ]; then break; fi
+            sleep 10
+          done
+          docker logs hana 2>&1 | tail -50
+          exit 1
+
+      - name: Load Eunomia and run the corpus
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          python .github/hana-ground-truth/run.py \
+            --corpus "$RUNNER_TEMP/in/corpus.jsonl" \
+            --eunomia "$RUNNER_TEMP/in/eunomia" \
+            --ddl53 "$RUNNER_TEMP/in/cdm5.3.sql" \
+            --ddl54 "$RUNNER_TEMP/in/cdm5.4.sql" \
+            --out "$RUNNER_TEMP/out/expected_rows" \
+            --meta "corpus=p-hoffmann/sqlrender-rs@$CORPUS_SHA" \
+            --meta "eunomia=OHDSI/EunomiaDatasets@$EUNOMIA_SHA GiBleed_5.3" \
+            --meta "cdm_ddl=OHDSI/CommonDataModel@$CDM_SHA 5.4 + 5.3" \
+            --meta "hana_image=$HANA_IMAGE" \
+            2> "$RUNNER_TEMP/out/run.log"
+          { echo '## HANA ground truth'; echo; echo '```'; cat "$RUNNER_TEMP/out/summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hana-expected-rows
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: warn
+
+      - name: HANA log
+        if: failure()
+        run: docker logs hana 2>&1 | tail -100
