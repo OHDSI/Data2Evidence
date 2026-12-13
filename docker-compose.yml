@@ -721,7 +721,6 @@ services:
   alp-caddy:
     container_name: &c1 ${PROJECT_NAME:-d2e}-caddy
     hostname: ${PROJECT_NAME:-d2e}-caddy.${TLS__INTERNAL__DOMAIN:-d2e.local}
-    platform: linux/amd64
     image: caddy:2.8-alpine
     logging:
       options:
@@ -967,7 +966,6 @@ services:
       timeout: 30s
     hostname: &dataflow-gen-hostname ${PROJECT_NAME:-d2e}-dataflow-gen-1.${TLS__INTERNAL__DOMAIN:-d2e.local}
     image: ${DOCKER_IMAGE_PREFIX:-ghcr.io/ohdsi/}d2e-dataflow-gen:${DOCKER_TAG_NAME:-develop}
-    platform: linux/amd64
     logging:
       options:
         tag: *c2
@@ -1139,7 +1137,6 @@ services:
     networks:
       alp:
         priority: 20
-    platform: linux/amd64
     # The image's ENTRYPOINT is ["npm","run","seed"] with no shell, so the CA has
     # to be written here. NODE_EXTRA_CA_CERTS is the only route that works in this
     # image: it has no update-ca-certificates, and Node does not read the OS trust
@@ -1228,7 +1225,6 @@ services:
         - logto.status
         - https://localhost:3001/api/status
     hostname: ${PROJECT_NAME:-d2e}-logto-1.${TLS__INTERNAL__DOMAIN:-d2e.local}
-    platform: linux/amd64
     image: ${DOCKER_IMAGE_PREFIX:-ghcr.io/ohdsi/}d2e-logto:${DOCKER_TAG_NAME:-develop}
     logging:
       options:
@@ -1359,7 +1355,11 @@ services:
       POSTGRES_PASSWORD: ${PG_SUPER_PASSWORD}
 
   demodb:
-    image: ohdsi/broadsea-atlasdb:2.3.0
+    profiles: [demodb]
+    # Upstream publishes this image for amd64 only. On arm64, build it natively
+    # from OHDSI/Broadsea-Atlasdb (same Dockerfile, multi-arch postgres base) and
+    # set DEMODB_IMAGE to that tag and DEMODB_PLATFORM=linux/arm64 in .env.local.
+    image: ${DEMODB_IMAGE:-ohdsi/broadsea-atlasdb:2.3.0}
     container_name: ${PROJECT_NAME:-d2e}-demodb
     mem_limit: "2G"
     command: >
@@ -1389,7 +1389,7 @@ services:
         priority: 20
       data:
         priority: 10
-    platform: linux/amd64
+    platform: ${DEMODB_PLATFORM:-linux/amd64}
     volumes:
       - demodb-data:/var/lib/postgresql/data
     healthcheck:
