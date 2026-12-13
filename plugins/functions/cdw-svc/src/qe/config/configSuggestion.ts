@@ -12,13 +12,17 @@ import { isXS2, cloneJson } from "../../utils/utils";
 import { replacePlaceholderWithTables } from "../utils/queryutils";
 import { generateDefaultAttributes, getEmptyConfig } from "./DefaultAttributes";
 import { Settings } from "../settings/Settings";
+import {
+  columnDataTypeSubquery,
+  patientViewColumnsSelect,
+} from "../catalogQueries.ts";
 let settings;
 let placeholder;
 let placeholderMap: PholderTableMapType;
 let QUERY;
 const log = Logger.CreateLogger("cdw-svc: configSuggestion");
 
-function initializeSettings(settingsObj: Settings) {
+function initializeSettings(settingsObj: Settings, dialect?: string) {
   settings = settingsObj.getSettings();
   placeholder = settingsObj.getPlaceholder();
   placeholderMap = settingsObj.getPlaceholderMap();
@@ -35,18 +39,11 @@ function initializeSettings(settingsObj: Settings) {
       placeholderMap["@INTERACTION.INTERACTION_ID"]
     }
          = interDetails.${placeholderMap["@CODE.INTERACTION_ID"]}
-         INNER JOIN (Select DATA_TYPE_NAME as dataType from VIEW_COLUMNS WHERE VIEW_NAME
-         = '${
-           parseDbObjectName(placeholderMap[placeholder.code]).tableName
-         }' AND COLUMN_NAME = '${placeholderMap["@CODE.VALUE"].replace(
-      /"/g,
-      ""
-    )}'
-         UNION Select DATA_TYPE_NAME as dataType from TABLE_COLUMNS WHERE TABLE_NAME
-         = '${
-           parseDbObjectName(placeholderMap[placeholder.code]).tableName
-         }' AND COLUMN_NAME
-         = '${placeholderMap["@CODE.VALUE"].replace(/"/g, "")}') dataType ON 1=1
+         INNER JOIN (${columnDataTypeSubquery(
+           dialect,
+           parseDbObjectName(placeholderMap[placeholder.code]).tableName,
+           placeholderMap["@CODE.VALUE"].replace(/"/g, "")
+         )}) dataType ON 1=1
          WHERE interDetails.${
            placeholderMap["@CODE.ATTRIBUTE"]
          } IS NOT NULL AND inter.${
@@ -65,14 +62,14 @@ function initializeSettings(settingsObj: Settings) {
     GENERATE_CONFIG_BASIC_DATA_OBS: `SELECT DISTINCT ${placeholderMap["@OBS.OBS_TYPE"]} AS BASIC_TYPE,
         'OBS' AS origin, 'NVARCHAR' as DATATYPE FROM ${placeholder.observation}`,
 
-    GENERATE_CONFIG_BASIC_DATA_PATIENT: `SELECT DISTINCT COLUMN_NAME AS BASIC_TYPE, 'PATIENT' AS origin, DATA_TYPE_NAME as DATATYPE FROM VIEW_COLUMNS
-        WHERE VIEW_NAME='${
+    GENERATE_CONFIG_BASIC_DATA_PATIENT: `${patientViewColumnsSelect(
+      dialect,
+      parseDbObjectName(placeholderMap[placeholder.patient]).tableName
+    )}
+        UNION ${patientViewColumnsSelect(
+          dialect,
           parseDbObjectName(placeholderMap[placeholder.patient]).tableName
-        }'
-        UNION SELECT DISTINCT COLUMN_NAME AS BASIC_TYPE, 'PATIENT' AS origin, DATA_TYPE_NAME as DATATYPE FROM VIEW_COLUMNS
-        WHERE VIEW_NAME='${
-          parseDbObjectName(placeholderMap[placeholder.patient]).tableName
-        }'`,
+        )}`,
   };
 }
 
@@ -508,7 +505,7 @@ export function suggestConfig(
   settingsObj: Settings,
   callback: CallBackInterface
 ) {
-  initializeSettings(settingsObj);
+  initializeSettings(settingsObj, connection.dialect);
   let suggestedConfig = generateDefaultAttributes(placeholderMap);
   suggestedConfig = applySettingsToConfig(settingsObj, suggestedConfig);
   addRecommendationToConfig(

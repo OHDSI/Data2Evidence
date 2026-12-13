@@ -10,6 +10,7 @@ type CallBackInterface = connLib.CallBackInterface;
 import { Settings } from "../qe/settings/Settings";
 import * as utilsLib from "../utils/utils";
 import { Buffer } from "node:buffer";
+import { upsertUserDefaultConfigQuery } from "../../../_shared/alp-config-utils/src/utils/userDefaultConfigQuery.ts";
 
 const CONFIG_TYPES = {
   GLOBAL_SETTINGS: "HC/HPH/GLOBAL",
@@ -59,9 +60,7 @@ export class FfhConfig {
         'SELECT "Id", "Version" FROM "ConfigDbModels_Config" WHERE "ParentId" = %s and "ParentVersion" = %s',
       CLEAR_DEFAULT:
         'DELETE FROM "ConfigDbModels_UserDefaultConfig" WHERE "User" = %s AND "ConfigType" = %s',
-      SET_DEFAULT:
-        'UPSERT "ConfigDbModels_UserDefaultConfig" ' +
-        '("User", "ConfigType", "ConfigId", "ConfigVersion") VALUES (%s,%s,%s,%s) WITH PRIMARY KEY',
+      SET_DEFAULT: upsertUserDefaultConfigQuery(this.conn?.dialect),
       GET_DEFAULT:
         'SELECT "ConfigId" as "ConfigId", "ConfigVersion" as "ConfigVersion" ' +
         'FROM "ConfigDbModels_UserDefaultConfig" WHERE "User" = %s AND "ConfigType" = %s',
