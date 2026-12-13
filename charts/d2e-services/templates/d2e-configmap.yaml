@@ -24,8 +24,8 @@ data:
   # Default false keeps existing environments sign-in only.
   LOGTO__ENABLE_REGISTRATION: {{ .Values.idp.LOGTO__ENABLE_REGISTRATION | default "false" | quote }}
   OMOP_RELATIONSHIPS_FOR_DESCENDANTS: {{ .Values.config.OMOP_RELATIONSHIPS_FOR_DESCENDANTS | quote }}
-  PLUGINS_IMAGE_TAG: {{ .Values.config.PLUGINS_IMAGE_TAG | quote }}
-  PLUGINS_API_VERSION: {{ .Values.config.PLUGINS_API_VERSION | quote }}
+  PLUGINS_IMAGE_TAG: {{ .Values.config.PLUGINS_IMAGE_TAG | default .Chart.AppVersion | quote }}
+  PLUGINS_API_VERSION: {{ .Values.config.PLUGINS_API_VERSION | default (printf "~%s" .Chart.AppVersion) | quote }}
   PLUGINS_REGISTRY: {{ .Values.config.PLUGINS_REGISTRY | quote }}
   PLUGINS_FLOW_CUSTOM_REPO_IMAGE_CONFIG: {{ .Values.config.PLUGINS_FLOW_CUSTOM_REPO_IMAGE_CONFIG | quote }}
   ACHILLES_THREAD_COUNT: {{ .Values.config.ACHILLES_THREAD_COUNT | quote }}
