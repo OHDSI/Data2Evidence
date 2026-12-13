@@ -1,3 +1,5 @@
+import { translateHana } from "./sqlRenderRs.ts";
+
 interface ParameterInterface {
   value: string | number;
   type?: string;
@@ -238,7 +240,7 @@ const hanaCommonTranslation = (
   return temp;
 };
 
-export const translateHanaToPostgres = (
+const legacyTranslateHanaToPostgres = (
   temp: string,
   schemaName: string,
   vocabSchemaName: string,
@@ -265,7 +267,7 @@ export const translateHanaToPostgres = (
   return temp;
 };
 
-export const translateHanaToDuckdb = (
+const legacyTranslateHanaToDuckdb = (
   temp: string,
   schemaName: string,
   vocabSchemaName: string,
@@ -314,3 +316,46 @@ export const translateHanaToDuckdb = (
   }
   return temp;
 };
+
+export const translateHanaToPostgres = (
+  temp: string,
+  schemaName: string,
+  vocabSchemaName: string,
+  resultsSchemaName: string,
+  parameters?: ParameterInterface[],
+): string =>
+  translateHana(
+    temp,
+    "postgresql",
+    { schemaName, vocabSchemaName, resultsSchemaName },
+    parameters,
+    () =>
+      legacyTranslateHanaToPostgres(
+        temp,
+        schemaName,
+        vocabSchemaName,
+        resultsSchemaName,
+      ),
+  );
+
+export const translateHanaToDuckdb = (
+  temp: string,
+  schemaName: string,
+  vocabSchemaName: string,
+  resultsSchemaName: string,
+  parameters?: ParameterInterface[],
+): string =>
+  translateHana(
+    temp,
+    "duckdb",
+    { schemaName, vocabSchemaName, resultsSchemaName },
+    parameters,
+    () =>
+      legacyTranslateHanaToDuckdb(
+        temp,
+        schemaName,
+        vocabSchemaName,
+        resultsSchemaName,
+        parameters,
+      ),
+  );
