@@ -22,6 +22,16 @@ class TrexConnectionContract {
         this.translatefn = translationMap.duckdb;
     }
 
+    // executeStreamQuery reports `new Error(err.message)`, which drops name, kind and construct.
+    executeStreamQuery(sql, parameters, callback) {
+        try {
+            this.translatefn(sql, "cdm", "vocab", "results", parameters);
+            callback(null, null);
+        } catch (err) {
+            callback(new Error(err.message), null);
+        }
+    }
+
     async execute(sql, parameters, callback) {
         try {
             const translated = this.translatefn(sql, "cdm", "vocab", "results", parameters);
@@ -94,5 +104,22 @@ Deno.test("a translation error in parseSql fails that query only and reaches the
         const result = await QueryObject.format(SUPPORTED, "1990").executeQuery(connection);
         assertEquals(result.data, [{ person_id: 1 }]);
         assertEquals(connection.executed.length, 1);
+    });
+});
+
+Deno.test("a translation error on the streaming path still names the construct in the 500 body", async () => {
+    await withSqlRenderRs(() => {
+        const connection: any = new TrexConnectionContract({ duckdb: createTrexParseSql("pub__srcdb") });
+        const query = QueryObject.format(UNSUPPORTED, "search text")._prepareQuery();
+        let reported: Error | null = null;
+        connection.executeStreamQuery(query.sql, query.placeholders, (err) => {
+            reported = err;
+        });
+        assert(reported);
+        assertEquals((reported as Error).name, "Error");
+        const body = MRIEndpointErrorHandler({ err: reported as Error, language: "en" });
+        assertEquals(body.translationError?.kind, "Unsupported");
+        assert(body.translationError?.construct);
+        assert(!JSON.stringify(body).includes("search text"));
     });
 });

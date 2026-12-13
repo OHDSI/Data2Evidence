@@ -1,5 +1,6 @@
 import { Logger } from "@alp/alp-base-utils";
 import MRILoggedError from "./MRILoggedError";
+import { sqlTranslationErrorDetails } from "../../../_shared/alp-base-utils/src/helpers/sqlRenderRs.ts";
 let MRIlogger = Logger.CreateLogger("analytics-log");
 
 export default function MRIEndpointErrorHandler({
@@ -22,16 +23,11 @@ export default function MRIEndpointErrorHandler({
         errorMessage: message,
     };
     // A statement the SQL translator cannot handle: name the construct so the failure is
-    // actionable without reading the server log.
-    const e = err as Error & { kind?: string; construct?: string };
-    if (e?.name === "SqlTranslationError") {
-        return {
-            ...response,
-            translationError: {
-                kind: e.kind,
-                ...(e.construct ? { construct: e.construct } : {}),
-            },
-        };
+    // actionable without reading the server log. trexsql's streaming path rebuilds the error from
+    // its message, so the details are also read from the message.
+    const translationError = sqlTranslationErrorDetails(err);
+    if (translationError) {
+        return { ...response, translationError };
     }
     return response;
 }

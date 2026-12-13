@@ -3,8 +3,11 @@
 //   shadow            both run; the legacy result is used and the difference is logged
 //   sqlrender-rs      sqlrender-rs only; a statement it cannot translate fails the query
 //
-// Logs carry the statement as D2E generated it (parameters as `?`), the parameter types and the
-// construct sqlrender-rs names. They never carry parameter values.
+// Logs carry the statement shape (parameters as `?`, every quoted string literal replaced by
+// `'?'`, since D2E inlines some values as literals), a hash of the original statement, the
+// parameter types and the construct sqlrender-rs names. They never carry parameter values.
+
+import { createHash } from "node:crypto";
 
 export type SqlTranslatorMode = "legacy" | "shadow" | "sqlrender-rs";
 export type SqlRenderTarget = "duckdb" | "postgresql";
@@ -21,16 +24,93 @@ export interface SchemaNames {
   resultsSchemaName?: string;
 }
 
+const MARKER = "sql-translator";
+
+/**
+ * The message carries `[sql-translator kind=<K> construct="<X>"]` so the kind and construct
+ * survive callers that rebuild the error from its message (trexsql's streaming path does).
+ */
 export class SqlTranslationError extends Error {
   public readonly kind: string;
   public readonly construct?: string;
 
   constructor(kind: string, construct: string | undefined, target: string, detail: string) {
-    super(`SQL translation to ${target} failed (${kind}): ${detail}`);
+    const marker = `[${MARKER} kind=${kind}${
+      construct !== undefined ? ` construct=${JSON.stringify(construct)}` : ""
+    }]`;
+    super(`SQL translation to ${target} failed ${marker}: ${redactStringLiterals(detail)}`);
     this.name = "SqlTranslationError";
     this.kind = kind;
     if (construct !== undefined) this.construct = construct;
   }
+}
+
+/** Reads kind and construct back from a SqlTranslationError, or from an error rebuilt from its message. */
+export function sqlTranslationErrorDetails(
+  err: unknown,
+): { kind: string; construct?: string } | null {
+  const e = err as { name?: string; kind?: string; construct?: string; message?: string };
+  if (e?.name === "SqlTranslationError" && typeof e.kind === "string") {
+    return { kind: e.kind, ...(e.construct !== undefined ? { construct: e.construct } : {}) };
+  }
+  const m = /\[sql-translator kind=(\w+)(?: construct=("(?:[^"\\]|\\.)*"))?\]/.exec(
+    String(e?.message ?? ""),
+  );
+  if (!m) return null;
+  try {
+    return { kind: m[1], ...(m[2] !== undefined ? { construct: JSON.parse(m[2]) } : {}) };
+  } catch {
+    return { kind: m[1] };
+  }
+}
+
+/**
+ * Replaces the content of every single-quoted string literal with `?` (`''` inside a literal is
+ * an escaped quote). Double-quoted identifiers are kept as written.
+ */
+export function redactStringLiterals(sql: string): string {
+  let out = "";
+  let i = 0;
+  while (i < sql.length) {
+    const c = sql[i];
+    if (c === '"') {
+      let j = i + 1;
+      while (j < sql.length) {
+        if (sql[j] === '"') {
+          if (sql[j + 1] === '"') {
+            j += 2;
+            continue;
+          }
+          break;
+        }
+        j++;
+      }
+      out += sql.slice(i, j + 1);
+      i = j + 1;
+    } else if (c === "'") {
+      let j = i + 1;
+      while (j < sql.length) {
+        if (sql[j] === "'") {
+          if (sql[j + 1] === "'") {
+            j += 2;
+            continue;
+          }
+          break;
+        }
+        j++;
+      }
+      out += "'?'";
+      i = j + 1;
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  return out;
+}
+
+function statementHash(sql: string): string {
+  return createHash("sha256").update(sql).digest("hex").slice(0, 12);
 }
 
 export interface TranslatorLogEvent {
@@ -39,7 +119,10 @@ export interface TranslatorLogEvent {
   target: SqlRenderTarget;
   outcome: "same" | "different" | "error";
   paramTypes: string[];
+  /** The HANA statement with string literals redacted. */
   statement: string;
+  /** First 12 hex digits of the SHA-256 of the statement as generated, for correlation. */
+  statementHash: string;
   legacy?: string;
   sqlrenderRs?: string;
   kind?: string;
@@ -91,21 +174,30 @@ type SqlRenderModule = {
 let sqlRender: SqlRenderModule | null = null;
 let loadError: unknown = null;
 let loading: Promise<void> | null = null;
+let lastLoadAttempt = 0;
+const LOAD_RETRY_MS = 60_000;
 
-/** Loads the WebAssembly translator once. A failure is kept and reported by each translation. */
+/**
+ * Loads the WebAssembly translator. After a failure it is retried at most once per minute, and
+ * each failed attempt is logged once.
+ */
 export function loadSqlRenderRs(): Promise<void> {
-  if (!loading) {
-    loading = import("../../../sqlrender-rs/index.js")
-      .then((m) => {
-        sqlRender = m as SqlRenderModule;
-        loadError = null;
-      })
-      .catch((err) => {
-        loadError = err;
-        loading = null;
-        console.error(`sqlrender-rs could not be loaded: ${err?.message ?? err}`);
-      });
-  }
+  if (sqlRender) return Promise.resolve();
+  if (loading) return loading;
+  if (loadError && Date.now() - lastLoadAttempt < LOAD_RETRY_MS) return Promise.resolve();
+  lastLoadAttempt = Date.now();
+  loading = import("../../../sqlrender-rs/index.js")
+    .then((m) => {
+      sqlRender = m as SqlRenderModule;
+      loadError = null;
+    })
+    .catch((err) => {
+      loadError = err;
+      console.error(`sqlrender-rs could not be loaded: ${err?.message ?? err}`);
+    })
+    .finally(() => {
+      loading = null;
+    });
   return loading;
 }
 
@@ -158,7 +250,7 @@ export function translateWithSqlRenderRs(
 ): string {
   if (!sqlRender) {
     const reason = loadError ? (loadError as Error)?.message ?? String(loadError) : "not loaded";
-    if (loadError) loadSqlRenderRs();
+    if (loadError) loadSqlRenderRs().catch(() => undefined);
     throw new SqlTranslationError("NotLoaded", undefined, target, `sqlrender-rs is unavailable: ${reason}`);
   }
   const paramTypes = toSqlRenderParamTypes(parameters);
@@ -186,9 +278,30 @@ function sameStatement(a: string, b: string) {
   return norm(a) === norm(b);
 }
 
+const pendingShadowWork = new Set<Promise<void>>();
+
+/** Resolves once every deferred shadow comparison has run (tests). */
+export async function flushShadowWork(): Promise<void> {
+  while (pendingShadowWork.size > 0) await Promise.all([...pendingShadowWork]);
+}
+
+function deferShadowWork(work: () => void) {
+  const done: Promise<void> = new Promise((resolve) =>
+    setTimeout(() => {
+      try {
+        work();
+      } finally {
+        resolve();
+      }
+    }, 0)
+  );
+  pendingShadowWork.add(done);
+  done.then(() => pendingShadowWork.delete(done));
+}
+
 /**
  * Dispatches on SQL_TRANSLATOR. `legacy` is called lazily so the sqlrender-rs mode never runs
- * the regex translator.
+ * the regex translator. In shadow mode sqlrender-rs runs after the legacy result is returned.
  */
 export function translateHana(
   sql: string,
@@ -200,18 +313,18 @@ export function translateHana(
   const mode = getSqlTranslatorMode();
   if (mode === "legacy") return legacy();
 
-  const paramTypes = (parameters ?? []).map((p) => p?.type ?? "text");
+  const typesOnly = (parameters ?? []).map((p) => ({ type: p?.type }));
+  const paramTypes = typesOnly.map((p) => p.type ?? "text");
+  const base = { mode, target, paramTypes, statement: redactStringLiterals(sql), statementHash: statementHash(sql) };
+
   if (mode === "sqlrender-rs") {
     try {
-      return translateWithSqlRenderRs(sql, target, schemas, parameters);
+      return translateWithSqlRenderRs(sql, target, schemas, typesOnly);
     } catch (err) {
       logTranslatorEvent({
         event: "sql_translator_error",
-        mode,
-        target,
+        ...base,
         outcome: "error",
-        paramTypes,
-        statement: sql,
         kind: err?.kind,
         construct: err?.construct,
       });
@@ -220,30 +333,29 @@ export function translateHana(
   }
 
   const legacySql = legacy();
-  try {
-    const translated = translateWithSqlRenderRs(sql, target, schemas, parameters);
-    const same = sameStatement(legacySql, translated);
-    logTranslatorEvent({
-      event: "sql_translator_shadow",
-      mode,
-      target,
-      outcome: same ? "same" : "different",
-      paramTypes,
-      statement: sql,
-      ...(same ? {} : { legacy: legacySql, sqlrenderRs: translated }),
-    });
-  } catch (err) {
-    logTranslatorEvent({
-      event: "sql_translator_shadow",
-      mode,
-      target,
-      outcome: "error",
-      paramTypes,
-      statement: sql,
-      kind: err?.kind,
-      construct: err?.construct,
-    });
-  }
+  const schemaNames = { ...schemas };
+  deferShadowWork(() => {
+    try {
+      const translated = translateWithSqlRenderRs(sql, target, schemaNames, typesOnly);
+      const same = sameStatement(legacySql, translated);
+      logTranslatorEvent({
+        event: "sql_translator_shadow",
+        ...base,
+        outcome: same ? "same" : "different",
+        ...(same
+          ? {}
+          : { legacy: redactStringLiterals(legacySql), sqlrenderRs: redactStringLiterals(translated) }),
+      });
+    } catch (err) {
+      logTranslatorEvent({
+        event: "sql_translator_shadow",
+        ...base,
+        outcome: "error",
+        kind: err?.kind,
+        construct: err?.construct,
+      });
+    }
+  });
   return legacySql;
 }
 

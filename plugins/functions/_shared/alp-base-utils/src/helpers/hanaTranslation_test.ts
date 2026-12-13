@@ -2,8 +2,11 @@ import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
 import { translateHanaToDuckdb, translateHanaToPostgres } from "./hanaTranslation.ts";
 import {
   getSqlTranslatorMode,
+  flushShadowWork,
   loadSqlRenderRs,
+  redactStringLiterals,
   setTranslatorLogSink,
+  sqlTranslationErrorDetails,
   SqlTranslationError,
   toSqlRenderParamTypes,
   type TranslatorLogEvent,
@@ -215,8 +218,10 @@ Deno.test("shadow: returns the legacy result and logs both translations", async 
   await withTranslator(undefined, () => {
     legacy = duck(PARAM_SQL, params);
   });
-  await withTranslator("shadow", (events) => {
+  await withTranslator("shadow", async (events) => {
     assertEquals(duck(PARAM_SQL, params), legacy);
+    assertEquals(events, [], "the comparison runs after the legacy result is returned");
+    await flushShadowWork();
     assertEquals(events.length, 1);
     const [e] = events;
     assertEquals(e.event, "sql_translator_shadow");
@@ -231,9 +236,10 @@ Deno.test("shadow: returns the legacy result and logs both translations", async 
 });
 
 Deno.test("shadow: an equal translation is logged as same, without the texts", async () => {
-  await withTranslator("shadow", (events) => {
+  await withTranslator("shadow", async (events) => {
     const sql = `SELECT "a" FROM "t"`;
     assertEquals(pg(sql), sql);
+    await flushShadowWork();
     assertEquals(events.length, 1);
     assertEquals(events[0].outcome, "same");
     assertEquals(events[0].legacy, undefined);
@@ -247,8 +253,9 @@ Deno.test("shadow: a sqlrender-rs error is logged by construct and the legacy re
   await withTranslator(undefined, () => {
     legacy = pg(sql, params);
   });
-  await withTranslator("shadow", (events) => {
+  await withTranslator("shadow", async (events) => {
     assertEquals(pg(sql, params), legacy);
+    await flushShadowWork();
     assertEquals(events.length, 1);
     assertEquals(events[0].outcome, "error");
     assertEquals(events[0].kind, "Unsupported");
@@ -258,10 +265,62 @@ Deno.test("shadow: a sqlrender-rs error is logged by construct and the legacy re
 });
 
 Deno.test("shadow: a buffer parameter keeps the legacy result", async () => {
-  await withTranslator("shadow", (events) => {
+  await withTranslator("shadow", async (events) => {
     const sql = `SELECT 1 AS "x" FROM $$SCHEMA$$."t" WHERE "b" = ?`;
     assertEquals(duck(sql, [{ value: SECRET, type: "buffer" }]), `SELECT 1 AS "x" FROM "cdm"."t" WHERE "b" = $1`);
+    await flushShadowWork();
     assertEquals(events[0].outcome, "error");
     assertEquals(events[0].construct, "buffer parameter");
+  });
+});
+
+// ---- what logs and errors may carry -----------------------------------------------------------
+
+Deno.test("string literals are redacted, identifiers and escapes kept", () => {
+  assertEquals(
+    redactStringLiterals(`SELECT "it's" FROM t WHERE a = 'O''Brien' AND b LIKE_REGEXPR 'x' FLAG 'i'`),
+    `SELECT "it's" FROM t WHERE a = '?' AND b LIKE_REGEXPR '?' FLAG '?'`,
+  );
+  assertEquals(redactStringLiterals(`a = 'unterminated`), `a = '?'`);
+  assertEquals(redactStringLiterals(`"a""b" = ''`), `"a""b" = '?'`);
+});
+
+// DomainValuesSvc inlines the user's search text into LIKE_REGEXPR as a literal.
+const INLINED = `SELECT "concept_name" FROM $$VOCAB_SCHEMA$$."concept" ` +
+  `WHERE "concept_name" LIKE_REGEXPR '${SECRET}' FLAG 'i'`;
+
+Deno.test("sqlrender-rs: an inlined literal reaches neither the log nor the error", async () => {
+  await withTranslator("sqlrender-rs", (events) => {
+    const err = assertThrows(() => duck(INLINED), SqlTranslationError);
+    assert(!err.message.includes(SECRET), err.message);
+    assertEquals(events.length, 1);
+    assertEquals(events[0].statementHash.length, 12);
+    assert(events[0].statement.includes("LIKE_REGEXPR '?'"), events[0].statement);
+    assert(!JSON.stringify(events).includes(SECRET));
+  });
+});
+
+Deno.test("shadow: an inlined literal reaches no log event", async () => {
+  await withTranslator("shadow", async (events) => {
+    duck(INLINED);
+    pg(`SELECT "a" FROM "t" WHERE "b" = '${SECRET}' AND "c" = ?`, [{ value: SECRET, type: "time" }]);
+    await flushShadowWork();
+    assertEquals(events.length, 2);
+    assertEquals(events[0].outcome, "error");
+    assertEquals(events[1].outcome, "different");
+    assert(events[1].legacy && events[1].sqlrenderRs);
+    assert(!JSON.stringify(events).includes(SECRET));
+  });
+});
+
+Deno.test("kind and construct survive an error rebuilt from its message", async () => {
+  await withTranslator("sqlrender-rs", () => {
+    const err = assertThrows(() => duck(INLINED), SqlTranslationError);
+    const rebuilt = new Error(err.message);
+    assertEquals(sqlTranslationErrorDetails(rebuilt), { kind: err.kind, construct: err.construct });
+    assertEquals(sqlTranslationErrorDetails(err), { kind: err.kind, construct: err.construct });
+    assertEquals(sqlTranslationErrorDetails(new Error("connection reset")), null);
+    const noConstruct = new SqlTranslationError("NotLoaded", undefined, "duckdb", "x");
+    assertEquals(sqlTranslationErrorDetails(new Error(noConstruct.message)), { kind: "NotLoaded" });
   });
 });

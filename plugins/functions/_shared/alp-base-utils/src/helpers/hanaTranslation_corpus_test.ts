@@ -3,7 +3,12 @@
 // still stop at an Unsupported construct; they join this subset as sqlrender-rs maps them.
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { translateHanaToDuckdb, translateHanaToPostgres } from "./hanaTranslation.ts";
-import { loadSqlRenderRs, setTranslatorLogSink, type TranslatorLogEvent } from "./sqlRenderRs.ts";
+import {
+  flushShadowWork,
+  loadSqlRenderRs,
+  setTranslatorLogSink,
+  type TranslatorLogEvent,
+} from "./sqlRenderRs.ts";
 
 interface CorpusRow {
   id: string;
@@ -29,7 +34,10 @@ const translators = {
     translateHanaToPostgres(row.sql, "cdm", "vocab", "results", parametersOf(row)),
 };
 
-async function inMode(mode: string | undefined, body: (events: TranslatorLogEvent[]) => void) {
+async function inMode(
+  mode: string | undefined,
+  body: (events: TranslatorLogEvent[]) => void | Promise<void>,
+) {
   const previous = Deno.env.get("SQL_TRANSLATOR");
   const events: TranslatorLogEvent[] = [];
   const previousSink = setTranslatorLogSink((e) => events.push(e));
@@ -37,7 +45,7 @@ async function inMode(mode: string | undefined, body: (events: TranslatorLogEven
   else Deno.env.set("SQL_TRANSLATOR", mode);
   try {
     if (mode) await loadSqlRenderRs();
-    body(events);
+    await body(events);
   } finally {
     setTranslatorLogSink(previousSink);
     if (previous === undefined) Deno.env.delete("SQL_TRANSLATOR");
@@ -85,12 +93,13 @@ Deno.test("corpus subset: shadow returns the legacy translation and logs no erro
       }
     }
   });
-  await inMode("shadow", (events) => {
+  await inMode("shadow", async (events) => {
     for (const row of corpus) {
       for (const [target, translate] of Object.entries(translators)) {
         assertEquals(translate(row), legacy.get(`${row.id} ${target}`));
       }
     }
+    await flushShadowWork();
     assertEquals(events.length, corpus.length * 2);
     assertEquals(events.filter((e) => e.outcome === "error"), []);
     assert(!JSON.stringify(events).includes(VALUE));
