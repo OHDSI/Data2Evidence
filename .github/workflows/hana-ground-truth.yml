@@ -45,6 +45,7 @@ jobs:
             --sysctl kernel.shmmni=4096 \
             --sysctl kernel.shmall=8388608 \
             "$image" --master-password "$HANA_PASSWORD" --agree-to-sap-license
+          echo "HANA_IMAGE_DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' "$image")" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v5
         with:
@@ -90,6 +91,7 @@ jobs:
             --meta "eunomia=OHDSI/EunomiaDatasets@$EUNOMIA_SHA GiBleed_5.3" \
             --meta "cdm_ddl=OHDSI/CommonDataModel@$CDM_SHA 5.4 + 5.3" \
             --meta "hana_image=$HANA_IMAGE" \
+            --meta "hana_image_digest=$HANA_IMAGE_DIGEST" \
             2> "$RUNNER_TEMP/out/run.log"
           { echo '## HANA ground truth'; echo; echo '```'; cat "$RUNNER_TEMP/out/summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 

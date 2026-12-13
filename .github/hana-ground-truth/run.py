@@ -34,6 +34,7 @@ VOCAB_TABLES = {
     "CONCEPT", "VOCABULARY", "DOMAIN", "CONCEPT_CLASS", "CONCEPT_RELATIONSHIP", "RELATIONSHIP",
     "CONCEPT_SYNONYM", "CONCEPT_ANCESTOR", "SOURCE_TO_CONCEPT_MAP", "DRUG_STRENGTH",
 }
+REQUIRED_TABLES = ("PERSON", "OBSERVATION_PERIOD", "CONDITION_OCCURRENCE", "DRUG_EXPOSURE", "CONCEPT")
 # Created separately in RESULTS (and CDM.COHORT) with derived content.
 SKIP_TABLES = {"COHORT", "COHORT_DEFINITION", "ATTRIBUTE_DEFINITION"}
 
@@ -172,6 +173,10 @@ def load(conn, eunomia_dir, ddl53, ddl54):
                     cur.executemany(sql, batch)
                     n += len(batch)
         conn.commit()
+        cur.execute(f'SELECT COUNT(*) FROM {DATA}."{t}"')
+        loaded = cur.fetchone()[0]
+        if loaded != n:
+            sys.exit(f"{t}: {n} rows read from the CSV, {loaded} in HANA")
         log(f"loaded {t}: {n} rows")
 
         # D2E configs address the CDM with upper- and lower-case quoted table and column
@@ -184,6 +189,11 @@ def load(conn, eunomia_dir, ddl53, ddl54):
         target = VOCAB if t in VOCAB_TABLES else CDM
         for name in {t, t.lower()}:
             ex(cur, f'CREATE VIEW {target}."{name}" AS SELECT {", ".join(sel)} FROM {DATA}."{t}"')
+
+    for t in REQUIRED_TABLES:
+        cur.execute(f'SELECT COUNT(*) FROM {DATA}."{t}"')
+        if cur.fetchone()[0] == 0:
+            sys.exit(f"Eunomia table {t} is empty after the load")
 
     derived(cur)
     conn.commit()
@@ -282,7 +292,7 @@ def jsonable(v):
     if isinstance(v, float):
         return v if math.isfinite(v) else str(v)
     if isinstance(v, decimal.Decimal):
-        return str(v.normalize()) if v == v.to_integral_value() else str(v)
+        return format(v, "f")
     if isinstance(v, datetime.datetime):
         return v.isoformat(sep=" ")
     if isinstance(v, (datetime.date, datetime.time)):
@@ -292,6 +302,78 @@ def jsonable(v):
     if hasattr(v, "read"):
         return jsonable(v.read())
     return str(v)
+
+
+def mask_literals(sql):
+    """sql with string literals, quoted identifiers and comments replaced by spaces."""
+    return re.sub(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"|--[^\n]*|/\*.*?\*/",
+                  lambda m: " " * len(m.group(0)), sql, flags=re.S)
+
+
+def top_level_order_by(sql):
+    """Keys of the ORDER BY of the outermost query (not in a subquery, CTE or OVER), or None."""
+    masked = mask_literals(sql)
+    depth = 0
+    top = []
+    for i, ch in enumerate(masked):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        top.append(ch if depth == 0 and ch not in "()" else " ")
+    flat = "".join(top)
+    found = [m for m in re.finditer(r"\bORDER\s+BY\b", flat, re.I)]
+    if not found:
+        return None
+    m = found[-1]
+    end = re.search(r"\b(LIMIT|OFFSET|FOR|WITH\s+HINT)\b|;", flat[m.end():], re.I)
+    stop = m.end() + end.start() if end else len(sql)
+    body = sql[m.end():stop]
+    keys, depth, cur = [], 0, ""
+    for ch, mk in zip(body, mask_literals(body)):
+        if mk == "(":
+            depth += 1
+        elif mk == ")":
+            depth -= 1
+        if mk == "," and depth == 0:
+            keys.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    keys.append(cur)
+    out = []
+    for k in keys:
+        k = re.sub(r"\s+(ASC|DESC)?\s*(NULLS\s+(FIRST|LAST))?\s*$", "", k.strip(), flags=re.I).strip()
+        k = re.sub(r"\s+(ASC|DESC)$", "", k, flags=re.I).strip()
+        out.append(k)
+    return out
+
+
+def key_column(key, names):
+    """Index of the output column an ORDER BY key sorts on, or None if it cannot be mapped."""
+    if re.fullmatch(r"\d+", key):
+        i = int(key) - 1
+        return i if 0 <= i < len(names) else None
+    m = re.fullmatch(r'(?:(?:"[^"]+"|\w+)\.)*("([^"]+)"|(\w+))', key)
+    if not m:
+        return None
+    name = m.group(2) if m.group(2) is not None else m.group(3).upper()
+    hits = [i for i, n in enumerate(names) if n == name]
+    return hits[0] if len(hits) == 1 else None
+
+
+def ordering(sql, result):
+    """(ordered, ties) for a row result: ties when adjacent rows are equal on the sort keys."""
+    keys = top_level_order_by(sql)
+    if keys is None:
+        return False, None
+    rows = result["rows"]
+    names = [c["name"] for c in result["columns"]]
+    cols = [key_column(k, names) for k in keys]
+    if any(c is None for c in cols):
+        # A key that is not an output column: assume ties.
+        return True, len(rows) > 1
+    return True, any([a[c] for c in cols] == [b[c] for c in cols] for a, b in zip(rows, rows[1:]))
 
 
 def run_statement(conn, sql, params):
@@ -337,6 +419,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     statements = [json.loads(line) for line in open(a.corpus, encoding="utf-8") if line.strip()]
     errors = Counter()
+    counts = Counter()
     ok = 0
     slow = []
     for st in statements:
@@ -344,6 +427,16 @@ def main():
         for k, v in PLACEHOLDERS.items():
             sql = sql.replace(k, v)
         result, elapsed = run_statement(conn, sql, st["params"])
+        if result["status"] == "ok" and "rows" in result:
+            ordered, ties = ordering(sql, result)
+            result = OrderedDict([("status", "ok"), ("ordered", ordered)]
+                                 + ([("ties", ties)] if ordered else [])
+                                 + [(k, v) for k, v in result.items() if k != "status"])
+            counts["rows" if result["row_count"] else "empty"] += 1
+            counts["ordered"] += ordered
+            counts["ordered_with_ties"] += bool(ordered and ties)
+        elif result["status"] == "ok":
+            counts["dml"] += 1
         if result["status"] == "ok":
             ok += 1
             if elapsed and elapsed > 10:
@@ -366,6 +459,11 @@ def main():
         "statements": len(statements),
         "ok": ok,
         "rejected": len(statements) - ok,
+        "ok_with_rows": counts["rows"],
+        "ok_empty": counts["empty"],
+        "ok_dml": counts["dml"],
+        "ordered": counts["ordered"],
+        "ordered_with_ties": counts["ordered_with_ties"],
         "params": {k: jsonable(v) for k, v in PARAM_VALUES.items()},
         "plugin_table_patients": f"{PLUGIN_PATIENTS} smallest person_id",
         "schemas": {k: v for k, v in PLACEHOLDERS.items()},
@@ -374,7 +472,9 @@ def main():
         json.dump(meta, fh, indent=2)
         fh.write("\n")
 
-    summary = [f"statements: {len(statements)}, ok: {ok}, rejected: {len(statements) - ok}", ""]
+    summary = [f"statements: {len(statements)}, ok: {ok} (rows {counts['rows']}, empty {counts['empty']}, "
+               f"dml {counts['dml']}), rejected: {len(statements) - ok}, "
+               f"ordered: {counts['ordered']} (with ties {counts['ordered_with_ties']})", ""]
     summary += [f"{n:4d}  {k}" for k, n in errors.most_common()]
     if slow:
         summary += ["", "slower than 10 s:"] + [f"  {i}: {s} s" for i, s in slow]
