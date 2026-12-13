@@ -1526,32 +1526,12 @@ const onRowOpen = (card: ExplorationCard): void => {
 </script>
 
 <style scoped lang="scss">
+@use '../styles/page-shell' as *;
+
 /* The page is a tinted surface holding one rounded white card inset 24px
    (Figma 1676:221311, a 1392x1011 frame at 24,24). */
 .explorations-page {
-  height: 100%;
-  padding: 24px;
-  background: var(--atlas-color-surface-variant, var(--d2e-color-neutral-xtra-lightest));
-  font-family: var(--d2e-font-family);
-
-  &__card {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    overflow: hidden;
-    background: var(--d2e-color-white);
-    border-radius: var(--d2e-radius-lg);
-    box-shadow: var(--d2e-elevation-page);
-  }
-
-  &__header {
-    padding: 24px;
-    // Never shrink: the card is now clamped to viewport height, and only
-    // __status/__grid (both `min-height: 0`) are meant to absorb a shortfall
-    // by scrolling. Without this, a very short viewport would squeeze the
-    // header instead of the content that's actually built to give way.
-    flex-shrink: 0;
-  }
+  @include page-shell;
 
   /* 215px in the frame. Read-only until #2956 settles the nav contract: the
      dataset arrives through customProps and nothing flows back. */

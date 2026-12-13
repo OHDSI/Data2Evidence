@@ -12,7 +12,12 @@
           :title="getText('MRI_PA_NO_DATASOURCE_TITLE')"
           :body="getText('MRI_PA_NO_DATASOURCE_BODY')"
         >
-          <D2eButton variant="secondary" data-testid="pa-browse-data-sources" @click="browseDataSources">
+          <D2eButton
+            v-if="isAtlasHosted"
+            variant="secondary"
+            data-testid="pa-browse-data-sources"
+            @click="browseDataSources"
+          >
             {{ getText('MRI_PA_BROWSE_DATASOURCES') }}
           </D2eButton>
         </ExplorationEmptyState>
@@ -29,29 +34,15 @@ import { browseDataSources } from '../utils/browseDataSources'
 
 const store = useStore()
 const getText = (key: string): string => store.getters.getText(key)
+// The same check as ExplorationsPage.vue
+const isAtlasHosted = import.meta.env.VITE_ATLAS_HOSTED === 'true'
 </script>
 
 <style scoped lang="scss">
+@use '../styles/page-shell' as *;
+
 .no-data-source {
-  height: 100%;
-  padding: 24px;
-  background: var(--atlas-color-surface-variant, var(--d2e-color-neutral-xtra-lightest));
-  font-family: var(--d2e-font-family);
-
-  &__card {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    overflow: hidden;
-    background: var(--d2e-color-white);
-    border-radius: var(--d2e-radius-lg);
-    box-shadow: var(--d2e-elevation-page);
-  }
-
-  &__header {
-    padding: 24px;
-    flex-shrink: 0;
-  }
+  @include page-shell;
 
   &__status {
     display: flex;
