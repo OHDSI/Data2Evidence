@@ -37,7 +37,7 @@ spec:
           # --no-check-certificate bypass. The worker image is already pulled for
           # this pod and ships curl (see its Dockerfile), which verifies chain and
           # hostname by default.
-          image: ghcr.io/ohdsi/d2e-dataflow-gen-worker:{{ .Values.global.image.tag }}
+          image: ghcr.io/ohdsi/d2e-dataflow-gen-worker:{{ (.Values.global.image | default dict).tag | default .Chart.AppVersion }}
           command:
             [
               "sh",
@@ -359,7 +359,7 @@ spec:
               prefect worker start --pool "${PREFECT_POOL:-process-pool}" --type ${WORKPOOL_TYPE:-process}
               --name prefect-${WORKPOOL_TYPE:-process}-worker --with-healthcheck
               --limit {{ .Values.dataflowWorker.flowRunLimit | default 3 }}
-          image: ghcr.io/ohdsi/d2e-dataflow-gen-worker:{{ .Values.global.image.tag }}
+          image: ghcr.io/ohdsi/d2e-dataflow-gen-worker:{{ (.Values.global.image | default dict).tag | default .Chart.AppVersion }}
           imagePullPolicy: Always
           volumeMounts:
             - mountPath: /opt/prefect/libs/baseJobTemplate.json

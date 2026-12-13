@@ -156,7 +156,7 @@ spec:
                 secretKeyRef:
                   name: "{{ .Release.Name }}-{{ .Chart.Name }}"
                   key: IDP__JDBC__URL
-          image: ghcr.io/ohdsi/d2e-logto:{{ .Values.global.image.tag }}
+          image: ghcr.io/ohdsi/d2e-logto:{{ (.Values.global.image | default dict).tag | default .Chart.AppVersion }}
           imagePullPolicy: Always
           command: ["/bin/sh"]
           # The alteration target is pinnable so an environment whose logto
@@ -275,7 +275,7 @@ spec:
             # there is no verification bypass.
             - name: LOGTO__SELF_BASE_URL
               value: https://idp.{{ .Release.Namespace }}.svc.cluster.local:443
-          image: ghcr.io/ohdsi/d2e-logto:{{ .Values.global.image.tag }}
+          image: ghcr.io/ohdsi/d2e-logto:{{ (.Values.global.image | default dict).tag | default .Chart.AppVersion }}
           imagePullPolicy: Always
           volumeMounts:
             - mountPath: /etc/d2e/tls

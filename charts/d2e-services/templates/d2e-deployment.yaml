@@ -74,7 +74,7 @@ spec:
         # Uses the trex image because trex is a container in this pod already:
         # no extra pull, no second tag to keep in step, and it has openssl.
         - name: tls-material-check
-          image: ghcr.io/ohdsi/d2e-trex:{{ .Values.global.image.tag }}
+          image: ghcr.io/ohdsi/d2e-trex:{{ (.Values.global.image | default dict).tag | default .Chart.AppVersion }}
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -156,7 +156,7 @@ spec:
           # Not busybox: its wget has no --ca-certificate, only the
           # --no-check-certificate bypass. The trex image is already pulled for
           # this pod and ships curl, which verifies chain and hostname by default.
-          image: ghcr.io/ohdsi/d2e-trex:{{ .Values.global.image.tag }}
+          image: ghcr.io/ohdsi/d2e-trex:{{ (.Values.global.image | default dict).tag | default .Chart.AppVersion }}
           resources:
             {{- toYaml .Values.global.resources.logtoCheck | nindent 12 }}
           volumeMounts:
@@ -325,7 +325,7 @@ spec:
             - name: NODE_EXTRA_CA_CERTS
               value: /etc/d2e/tls/ca.pem
 
-          image: ghcr.io/ohdsi/d2e-logto-post-init:{{ .Values.global.image.tag }}
+          image: ghcr.io/ohdsi/d2e-logto-post-init:{{ (.Values.global.image | default dict).tag | default .Chart.AppVersion }}
           imagePullPolicy: Always
           volumeMounts:
             - mountPath: /etc/d2e/tls
@@ -438,7 +438,7 @@ spec:
           # This image is FROM prefecthq/prefect:3.6.10-python3.12 -- the same
           # base and version the chart ran directly -- plus nginx and that
           # entrypoint, so the swap changes no Prefect behaviour.
-          image: ghcr.io/ohdsi/d2e-dataflow-gen:{{ .Values.global.image.tag }}
+          image: ghcr.io/ohdsi/d2e-dataflow-gen:{{ (.Values.global.image | default dict).tag | default .Chart.AppVersion }}
           imagePullPolicy: Always
           ports:
             - containerPort: 41120
@@ -1322,7 +1322,7 @@ spec:
               value: '{"hana": 10000}'
             - name: IS_SELF_MANAGED_ROLES
               value: "true"
-          image: ghcr.io/ohdsi/d2e-trex:{{ .Values.global.image.tag }}
+          image: ghcr.io/ohdsi/d2e-trex:{{ (.Values.global.image | default dict).tag | default .Chart.AppVersion }}
           imagePullPolicy: Always
           resources:
             requests:
@@ -1397,7 +1397,7 @@ spec:
               value: "/app/PKI/server.key"
             - name: INSTALL_SQLALCHEMY_HANA
               value: "true"
-          image: {{ .Values.global.images.materializeCohorts }}:{{ .Values.global.image.tag }}
+          image: {{ .Values.global.images.materializeCohorts }}:{{ (.Values.global.image | default dict).tag | default .Chart.AppVersion }}
           imagePullPolicy: Always
           volumeMounts:
             - mountPath: /app/PKI/ca.crt
