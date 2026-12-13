@@ -1412,7 +1412,7 @@ jobs:
     # (OHDSI/trex#318), email-less federated sign-in (OHDSI/trex#319) and
     # linking under a caller-chosen user id (OHDSI/trex#320),
     # which all three TREXSQL_REF pins now carry: services/trex/Dockerfile.v2
-    # (ARG TREXSQL_REF), docker-compose-local.yml, and this workflow's devx
+    # (ARG TREXSQL_REF), docker-compose-devx.yml, and this workflow's devx
     # build-args -- the last of which is the one CI actually builds from, so a
     # bump that misses it changes nothing here. Not in docker-success's needs yet — promote it once it has
     # passed on three consecutive runs.
@@ -2122,7 +2122,7 @@ jobs:
       # build_trex_image pushes a second variant as <RUN_TAG>-devx off the same
       # Dockerfile. The matrix above iterates image *names*, so it cannot reach a
       # tag suffix — the canonical -devx alias was therefore never published for
-      # any branch. docker-compose-local.yml asks for <DOCKER_TAG_NAME>-devx,
+      # any branch. docker-compose-devx.yml asks for <DOCKER_TAG_NAME>-devx,
       # which for the compose default (develop) surfaces far from here as
       # "manifest unknown" on a pull.
       #

@@ -10,7 +10,7 @@
 #   default (below)      trexsql's lean `prod` target -> d2e-trex:<tag>, what
 #                        docker-compose.yml runs
 #   the full base's ref  trexsql's `full` target      -> d2e-trex:<tag>-devx,
-#                        what docker-compose-local.yml runs (it passes the ref
+#                        what docker-compose-devx.yml runs (it passes the ref
 #                        as a build arg; CI does the same for the -devx tag)
 # The full base adds ~1.2GB compressed of dev tooling (playwright + chromium,
 # the Claude Code CLI, gh, bun/uv/prefect and the devx payload) that a deployed
@@ -19,7 +19,7 @@
 # one arg carries both.
 #
 # Bumping this pin is how trex code reaches a d2e stack — this file vendors no
-# core. There is a SECOND pin, for the devx base, in docker-compose-local.yml;
+# core. There is a SECOND pin, for the devx base, in docker-compose-devx.yml;
 # both move together. See docs/trex-oidc-provider-cutover.md.
 ARG TREXSQL_REF=prod-sha-ae22db979dae5c6e04a073cfa3db382799a6f0dd@sha256:6f5278ff8c76ef718788fd88f5fc15a8a8237db388b50c37fc1e4945f005c285
 FROM ghcr.io/ohdsi/trexsql:${TREXSQL_REF} AS base
