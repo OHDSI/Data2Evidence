@@ -22,6 +22,7 @@
   "homepage": "https://github.com/OHDSI/d2e/flows#readme",
   "trex": {
     "flow": {
+      "workQueue": "etl",
       "image": "ghcr.io/ohdsi/d2e/flow-data-transformation",
       "flows": [
         {

@@ -2,6 +2,7 @@ import { Request, Response, Router } from "express";
 import { validationResult } from "express-validator";
 import { validateCohortGeneratorFlowRunDto } from "../middlewares/CohortValidatorMiddlewares.ts";
 import { CohortService } from "../services/CohortService.ts";
+import { WorkerUnavailableError } from "../api/WorkerUnavailableError.ts";
 
 export class CohortController {
   private cohortService: CohortService;
@@ -37,6 +38,9 @@ export class CohortController {
       );
       res.send(result);
     } catch (error) {
+      if (error instanceof WorkerUnavailableError) {
+        return res.status(error.status).send({ message: error.message });
+      }
       console.error(`Error creating cohort-generator flow run: ${error}`);
       res.status(500).send("Error creating cohort-generator flow run");
     }

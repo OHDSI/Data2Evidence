@@ -9,6 +9,7 @@
   "license": "Apache-2.0",
   "trex": {
     "flow": {
+      "workQueue": "studies",
       "image": "ghcr.io/ohdsi/d2e/flow-cohort-discovery",
       "flows": [
         {

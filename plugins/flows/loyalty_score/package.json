@@ -29,6 +29,7 @@
   "homepage": "https://github.com/data2evidence/d2e-flows#readme",
   "trex": {
     "flow": {
+      "workQueue": "etl",
       "image": "ghcr.io/ohdsi/d2e/flow-loyalty-score",
       "flows": [
         {

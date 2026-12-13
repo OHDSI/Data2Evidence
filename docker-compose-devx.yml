@@ -24,7 +24,7 @@ services:
         # The second of the two TREXSQL_REF pins; the other is the ARG default
         # in services/trex/Dockerfile.v2. Shipping trex code means bumping both.
         # See docs/trex-oidc-provider-cutover.md.
-        TREXSQL_REF: ${TREXSQL_REF:-sha-ae22db979dae5c6e04a073cfa3db382799a6f0dd@sha256:98d4ef6dc17c663ba08a0cbb1e032b064f7025e3c902bae719eda8e4908714c8}
+        TREXSQL_REF: ${TREXSQL_REF:-sha-54f536f2a0258d9398b7842213bc0a68ef6b7fa1@sha256:ce709bc58f6470139337c893d0cda20d3f9ef2a77e1e0bfa039d332565e0e1ff}
     volumes:
       - devx-workspaces:/tmp/devx-workspaces
       - trex-dx:/root/.claude
