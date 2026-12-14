@@ -1,5 +1,5 @@
 import { describe, it } from '@std/testing/bdd'
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertRejects } from '@std/assert'
 import { DatasetCommandService } from './dataset-command.service.ts'
 import { sanitizeIdForCacheId } from '../entity/dataset.entity.ts'
 
@@ -19,11 +19,13 @@ interface Harness {
   svc: DatasetCommandService
   inserted: any[]
   attachCalls: any[]
+  deleted: string[]
 }
 
-function buildService(sourceDataset?: any): Harness {
+function buildService(sourceDataset?: any, attachError?: Error): Harness {
   const inserted: any[] = []
   const attachCalls: any[] = []
+  const deleted: string[] = []
 
   const entityMgr = {} as any
   const transactionRunner = {
@@ -37,6 +39,10 @@ function buildService(sourceDataset?: any): Harness {
     insertDataset: (_mgr: any, entity: any) => {
       inserted.push(entity)
       return Promise.resolve(entity)
+    },
+    deleteDataset: (_mgr: any, id: string) => {
+      deleted.push(id)
+      return Promise.resolve({ id })
     },
     getDataset: (_id: string) => Promise.resolve(sourceDataset),
   }
@@ -64,7 +70,7 @@ function buildService(sourceDataset?: any): Harness {
   const trexApiService = {
     attach: (args: any) => {
       attachCalls.push(args)
-      return Promise.resolve(undefined)
+      return attachError ? Promise.reject(attachError) : Promise.resolve(undefined)
     },
   }
 
@@ -85,13 +91,14 @@ function buildService(sourceDataset?: any): Harness {
     { ensureDatasetRole: () => Promise.resolve(undefined) } as any,
   )
 
-  return { svc, inserted, attachCalls }
+  return { svc, inserted, attachCalls, deleted }
 }
 
 function datasetDto(overrides: Record<string, unknown> = {}) {
   return {
     id: SOURCE_ID,
     type: 'source',
+    schemaOption: 'existing_cdm',
     tenantId: 'tenant-1',
     databaseCode: 'pg_db',
     cacheId: null,
@@ -111,6 +118,31 @@ function datasetDto(overrides: Record<string, unknown> = {}) {
 }
 
 describe('createDataset — cache_id assignment', () => {
+  it('persists a No CDM dataset without connection, schema, PA config, or cache fields', async () => {
+    const { svc, inserted, attachCalls } = buildService()
+
+    await svc.createDataset(datasetDto({ schemaOption: 'no_cdm' }))
+
+    assertEquals(inserted.length, 1)
+    assertEquals(inserted[0].schemaOption, 'no_cdm')
+    assertEquals(inserted[0].databaseCode, null)
+    assertEquals(inserted[0].dialect, null)
+    assertEquals(inserted[0].schemaName, null)
+    assertEquals(inserted[0].vocabSchemaName, null)
+    assertEquals(inserted[0].resultsSchemaName, null)
+    assertEquals(inserted[0].paConfigId, null)
+    assertEquals(inserted[0].cacheId, null)
+    assertEquals(attachCalls.length, 0)
+  })
+
+  it('rolls back the dataset row when post-insert setup fails', async () => {
+    const { svc, deleted } = buildService(undefined, new Error('attach failed'))
+
+    await assertRejects(() => svc.createDataset(datasetDto()), Error, 'attach failed')
+
+    assertEquals(deleted, [SOURCE_ID])
+  })
+
   it('persists databaseCode as cache_id for a postgres source dataset', async () => {
     const { svc, inserted } = buildService()
 

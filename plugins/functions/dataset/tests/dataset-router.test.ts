@@ -150,7 +150,11 @@ const SNAPSHOT_PATH = "/snapshot";
 
 async function postCreate(body: Record<string, unknown>) {
   const hasDatasetStub = stub(PortalAPI.prototype, "hasDataset", () => Promise.resolve(false));
-  const createStub = stub(PortalAPI.prototype, "createDataset", () => Promise.resolve({ id: "new-id" }));
+  let createInput: unknown;
+  const createStub = stub(PortalAPI.prototype, "createDataset", (input) => {
+    createInput = input;
+    return Promise.resolve({ id: "new-id" });
+  });
   try {
     const req = createMockRequest({
       body: { tokenStudyCode: "TOKEN_1", schemaOption: "existing_cdm", ...body },
@@ -158,12 +162,48 @@ async function postCreate(body: Record<string, unknown>) {
     });
     const { res, captured } = createMockResponse();
     await handlerFor("post", CREATE_PATH)(req, res);
-    return { captured, createCalls: createStub.calls.length };
+    return { captured, createCalls: createStub.calls.length, createInput };
   } finally {
     hasDatasetStub.restore();
     createStub.restore();
   }
 }
+
+Deno.test("create accepts a metadata-only No CDM dataset", async () => {
+  const { captured, createCalls, createInput } = await postCreate({
+    schemaOption: "no_cdm",
+    tenantId: "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+    detail: { name: "External results" },
+    visibilityStatus: "HIDDEN",
+    dashboards: [],
+    attributes: [],
+    tags: [],
+  });
+
+  assertEquals(captured.statusCode, 200);
+  assertEquals(createCalls, 1);
+  assertEquals(createInput, {
+    id: (createInput as { id: string }).id,
+    type: undefined,
+    tokenDatasetCode: "TOKEN_1",
+    schemaOption: "no_cdm",
+    dialect: null,
+    databaseCode: null,
+    schemaName: null,
+    vocabSchemaName: null,
+    resultsSchemaName: null,
+    dataModel: null,
+    plugin: null,
+    tenantId: "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+    paConfigId: null,
+    visibilityStatus: "HIDDEN",
+    detail: { name: "External results" },
+    dashboards: [],
+    attributes: [],
+    tags: [],
+    fhirDatasetId: undefined,
+  });
+});
 
 Deno.test("create rejects a request for a cache dataset", async () => {
   const { captured, createCalls } = await postCreate({

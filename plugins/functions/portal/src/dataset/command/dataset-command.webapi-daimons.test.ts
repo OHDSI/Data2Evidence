@@ -133,6 +133,24 @@ describe('updateDatasetDetailMetadata — keeping WebAPI daimons in step', () =>
     assertEquals(synced, [])
   })
 
+  it('keeps a No CDM metadata edit free of schema and exploration configuration', async () => {
+    const { svc, synced, updated } = buildService({
+      schemaOption: 'no_cdm',
+      type: null,
+      paConfigId: null,
+      vocabSchemaName: null,
+      resultsSchemaName: null,
+    })
+
+    await svc.updateDatasetDetailMetadata(updateDto({ type: undefined, paConfigId: undefined }))
+
+    assertEquals(synced, [])
+    assertEquals(updated[0].type, null)
+    assertEquals(updated[0].paConfigId, null)
+    assertEquals(updated[0].vocabSchemaName, null)
+    assertEquals(updated[0].resultsSchemaName, null)
+  })
+
   it('does NOT re-sync when the schema names are resent unchanged', async () => {
     const { svc, synced } = buildService(STORED)
     await svc.updateDatasetDetailMetadata(

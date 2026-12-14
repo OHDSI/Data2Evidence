@@ -22,10 +22,11 @@ export type DatasetFlowParameters = Record<string, unknown>;
 export interface IDataset {
   id: string;
   type?: string;
-  paConfigId: string;
+  schemaOption: CdmSchemaOption;
+  paConfigId?: string | null;
   tokenStudyCode: string;
-  dialect: DatabaseDialect;
-  databaseCode: string;
+  dialect?: DatabaseDialect | null;
+  databaseCode?: string | null;
   cacheId: string | null;
   schemaName?: string;
   vocabSchemaName?: string;
@@ -59,14 +60,15 @@ export interface IDatasetDto {
   type?: string;
   tokenDatasetCode: string;
   tenantId: string;
-  databaseCode: string;
+  schemaOption: CdmSchemaOption;
+  databaseCode?: string | null;
   cacheId: string | null;
-  schemaName: string;
-  dialect: DatabaseDialect;
-  vocabSchemaName: string;
-  resultsSchemaName: string;
-  dataModel: string;
-  paConfigId: string;
+  schemaName?: string | null;
+  dialect?: DatabaseDialect | null;
+  vocabSchemaName?: string | null;
+  resultsSchemaName?: string | null;
+  dataModel?: string | null;
+  paConfigId?: string | null;
   detail: IDatasetDetailBaseDto;
   dashboards: IDatasetDashboardBaseDto[];
   attributes: IDatasetAttribute[];
@@ -133,7 +135,7 @@ export interface IDatasetDetailMetadataUpdateDto {
   type?: string;
   tokenDatasetCode: string;
   visibilityStatus: string;
-  paConfigId: string;
+  paConfigId?: string;
   fhirDatasetId?: string;
   vocabSchemaName?: string;
   resultsSchemaName?: string;
@@ -162,6 +164,7 @@ export interface IDatasetResponseDto {
     name: string;
   };
   tokenDatasetCode: string;
+  schemaOption: CdmSchemaOption;
   type?: string;
   datasetDetail: {
     id: string;
@@ -179,7 +182,7 @@ export interface IDatasetResponseDto {
   attributes: IDatasetAttribute[];
   tags: IDatasetTag[];
   totalSubjects?: number;
-  dataModel: string;
+  dataModel?: string | null;
   plugin: string;
   fhirDatasetId?: string;
   flowParameters?: DatasetFlowParameters | null;

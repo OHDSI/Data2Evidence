@@ -1,6 +1,6 @@
 import { Column, Entity, OneToMany, OneToOne, PrimaryColumn } from 'typeorm'
 import { Audit } from '../../common/entity/audit.entity.ts'
-import { type DatabaseDialect } from '../../types.d.ts'
+import { type CdmSchemaOption, type DatabaseDialect } from '../../types.d.ts'
 import { DatasetAttribute, DatasetDashboard, DatasetDetail, DatasetTag } from './index.ts'
 @Entity('dataset')
 export class Dataset extends Audit {
@@ -13,14 +13,18 @@ export class Dataset extends Audit {
   @Column({ name: 'visibility_status', default: 'HIDDEN' })
   visibilityStatus: string
 
+  @Column({ name: 'schema_option' })
+  schemaOption: CdmSchemaOption
+
   @Column({
     name: 'dialect',
     type: 'varchar',
+    nullable: true,
   })
-  dialect: DatabaseDialect
+  dialect: DatabaseDialect | null
 
-  @Column({ name: 'database_code' })
-  databaseCode: string
+  @Column({ name: 'database_code', nullable: true })
+  databaseCode: string | null
 
   @Column({ name: 'schema_name', nullable: true })
   schemaName: string
@@ -28,8 +32,8 @@ export class Dataset extends Audit {
   @Column({ name: 'vocab_schema_name', nullable: true })
   vocabSchemaName: string
 
-  @Column({ name: 'result_schema_name' })
-  resultsSchemaName: string
+  @Column({ name: 'result_schema_name', nullable: true })
+  resultsSchemaName: string | null
 
   @Column({ name: 'flow_parameters', type: 'jsonb', nullable: true })
   flowParameters: Record<string, unknown> | null

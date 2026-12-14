@@ -1,6 +1,7 @@
 import { HttpException, Injectable, SCOPE } from "@danet/core";
 import { EntityManager, In } from "npm:typeorm";
 import { v4 as uuidv4 } from "uuid";
+import { CDM_SCHEMA_OPTION } from "../../common/const.ts";
 import { TransactionRunner } from "../../common/data-source/transaction-runner.ts";
 import { RequestContextService } from "../../common/request-context.service.ts";
 import { getDbCredentialsByCode, toUpperCaseIfHana } from "../../env.ts";
@@ -68,15 +69,31 @@ export class DatasetCommandService {
   }
 
   async createDataset(datasetDto: IDatasetDto) {
-    // if the dialect is hana, vocabSchemaName and resultsSchemaName are required to be in uppercase due to HANA's case sensitivity
-    datasetDto.vocabSchemaName = toUpperCaseIfHana(
-      datasetDto.vocabSchemaName,
-      datasetDto.dialect,
-    );
-    datasetDto.resultsSchemaName = toUpperCaseIfHana(
-      datasetDto.resultsSchemaName,
-      datasetDto.dialect,
-    );
+    const isNoCdm = datasetDto.schemaOption === CDM_SCHEMA_OPTION.NO_CDM;
+    if (isNoCdm) {
+      datasetDto = {
+        ...datasetDto,
+        type: undefined,
+        dialect: null,
+        databaseCode: null,
+        cacheId: null,
+        schemaName: null,
+        vocabSchemaName: null,
+        resultsSchemaName: null,
+        dataModel: null,
+        paConfigId: null,
+      };
+    } else {
+      // HANA schema names are uppercase because HANA identifiers are case-sensitive.
+      datasetDto.vocabSchemaName = toUpperCaseIfHana(
+        datasetDto.vocabSchemaName!,
+        datasetDto.dialect ?? undefined,
+      );
+      datasetDto.resultsSchemaName = toUpperCaseIfHana(
+        datasetDto.resultsSchemaName!,
+        datasetDto.dialect ?? undefined,
+      );
+    }
 
     const createDatasetFn = async (
       entityMgr: EntityManager,
@@ -152,30 +169,49 @@ export class DatasetCommandService {
     // the same helper the insert path uses, so the attached value cannot drift from the
     // value persisted to cache_id. Runs before the WebAPI sync because a HANA dataset's
     // WebAPI source reads the `<databaseCode>__srcdb` catalog this attach creates.
-    const cacheId = datasetDto.cacheId ?? resolveCacheId(datasetDto);
-    await this.trexApiService.attach({
-      cacheIds: cacheId ? [cacheId] : [],
-      connectionIds: datasetDto.databaseCode ? [datasetDto.databaseCode] : [],
-    });
+    try {
+      if (!isNoCdm) {
+        const cacheId = datasetDto.cacheId ?? resolveCacheId(datasetDto);
+        await this.trexApiService.attach({
+          cacheIds: cacheId ? [cacheId] : [],
+          connectionIds: datasetDto.databaseCode
+            ? [datasetDto.databaseCode]
+            : [],
+        });
 
-    // Then register the source and kick off the TrexSQL cache build. The cache build
-    // is fire-and-forget inside syncDatasetToWebApi — downstream consumers (DQD, DC)
-    // must poll cache readiness via GET /system-portal/dataset/:id/cache-status
-    // before issuing queries that read the cache catalog.
-    await this.syncDatasetToWebApi(
-      {
-        id: datasetDto.id,
-        databaseCode: datasetDto.databaseCode,
-        dialect: datasetDto.dialect,
-        schemaName: datasetDto.schemaName,
-        vocabSchemaName: datasetDto.vocabSchemaName,
-        resultsSchemaName: datasetDto.resultsSchemaName,
-        cacheId: datasetDto.cacheId ?? resolveCacheId(datasetDto),
-        type: datasetDto.type,
-        fhirDatasetId: datasetDto.fhirDatasetId ?? null,
-      },
-      datasetDto.detail,
-    );
+        // Then register the source and kick off the TrexSQL cache build. The cache build
+        // is fire-and-forget inside syncDatasetToWebApi — downstream consumers (DQD, DC)
+        // must poll cache readiness via GET /system-portal/dataset/:id/cache-status
+        // before issuing queries that read the cache catalog.
+        await this.syncDatasetToWebApi(
+          {
+            id: datasetDto.id,
+            databaseCode: datasetDto.databaseCode!,
+            dialect: datasetDto.dialect!,
+            schemaName: datasetDto.schemaName!,
+            vocabSchemaName: datasetDto.vocabSchemaName!,
+            resultsSchemaName: datasetDto.resultsSchemaName!,
+            cacheId: datasetDto.cacheId ?? resolveCacheId(datasetDto),
+            type: datasetDto.type,
+            fhirDatasetId: datasetDto.fhirDatasetId ?? null,
+          },
+          datasetDto.detail,
+        );
+      }
+    } catch (error) {
+      try {
+        await this.transactionRunner.run(
+          (entityMgr: EntityManager, id: string) =>
+            this.datasetRepo.deleteDataset(entityMgr, id),
+          datasetDto.id,
+        );
+      } catch (cleanupError) {
+        this.logger.error(
+          `Failed to roll back dataset ${datasetDto.id} after creation failure: ${cleanupError}`,
+        );
+      }
+      throw error;
+    }
 
     // Sync of the per-dataset Logto role + scopes; lazy-recreated on first researcher assignment if it fails.
     if (datasetDto.tokenDatasetCode) {
@@ -841,11 +877,11 @@ export class DatasetCommandService {
     }
     const dataset: Partial<Dataset> = {
       ...currDataset,
-      type,
       tokenDatasetCode,
       visibilityStatus,
-      paConfigId,
       fhirDatasetId,
+      ...(type !== undefined ? { type } : {}),
+      ...(paConfigId !== undefined ? { paConfigId } : {}),
     };
 
     if (vocabSchemaName !== undefined) {
