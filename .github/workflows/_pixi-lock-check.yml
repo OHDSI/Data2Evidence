@@ -20,7 +20,6 @@ jobs:
           - plugins/flows/data_transformation
           - plugins/flows/eq5d5l_index_calculation
           - plugins/flows/hades
-          - plugins/flows/i2b2
           - plugins/flows/loyalty_score
           - plugins/flows/search_embedding
           - services/alp-dataflow-gen-worker

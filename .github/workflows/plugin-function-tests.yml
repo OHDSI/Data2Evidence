@@ -7,6 +7,8 @@ on:
       - 'plugins/atlas/d2e-login/**'
       - 'scripts/idp-mode-env.ts'
       - 'scripts/__tests__/idp-mode-env.test.mjs'
+      - 'scripts/flow-workers.ts'
+      - 'scripts/__tests__/flow-workers.test.mjs'
       - '.github/workflows/plugin-function-tests.yml'
   push:
     branches: [develop]
@@ -15,6 +17,8 @@ on:
       - 'plugins/atlas/d2e-login/**'
       - 'scripts/idp-mode-env.ts'
       - 'scripts/__tests__/idp-mode-env.test.mjs'
+      - 'scripts/flow-workers.ts'
+      - 'scripts/__tests__/flow-workers.test.mjs'
       - '.github/workflows/plugin-function-tests.yml'
   workflow_dispatch:
 
@@ -60,6 +64,9 @@ jobs:
       - name: idp-mode-env tests
         working-directory: scripts/__tests__
         run: deno test --allow-env --no-check idp-mode-env.test.mjs
+      - name: flow-workers tests
+        working-directory: scripts/__tests__
+        run: deno test --no-check flow-workers.test.mjs
       - name: d2e-login tests
         working-directory: plugins/atlas/d2e-login
         # login.test.mjs re-imports the page's scripts under a per-test query
