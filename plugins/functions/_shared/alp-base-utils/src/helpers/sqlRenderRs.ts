@@ -67,8 +67,8 @@ export function sqlTranslationErrorDetails(
  * Replaces the content of every single-quoted string literal with `?` (`''` inside a literal is
  * an escaped quote). Double-quoted identifiers are kept as written.
  */
-export function redactStringLiterals(input: string): string {
-  const sql = String(input);
+export function redactStringLiterals(sql: string): string {
+  if (typeof sql !== "string") throw new TypeError("SQL must be a string");
   let out = "";
   let i = 0;
   while (i < sql.length) {
@@ -114,6 +114,7 @@ export function redactStringLiterals(input: string): string {
  * with FNV-1a: a grouping key, not a cryptographic digest.
  */
 function statementHash(redacted: string): string {
+  if (typeof redacted !== "string") throw new TypeError("SQL must be a string");
   let h = 0xcbf29ce484222325n;
   for (let i = 0; i < redacted.length; i++) {
     h ^= BigInt(redacted.charCodeAt(i));
