@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect } from '../fixtures'
+import { test, expect, openAtlasDataExploration } from '../fixtures'
 import { MINUTE_2 } from '../const'
 import {
   type CardButtonAction,
@@ -40,9 +40,7 @@ async function openCohorts(page: Page) {
   await page.locator('input[name="password"]').click()
   await page.locator('input[name="password"]').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await page.getByText(DATASET).first().click()
-  await page.getByRole('link', { name: 'Cohorts' }).click()
-  await expect(page.getByTestId('explorations-page')).toBeVisible()
+  await openAtlasDataExploration(page, DATASET)
 }
 
 async function backToList(page: Page) {
@@ -76,9 +74,10 @@ async function openExploration(page: Page, name: string, count: string) {
 }
 
 async function addFirstFilter(page: Page) {
-  await page.locator('div[title="Basic Data - Month of Birth"]').click()
-  await page.locator('div[title="Basic Data - Month of Birth"]').getByRole('textbox').fill('>2')
-  await page.locator('div[title="Basic Data - Month of Birth"]').getByRole('textbox').press('Enter')
+  const monthOfBirthFilter = page.getByTestId('pa-filter-card-patient').getByTitle('Basic Data - Month of Birth')
+  await monthOfBirthFilter.click()
+  await monthOfBirthFilter.getByRole('textbox').fill('>2')
+  await monthOfBirthFilter.getByRole('textbox').press('Enter')
   await expectPatientCount(page, COUNT.monthOfBirth)
 }
 
@@ -125,9 +124,7 @@ async function materialize(page: Page, name: string, action: CardButtonAction) {
   await expect(dialog).not.toBeVisible({ timeout: MINUTE_2 })
 }
 
-test.afterAll(async ({ browser }) => {
-  const page = await browser.newPage()
-  await openCohorts(page)
+async function removeRunCards(page: Page) {
   await expect(page.getByTestId('explorations-grid').or(page.getByTestId('explorations-empty'))).toBeVisible()
   const cards = page
     .locator('.d2e-exploration-card')
@@ -136,11 +133,20 @@ test.afterAll(async ({ browser }) => {
     await deleteExplorationCard(page, cards.first())
     await expect(cards).toHaveCount(left - 1)
   }
+}
+
+test.afterAll(async ({ browser }) => {
+  const page = await browser.newPage()
+  await openCohorts(page)
+  await removeRunCards(page)
   await page.close()
 })
 
 test('new exploration shows Not run yet', async ({ page }) => {
   await openCohorts(page)
+  // RUN_ID is fixed for the worker, so retrying this serial group would collide
+  // with the explorations the failed attempt already saved. Clear them first.
+  await removeRunCards(page)
   await test.step('Create and save an exploration', async () => {
     await page.getByTestId('explorations-new-btn').click()
     await expectPatientCount(page, COUNT.total)
