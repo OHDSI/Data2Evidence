@@ -1,6 +1,7 @@
 import { test as base, expect, Page, BrowserContext, Locator } from '@playwright/test'
 import * as fs from 'fs'
 import * as path from 'path'
+import { target as defaultTarget, type Target } from './target'
 
 function passedFirstTry(testInfo: { status?: string; retry: number }) {
   return testInfo.status === 'passed' && testInfo.retry === 0
@@ -8,9 +9,11 @@ function passedFirstTry(testInfo: { status?: string; retry: number }) {
 
 // Extend the base test to capture console logs, errors, and HAR
 export const test = base.extend<{
+  target: Target
   context: BrowserContext
   page: Page
 }>({
+  target: [defaultTarget, { option: true }],
   context: async ({ browser }, use, testInfo) => {
     const isGitHubActions = process.env.GITHUB_ACTIONS === 'true'
     const harPath = path.join(testInfo.outputDir, 'network.har')

@@ -19,6 +19,27 @@ This takes effect immediately (no restart needed) and resets on reboot.
 7. Run / Generate screenshot for a specific test - `npm test tests/e2e/tests/01-example.spec.ts`
 8. Rerun last failed tests only - `npm run test-last-failed`
 
+## Database targets (Postgres and HANA)
+
+The suite runs against the Postgres demo dataset by default. Set `E2E_DB_DIALECT=hana` to run
+it against the HANA demo dataset ("Demo dataset HANA"); any other value fails at config load.
+`tests/target.ts` holds the values that differ per target (dataset name, database code and
+option label, data model and PA config names); specs get them from the `target` fixture.
+
+HANA runs the same specs as Postgres except the ones listed in `tests/hana-selection.json`:
+
+- `pending`: specs not yet migrated to HANA. This list shrinks to empty as specs are migrated.
+- `excluded`: specs that cannot run on HANA, each with its reason.
+
+A **new spec runs on HANA too**. If it cannot pass there yet, add it to `pending` (or to
+`excluded` with a reason). Listing a spec file that does not exist fails at config load.
+`node tests/check-hana-selection.mjs` (run from `tests/e2e`, CI runs it in the HANA job)
+checks that the HANA test list equals the Postgres list minus these specs.
+
+Screenshots use the same baseline on both targets. A spec whose page looks different on HANA
+gives `toHaveScreenshot` a name that depends on `target.name`, so that HANA gets its own
+baseline file next to the Postgres one.
+
 ## IDP auth-provider harness (`tests/02-users/idp/`)
 
 An e2e spec per authentication path, each asserting the JWT claim contract that WebAPI,
