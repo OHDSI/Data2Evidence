@@ -366,6 +366,41 @@ function diffTables(title, cmp, other) {
 
 diffTables("Shadow vs legacy (must not differ in outcome)", shadowCmp, "shadow");
 
+// For config responses the capture records per-part hashes, meta field types and the config
+// version: list which parts differ, so a body difference has a cause without logging the body.
+function configDiffs(cmp, mode) {
+  const rows = [];
+  for (const d of cmp.responseDiffs) {
+    for (const i of d.indices) {
+      const l = d.lists.a[i]?.config;
+      const o = d.lists.c[i]?.config;
+      if (!l || !o) continue;
+      const parts = [...new Set([...Object.keys(l.parts ?? {}), ...Object.keys(o.parts ?? {})])]
+        .filter((k) => l.parts?.[k] !== o.parts?.[k]);
+      const metaTypes = [...new Set([...Object.keys(l.metaTypes ?? {}), ...Object.keys(o.metaTypes ?? {})])]
+        .filter((k) => l.metaTypes?.[k] !== o.metaTypes?.[k])
+        .map((k) => `${k}: ${l.metaTypes?.[k] ?? "-"} → ${o.metaTypes?.[k] ?? "-"}`);
+      rows.push({
+        title: d.title,
+        index: i,
+        parts,
+        metaTypes,
+        configVersion: [l.configVersion ?? "-", o.configVersion ?? "-"],
+      });
+    }
+  }
+  cmp.configDiffs = rows;
+  if (!rows.length) return;
+  md.push(`Config responses that differ (${mode}): which top-level parts differ, meta type changes, meta.configVersion`);
+  md.push("");
+  md.push(`| test | differing parts | meta type changes | configVersion legacy → ${mode} |`);
+  md.push("|---|---|---|---|");
+  for (const r of rows) {
+    md.push(`| ${short(r.title)} | ${cell(r.parts.join(", "))} | ${cell(r.metaTypes.join("; "))} | ${cell(`${r.configVersion[0]} → ${r.configVersion[1]}`)} |`);
+  }
+  md.push("");
+}
+
 // A response that also differs between legacy and shadow (which returns legacy SQL) at the
 // same position in the same test is run-to-run noise, not a translator difference.
 const noisy = new Set(shadowCmp.responseDiffs.flatMap((d) => d.indices.map((i) => `${d.title}#${i}`)));
@@ -401,6 +436,7 @@ for (const [mode, scope] of Object.entries(RS_MODES)) {
   );
   md.push("");
   diffTables("", cmp, mode);
+  configDiffs(cmp, mode);
 }
 
 report.shadow = {
@@ -419,6 +455,7 @@ report.sqlrenderRs = Object.fromEntries(
       outcomeDiffs: rsCmps[mode]?.outcomeDiffs ?? [],
       responseDiffs: rsCmps[mode]?.responseDiffs ?? [],
       responseNoise: rsCmps[mode]?.responseNoise ?? null,
+      configDiffs: rsCmps[mode]?.configDiffs ?? [],
     },
   ]),
 );

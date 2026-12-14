@@ -53,6 +53,36 @@ function bodyHash(body) {
     .slice(0, 16)
 }
 
+// Config endpoints whose response is configuration metadata (no patient data): their top-level
+// parts are hashed one by one, and meta's field types and config version recorded, so a
+// difference can be pinned to a part without logging the body.
+var CONFIG_PATHS = { '/hc/hph/cdw/config/services/config.xsjs': true }
+
+function configShape(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return null
+  }
+  var parts = {}
+  Object.keys(data)
+    .sort()
+    .forEach(function (key) {
+      parts[key] = bodyHash(data[key])
+    })
+  var shape = { parts: parts }
+  if (data.meta && typeof data.meta === 'object') {
+    shape.metaTypes = {}
+    Object.keys(data.meta)
+      .sort()
+      .forEach(function (key) {
+        shape.metaTypes[key] = data.meta[key] === null ? 'null' : typeof data.meta[key]
+      })
+    if ('configVersion' in data.meta) {
+      shape.configVersion = JSON.stringify(data.meta.configVersion)
+    }
+  }
+  return shape
+}
+
 /**
  * Record one response. `options` are the request options, `data` the parsed body, `ms` the
  * time from sending the request to the response.
@@ -70,6 +100,9 @@ function recordResponse(options, response, data, ms) {
       status: response ? response.statusCode : null,
       bodyHash: bodyHash(data),
       ms: ms
+    }
+    if (CONFIG_PATHS[urlPath]) {
+      entry.config = configShape(data)
     }
     if (data && typeof data === 'object' && data.translationError) {
       entry.translationError = {
