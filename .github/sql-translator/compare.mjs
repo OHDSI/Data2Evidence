@@ -66,7 +66,8 @@ for (const mode of MODES) {
   };
 }
 
-const cell = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
+const cell = (s) =>
+  String(s ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ");
 const short = (s, n = 160) => {
   const t = cell(s);
   return t.length > n ? t.slice(0, n - 1) + "…" : t;
