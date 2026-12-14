@@ -2,7 +2,8 @@ name: HANA ground truth
 
 # Runs the HANA statement corpus of sqlrender-rs natively on HANA Express over the Eunomia
 # CDM (synthetic data) and uploads the rows per statement as the hana-expected-rows artifact.
-# sqlrender-rs keeps a copy in fixtures/hana/expected_rows, refreshed by hand from that artifact.
+# fixtures/hana/probes.jsonl (self-contained function probes) runs too, into probe_rows.
+# sqlrender-rs keeps copies in fixtures/hana/expected_rows and probe_rows, refreshed by hand from that artifact.
 
 on:
   workflow_dispatch:
@@ -19,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CORPUS_SHA: d5762d028dad7ca9e6e73f37bea7a6af23f0a248 # p-hoffmann/sqlrender-rs
+  CORPUS_SHA: 51c5e38b475e44c58f1a42ad8cfb5613ac71ec2d # p-hoffmann/sqlrender-rs
   EUNOMIA_SHA: 3d349dcdd79cc346b8e36eb837e49feffe7f7497 # OHDSI/EunomiaDatasets, GiBleed 5.3
   CDM_SHA: b90ae94430e9a266891890a549ac188137fd7f00 # OHDSI/CommonDataModel
   HANA_HOST: localhost
@@ -59,6 +60,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/in/eunomia"
           cd "$RUNNER_TEMP/in"
           curl -sfL -o corpus.jsonl "https://raw.githubusercontent.com/p-hoffmann/sqlrender-rs/$CORPUS_SHA/fixtures/hana/corpus.jsonl"
+          curl -sfL -o probes.jsonl "https://raw.githubusercontent.com/p-hoffmann/sqlrender-rs/$CORPUS_SHA/fixtures/hana/probes.jsonl"
           curl -sfL -o gibleed.zip "https://raw.githubusercontent.com/OHDSI/EunomiaDatasets/$EUNOMIA_SHA/datasets/GiBleed/GiBleed_5.3.zip"
           unzip -q -j gibleed.zip 'GiBleed_5.3/*.csv' -d eunomia
           for v in 5.3 5.4; do
@@ -87,6 +89,8 @@ jobs:
             --ddl53 "$RUNNER_TEMP/in/cdm5.3.sql" \
             --ddl54 "$RUNNER_TEMP/in/cdm5.4.sql" \
             --out "$RUNNER_TEMP/out/expected_rows" \
+            --probes "$RUNNER_TEMP/in/probes.jsonl" \
+            --probes-out "$RUNNER_TEMP/out/probe_rows" \
             --meta "corpus=p-hoffmann/sqlrender-rs@$CORPUS_SHA" \
             --meta "eunomia=OHDSI/EunomiaDatasets@$EUNOMIA_SHA GiBleed_5.3" \
             --meta "cdm_ddl=OHDSI/CommonDataModel@$CDM_SHA 5.4 + 5.3" \

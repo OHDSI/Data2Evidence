@@ -400,6 +400,49 @@ def run_statement(conn, sql, params):
             pass
 
 
+def run_probes(conn, path, out):
+    """Self-contained probes (no CDM tables). Optional "setup"/"teardown" statements are
+    run and committed around a probe; the probe itself is rolled back."""
+    os.makedirs(out, exist_ok=True)
+    n_ok = n_err = 0
+    for line in open(path, encoding="utf-8"):
+        if not line.strip():
+            continue
+        pr = json.loads(line)
+        cur = conn.cursor()
+        setup_error = None
+        for stmt in pr.get("setup", []):
+            try:
+                cur.execute(stmt)
+                conn.commit()
+            except dbapi.Error as e:
+                setup_error = {"status": "error", "code": e.errorcode, "error": "setup: " + e.errortext}
+                conn.rollback()
+                break
+        if setup_error:
+            result = setup_error
+        else:
+            result, _ = run_statement(conn, pr["sql"], [])
+        for stmt in pr.get("teardown", []):
+            try:
+                cur.execute(stmt)
+                conn.commit()
+            except dbapi.Error as e:
+                log(f'{pr["id"]}: teardown failed: {e.errortext}')
+                conn.rollback()
+        if result["status"] == "ok":
+            n_ok += 1
+        else:
+            n_err += 1
+        doc = OrderedDict([("id", pr["id"])])
+        doc.update(result)
+        with open(os.path.join(out, f'{pr["id"]}.json'), "w", encoding="utf-8") as fh:
+            json.dump(doc, fh, ensure_ascii=False, separators=(",", ":"))
+            fh.write("\n")
+        log(f'{pr["id"]}: {result["status"]}')
+    print(f"probes: ok {n_ok}, error {n_err}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", required=True)
@@ -408,6 +451,8 @@ def main():
     ap.add_argument("--ddl54", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--meta", action="append", default=[])
+    ap.add_argument("--probes")
+    ap.add_argument("--probes-out")
     a = ap.parse_args()
 
     conn = dbapi.connect(address=os.environ["HANA_HOST"], port=int(os.environ["HANA_PORT"]),
@@ -453,6 +498,9 @@ def main():
         log(f'{st["id"]}: {result["status"]}'
             + (f' {result.get("row_count", result.get("affected_rows"))}' if result["status"] == "ok"
                else f' {result["code"]} {result["error"][:200]}'))
+
+    if a.probes:
+        run_probes(conn, a.probes, a.probes_out)
 
     meta = OrderedDict(kv.split("=", 1) for kv in a.meta)
     meta.update({
