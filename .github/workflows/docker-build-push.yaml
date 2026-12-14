@@ -1907,6 +1907,9 @@ jobs:
           docker pull ${REG_URL}/d2e-e2e:${DOCKER_TAG_NAME}
           docker tag ${REG_URL}/d2e-e2e:${DOCKER_TAG_NAME} d2e-e2e
 
+      - name: Check HANA spec selection
+        run: docker run --rm -e SKIP_IDP_SPECS=1 -e CI=true d2e-e2e node tests/check-hana-selection.mjs
+
       - name: Verify app is reachable
         run: |
           curl -k -s -o /dev/null -w "%{http_code}" https://localhost:443/d2e/portal || echo "App not reachable"

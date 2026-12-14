@@ -1,45 +1,48 @@
+import './tests/load-env'
 import { defineConfig } from '@playwright/test'
-import dotenv from 'dotenv'
+import * as fs from 'fs'
+import * as path from 'path'
 import { MINUTE_1, MINUTE_3, SECOND_20, SECOND_30 } from './tests/const'
+import { target } from './tests/target'
 
-// Load an optional per-provider env file (E2E_ENV_FILE) first; dotenv won't override
-// already-set vars, so the files below only fill in the rest.
-if (process.env.E2E_ENV_FILE) {
-  dotenv.config({ path: process.env.E2E_ENV_FILE, quiet: true })
+const TEST_DIR = 'tests'
+
+// HANA runs the same specs as Postgres except the ones in tests/hana-selection.json:
+// "pending" specs are not migrated to HANA yet (this list must end empty), "excluded"
+// specs cannot run on HANA (each with its reason).
+type SpecReasons = Record<string, string>
+const parsedSelection = JSON.parse(fs.readFileSync(path.join(__dirname, TEST_DIR, 'hana-selection.json'), 'utf-8'))
+const hanaSelection: { pending: SpecReasons; excluded: SpecReasons } = {
+  pending: parsedSelection.pending ?? {},
+  excluded: parsedSelection.excluded ?? {}
 }
-dotenv.config({ quiet: true })
-// Stack secrets (trex service-role key, Logto M2M) live in the repo-root env file, not tests/e2e.
-dotenv.config({ path: '../../.env', quiet: true })
-dotenv.config({ path: '../../.env.local', quiet: true })
+const hanaSkippedSpecs = [...Object.keys(hanaSelection.pending), ...Object.keys(hanaSelection.excluded)]
+for (const spec of hanaSkippedSpecs) {
+  if (!fs.statSync(path.join(__dirname, TEST_DIR, spec), { throwIfNoEntry: false })?.isFile()) {
+    throw new Error(`tests/hana-selection.json lists "${spec}", which matches no spec file`)
+  }
+}
+for (const spec of Object.keys(hanaSelection.pending)) {
+  if (spec in hanaSelection.excluded) {
+    throw new Error(`tests/hana-selection.json lists "${spec}" as both pending and excluded`)
+  }
+}
 
-// The HANA demo setup provisions "Demo dataset HANA" (Eunomia GiBleed loaded
-// into a new CDM_DEMOHANA_<epoch> schema, PA config "OMOP_HANA") rather than the
-// Postgres "Demo dataset", so specs that name the demo dataset, assert on its
-// counts or compare screenshots cannot pass against it yet. Only specs that
-// exercise the platform independently of the dataset run there; extend this
-// list as further specs are made to pass on HANA.
-const HANA_SPECS = [
-  '00-login-page/logo.spec.ts',
-  '02-users/**/*.spec.ts',
-  '07-setup/admin_portal.spec.ts',
-  '07-setup/metadata.spec.ts',
-  '08-dataflow/**/*.spec.ts',
-  '10-jobs/job-overview.spec.ts'
+const isHana = target.name === 'hana'
+
+const idpSpecs = [
+  '**/idp/logto-federated.spec.ts',
+  '**/idp/physionet.spec.ts',
+  '**/idp/entra-external-id.spec.ts',
+  '**/idp/entra.spec.ts'
 ]
 
-const isHana = process.env.E2E_DB_DIALECT === 'hana'
-
 export default defineConfig({
-  testDir: 'tests',
-  ...(isHana ? { testMatch: HANA_SPECS.map((spec) => `**/${spec}`) } : {}),
-  testIgnore: process.env.SKIP_IDP_SPECS
-    ? [
-        '**/idp/logto-federated.spec.ts',
-        '**/idp/physionet.spec.ts',
-        '**/idp/entra-external-id.spec.ts',
-        '**/idp/entra.spec.ts'
-      ]
-    : [],
+  testDir: TEST_DIR,
+  testIgnore: [
+    ...(process.env.SKIP_IDP_SPECS ? idpSpecs : []),
+    ...(isHana ? hanaSkippedSpecs.map((spec) => `**/${spec}`) : [])
+  ],
   timeout: MINUTE_3, // 3 minutes per test
   expect: {
     timeout: SECOND_30 // 30 seconds for expect conditions
