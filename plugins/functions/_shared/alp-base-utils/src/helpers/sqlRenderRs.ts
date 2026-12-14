@@ -163,6 +163,16 @@ export function getSqlTranslatorMode(): SqlTranslatorMode {
   return "legacy";
 }
 
+/**
+ * Whether the SQL that DuckDB and PostgreSQL execute is sqlrender-rs's translation
+ * (SQL_TRANSLATOR=sqlrender-rs). Legacy and shadow execute the regex translator's output, which
+ * some call sites work around by writing target SQL instead of HANA; those sites write HANA only
+ * when this is true.
+ */
+export function sqlRenderRsExecutes(): boolean {
+  return getSqlTranslatorMode() === "sqlrender-rs";
+}
+
 let logSink: (event: TranslatorLogEvent) => void = (event) => {
   const line = JSON.stringify(event);
   if (event.outcome === "same") console.log(line);

@@ -4,7 +4,11 @@ import {
     QueryObjectType,
     ANALYTICS_DB_DIALECTS,
 } from "../../types";
-import { Logger, QueryObject as qo } from "@alp/alp-base-utils";
+import {
+    Logger,
+    QueryObject as qo,
+    sqlRenderRsExecutes,
+} from "@alp/alp-base-utils";
 import CreateLogger = Logger.CreateLogger;
 import QueryObject = qo.QueryObject;
 import { Connection as connLib } from "@alp/alp-base-utils";
@@ -82,18 +86,23 @@ export class CohortEndpoint {
         private sourceResultsSchemaName?: string
     ) {}
 
-    // TO_NVARCHAR and TO_DATE are HANA built-ins. Every other dialect reaches
-    // this endpoint through trex, which executes the SQL in DuckDB, where
-    // neither function exists -- the query fails to bind before it can run.
-    // ANSI casts are equivalent here and are understood by both engines.
+    // The HANA form, unless the regex translator runs: it turns
+    // TO_DATE(cd.COHORT_INITIATION_DATE) into `cd::date`, so on DuckDB and
+    // PostgreSQL those modes keep the equivalent ANSI casts.
+    private writesHana(): boolean {
+        return (
+            this.dialect === ANALYTICS_DB_DIALECTS.HANA || sqlRenderRsExecutes()
+        );
+    }
+
     private toText(expression: string): string {
-        return this.dialect === ANALYTICS_DB_DIALECTS.HANA
+        return this.writesHana()
             ? `TO_NVARCHAR(${expression})`
             : `CAST(${expression} AS VARCHAR)`;
     }
 
     private toDate(expression: string): string {
-        return this.dialect === ANALYTICS_DB_DIALECTS.HANA
+        return this.writesHana()
             ? `TO_DATE(${expression})`
             : `CAST(${expression} AS DATE)`;
     }

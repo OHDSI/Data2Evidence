@@ -7,6 +7,7 @@ import {
   loadSqlRenderRs,
   redactStringLiterals,
   setTranslatorLogSink,
+  sqlRenderRsExecutes,
   sqlTranslationErrorDetails,
   SqlTranslationError,
   statementHashCount,
@@ -49,6 +50,13 @@ Deno.test("SQL_TRANSLATOR defaults to legacy and accepts shadow and sqlrender-rs
   await withTranslator("shadow", () => assertEquals(getSqlTranslatorMode(), "shadow"));
   await withTranslator("sqlrender-rs", () => assertEquals(getSqlTranslatorMode(), "sqlrender-rs"));
   await withTranslator("SQLRENDER-RS", () => assertEquals(getSqlTranslatorMode(), "sqlrender-rs"));
+});
+
+Deno.test("only sqlrender-rs mode executes sqlrender-rs's translation", async () => {
+  await withTranslator(undefined, () => assertEquals(sqlRenderRsExecutes(), false));
+  await withTranslator("legacy", () => assertEquals(sqlRenderRsExecutes(), false));
+  await withTranslator("shadow", () => assertEquals(sqlRenderRsExecutes(), false));
+  await withTranslator("sqlrender-rs", () => assertEquals(sqlRenderRsExecutes(), true));
 });
 
 Deno.test("an unknown SQL_TRANSLATOR value falls back to legacy", () => {

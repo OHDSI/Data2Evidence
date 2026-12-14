@@ -2,6 +2,8 @@ import * as assert from "@std/assert";
 import { QueryObject as qo } from "@alp/alp-base-utils";
 import { CohortEndpoint } from "./CohortEndpoint.ts";
 import type { CohortDefinitionTableType } from "../../types.ts";
+import { translateHanaToDuckdb } from "../../../../_shared/alp-base-utils/src/helpers/hanaTranslation.ts";
+import { loadSqlRenderRs } from "../../../../_shared/alp-base-utils/src/helpers/sqlRenderRs.ts";
 
 type FormattedQuery = {
     queryString?: string;
@@ -50,7 +52,7 @@ const normalize = (query: FormattedQuery) => {
 };
 
 // An endpoint without a database connection. The stub records each query.
-const createEndpoint = () => {
+const createEndpoint = (result: unknown = {}) => {
     const executed: { query: FormattedQuery; isWriteAction: boolean }[] = [];
     // deno-lint-ignore no-explicit-any
     const endpoint = new (CohortEndpoint as any)(
@@ -66,7 +68,7 @@ const createEndpoint = () => {
         isWriteAction = false
     ) => {
         executed.push({ query, isWriteAction });
-        return {};
+        return result;
     };
     return { endpoint: endpoint as CohortEndpoint, executed };
 };
@@ -151,4 +153,110 @@ Deno.test("updateCohortDefinitionToDb with updateInitiationDate sets COHORT_INIT
         { value: date, type: "text" },
         { value: cohortDefinition.id, type: "text" },
     ]);
+});
+
+// ---- TO_NVARCHAR/TO_DATE vs ANSI casts, by SQL_TRANSLATOR -------------------------------------
+
+async function withTranslator(mode: string | undefined, body: () => Promise<void>) {
+    const previous = Deno.env.get("SQL_TRANSLATOR");
+    if (mode === undefined) Deno.env.delete("SQL_TRANSLATOR");
+    else Deno.env.set("SQL_TRANSLATOR", mode);
+    try {
+        if (mode && mode !== "legacy") await loadSqlRenderRs();
+        await body();
+    } finally {
+        if (previous === undefined) Deno.env.delete("SQL_TRANSLATOR");
+        else Deno.env.set("SQL_TRANSLATOR", previous);
+    }
+}
+
+// The filters that go through toDate and toText.
+const castFilterQuery = async () => {
+    const { endpoint, executed } = createEndpoint({ data: [] });
+    await endpoint.queryCohorts({ DATE: "2020-01-01" }, undefined, undefined, true);
+    await endpoint.queryCohorts(
+        { SYNTAX: { datasetId: "dataset-1" } },
+        undefined,
+        undefined,
+        true
+    );
+    return executed.map((e) => normalize(e.query).queryString);
+};
+
+// The SQL the casts produced before the gate, on a non-HANA dataset.
+const ansiCast = {
+    date: "WHERE CAST(cd.COHORT_INITIATION_DATE AS DATE) = CAST({p0} AS DATE)",
+    description:
+        "CAST(COHORT_DEFINITION_DESCRIPTION AS VARCHAR) AS COHORT_DEFINITION_DESCRIPTION",
+    syntax: "WHERE CAST(cd.COHORT_DEFINITION_SYNTAX AS VARCHAR) LIKE {p0}",
+};
+
+Deno.test("cohort casts: legacy and shadow keep the ANSI casts, so the translated SQL is unchanged", async () => {
+    for (const mode of [undefined, "legacy", "shadow"]) {
+        await withTranslator(mode, async () => {
+            const [byDate, bySyntax] = await castFilterQuery();
+            assert.assertStringIncludes(byDate, ansiCast.date);
+            assert.assertStringIncludes(byDate, ansiCast.description);
+            assert.assertStringIncludes(bySyntax, ansiCast.syntax);
+            assert.assertFalse(/TO_NVARCHAR|TO_DATE/.test(byDate + bySyntax));
+        });
+    }
+});
+
+Deno.test("cohort casts: the regex translator would break the HANA form", async () => {
+    await withTranslator("legacy", async () => {
+        assert.assertEquals(
+            translateHanaToDuckdb(
+                "WHERE TO_DATE(cd.COHORT_INITIATION_DATE) = TO_DATE(%s)",
+                "cdm",
+                "vocab",
+                "results",
+                []
+            ),
+            "WHERE cd::date = $1::date"
+        );
+    });
+});
+
+Deno.test("cohort casts: sqlrender-rs mode writes TO_NVARCHAR and TO_DATE and translates them", async () => {
+    await withTranslator("sqlrender-rs", async () => {
+        const [byDate, bySyntax] = await castFilterQuery();
+        assert.assertStringIncludes(
+            byDate,
+            "WHERE TO_DATE(cd.COHORT_INITIATION_DATE) = TO_DATE({p0})"
+        );
+        assert.assertStringIncludes(
+            byDate,
+            "TO_NVARCHAR(COHORT_DEFINITION_DESCRIPTION) AS COHORT_DEFINITION_DESCRIPTION"
+        );
+        assert.assertStringIncludes(
+            bySyntax,
+            "WHERE TO_NVARCHAR(cd.COHORT_DEFINITION_SYNTAX) LIKE {p0}"
+        );
+        for (const sql of [byDate, bySyntax]) {
+            const hana = sql.replace("{p0}", "?");
+            const duckdb = translateHanaToDuckdb(hana, "cdm", "vocab", "results", [
+                { value: "x", type: "text" },
+            ]);
+            assert.assertFalse(/TO_NVARCHAR|TO_DATE|cd::date/.test(duckdb), duckdb);
+        }
+    });
+});
+
+Deno.test("cohort casts: a HANA dataset always gets TO_NVARCHAR and TO_DATE", async () => {
+    await withTranslator(undefined, async () => {
+        const executed: FormattedQuery[] = [];
+        // deno-lint-ignore no-explicit-any
+        const endpoint = new (CohortEndpoint as any)({}, SCHEMA, "hana", "db-code", "dataset-type");
+        // deno-lint-ignore require-await
+        endpoint.executeCohortQuery = async (query: FormattedQuery) => {
+            executed.push(query);
+            return { data: [] };
+        };
+        await endpoint.queryCohorts({ DATE: "2020-01-01" }, undefined, undefined, true);
+        assert.assertStringIncludes(
+            normalize(executed[0]).queryString,
+            "WHERE TO_DATE(cd.COHORT_INITIATION_DATE) = TO_DATE({p0})"
+        );
+    });
 });
