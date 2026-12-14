@@ -67,10 +67,16 @@ for (const mode of MODES) {
 }
 
 const cell = (s) =>
-  String(s ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ");
+  String(s ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n|\r/g, " ");
+// Truncates the escaped text, but never between a backslash and the character it escapes.
 const short = (s, n = 160) => {
   const t = cell(s);
-  return t.length > n ? t.slice(0, n - 1) + "…" : t;
+  if (t.length <= n) return t;
+  let end = n - 1;
+  let backslashes = 0;
+  while (backslashes < end && t[end - 1 - backslashes] === "\\") backslashes++;
+  if (backslashes % 2 === 1) end--;
+  return t.slice(0, end) + "…";
 };
 
 // Token list with whitespace, keyword case and the optional AS keyword removed, and parameters
