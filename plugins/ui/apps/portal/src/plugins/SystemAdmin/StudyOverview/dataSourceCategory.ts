@@ -1,5 +1,3 @@
-import { Study } from "../../../types";
-
 // The three data source categories of the Data sources page and the Add data source dialog.
 export const DataSourceCategory = {
   OMOP: "omop",
@@ -20,7 +18,7 @@ export const DEFAULT_SCHEMA_OPTION: Record<DataSourceCategory, string> = {
 // No CDM is known only from schemaOption, since such a data source has no type. FHIR also
 // keeps the older type rule (fhir / non_omop), because rows saved before schemaOption
 // existed were backfilled as existing_cdm and must stay in the FHIR tab.
-export const getDataSourceCategory = (dataset: Partial<Pick<Study, "schemaOption" | "type">>): DataSourceCategory => {
+export const getDataSourceCategory = (dataset: { schemaOption?: string; type?: string | null }): DataSourceCategory => {
   if (dataset.schemaOption === DataSourceCategory.NO_CDM) return DataSourceCategory.NO_CDM;
 
   const type = dataset.type?.toLowerCase();

@@ -125,7 +125,7 @@ export function useDataSourceController() {
 
   const handleRelease = useCallback(
     (dataset: Study) => {
-      dataset.dialect = getDbDialect(dataset.databaseCode ?? "");
+      dataset.dialect = getDbDialect(dataset.databaseCode);
       setActiveDataset(dataset);
       openReleaseDialog();
     },
@@ -134,7 +134,7 @@ export function useDataSourceController() {
 
   const handleUpdate = useCallback(
     (dataset: Study) => {
-      dataset.dialect = getDbDialect(dataset.databaseCode ?? "");
+      dataset.dialect = getDbDialect(dataset.databaseCode);
       setActiveDataset(dataset);
       openUpdateDialog();
     },
@@ -143,7 +143,7 @@ export function useDataSourceController() {
 
   const handleDataQuality = useCallback(
     (dataset: Study) => {
-      dataset.dialect = getDbDialect(dataset.databaseCode ?? "");
+      dataset.dialect = getDbDialect(dataset.databaseCode);
       setActiveDataset(dataset);
       openDataQualityDialog();
     },
@@ -152,7 +152,7 @@ export function useDataSourceController() {
 
   const handleDataCharacterization = useCallback(
     (dataset: Study) => {
-      dataset.dialect = getDbDialect(dataset.databaseCode ?? "");
+      dataset.dialect = getDbDialect(dataset.databaseCode);
       setActiveDataset(dataset);
       openDataCharacterizationDialog();
     },
@@ -338,13 +338,12 @@ export function useDataSourceController() {
   }, [refetch, datasets]);
 
   // Organize datasets into parent-child structure for source/omop/hana and fhir, and separate lists for studies and strategus_analysis
-  const { sourceOmopHanaDatasets, noCdmDatasets, studyDatasets, fhirDatasets, strategusAnalysisDatasets } = useMemo(() => {
-    if (!datasets) return { sourceOmopHanaDatasets: [], noCdmDatasets: [], studyDatasets: [], fhirDatasets: [], strategusAnalysisDatasets: [] };
+  const { sourceOmopHanaDatasets, studyDatasets, fhirDatasets, strategusAnalysisDatasets } = useMemo(() => {
+    if (!datasets) return { sourceOmopHanaDatasets: [], studyDatasets: [], fhirDatasets: [], strategusAnalysisDatasets: [] };
 
     const sourceOmopHana: Study[] = [];
     const studies: Study[] = [];
     const fhir: Study[] = [];
-    const noCdm: Study[] = [];
     const strategusAnalysis: Study[] = [];
     const cdmChildrenMap = new Map<string, Study[]>();
     const fhirChildrenMap = new Map<string, Study[]>();
@@ -354,9 +353,10 @@ export function useDataSourceController() {
       const type = dataset.type?.toLowerCase();
       const category = getDataSourceCategory(dataset);
 
-      if (category === DataSourceCategory.NO_CDM) {
-        noCdm.push(dataset);
-      } else if (type === "study") {
+      // No CDM data sources are listed separately in noCdmDatasets.
+      if (category === DataSourceCategory.NO_CDM) return;
+
+      if (type === "study") {
         // Only study type datasets go to studies table
         studies.push(dataset);
       } else if (type === "strategus_analysis") {
@@ -424,7 +424,6 @@ export function useDataSourceController() {
 
     return {
       sourceOmopHanaDatasets: cdmDatasetsWithChildren,
-      noCdmDatasets: noCdm,
       studyDatasets: studies,
       fhirDatasets: fhirDatasetsWithChildren,
       strategusAnalysisDatasets: strategusAnalysisWithData,
@@ -467,6 +466,11 @@ export function useDataSourceController() {
       });
     }
   }, [sourceOmopHanaDatasets, fhirDatasets]);
+
+  const noCdmDatasets = useMemo(
+    () => (datasets ?? []).filter((dataset: Study) => getDataSourceCategory(dataset) === DataSourceCategory.NO_CDM),
+    [datasets]
+  );
 
   const handleCloseAddStudyDialog = useCallback(
     (type: CloseDialogType, schemaOption?: string) => {

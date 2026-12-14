@@ -74,7 +74,7 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
       return [...operations, { value: "__divider", label: "", divider: true }, ...manage];
     }
     return [...operations, ...manage];
-  }, [operationActions, manageActions, dataset, isSchemaUpdatable, isUserAdmin]);
+  }, [operationActions, manageActions, dataset]);
 
   const handleSelect = (value: string) => {
     switch (value) {

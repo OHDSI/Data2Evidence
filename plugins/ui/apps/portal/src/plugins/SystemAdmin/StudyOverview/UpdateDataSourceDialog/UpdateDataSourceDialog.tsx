@@ -408,7 +408,9 @@ const UpdateDataSourceDialog: FC<UpdateDataSourceDialogProps> = ({ dataset, open
 
         {!DATASET_SOURCE_TYPES.has(dataset.type) && (
           <>
-            <div style={{ fontWeight: "bold" }}>{getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__TAGS)}</div>
+            <div style={{ fontWeight: "bold" }}>
+              {getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__TAGS)}
+            </div>
             <div>
               <Select
                 multiple

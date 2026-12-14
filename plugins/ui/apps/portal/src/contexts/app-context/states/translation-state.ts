@@ -1144,7 +1144,6 @@ export const i18nDefault = {
     STUDY_OVERVIEW__OMOP_DATA_SOURCE: "OMOP data source",
     STUDY_OVERVIEW__FHIR_DATA_SOURCE: "FHIR data source",
     STUDY_OVERVIEW__NO_CDM_DATA_SOURCE: "No CDM data source",
-    STUDY_OVERVIEW__NO_CDM_EMPTY_DESCRIPTION: "Create one with + Add data source.",
     STUDY_OVERVIEW__SEARCH: "Search",
     STUDY_OVERVIEW__FILTERS: "Filters",
     STUDY_OVERVIEW__ADD_DATASET: "Add dataset",
