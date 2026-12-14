@@ -5,11 +5,7 @@ import Constants from '../../utils/Constants'
 import * as types from '../mutation-types'
 import isEqual from 'lodash/isEqual'
 import { useNotificationStore } from '../../stores/notifications'
-import {
-  formatBookmark,
-  formatCohortDefinition,
-  processExplorationList,
-} from '@/utils/BookmarkUtils'
+import { formatBookmark, formatCohortDefinition, processExplorationList } from '@/utils/BookmarkUtils'
 import { getEffectiveBarChartMode, modeOrder } from '@/components/StackBarModes/modes'
 
 const CancelToken = axios.CancelToken

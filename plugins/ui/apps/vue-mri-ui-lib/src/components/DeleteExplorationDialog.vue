@@ -62,11 +62,7 @@ export default {
     ...mapGetters(['getText', 'getActiveBookmark']),
   },
   methods: {
-    ...mapActions([
-      'fireBookmarkQuery',
-      'fireDeleteMaterializedCohortQuery',
-      'resetChart',
-    ]),
+    ...mapActions(['fireBookmarkQuery', 'fireDeleteMaterializedCohortQuery', 'resetChart']),
     ...mapMutations([types.SET_ACTIVE_BOOKMARK]),
     close() {
       if (this.isDeleting) return

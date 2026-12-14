@@ -48,10 +48,7 @@ const toMs = (value: unknown): number => {
  * `cohortDefinition` does not throw.
  */
 export function lastUpdatedMs(card): number {
-  return (
-    toMs(card?.bookmark?.dateModified) ||
-    toMs(card?.cohortDefinition?.createdOn)
-  )
+  return toMs(card?.bookmark?.dateModified) || toMs(card?.cohortDefinition?.createdOn)
 }
 
 /** Scored relevance: id 100, name 50, description 25, username 10, else 0. */
