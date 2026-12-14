@@ -186,10 +186,12 @@ export function loadSqlRenderRs(): Promise<void> {
   if (loading) return loading;
   if (loadError && Date.now() - lastLoadAttempt < LOAD_RETRY_MS) return Promise.resolve();
   lastLoadAttempt = Date.now();
+  const started = performance.now();
   loading = import("../../../sqlrender-rs/index.js")
     .then((m) => {
       sqlRender = m as SqlRenderModule;
       loadError = null;
+      console.info(`sqlrender-rs loaded in ${Math.round(performance.now() - started)} ms`);
     })
     .catch((err) => {
       loadError = err;

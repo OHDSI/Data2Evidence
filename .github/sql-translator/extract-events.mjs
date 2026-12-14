@@ -20,10 +20,11 @@ fs.mkdirSync(outDir, { recursive: true });
 
 const EVENT_MARKER = '{"event":"sql_translator_';
 const LOAD_MARKER = "sqlrender-rs could not be loaded";
+const LOADED = /sqlrender-rs loaded in (\d+) ms/;
 const MODE_MARKER = "is not one of legacy, shadow, sqlrender-rs";
 
 const events = fs.createWriteStream(path.join(outDir, "events.jsonl"));
-const load = { loadFailures: [], modeWarnings: 0, unparsed: 0, events: 0, boots: {} };
+const load = { loadFailures: [], loadMs: [], modeWarnings: 0, unparsed: 0, events: 0, boots: {} };
 const ANSI = /\x1b\[[0-9;]*m/g;
 let boot = null;
 
@@ -71,6 +72,8 @@ for await (const raw of rl) {
     load.loadFailures.push(line.slice(l, l + 500));
     continue;
   }
+  const loaded = LOADED.exec(line);
+  if (loaded) load.loadMs.push(Number(loaded[1]));
   if (line.includes(MODE_MARKER)) load.modeWarnings++;
 }
 events.end();

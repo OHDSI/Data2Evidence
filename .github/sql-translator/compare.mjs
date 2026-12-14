@@ -244,16 +244,16 @@ if (legacyFailed.length) {
 md.push("");
 
 md.push("## Runs");
-md.push("| mode | passed | failed | pending | responses | translator events | wasm load failures |");
-md.push("|---|---|---|---|---|---|---|");
+md.push("| mode | passed | failed | pending | responses | translator events | wasm load failures | wasm load ms (per worker) |");
+md.push("|---|---|---|---|---|---|---|---|");
 for (const mode of MODES) {
   const m = report.modes[mode];
   if (!m.present) {
-    md.push(`| ${mode} | missing | | | | | |`);
+    md.push(`| ${mode} | missing | | | | | | |`);
     continue;
   }
   md.push(
-    `| ${mode} | ${m.tests.passed} | ${m.tests.failed} | ${m.tests.pending} | ${m.responses} | ${m.events} | ${m.load?.loadFailures?.length ?? "?"} |`,
+    `| ${mode} | ${m.tests.passed} | ${m.tests.failed} | ${m.tests.pending} | ${m.responses} | ${m.events} | ${m.load?.loadFailures?.length ?? "?"} | ${(m.load?.loadMs ?? []).join(", ")} |`,
   );
 }
 md.push("");
