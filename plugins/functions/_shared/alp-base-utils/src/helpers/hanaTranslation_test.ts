@@ -359,6 +359,9 @@ Deno.test("sqlrender-rs: an inlined literal reaches neither the log nor the erro
     assert(!err.message.includes(SECRET), err.message);
     assertEquals(events.length, 1);
     assertEquals(events[0].statementHash.length, 12);
+    // The hash is of the redacted text: the same statement with another literal hashes the same.
+    assertThrows(() => duck(INLINED.replace(SECRET, "other")), SqlTranslationError);
+    assertEquals(events[1].statementHash, events[0].statementHash);
     assert(events[0].statement.includes("LIKE_REGEXPR '?'"), events[0].statement);
     assert(!JSON.stringify(events).includes(SECRET));
   });

@@ -34,7 +34,7 @@ const hanaCommonTranslation = (
 
   // const regex2 = /SELECT DISTINCT\(TABLE_NAME\) FROM TABLES WHERE SCHEMA_NAME=\? AND IS_USER_DEFINED_TYPE='FALSE'/
   const regex2 =
-    /SELECT DISTINCT\(TABLE_NAME\) FROM TABLES WHERE SCHEMA_NAME='(.*?)' AND IS_USER_DEFINED_TYPE='FALSE'/;
+    /SELECT DISTINCT\(TABLE_NAME\) FROM TABLES WHERE SCHEMA_NAME='([^']*)' AND IS_USER_DEFINED_TYPE='FALSE'/;
   if (temp.match(regex2)) {
     const schemaName = regex2.exec(temp)[1];
     return `
@@ -45,7 +45,7 @@ const hanaCommonTranslation = (
   }
 
   const regex3 =
-    /SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE_NAME, POSITION FROM TABLE_COLUMNS WHERE SCHEMA_NAME='(.*?)' AND TABLE_NAME='(.*?)' GROUP BY TABLE_NAME, COLUMN_NAME, DATA_TYPE_NAME, POSITION ORDER BY POSITION/;
+    /SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE_NAME, POSITION FROM TABLE_COLUMNS WHERE SCHEMA_NAME='([^']*)' AND TABLE_NAME='([^']*)' GROUP BY TABLE_NAME, COLUMN_NAME, DATA_TYPE_NAME, POSITION ORDER BY POSITION/;
   if (temp.match(regex3)) {
     const [, schemaName, tableName] = regex3.exec(temp);
     return `

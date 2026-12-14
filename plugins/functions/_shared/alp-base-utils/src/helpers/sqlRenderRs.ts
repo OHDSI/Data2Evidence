@@ -7,7 +7,6 @@
 // `'?'`, since D2E inlines some values as literals), a hash of the original statement, the
 // parameter types and the construct sqlrender-rs names. They never carry parameter values.
 
-import { createHash } from "node:crypto";
 
 export type SqlTranslatorMode = "legacy" | "shadow" | "sqlrender-rs";
 export type SqlRenderTarget = "duckdb" | "postgresql";
@@ -68,7 +67,8 @@ export function sqlTranslationErrorDetails(
  * Replaces the content of every single-quoted string literal with `?` (`''` inside a literal is
  * an escaped quote). Double-quoted identifiers are kept as written.
  */
-export function redactStringLiterals(sql: string): string {
+export function redactStringLiterals(input: string): string {
+  const sql = String(input);
   let out = "";
   let i = 0;
   while (i < sql.length) {
@@ -109,8 +109,17 @@ export function redactStringLiterals(sql: string): string {
   return out;
 }
 
-function statementHash(sql: string): string {
-  return createHash("sha256").update(sql).digest("hex").slice(0, 12);
+/**
+ * Groups log events by statement. It hashes the redacted text (never inlined literal values),
+ * with FNV-1a: a grouping key, not a cryptographic digest.
+ */
+function statementHash(redacted: string): string {
+  let h = 0xcbf29ce484222325n;
+  for (let i = 0; i < redacted.length; i++) {
+    h ^= BigInt(redacted.charCodeAt(i));
+    h = (h * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
+  return h.toString(16).padStart(16, "0").slice(0, 12);
 }
 
 export interface TranslatorLogEvent {
@@ -331,7 +340,8 @@ export function translateHana(
     type: p?.type ?? (p?.value instanceof Uint8Array ? "buffer" : undefined),
   }));
   const paramTypes = typesOnly.map((p) => p.type ?? "text");
-  const base = { mode, target, paramTypes, statement: redactStringLiterals(sql), statementHash: statementHash(sql) };
+  const statement = redactStringLiterals(sql);
+  const base = { mode, target, paramTypes, statement, statementHash: statementHash(statement) };
 
   if (mode === "sqlrender-rs") {
     try {
