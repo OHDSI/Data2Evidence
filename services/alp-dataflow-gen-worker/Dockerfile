@@ -61,8 +61,6 @@ COPY plugins/flows/loyalty_score /src/plugins/flows/loyalty_score
 RUN stage_group loyalty_score loyalty-score-flow
 COPY plugins/flows/eq5d5l_index_calculation /src/plugins/flows/eq5d5l_index_calculation
 RUN stage_group eq5d5l_index_calculation eq5d5l-index-calculation-flow
-COPY plugins/flows/i2b2 /src/plugins/flows/i2b2
-RUN stage_group i2b2 i2b2-flow
 COPY plugins/flows/data_management /src/plugins/flows/data_management
 RUN stage_group data_management data-management-flow
 COPY plugins/flows/search_embedding /src/plugins/flows/search_embedding
@@ -92,12 +90,6 @@ COPY \
     plugins/flows/eq5d5l_index_calculation/pyproject.toml \
     plugins/flows/eq5d5l_index_calculation/pixi.lock \
     /staged/eq5d5l-index-calculation-flow/baked/
-# i2b2-flow
-COPY \
-    plugins/flows/i2b2/pyproject.toml \
-    plugins/flows/i2b2/pixi.lock \
-    plugins/flows/i2b2/setup_assets.sh \
-    /staged/i2b2-flow/baked/
 # data-management-flow
 COPY \
     plugins/flows/data_management/pyproject.toml \
@@ -107,7 +99,6 @@ COPY \
 COPY \
     plugins/flows/search_embedding/pyproject.toml \
     plugins/flows/search_embedding/pixi.lock \
-    plugins/flows/search_embedding/setup_assets.sh \
     /staged/search-embedding-flow/baked/
 # hades-flow
 COPY \
@@ -183,12 +174,11 @@ FROM provisioner AS env-light
 COPY --from=dependency-staging /staged/cohort-discovery-flow /var/lib/d2e-flows/cohort-discovery-flow
 COPY --from=dependency-staging /staged/loyalty-score-flow /var/lib/d2e-flows/loyalty-score-flow
 COPY --from=dependency-staging /staged/eq5d5l-index-calculation-flow /var/lib/d2e-flows/eq5d5l-index-calculation-flow
-COPY --from=dependency-staging /staged/i2b2-flow /var/lib/d2e-flows/i2b2-flow
 COPY --from=dependency-staging /staged/data-management-flow /var/lib/d2e-flows/data-management-flow
 COPY --from=dependency-staging /staged/search-embedding-flow /var/lib/d2e-flows/search-embedding-flow
 RUN --mount=type=cache,target=/opt/pixi/cache,sharing=locked \
     set -e; \
-    for group in cohort-discovery-flow loyalty-score-flow eq5d5l-index-calculation-flow i2b2-flow \
+    for group in cohort-discovery-flow loyalty-score-flow eq5d5l-index-calculation-flow \
                  data-management-flow search-embedding-flow; do \
       MAKEFLAGS="-j$(nproc)" /app/provision-envs.sh --dir "/var/lib/d2e-flows/$group/baked"; \
     done; \
@@ -247,7 +237,6 @@ COPY --from=env-light /var/lib/d2e-flows /var/lib/d2e-flows
 COPY --from=staging /staged/cohort-discovery-flow /var/lib/d2e-flows/cohort-discovery-flow
 COPY --from=staging /staged/loyalty-score-flow /var/lib/d2e-flows/loyalty-score-flow
 COPY --from=staging /staged/eq5d5l-index-calculation-flow /var/lib/d2e-flows/eq5d5l-index-calculation-flow
-COPY --from=staging /staged/i2b2-flow /var/lib/d2e-flows/i2b2-flow
 COPY --from=staging /staged/data-management-flow /var/lib/d2e-flows/data-management-flow
 COPY --from=staging /staged/search-embedding-flow /var/lib/d2e-flows/search-embedding-flow
 COPY --from=staging /staged/hades-flow /var/lib/d2e-flows/hades-flow
