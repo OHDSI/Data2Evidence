@@ -106,7 +106,7 @@ class TrexWriter:
       log_prints=True, 
       task_run_name="create_schema_if_not_exists_{copy_params.target_schema}",
       timeout_seconds=int(Variable.get("cache_task_timeout", default="10800")))
-def create_schema_if_not_exists_task(use_trex_conn: bool, copy_params: CopyParameters, duckdb_file_path: str):
+def create_schema_if_not_exists_task(use_trex_conn: bool, copy_params: CopyParameters, duckdb_file_path: str, source_dialect: str | None = None):
     logger = get_run_logger()
 
     task_run_ctx = TaskRunContext.get()
@@ -120,6 +120,14 @@ def create_schema_if_not_exists_task(use_trex_conn: bool, copy_params: CopyParam
             trex_conn = get_trex_connection(copy_params.target_database)
             pg_cursor = trex_conn.cursor()
             pg_cursor.execute("CALL postgres_clear_cache();")
+            # Trex keeps the source catalog it read at attach; refresh it so tables
+            # or columns changed on the source since then resolve.
+            source_clear = {
+                SupportedDatabaseDialects.BIGQUERY.value: "CALL bigquery_clear_cache();",
+                SupportedDatabaseDialects.DATABRICKS.value: "CALL databricks_clear_cache();",
+            }.get(source_dialect)
+            if source_clear:
+                pg_cursor.execute(source_clear)
 
             create_schema_if_not_exists(pg_cursor, copy_params, logger)
 
