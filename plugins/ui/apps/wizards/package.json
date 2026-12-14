@@ -10,6 +10,7 @@
     "build:watch": "vite build --mode=development --watch",
     "preview": "vite preview --mode=development",
     "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit",
     "lint": "eslint src --ext .ts,.vue",
     "format": "prettier --write .",
     "check-format": "prettier --check ."
