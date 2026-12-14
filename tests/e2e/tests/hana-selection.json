@@ -1,19 +1,21 @@
 {
   "pending": {
     "01-example.spec.ts": "Not yet migrated to HANA.",
-    "03-researcher/researcher_dataset-Information.spec.ts": "Not yet migrated to HANA.",
     "03-researcher/researcher-dataset_quality.spec.ts": "Not yet migrated to HANA.",
     "03-researcher/researcher-request-dataset.spec.js": "Not yet migrated to HANA.",
+    "03-researcher/researcher_dataset-Information.spec.ts": "Not yet migrated to HANA.",
     "05-datasets/add-fhir-dataset.spec.ts": "Not yet migrated to HANA.",
     "05-datasets/copy-datasets-id-schema-name.spec.js": "Not yet migrated to HANA.",
     "05-datasets/dataset-overview-search.spec.ts": "Not yet migrated to HANA.",
     "05-datasets/update-dataset-metadata.spec.ts": "Not yet migrated to HANA.",
     "05-datasets/user-permission.spec.ts": "Not yet migrated to HANA.",
+    "05-datasets/verify-new-ui-served.spec.ts": "Not yet migrated to HANA.",
     "06-cohort/06-cohortPageLoad.spec.ts": "Not yet migrated to HANA.",
     "07-setup/feature-flags.spec.ts": "Not yet migrated to HANA.",
     "09-patient-analytics/bookmark.spec.ts": "Not yet migrated to HANA.",
     "09-patient-analytics/cohort-entry-and-exit.spec.ts": "Not yet migrated to HANA.",
     "09-patient-analytics/e2e_PA_and_cohorts.spec.ts": "Not yet migrated to HANA.",
+    "09-patient-analytics/exploration-status.spec.ts": "Not yet migrated to HANA.",
     "09-patient-analytics/extended-query-logic.spec.ts": "Not yet migrated to HANA.",
     "09-patient-analytics/filter-cards.spec.ts": "Not yet migrated to HANA.",
     "09-patient-analytics/filtering-barchart.spec.ts": "Not yet migrated to HANA.",
@@ -24,12 +26,11 @@
     "09-patient-analytics/wizard.spec.ts": "Not yet migrated to HANA.",
     "10-jobs/jobs-execute-view-log.spec.js": "Not yet migrated to HANA.",
     "11-admin/admin-portal-legal-page.spec.ts": "Not yet migrated to HANA.",
+    "12-concepts/concepts-page.spec.ts": "Not yet migrated to HANA.",
     "13-data-characterization/execute-data-characterization.spec.ts": "Not yet migrated to HANA.",
     "14-data-quality-dashboard/execute-data-quality.spec.ts": "Not yet migrated to HANA.",
     "17-configurations/CDM-creation.spec.ts": "Not yet migrated to HANA.",
-    "17-configurations/cdm-parent-mappings.spec.ts": "Not yet migrated to HANA.",
-    "05-datasets/verify-new-ui-served.spec.ts": "Not yet migrated to HANA.",
-    "09-patient-analytics/exploration-status.spec.ts": "Not yet migrated to HANA."
+    "17-configurations/cdm-parent-mappings.spec.ts": "Not yet migrated to HANA."
   },
   "excluded": {
     "05-datasets/postgres-data-model-options.spec.ts": "Postgres-only feature: Postgres data model options.",
