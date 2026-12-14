@@ -2,6 +2,15 @@ export type FieldType = "text" | "num" | "datetime" | "time" | "yearRange";
 export type WizardSurface = "wizardApp" | "cohortBuilder";
 export type WizardFlow = "required-fields" | "table1-config";
 
+/** A result action handled by `generateDeepLink`; only "deep-link" produces a URL. */
+export interface ResultAction {
+  id: string;
+  label: string;
+  type: "deep-link" | "download" | "placeholder";
+  /** URL with {datasetId}, {encodedConfig} placeholders; used by "deep-link". */
+  urlTemplate?: string;
+}
+
 export interface WizardFieldGroupValidation {
   /** Minimum number of fields in the group that must contain a value. */
   minAnswered?: number;
