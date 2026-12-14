@@ -64,6 +64,17 @@ jobs:
         working-directory: plugins/functions/query-gen-svc
         run: deno task test:ci
 
+  deno-test-cdw-svc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: cdw-svc tests
+        working-directory: plugins/functions/cdw-svc
+        run: deno task test:ci
+
   deno-test-idp-misc:
     runs-on: ubuntu-latest
     steps:

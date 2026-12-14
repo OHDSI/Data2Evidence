@@ -1,6 +1,9 @@
 {
   "workspace": [],
   "nodeModulesDir": "auto",
+  "tasks": {
+    "test:ci": "deno test --allow-read --allow-env --no-check src/cfg-utils/config_test.ts"
+  },
   "compilerOptions": {
     "lib": ["deno.window"],
     "strict": false,
