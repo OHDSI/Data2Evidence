@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CORPUS_SHA: 8cf6c66c5b893b67d53b4d9e8cf7f3c7f008e2fd # p-hoffmann/sqlrender-rs
+  CORPUS_SHA: 631fb3e0110e2d12b9e22eb595f5914d0123e7e6 # p-hoffmann/sqlrender-rs
   EUNOMIA_SHA: 3d349dcdd79cc346b8e36eb837e49feffe7f7497 # OHDSI/EunomiaDatasets, GiBleed 5.3
   CDM_SHA: b90ae94430e9a266891890a549ac188137fd7f00 # OHDSI/CommonDataModel
   HANA_HOST: localhost
