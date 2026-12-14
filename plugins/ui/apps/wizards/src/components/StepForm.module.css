@@ -691,10 +691,29 @@
   padding-inline: 16px;
 }
 
-/* The resting label starts where the text does, 16px in, like the other fields. */
+/*
+ * The resting label starts where the text does, 16px in, like the other fields.
+ * Its line height follows the 16px size (D2eSelect's 12px suits its 12px label
+ * and cut off the "y" of "From year").
+ */
 .groupInputs :global(.d2e-select.v-input .v-field-label:not(.v-field-label--floating)) {
   margin-inline-start: 0;
   font-size: var(--d2e-font-body1-size, 16px);
+  line-height: 1;
+}
+
+/* Label colours as the other fields' .floatingLabel: grey, navy on focus, red on error. */
+.groupInputs :global(.d2e-select.v-input .v-field .v-field-label) {
+  color: var(--d2e-color-text-secondary, rgba(0, 0, 0, 0.6));
+  opacity: 1;
+}
+
+.groupInputs :global(.d2e-select.v-input .v-field--focused .v-field-label) {
+  color: var(--d2e-color-primary, #000080);
+}
+
+.groupInputs :global(.d2e-select.v-input .v-field--error .v-field-label) {
+  color: var(--d2e-color-alarm, #d53939);
 }
 
 .fieldGrid .outlinedField,
