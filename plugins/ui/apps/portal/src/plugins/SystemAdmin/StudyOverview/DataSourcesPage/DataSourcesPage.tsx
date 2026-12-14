@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { DataSourceCategory, getDataSourceCategory } from "../dataSourceCategory";
 import { ThemeProvider } from "@mui/material/styles";
 import InputAdornment from "@mui/material/InputAdornment";
 import AddIcon from "@mui/icons-material/Add";
@@ -33,6 +34,13 @@ import { useDataSourceController, StudyAttributeConfigIds } from "../useDataSour
 import { DataSourceDialogs } from "../DataSourceDialogs";
 import { DataSourceRowMenu } from "./DataSourceRowMenu";
 import "./DataSourcesPage.scss";
+
+// Tab order on the Data sources page: OMOP, FHIR, No CDM.
+const TAB_BY_CATEGORY: Record<DataSourceCategory, number> = {
+  [DataSourceCategory.OMOP]: 0,
+  [DataSourceCategory.FHIR]: 1,
+  [DataSourceCategory.NO_CDM]: 2,
+};
 
 const theme = buildMuiTheme();
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
@@ -172,7 +180,7 @@ export function DataSourcesPage() {
 
   useEffect(() => {
     if (!ctrl.lastCreatedSchemaOption) return;
-    setTab(ctrl.lastCreatedSchemaOption === "no_cdm" ? 2 : ctrl.lastCreatedSchemaOption === "fhir" ? 1 : 0);
+    setTab(TAB_BY_CATEGORY[getDataSourceCategory({ schemaOption: ctrl.lastCreatedSchemaOption })]);
     setTypeFilter("all");
     setPage(1);
   }, [ctrl.lastCreatedSchemaOption]);

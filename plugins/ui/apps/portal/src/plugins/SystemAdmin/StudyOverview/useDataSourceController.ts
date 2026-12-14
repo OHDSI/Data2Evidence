@@ -3,6 +3,7 @@ import { api } from "../../../axios/api";
 import { useTranslation, useFeedback } from "../../../contexts";
 import { useDatabases, useDatasets, useDialogHelper } from "../../../hooks";
 import { CloseDialogType, NetworkStrategusStudy, Study, StudyAttribute } from "../../../types";
+import { DataSourceCategory, getDataSourceCategory } from "./dataSourceCategory";
 
 export enum StudyAttributeConfigIds {
   LATEST_SCHEMA_VERSION = "latest_schema_version",
@@ -351,8 +352,9 @@ export function useDataSourceController() {
     // First pass: separate datasets by type and build children maps
     datasets.forEach((dataset: Study) => {
       const type = dataset.type?.toLowerCase();
+      const category = getDataSourceCategory(dataset);
 
-      if (dataset.schemaOption === "no_cdm") {
+      if (category === DataSourceCategory.NO_CDM) {
         noCdm.push(dataset);
       } else if (type === "study") {
         // Only study type datasets go to studies table
@@ -360,7 +362,7 @@ export function useDataSourceController() {
       } else if (type === "strategus_analysis") {
         // Strategus analysis datasets
         strategusAnalysis.push(dataset);
-      } else if (type === "fhir" || type === "non_omop") {
+      } else if (category === DataSourceCategory.FHIR) {
         // FHIR and non_omop datasets go to FHIR table
         // Check if this is a child dataset (has source_dataset_id attribute)
         const sourceIdAttribute = dataset.attributes?.find((attr) => attr.attributeId === "source_dataset_id");

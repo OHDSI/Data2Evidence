@@ -10,6 +10,7 @@ import {
   Feedback,
 } from "../../../../types";
 import { usePaConfigs, useDatasetTagConfigs, useDatasetAttributeConfigs } from "../../../../hooks";
+import { DataSourceCategory, getDataSourceCategory } from "../dataSourceCategory";
 import "./UpdateDataSourceDialog.scss";
 import { useTranslation } from "../../../../contexts";
 
@@ -92,7 +93,7 @@ const UpdateDataSourceDialog: FC<UpdateDataSourceDialogProps> = ({ dataset, open
 
   const [feedback, setFeedback] = useState<Feedback>({});
   const [formMetadataErrorIndex, setFormMetadataErrorIndex] = useState<Array<Number>>([]);
-  const isNoCdm = dataset.schemaOption === "no_cdm";
+  const isNoCdm = getDataSourceCategory(dataset) === DataSourceCategory.NO_CDM;
 
   useEffect(() => {
     setFormMetadataErrorIndex([]);

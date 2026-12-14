@@ -17,6 +17,7 @@ import {
   WebApiDatasetType,
 } from "../../../../types";
 import { filterCreatableDataModels, isWebApiManagedDataset, parseDatamodelOption } from "./datasetType";
+import { DataSourceCategory, DEFAULT_SCHEMA_OPTION } from "../dataSourceCategory";
 import "./AddDataSourceDialog.scss";
 
 interface AddDataSourceDialogProps {
@@ -160,12 +161,6 @@ export const SchemaTypes = {
   ExistingCDM: "existing_cdm",
 };
 
-export const DataSourceCategories = {
-  OMOP: "omop",
-  FHIR: "fhir",
-  NoCDM: "no_cdm",
-} as const;
-
 /**
  * Dialog shown when user is adding a study in admin portal
  * @param param0 AddDataSourceDialogProps
@@ -188,25 +183,25 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
     const result: dropdownOption[] = [
       {
         title: "OMOP",
-        type: DataSourceCategories.OMOP,
+        type: DataSourceCategory.OMOP,
       },
     ];
 
     if (featureFlags.includes(FEATURE_FHIR_SERVER)) {
       result.push({
         title: "FHIR",
-        type: DataSourceCategories.FHIR,
+        type: DataSourceCategory.FHIR,
       });
     }
 
-    result.push({ title: "No CDM", type: DataSourceCategories.NoCDM });
+    result.push({ title: "No CDM", type: DataSourceCategory.NO_CDM });
 
     return result;
   }, [featureFlags]);
 
-  const isOmopCategory = formData.category === DataSourceCategories.OMOP;
-  const isFhirCategory = formData.category === DataSourceCategories.FHIR;
-  const isNoCdmCategory = formData.category === DataSourceCategories.NoCDM;
+  const isOmopCategory = formData.category === DataSourceCategory.OMOP;
+  const isFhirCategory = formData.category === DataSourceCategory.FHIR;
+  const isNoCdmCategory = formData.category === DataSourceCategory.NO_CDM;
 
   const displayDatabases = isOmopCategory;
 
@@ -540,15 +535,9 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
               formError.schemaOption.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined
             }
             onChange={(value) => {
-              const category = value as string;
-              const schemaOption =
-                category === DataSourceCategories.FHIR
-                  ? SchemaTypes.FHIR
-                  : category === DataSourceCategories.NoCDM
-                  ? SchemaTypes.NoCDM
-                  : SchemaTypes.CreateCDM;
-              const newType =
-                category === DataSourceCategories.FHIR ? SourceDatasetType.FHIR : SourceDatasetType.SOURCE;
+              const category = value as DataSourceCategory;
+              const schemaOption = DEFAULT_SCHEMA_OPTION[category];
+              const newType = category === DataSourceCategory.FHIR ? SourceDatasetType.FHIR : SourceDatasetType.SOURCE;
               handleFormDataChange({
                 category,
                 schemaOption,
