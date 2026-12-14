@@ -4,9 +4,8 @@
 //   sqlrender-rs      sqlrender-rs only; a statement it cannot translate fails the query
 //
 // Logs carry the statement shape (parameters as `?`, every quoted string literal replaced by
-// `'?'`, since D2E inlines some values as literals), a hash of the original statement, the
+// `'?'`, since D2E inlines some values as literals), a hash of that redacted text, the
 // parameter types and the construct sqlrender-rs names. They never carry parameter values.
-
 
 export type SqlTranslatorMode = "legacy" | "shadow" | "sqlrender-rs";
 export type SqlRenderTarget = "duckdb" | "postgresql";
@@ -109,18 +108,29 @@ export function redactStringLiterals(sql: string): string {
   return out;
 }
 
+let statementHashCalls = 0;
+
+/** How often a statement hash was computed (tests: shadow mode hashes off the request path). */
+export function statementHashCount(): number {
+  return statementHashCalls;
+}
+
 /**
- * Groups log events by statement. It hashes the redacted text (never inlined literal values),
- * with FNV-1a: a grouping key, not a cryptographic digest.
+ * Groups log events by statement. It hashes the redacted text (never inlined literal values)
+ * with two 32-bit FNV-1a lanes: a grouping key, not a cryptographic digest.
  */
 function statementHash(redacted: string): string {
   if (typeof redacted !== "string") throw new TypeError("SQL must be a string");
-  let h = 0xcbf29ce484222325n;
+  statementHashCalls++;
+  let a = 0x811c9dc5;
+  let b = 0x050c5d1f;
   for (let i = 0; i < redacted.length; i++) {
-    h ^= BigInt(redacted.charCodeAt(i));
-    h = (h * 0x100000001b3n) & 0xffffffffffffffffn;
+    const c = redacted.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x01000193);
   }
-  return h.toString(16).padStart(16, "0").slice(0, 12);
+  const hex = (n: number) => (n >>> 0).toString(16).padStart(8, "0");
+  return (hex(a) + hex(b)).slice(0, 12);
 }
 
 export interface TranslatorLogEvent {
@@ -213,7 +223,10 @@ export function loadSqlRenderRs(): Promise<void> {
   return loading;
 }
 
-export function toSqlRenderParamTypes(parameters?: TranslationParameter[]): ParamType[] {
+export function toSqlRenderParamTypes(
+  parameters?: TranslationParameter[],
+  target: SqlRenderTarget = "duckdb",
+): ParamType[] {
   return (parameters ?? []).map((p) => {
     switch (p?.type) {
       case undefined:
@@ -223,9 +236,12 @@ export function toSqlRenderParamTypes(parameters?: TranslationParameter[]): Para
       case "num":
       case "integer":
         return "number";
-      // `%t` carries dates (query-gen filters) and full timestamps (config Created/Modified,
-      // LONGDATE). A timestamp cast keeps both; a date cast would drop the time of day.
+      // `%t` carries dates and full ISO timestamps (query-gen filters on date attributes, config
+      // Created/Modified on LONGDATE columns). Mirror legacy per target: DuckDB casts to DATE,
+      // PostgreSQL leaves the parameter uncast so the column type decides (a DATE cast there
+      // would drop the time of day of config timestamps).
       case "time":
+        return target === "postgresql" ? "text" : "date";
       case "datetime":
         return "timestamp";
       case "buffer":
@@ -261,7 +277,7 @@ export function translateWithSqlRenderRs(
     if (loadError) loadSqlRenderRs().catch(() => undefined);
     throw new SqlTranslationError("NotLoaded", undefined, target, `sqlrender-rs is unavailable: ${reason}`);
   }
-  const paramTypes = toSqlRenderParamTypes(parameters);
+  const paramTypes = toSqlRenderParamTypes(parameters, target);
   try {
     return sqlRender.translateFrom(sql, "hana", target, {
       schemaPlaceholders: schemaPlaceholders(schemas),
@@ -307,10 +323,6 @@ function deferShadowWork(work: () => void) {
   done.then(() => pendingShadowWork.delete(done));
 }
 
-/**
- * Dispatches on SQL_TRANSLATOR. `legacy` is called lazily so the sqlrender-rs mode never runs
- * the regex translator. In shadow mode sqlrender-rs runs after the legacy result is returned.
- */
 const nativeStatements = new Set<string>();
 
 /**
@@ -325,6 +337,11 @@ export function nativeSql(sql: string): string {
   return sql;
 }
 
+/**
+ * Dispatches on SQL_TRANSLATOR. `legacy` is called lazily so the sqlrender-rs mode never runs
+ * the regex translator. In shadow mode sqlrender-rs, the redaction and the hash run after the
+ * legacy result is returned; the request path only snapshots the parameter types.
+ */
 export function translateHana(
   sql: string,
   target: SqlRenderTarget,
@@ -341,8 +358,10 @@ export function translateHana(
     type: p?.type ?? (p?.value instanceof Uint8Array ? "buffer" : undefined),
   }));
   const paramTypes = typesOnly.map((p) => p.type ?? "text");
-  const statement = redactStringLiterals(sql);
-  const base = { mode, target, paramTypes, statement, statementHash: statementHash(statement) };
+  const eventBase = () => {
+    const statement = redactStringLiterals(sql);
+    return { mode, target, paramTypes, statement, statementHash: statementHash(statement) };
+  };
 
   if (mode === "sqlrender-rs") {
     try {
@@ -350,7 +369,7 @@ export function translateHana(
     } catch (err) {
       logTranslatorEvent({
         event: "sql_translator_error",
-        ...base,
+        ...eventBase(),
         outcome: "error",
         kind: err?.kind,
         construct: err?.construct,
@@ -362,6 +381,7 @@ export function translateHana(
   const legacySql = legacy();
   const schemaNames = { ...schemas };
   deferShadowWork(() => {
+    const base = eventBase();
     try {
       const translated = translateWithSqlRenderRs(sql, target, schemaNames, typesOnly);
       const same = sameStatement(legacySql, translated);
