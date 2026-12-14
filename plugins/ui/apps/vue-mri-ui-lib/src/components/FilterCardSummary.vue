@@ -77,7 +77,6 @@
     </div>
     <div class="filtercard-summary__actions">
       <D2eButton
-        v-if="enableAtlasCohortDefinition"
         variant="primary"
         block
         :disabled="chartBusy"
@@ -121,8 +120,6 @@ import appLabel from '../lib/ui/app-label.vue'
 import bsBadge from '../lib/ui/bs-badge.vue'
 import CreateCohortDefinitionDialog from './CreateCohortDefinitionDialog.vue'
 import { getAttributeName, getAdvanceTimeFilterFormatted } from '../utils/filterCardUtils'
-
-const SHOW_CREATE_ATLAS_COHORT_DEFINITION = true
 
 export default {
   name: 'filterCardSummary',
@@ -276,9 +273,6 @@ export default {
     },
     displayShowCohortEntryExit() {
       return this.getMriFrontendConfig._internalConfig.panelOptions.cohortEntryExit
-    },
-    enableAtlasCohortDefinition() {
-      return SHOW_CREATE_ATLAS_COHORT_DEFINITION
     },
   },
   methods: {
