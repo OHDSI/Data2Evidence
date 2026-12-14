@@ -78,10 +78,12 @@ export interface OverviewCategoryGroup<
  * service omits the whole `timing` object rather than sending empty fields.
  */
 export interface OverviewTiming {
+  /** Prefect flow-run start (ISO with offset); the artifact's zone-less value as fallback. */
   startTimestamp?: string;
   endTimestamp?: string;
-  /** Human-readable duration straight from the DQD artifact, e.g. "2 hours". */
+  /** Rounded artifact string, e.g. "2 mins"; only sent when no seconds are available. */
   executionTime?: string;
+  /** Prefect's total_run_time (or end - start), in seconds. */
   executionTimeSeconds?: number;
 }
 

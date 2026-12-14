@@ -121,6 +121,7 @@ import appLabel from '../lib/ui/app-label.vue'
 import bsBadge from '../lib/ui/bs-badge.vue'
 import CreateCohortDefinitionDialog from './CreateCohortDefinitionDialog.vue'
 import { getAttributeName, getAdvanceTimeFilterFormatted } from '../utils/filterCardUtils'
+import { pickSaveTarget, writeBlobToSaveTarget } from '../utils/saveFile'
 
 export default {
   name: 'filterCardSummary',
@@ -283,7 +284,7 @@ export default {
     unloadBookmark() {
       this.$emit('unloadFilterCardSummaryEv')
     },
-    onClickDownloadSql() {
+    async onClickDownloadSql() {
       const content = this.getResponse()?.data?.sql || ''
       // Only a chart query fills this. Writing the empty string produces a
       // 0-byte .sql file that looks like a successful export, so refuse and
@@ -292,14 +293,17 @@ export default {
         this.notificationStore.setToastMessage({ text: this.getText('MRI_PA_FILTER_SUMMARY_SQL_DOWNLOAD_FAILED') })
         return
       }
-      const blob = new Blob([content], { type: 'text/sql' })
-      const link = document.createElement('a')
-      link.download = `${this.displayName || 'Untitled'}.sql`
-      link.href = URL.createObjectURL(blob)
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      this.notificationStore.setToastMessage({ text: this.getText('MRI_PA_FILTER_SUMMARY_SQL_DOWNLOADED') })
+      try {
+        const target = await pickSaveTarget(`${this.displayName || 'Untitled'}.sql`, 'sql')
+        if (!target) {
+          return
+        }
+        await writeBlobToSaveTarget(target, new Blob([content], { type: 'application/sql' }))
+        this.notificationStore.setToastMessage({ text: this.getText('MRI_PA_FILTER_SUMMARY_SQL_DOWNLOADED') })
+      } catch (err) {
+        console.error('SQL download failed:', err)
+        this.notificationStore.setToastMessage({ text: this.getText('MRI_PA_FILTER_SUMMARY_SQL_DOWNLOAD_FAILED') })
+      }
     },
     async onClickCopySql() {
       const content = this.getResponse()?.data?.sql || ''
