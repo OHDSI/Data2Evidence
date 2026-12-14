@@ -9,6 +9,7 @@ import {
   setTranslatorLogSink,
   sqlTranslationErrorDetails,
   SqlTranslationError,
+  statementHashCount,
   toSqlRenderParamTypes,
   type TranslatorLogEvent,
 } from "./sqlRenderRs.ts";
@@ -135,8 +136,9 @@ Deno.test("D2E parameter types map to sqlrender-rs parameter types", () => {
       { value: SECRET, type: "datetime" },
       { value: SECRET, type: "buffer" },
     ]),
-    ["text", "text", "text", "number", "number", "timestamp", "timestamp", "binary"],
+    ["text", "text", "text", "number", "number", "date", "timestamp", "binary"],
   );
+  assertEquals(toSqlRenderParamTypes([{ value: SECRET, type: "time" }], "postgresql"), ["text"]);
   assertEquals(toSqlRenderParamTypes(undefined), []);
 });
 
@@ -155,7 +157,7 @@ Deno.test("an unknown parameter type is an Unsupported construct", () => {
 const PARAM_SQL = `SELECT P0."person_id" FROM $$SCHEMA$$."person" P0 ` +
   `WHERE P0."birth_datetime" >= ? AND P0."gender" = ?`;
 
-Deno.test("sqlrender-rs: placeholders, dollar parameters and timestamp casts", async () => {
+Deno.test("sqlrender-rs: placeholders, dollar parameters and %t casts", async () => {
   await withTranslator("sqlrender-rs", (events) => {
     const sql = `SELECT P0."person_id" FROM $$SCHEMA$$."person" P0 JOIN $$VOCAB_SCHEMA$$."concept" C ` +
       `ON C."concept_id" = P0."gender_concept_id" WHERE P0."birth_datetime" >= ? AND C."concept_name" = ? ` +
@@ -165,11 +167,12 @@ Deno.test("sqlrender-rs: placeholders, dollar parameters and timestamp casts", a
       { value: SECRET, type: "text" },
       { value: 1, type: "integer" },
     ];
+    assert(/CAST\(\$1 AS DATE\)/i.test(duck(sql, params)));
+    assert(!/CAST\(\$1 AS/i.test(pg(sql, params)));
     for (const out of [duck(sql, params), pg(sql, params)]) {
       assert(!out.includes("$$"), out);
       assert(!out.includes("?"), out);
       assert(/cdm/.test(out) && /vocab/.test(out), out);
-      assert(/CAST\(\$1 AS TIMESTAMP\)/i.test(out), out);
       assert(out.includes("$2") && out.includes("$3"), out);
     }
     assertEquals(events, []);
@@ -279,12 +282,35 @@ Deno.test("shadow: a buffer parameter is translated as binary", async () => {
 
 Deno.test("sqlrender-rs: a config write keeps the time of day of its %t parameters", async () => {
   await withTranslator("sqlrender-rs", () => {
-    const out = pg(`UPDATE "ConfigDbModels_Config" SET "Modified" = ? WHERE "Id" = ?`, [
-      { value: SECRET, type: "time" },
-      { value: SECRET, type: "text" },
-    ]);
-    assert(!/AS DATE\)/i.test(out), out);
-    assert(/CAST\(\$1 AS TIMESTAMP\)/i.test(out), out);
+    const sql = `UPDATE "ConfigDbModels_Config" SET "Modified" = ? WHERE "Id" = ?`;
+    const params = [{ value: SECRET, type: "time" }, { value: SECRET, type: "text" }];
+    // Uncast, as legacy: the LONGDATE column's timestamp type decides.
+    assertEquals(pg(sql, params), `UPDATE "ConfigDbModels_Config" SET "Modified" = $1 WHERE "Id" = $2`);
+  });
+});
+
+// query-gen sends %t for a date or an ISO timestamp compared with a date attribute.
+const QUERY_GEN_T = `SELECT "person_id" FROM $$SCHEMA$$."observation_period" ` +
+  `WHERE "observation_period_start_date" >= ?`;
+
+for (const mode of ["legacy", "sqlrender-rs"]) {
+  Deno.test(`${mode}: query-gen %t on duckdb is a DATE cast`, async () => {
+    await withTranslator(mode === "legacy" ? undefined : mode, () => {
+      const out = duck(QUERY_GEN_T, [{ value: "2025-05-20T09:36:04.000Z", type: "time" }]);
+      assert(/"observation_period_start_date"\s*>=\s*CAST\(\$1 AS DATE\)/i.test(out), out);
+    });
+  });
+}
+
+Deno.test("shadow: redaction and hashing run after the legacy result is returned", async () => {
+  await withTranslator("shadow", async (events) => {
+    const before = statementHashCount();
+    duck(`SELECT "a" FROM $$SCHEMA$$."t" WHERE "b" = '${SECRET}'`);
+    assertEquals(statementHashCount(), before);
+    assertEquals(events, []);
+    await flushShadowWork();
+    assertEquals(statementHashCount(), before + 1);
+    assertEquals(events.length, 1);
   });
 });
 
@@ -370,7 +396,7 @@ Deno.test("sqlrender-rs: an inlined literal reaches neither the log nor the erro
 Deno.test("shadow: an inlined literal reaches no log event", async () => {
   await withTranslator("shadow", async (events) => {
     duck(INLINED);
-    pg(`SELECT "a" FROM "t" WHERE "b" = '${SECRET}' AND "c" = ?`, [{ value: SECRET, type: "time" }]);
+    pg(`SELECT "a" FROM "t" WHERE "b" = '${SECRET}' AND "c" = ?`, [{ value: SECRET, type: "datetime" }]);
     await flushShadowWork();
     assertEquals(events.length, 2);
     assertEquals(events[0].outcome, "error");
