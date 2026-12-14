@@ -9,10 +9,10 @@ fail until they move out of translation, as do statements with constructs
 sqlrender-rs does not map yet.
 
 - Source: https://github.com/p-hoffmann/sqlrender-rs, branch `hana-source`, commit
-  `35d422d20ab70fe1400e0d7dd3423d3d11462d3f`
-- Built by the `wasm` workflow, run 49110091650 (artifact `sqlrender-wasm-package`)
+  `255f4c86b90d76bd6928b9afe348751b5d66a625`
+- Built by the `wasm` workflow, run 49236473757 (artifact `sqlrender-wasm-package`)
 - `sqlrender_wasm_bg.wasm` SHA-256 (before compression):
-  `cc9a639a9cb4325189d64e3af0f5881376a013a3fa0b650ea62f43615091620d`
+  `9eb1803260d215494b2c0c6fa53a3d3331ee719c4eeac78dcee7afefafa4f172`
 - API: `translateFrom(sql, "hana", target, { schemaPlaceholders, paramStyle, paramTypes })`,
   errors are `SqlRenderError { kind, message, construct? }`; see `index.d.ts` and
   `bindings/wasm/README.md` upstream.
