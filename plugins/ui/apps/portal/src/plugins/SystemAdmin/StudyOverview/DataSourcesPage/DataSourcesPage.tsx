@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ThemeProvider } from "@mui/material/styles";
 import InputAdornment from "@mui/material/InputAdornment";
 import AddIcon from "@mui/icons-material/Add";
@@ -11,6 +11,7 @@ import {
   PageCard,
   PageHeader,
   Button,
+  Menu,
   Tabs,
   Tab,
   TextField,
@@ -126,6 +127,7 @@ export function DataSourcesPage() {
   const [pageSize, setPageSize] = useState(10);
   const [sortCol, setSortCol] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const [typeFilter, setTypeFilter] = useState("all");
 
   const resetPaging = () => setPage(1);
 
@@ -135,6 +137,8 @@ export function DataSourcesPage() {
         return ds.id;
       case "name":
         return ds.studyDetail?.name ?? "";
+      case "code":
+        return ds.tokenStudyCode;
       case "schema":
         return ds.schemaName ?? "";
       case "version":
@@ -162,23 +166,41 @@ export function DataSourcesPage() {
 
   const tabRows: DsRow[] = useMemo(() => {
     if (tab === 1) return ctrl.fhirDatasets;
+    if (tab === 2) return ctrl.noCdmDatasets;
     return ctrl.sourceOmopHanaDatasets;
-  }, [tab, ctrl.fhirDatasets, ctrl.sourceOmopHanaDatasets]);
+  }, [tab, ctrl.fhirDatasets, ctrl.noCdmDatasets, ctrl.sourceOmopHanaDatasets]);
+
+  useEffect(() => {
+    if (!ctrl.lastCreatedSchemaOption) return;
+    setTab(ctrl.lastCreatedSchemaOption === "no_cdm" ? 2 : ctrl.lastCreatedSchemaOption === "fhir" ? 1 : 0);
+    setTypeFilter("all");
+    setPage(1);
+  }, [ctrl.lastCreatedSchemaOption]);
 
   const filteredRows = useMemo(() => {
     const term = search.trim().toLowerCase();
-    if (!term) return tabRows;
-    return tabRows.filter((row) =>
-      [row, ...(row.children ?? [])].some((candidate) => {
+    return tabRows.filter((row) => {
+      if (typeFilter !== "all" && row.type !== typeFilter) return false;
+      if (!term) return true;
+      return [row, ...(row.children ?? [])].some((candidate) => {
         const name = candidate.studyDetail?.name ?? "";
         return (
           candidate.id.toLowerCase().includes(term) ||
           name.toLowerCase().includes(term) ||
+          candidate.tokenStudyCode.toLowerCase().includes(term) ||
           (candidate.schemaName ?? "").toLowerCase().includes(term)
         );
-      })
-    );
-  }, [tabRows, search]);
+      });
+    });
+  }, [tabRows, search, typeFilter]);
+
+  const filterItems = useMemo(() => {
+    const types = [...new Set(tabRows.map((row) => row.type).filter(Boolean))].sort();
+    return [
+      { label: "All types", value: "all", selected: typeFilter === "all" },
+      ...types.map((type) => ({ label: type, value: type, selected: typeFilter === type })),
+    ];
+  }, [tabRows, typeFilter]);
 
   const sortedRows = useMemo(() => {
     if (!sortCol) return filteredRows;
@@ -242,79 +264,161 @@ export function DataSourcesPage() {
   const renderDataSourceTable = (hasExpand: boolean, showSchemaVersions: boolean) => {
     const colSpan = (hasExpand ? 1 : 0) + 3 + (showSchemaVersions ? 2 : 0) + 2 + 1;
     return (
-    <Table className={hasExpand ? "d2e-ds__table--expandable" : undefined}>
+      <Table className={hasExpand ? "d2e-ds__table--expandable" : undefined}>
+        <TableHead>
+          <TableRow>
+            {hasExpand && <TableCell header />}
+            <TableCell
+              header
+              sortable
+              sortDirection={sortCol === "id" ? sortDir : false}
+              onSort={() => toggleSort("id")}
+            >
+              {getText(i18nKeys.STUDY_OVERVIEW__DATA_SOURCE_ID)}
+            </TableCell>
+            <TableCell
+              header
+              sortable
+              sortDirection={sortCol === "name" ? sortDir : false}
+              onSort={() => toggleSort("name")}
+            >
+              {getText(i18nKeys.STUDY_OVERVIEW__NAME)}
+            </TableCell>
+            <TableCell
+              header
+              sortable
+              sortDirection={sortCol === "schema" ? sortDir : false}
+              onSort={() => toggleSort("schema")}
+            >
+              {getText(i18nKeys.STUDY_OVERVIEW__SCHEMA_NAME)}
+            </TableCell>
+            {showSchemaVersions && (
+              <>
+                <TableCell
+                  header
+                  sortable
+                  sortDirection={sortCol === "version" ? sortDir : false}
+                  onSort={() => toggleSort("version")}
+                >
+                  {getText(i18nKeys.STUDY_OVERVIEW__SCHEMA_VERSION)}
+                </TableCell>
+                <TableCell
+                  header
+                  sortable
+                  sortDirection={sortCol === "latest" ? sortDir : false}
+                  onSort={() => toggleSort("latest")}
+                >
+                  {getText(i18nKeys.STUDY_OVERVIEW__LATEST_AVAILABLE)}
+                </TableCell>
+              </>
+            )}
+            <TableCell
+              header
+              sortable
+              sortDirection={sortCol === "dataModel" ? sortDir : false}
+              onSort={() => toggleSort("dataModel")}
+            >
+              {getText(i18nKeys.STUDY_OVERVIEW__DATA_MODEL)}
+            </TableCell>
+            <TableCell
+              header
+              sortable
+              sortDirection={sortCol === "type" ? sortDir : false}
+              onSort={() => toggleSort("type")}
+            >
+              {getText(i18nKeys.STUDY_OVERVIEW__TYPE)}
+            </TableCell>
+            <TableCell header />
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {pageRows.map((ds) => {
+            const children = ds.children ?? [];
+            const hasChildren = children.length > 0;
+            const expanded = !!ctrl.expandedRows[ds.id];
+            return (
+              <Fragment key={ds.id}>
+                {hasChildren ? (
+                  <TableExpandableRow
+                    hover
+                    expanded={expanded}
+                    onToggle={() => ctrl.toggleRow(ds.id)}
+                    expandLabel={nameOf(ds)}
+                  >
+                    {dataCells(ds, showSchemaVersions)}
+                  </TableExpandableRow>
+                ) : (
+                  <TableRow hover>
+                    {hasExpand && <TableCell />}
+                    {dataCells(ds, showSchemaVersions)}
+                  </TableRow>
+                )}
+                {hasChildren && expanded && (
+                  <>
+                    <TableSubRow header>
+                      <TableCell colSpan={colSpan}>{getText(i18nKeys.STUDY_OVERVIEW__CACHE_DATASETS)}</TableCell>
+                    </TableSubRow>
+                    {children.map((child, i) => (
+                      <TableSubRow key={child.id} last={i === children.length - 1}>
+                        {dataCells(child, showSchemaVersions)}
+                      </TableSubRow>
+                    ))}
+                  </>
+                )}
+              </Fragment>
+            );
+          })}
+        </TableBody>
+      </Table>
+    );
+  };
+
+  const renderNoCdmTable = () => (
+    <Table>
       <TableHead>
         <TableRow>
-          {hasExpand && <TableCell header />}
           <TableCell header sortable sortDirection={sortCol === "id" ? sortDir : false} onSort={() => toggleSort("id")}>
             {getText(i18nKeys.STUDY_OVERVIEW__DATA_SOURCE_ID)}
           </TableCell>
-          <TableCell header sortable sortDirection={sortCol === "name" ? sortDir : false} onSort={() => toggleSort("name")}>
+          <TableCell
+            header
+            sortable
+            sortDirection={sortCol === "name" ? sortDir : false}
+            onSort={() => toggleSort("name")}
+          >
             {getText(i18nKeys.STUDY_OVERVIEW__NAME)}
           </TableCell>
-          <TableCell header sortable sortDirection={sortCol === "schema" ? sortDir : false} onSort={() => toggleSort("schema")}>
-            {getText(i18nKeys.STUDY_OVERVIEW__SCHEMA_NAME)}
-          </TableCell>
-          {showSchemaVersions && (
-            <>
-              <TableCell header sortable sortDirection={sortCol === "version" ? sortDir : false} onSort={() => toggleSort("version")}>
-                {getText(i18nKeys.STUDY_OVERVIEW__SCHEMA_VERSION)}
-              </TableCell>
-              <TableCell header sortable sortDirection={sortCol === "latest" ? sortDir : false} onSort={() => toggleSort("latest")}>
-                {getText(i18nKeys.STUDY_OVERVIEW__LATEST_AVAILABLE)}
-              </TableCell>
-            </>
-          )}
-          <TableCell header sortable sortDirection={sortCol === "dataModel" ? sortDir : false} onSort={() => toggleSort("dataModel")}>
-            {getText(i18nKeys.STUDY_OVERVIEW__DATA_MODEL)}
-          </TableCell>
-          <TableCell header sortable sortDirection={sortCol === "type" ? sortDir : false} onSort={() => toggleSort("type")}>
-            {getText(i18nKeys.STUDY_OVERVIEW__TYPE)}
+          <TableCell
+            header
+            sortable
+            sortDirection={sortCol === "code" ? sortDir : false}
+            onSort={() => toggleSort("code")}
+          >
+            {getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__TOKEN_DATA_SOURCE_CODE)}
           </TableCell>
           <TableCell header />
         </TableRow>
       </TableHead>
       <TableBody>
-        {pageRows.map((ds) => {
-          const children = ds.children ?? [];
-          const hasChildren = children.length > 0;
-          const expanded = !!ctrl.expandedRows[ds.id];
-          return (
-            <Fragment key={ds.id}>
-              {hasChildren ? (
-                <TableExpandableRow
-                  hover
-                  expanded={expanded}
-                  onToggle={() => ctrl.toggleRow(ds.id)}
-                  expandLabel={nameOf(ds)}
-                >
-                  {dataCells(ds, showSchemaVersions)}
-                </TableExpandableRow>
-              ) : (
-                <TableRow hover>
-                  {hasExpand && <TableCell />}
-                  {dataCells(ds, showSchemaVersions)}
-                </TableRow>
-              )}
-              {hasChildren && expanded && (
-                <>
-                  <TableSubRow header>
-                    <TableCell colSpan={colSpan}>{getText(i18nKeys.STUDY_OVERVIEW__CACHE_DATASETS)}</TableCell>
-                  </TableSubRow>
-                  {children.map((child, i) => (
-                    <TableSubRow key={child.id} last={i === children.length - 1}>
-                      {dataCells(child, showSchemaVersions)}
-                    </TableSubRow>
-                  ))}
-                </>
-              )}
-            </Fragment>
-          );
-        })}
+        {pageRows.map((ds) => (
+          <TableRow hover key={ds.id}>
+            <TableCell>
+              <CopyCell value={ds.id} className="d2e-ds__mono" />
+            </TableCell>
+            <TableCell>
+              <TruncCell value={nameOf(ds)} />
+            </TableCell>
+            <TableCell>
+              <CopyCell value={ds.tokenStudyCode} className="d2e-ds__mono" />
+            </TableCell>
+            <TableCell align="right">
+              <DataSourceRowMenu dataset={ds} ctrl={ctrl} />
+            </TableCell>
+          </TableRow>
+        ))}
       </TableBody>
     </Table>
-    );
-  };
+  );
 
   const content = () => {
     if (ctrl.loadingDatasets) {
@@ -327,17 +431,24 @@ export function DataSourcesPage() {
     if (filteredRows.length === 0) {
       return (
         <div className="d2e-ds__content d2e-ds__content--center">
-          <EmptyState title={getText(i18nKeys.STUDY_OVERVIEW__NO_DATA)} description="" />
+          <EmptyState
+            title={getText(i18nKeys.STUDY_OVERVIEW__NO_DATA)}
+            description={
+              tab === 2 && tabRows.length === 0 ? getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_EMPTY_DESCRIPTION) : ""
+            }
+          />
         </div>
       );
     }
     return (
       <div className="d2e-ds__content">
         <div className="d2e-ds__tablewrap">
-          {renderDataSourceTable(
-            tabRows.some((row) => (row.children?.length ?? 0) > 0),
-            tab === 0
-          )}
+          {tab === 2
+            ? renderNoCdmTable()
+            : renderDataSourceTable(
+                tabRows.some((row) => (row.children?.length ?? 0) > 0),
+                tab === 0
+              )}
         </div>
         <Pagination
           page={page}
@@ -358,63 +469,69 @@ export function DataSourcesPage() {
     <ThemeProvider theme={theme}>
       <div className="d2e-ds">
         <PageCard className="d2e-ds__card">
-        <PageHeader
-          overline={getText(i18nKeys.STUDY_OVERVIEW__ADMIN)}
-          title={getText(i18nKeys.STUDY_OVERVIEW__TITLE)}
-          actions={
-            <Button variant="primary" prependIcon={<AddIcon />} onClick={ctrl.openAddStudyDialog}>
-              {getText(i18nKeys.STUDY_OVERVIEW__ADD_DATA_SOURCE)}
-            </Button>
-          }
-        />
+          <PageHeader
+            overline={getText(i18nKeys.STUDY_OVERVIEW__ADMIN)}
+            title={getText(i18nKeys.STUDY_OVERVIEW__TITLE)}
+            actions={
+              <Button variant="primary" prependIcon={<AddIcon />} onClick={ctrl.openAddStudyDialog}>
+                {getText(i18nKeys.STUDY_OVERVIEW__ADD_DATA_SOURCE)}
+              </Button>
+            }
+          />
 
-        <Tabs
-          value={tab}
-          onChange={(next) => {
-            setTab(next);
-            resetPaging();
-          }}
-        >
-          <Tab label={getText(i18nKeys.STUDY_OVERVIEW__OMOP_DATA_SOURCE)} />
-          <Tab label={getText(i18nKeys.STUDY_OVERVIEW__FHIR_DATA_SOURCE)} />
-        </Tabs>
-
-        <div className="d2e-ds__toolbar">
-          <TextField
-            className="d2e-ds__search"
-            placeholder={getText(i18nKeys.STUDY_OVERVIEW__SEARCH)}
-            value={search}
-            onChange={(value) => {
-              setSearch(value);
+          <Tabs
+            value={tab}
+            onChange={(next) => {
+              setTab(next);
+              setTypeFilter("all");
               resetPaging();
             }}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon fontSize="small" />
-                </InputAdornment>
-              ),
-            }}
-          />
-          {/* Temporarily hidden
-          <Button variant="secondary" prependIcon={<FilterListIcon />}>
-            {getText(i18nKeys.STUDY_OVERVIEW__FILTERS)}
-          </Button>
-          */}
-          {tab === 0 && (
-            <div className="d2e-ds__toolbar-end">
-              <Button
-                variant="secondary"
-                loading={ctrl.fetchUpdatesLoading}
-                onClick={ctrl.fetchDatamodelUpdates}
-              >
-                {getText(i18nKeys.STUDY_OVERVIEW__UPDATE_METADATA)}
-              </Button>
-            </div>
-          )}
-        </div>
+          >
+            <Tab label={getText(i18nKeys.STUDY_OVERVIEW__OMOP_DATA_SOURCE)} />
+            <Tab label={getText(i18nKeys.STUDY_OVERVIEW__FHIR_DATA_SOURCE)} />
+            <Tab label={getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_DATA_SOURCE)} />
+          </Tabs>
 
-        {content()}
+          <div className="d2e-ds__toolbar">
+            <TextField
+              className="d2e-ds__search"
+              placeholder={getText(i18nKeys.STUDY_OVERVIEW__SEARCH)}
+              value={search}
+              onChange={(value) => {
+                setSearch(value);
+                resetPaging();
+              }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon fontSize="small" />
+                  </InputAdornment>
+                ),
+              }}
+            />
+            <Menu
+              items={filterItems}
+              placement="bottom-start"
+              onSelect={(value) => {
+                setTypeFilter(value);
+                resetPaging();
+              }}
+              activator={({ open }) => (
+                <Button variant="secondary" prependIcon={<FilterListIcon />} onClick={open}>
+                  {getText(i18nKeys.STUDY_OVERVIEW__FILTERS)}
+                </Button>
+              )}
+            />
+            {tab === 0 && (
+              <div className="d2e-ds__toolbar-end">
+                <Button variant="secondary" loading={ctrl.fetchUpdatesLoading} onClick={ctrl.fetchDatamodelUpdates}>
+                  {getText(i18nKeys.STUDY_OVERVIEW__UPDATE_METADATA)}
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {content()}
         </PageCard>
 
         <DataSourceDialogs ctrl={ctrl} />

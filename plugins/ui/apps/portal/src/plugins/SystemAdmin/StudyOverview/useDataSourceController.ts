@@ -13,6 +13,7 @@ export function useDataSourceController() {
   const { getText, i18nKeys } = useTranslation();
   const { setSuccessFeedback } = useFeedback();
   const [refetch, setRefetch] = useState(0);
+  const [lastCreatedSchemaOption, setLastCreatedSchemaOption] = useState<string>();
   const [fetchUpdatesLoading, setFetchUpdatesLoading] = useState(false);
   const [datasets, loadingDatasets, error] = useDatasets("systemAdmin", undefined, undefined, refetch);
   const [databases] = useDatabases();
@@ -123,7 +124,7 @@ export function useDataSourceController() {
 
   const handleRelease = useCallback(
     (dataset: Study) => {
-      dataset.dialect = getDbDialect(dataset.databaseCode);
+      dataset.dialect = getDbDialect(dataset.databaseCode ?? "");
       setActiveDataset(dataset);
       openReleaseDialog();
     },
@@ -132,7 +133,7 @@ export function useDataSourceController() {
 
   const handleUpdate = useCallback(
     (dataset: Study) => {
-      dataset.dialect = getDbDialect(dataset.databaseCode);
+      dataset.dialect = getDbDialect(dataset.databaseCode ?? "");
       setActiveDataset(dataset);
       openUpdateDialog();
     },
@@ -141,7 +142,7 @@ export function useDataSourceController() {
 
   const handleDataQuality = useCallback(
     (dataset: Study) => {
-      dataset.dialect = getDbDialect(dataset.databaseCode);
+      dataset.dialect = getDbDialect(dataset.databaseCode ?? "");
       setActiveDataset(dataset);
       openDataQualityDialog();
     },
@@ -150,7 +151,7 @@ export function useDataSourceController() {
 
   const handleDataCharacterization = useCallback(
     (dataset: Study) => {
-      dataset.dialect = getDbDialect(dataset.databaseCode);
+      dataset.dialect = getDbDialect(dataset.databaseCode ?? "");
       setActiveDataset(dataset);
       openDataCharacterizationDialog();
     },
@@ -336,12 +337,13 @@ export function useDataSourceController() {
   }, [refetch, datasets]);
 
   // Organize datasets into parent-child structure for source/omop/hana and fhir, and separate lists for studies and strategus_analysis
-  const { sourceOmopHanaDatasets, studyDatasets, fhirDatasets, strategusAnalysisDatasets } = useMemo(() => {
-    if (!datasets) return { sourceOmopHanaDatasets: [], studyDatasets: [], fhirDatasets: [], strategusAnalysisDatasets: [] };
+  const { sourceOmopHanaDatasets, noCdmDatasets, studyDatasets, fhirDatasets, strategusAnalysisDatasets } = useMemo(() => {
+    if (!datasets) return { sourceOmopHanaDatasets: [], noCdmDatasets: [], studyDatasets: [], fhirDatasets: [], strategusAnalysisDatasets: [] };
 
     const sourceOmopHana: Study[] = [];
     const studies: Study[] = [];
     const fhir: Study[] = [];
+    const noCdm: Study[] = [];
     const strategusAnalysis: Study[] = [];
     const cdmChildrenMap = new Map<string, Study[]>();
     const fhirChildrenMap = new Map<string, Study[]>();
@@ -350,7 +352,9 @@ export function useDataSourceController() {
     datasets.forEach((dataset: Study) => {
       const type = dataset.type?.toLowerCase();
 
-      if (type === "study") {
+      if (dataset.schemaOption === "no_cdm") {
+        noCdm.push(dataset);
+      } else if (type === "study") {
         // Only study type datasets go to studies table
         studies.push(dataset);
       } else if (type === "strategus_analysis") {
@@ -418,6 +422,7 @@ export function useDataSourceController() {
 
     return {
       sourceOmopHanaDatasets: cdmDatasetsWithChildren,
+      noCdmDatasets: noCdm,
       studyDatasets: studies,
       fhirDatasets: fhirDatasetsWithChildren,
       strategusAnalysisDatasets: strategusAnalysisWithData,
@@ -462,9 +467,10 @@ export function useDataSourceController() {
   }, [sourceOmopHanaDatasets, fhirDatasets]);
 
   const handleCloseAddStudyDialog = useCallback(
-    (type: CloseDialogType) => {
+    (type: CloseDialogType, schemaOption?: string) => {
       closeAddStudyDialog();
       if (type === "success") {
+        setLastCreatedSchemaOption(schemaOption);
         setRefetch((refetch) => refetch + 1);
       }
     },
@@ -639,6 +645,8 @@ export function useDataSourceController() {
     loadingDatasets,
     error,
     sourceOmopHanaDatasets,
+    noCdmDatasets,
+    lastCreatedSchemaOption,
     fhirDatasets,
     studyDatasets,
     strategusAnalysisDatasets,

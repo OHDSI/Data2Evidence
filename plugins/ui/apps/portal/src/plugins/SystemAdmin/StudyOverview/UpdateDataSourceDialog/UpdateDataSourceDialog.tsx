@@ -92,6 +92,7 @@ const UpdateDataSourceDialog: FC<UpdateDataSourceDialogProps> = ({ dataset, open
 
   const [feedback, setFeedback] = useState<Feedback>({});
   const [formMetadataErrorIndex, setFormMetadataErrorIndex] = useState<Array<Number>>([]);
+  const isNoCdm = dataset.schemaOption === "no_cdm";
 
   useEffect(() => {
     setFormMetadataErrorIndex([]);
@@ -100,8 +101,8 @@ const UpdateDataSourceDialog: FC<UpdateDataSourceDialogProps> = ({ dataset, open
       setFormData({
         id: dataset.id,
         tokenStudyCode: dataset.tokenStudyCode,
-        type: dataset.type,
-        paConfigId: dataset.paConfigId,
+        type: dataset.type || "",
+        paConfigId: dataset.paConfigId || "",
         name: dataset.studyDetail?.name || "",
         summary: dataset.studyDetail?.summary || "",
         showRequestAccess: dataset.studyDetail?.showRequestAccess || false,
@@ -161,7 +162,7 @@ const UpdateDataSourceDialog: FC<UpdateDataSourceDialogProps> = ({ dataset, open
       formError = { ...formError, tokenStudyCode: { valid: true } };
     }
 
-    if (!paConfigId) {
+    if (!isNoCdm && !paConfigId) {
       formError = { ...formError, paConfigId: { required: true } };
     }
 
@@ -169,11 +170,11 @@ const UpdateDataSourceDialog: FC<UpdateDataSourceDialogProps> = ({ dataset, open
       formError = { ...formError, name: { required: true } };
     }
 
-    if (!vocabSchemaName) {
+    if (!isNoCdm && !vocabSchemaName) {
       formError = { ...formError, vocabSchemaName: { required: true } };
     }
 
-    if (!DATASET_SOURCE_TYPES.has(dataset.type)) {
+    if (!isNoCdm && !DATASET_SOURCE_TYPES.has(dataset.type)) {
       if (!resultsSchemaName) {
         formError = { ...formError, resultsSchemaName: { required: true } };
       }
@@ -184,7 +185,7 @@ const UpdateDataSourceDialog: FC<UpdateDataSourceDialogProps> = ({ dataset, open
       return true;
     }
     return false;
-  }, [formData, tokenIsValid, dataset]);
+  }, [formData, tokenIsValid, dataset, isNoCdm]);
 
   const isFormMetadataError = useCallback(() => {
     const indexError: Number[] = [];
@@ -228,14 +229,11 @@ const UpdateDataSourceDialog: FC<UpdateDataSourceDialogProps> = ({ dataset, open
           description,
           showRequestAccess,
         },
-        type,
         tokenDatasetCode: tokenStudyCode,
-        vocabSchemaName,
-        resultsSchemaName,
-        paConfigId,
         visibilityStatus,
         attributes: studyMetadata.filter((info) => info.attributeId !== ""),
         tags: studyTagsData?.map((tagName) => tagName),
+        ...(!isNoCdm ? { type, vocabSchemaName, resultsSchemaName, paConfigId } : {}),
       };
       setUpdating(true);
       await api.systemPortal.updateDataset(data);
@@ -249,7 +247,7 @@ const UpdateDataSourceDialog: FC<UpdateDataSourceDialogProps> = ({ dataset, open
     } finally {
       setUpdating(false);
     }
-  }, [formData, datasetId, studyTagsData, studyMetadata, isFormMetadataError, isFormError, handleClose]);
+  }, [formData, datasetId, studyTagsData, studyMetadata, isFormMetadataError, isFormError, handleClose, isNoCdm]);
 
   return (
     <Dialog
@@ -295,29 +293,32 @@ const UpdateDataSourceDialog: FC<UpdateDataSourceDialogProps> = ({ dataset, open
                 onChange={(value) => handleFormDataChange({ summary: value })}
               />
             </div>
-            <div>
-              <Checkbox
-                checked={formData.showRequestAccess}
-                label={getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__REQUEST)}
-                onChange={(checked) => handleFormDataChange({ showRequestAccess: checked })}
-              />
-            </div>
-            <div>
-              <MarkdownField
-                label={getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__DESCRIPTION)}
-                value={formData.description}
-                onChange={(value) => handleFormDataChange({ description: value })}
-              />
-            </div>
-
-            <div>
-              <TextField
-                disabled
-                label={getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__TYPE)}
-                value={formData.type}
-                onChange={(value) => handleFormDataChange({ type: value })}
-              />
-            </div>
+            {!isNoCdm && (
+              <>
+                <div>
+                  <Checkbox
+                    checked={formData.showRequestAccess}
+                    label={getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__REQUEST)}
+                    onChange={(checked) => handleFormDataChange({ showRequestAccess: checked })}
+                  />
+                </div>
+                <div>
+                  <MarkdownField
+                    label={getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__DESCRIPTION)}
+                    value={formData.description}
+                    onChange={(value) => handleFormDataChange({ description: value })}
+                  />
+                </div>
+                <div>
+                  <TextField
+                    disabled
+                    label={getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__TYPE)}
+                    value={formData.type}
+                    onChange={(value) => handleFormDataChange({ type: value })}
+                  />
+                </div>
+              </>
+            )}
 
             <div>
               <TextField
@@ -337,41 +338,45 @@ const UpdateDataSourceDialog: FC<UpdateDataSourceDialogProps> = ({ dataset, open
               </div>
             </div>
 
-            <div>
-              <TextField
-                label={getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__VOCAB_SCHEMA_NAME)}
-                value={formData.vocabSchemaName}
-                onChange={(value) => handleFormDataChange({ vocabSchemaName: value })}
-                errorMessages={
-                  formError.vocabSchemaName.required ? getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__REQUIRED) : undefined
-                }
-              />
-            </div>
-
-            <div>
-              <TextField
-                label={getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__RESULT_SCHEMA_NAME)}
-                value={formData.resultsSchemaName}
-                onChange={(value) => handleFormDataChange({ resultsSchemaName: value })}
-                errorMessages={
-                  formError.resultsSchemaName.required
-                    ? getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__REQUIRED)
-                    : undefined
-                }
-              />
-            </div>
-
-            <div>
-              <Select
-                label={getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__PA_CONFIG)}
-                value={formData.paConfigId}
-                items={(paConfigs ?? []).map((config) => ({ label: config.configName, value: config.configId }))}
-                errorMessages={
-                  formError.paConfigId.required ? getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__REQUIRED) : undefined
-                }
-                onChange={(value) => handleFormDataChange({ paConfigId: value as string })}
-              />
-            </div>
+            {!isNoCdm && (
+              <>
+                <div>
+                  <TextField
+                    label={getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__VOCAB_SCHEMA_NAME)}
+                    value={formData.vocabSchemaName}
+                    onChange={(value) => handleFormDataChange({ vocabSchemaName: value })}
+                    errorMessages={
+                      formError.vocabSchemaName.required
+                        ? getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__REQUIRED)
+                        : undefined
+                    }
+                  />
+                </div>
+                <div>
+                  <TextField
+                    label={getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__RESULT_SCHEMA_NAME)}
+                    value={formData.resultsSchemaName}
+                    onChange={(value) => handleFormDataChange({ resultsSchemaName: value })}
+                    errorMessages={
+                      formError.resultsSchemaName.required
+                        ? getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__REQUIRED)
+                        : undefined
+                    }
+                  />
+                </div>
+                <div>
+                  <Select
+                    label={getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__PA_CONFIG)}
+                    value={formData.paConfigId}
+                    items={(paConfigs ?? []).map((config) => ({ label: config.configName, value: config.configId }))}
+                    errorMessages={
+                      formError.paConfigId.required ? getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__REQUIRED) : undefined
+                    }
+                    onChange={(value) => handleFormDataChange({ paConfigId: value as string })}
+                  />
+                </div>
+              </>
+            )}
           </>
         )}
 
@@ -390,9 +395,7 @@ const UpdateDataSourceDialog: FC<UpdateDataSourceDialogProps> = ({ dataset, open
 
         {!DATASET_SOURCE_TYPES.has(dataset.type) && (
           <>
-            <div style={{ fontWeight: "bold" }}>
-              {getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__TAGS)}
-            </div>
+            <div style={{ fontWeight: "bold" }}>{getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__TAGS)}</div>
             <div>
               <Select
                 multiple
