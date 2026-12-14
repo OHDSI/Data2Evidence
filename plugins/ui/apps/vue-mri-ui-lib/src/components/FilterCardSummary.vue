@@ -76,12 +76,7 @@
       </div>
     </div>
     <div class="filtercard-summary__actions">
-      <D2eButton
-        variant="primary"
-        block
-        :disabled="chartBusy"
-        @click="onClickCreateCohortDefinition"
-      >
+      <D2eButton variant="primary" block :disabled="chartBusy" @click="onClickCreateCohortDefinition">
         {{ getText('MRI_PA_FILTER_SUMMARY_CREATE_ATLAS_COHORT_DEFINITION') }}
       </D2eButton>
       <D2eButton
