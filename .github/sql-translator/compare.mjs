@@ -64,14 +64,14 @@ const short = (s, n = 160) => {
   return t.length > n ? t.slice(0, n - 1) + "…" : t;
 };
 
-// Statement text with formatting, case, identifier quotes and parameter style removed, to
-// separate cosmetic differences from ones that can change the result.
+// Token list with whitespace, keyword case, the optional AS keyword and the parameter style
+// removed, to separate cosmetic differences from ones that can change the result. Quoted
+// identifiers and string literals are kept as written.
 const cosmetic = (s) =>
-  String(s ?? "")
-    .toLowerCase()
-    .replace(/"/g, "")
-    .replace(/\$\d+/g, "?")
-    .replace(/\s+/g, "");
+  (String(s ?? "").match(/"(?:[^"]|"")*"|'(?:[^']|'')*'|\$\d+|\?|[A-Za-z_][A-Za-z_0-9]*|\d+(?:\.\d+)?|\S/g) ?? [])
+    .map((t) => (t[0] === '"' || t[0] === "'" ? t : /^\$\d+$|^\?$/.test(t) ? "?" : t.toLowerCase()))
+    .filter((t) => t !== "as")
+    .join(" ");
 
 // ---------- events ----------
 function eventStats(events) {
@@ -242,7 +242,7 @@ function eventTables(title, stats) {
   if (stats.diffs.size) {
     md.push("");
     md.push(
-      `Text differences: ${stats.diffs.size} distinct statements, ${stats.cosmeticOnly} of them only in case, identifier quoting, whitespace or parameter style.`,
+      `Text differences: ${stats.diffs.size} distinct statements, ${stats.cosmeticOnly} of them only in keyword case, whitespace, optional AS or parameter style.`,
     );
   }
   const errs = Object.values(stats.errors).sort((a, b) => b.events - a.events);
