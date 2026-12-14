@@ -72,10 +72,11 @@ jobs:
       isTestEnv: "true"
       isHttpTestRun: "true"
       HTTPTEST_DB_DIALECT: "duckdb"
-      # sqlrender-rs mode cannot set up the dataset yet (DuckDB statements such
-      # as CALL postgres_clear_cache() go through the HANA translator), so the
-      # setup runs under legacy and the mode applies from the restart before
-      # the tests.
+      # sqlrender-rs cannot run the whole stack yet: dataset setup sends DuckDB
+      # statements (CALL postgres_clear_cache()) through the HANA translator,
+      # and config writes carry buffer parameters. So in that mode everything
+      # stays on legacy except analytics-svc, which is switched in the restart
+      # before the tests.
       SQL_TRANSLATOR: ${{ inputs.sql_translator == 'sqlrender-rs' && 'legacy' || inputs.sql_translator }}
     steps:
       - name: Free Disk Space (Ubuntu)
@@ -242,9 +243,11 @@ jobs:
 
       - name: Restart d2e services
         if: success() || failure()
-        env:
-          SQL_TRANSLATOR: ${{ inputs.sql_translator }}
         run: |
+          if [ "${{ inputs.sql_translator }}" = "sqlrender-rs" ]; then
+            jq '.trex.functions.env["analytics-svc"].SQL_TRANSLATOR = "sqlrender-rs"' plugins/functions/package.json > "$RUNNER_TEMP/package.json"
+            cp "$RUNNER_TEMP/package.json" plugins/functions/package.json
+          fi
           ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions -c ./docker-compose-ci.yml stop
           ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions -c ./docker-compose-ci.yml -p 41100 start
 
