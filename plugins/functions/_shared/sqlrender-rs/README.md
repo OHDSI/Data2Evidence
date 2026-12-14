@@ -19,8 +19,10 @@ sqlrender-rs does not map yet.
 
 Differences from the artifact:
 
-- The 40 MB `sqlrender_wasm_bg.wasm` is stored as `sqlrender_wasm_bg.wasm.gz` (`gzip -9 -n`).
-- `compile()` in `index.js` reads the `.gz` file and decompresses it with
+- The 40 MB `sqlrender_wasm_bg.wasm` is embedded in `sqlrender_wasm_bg.wasm.gz.js` as a base64
+  string of its gzip (`gzip -9 -n`). A plain file next to the code is not enough: trex compiles
+  each function's module graph into its own directory, and only imported modules go there.
+- `compile()` in `index.js` imports that module, decodes and decompresses it with
   `DecompressionStream("gzip")` before compiling (`index.js.patch`). Nothing else is changed.
 - The artifact's `README.md`, `package.json` and `sqlrender_wasm_bg.wasm.d.ts` are left out.
 
@@ -34,6 +36,6 @@ gh run download <run id> -R p-hoffmann/sqlrender-rs -n sqlrender-wasm-package -D
 ./refresh.sh <dir>
 ```
 
-`refresh.sh` copies the files, compresses the module, applies `index.js.patch` and prints the
+`refresh.sh` copies the files, compresses and embeds the module, applies `index.js.patch` and prints the
 module's SHA-256. Update the commit, run id and SHA-256 above, then run `deno task test:ci` in
 `analytics-svc` (it covers the adapter and the corpus subset).

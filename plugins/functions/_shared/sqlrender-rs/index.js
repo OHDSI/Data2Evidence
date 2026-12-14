@@ -2,23 +2,16 @@
 // SqlRenderError, and an instance that overflowed the host's call stack is replaced.
 import * as first from "./sqlrender_wasm.js";
 
-// D2E: the module is stored gzip-compressed and decompressed here (see README.md).
-const wasmUrl = new URL("./sqlrender_wasm_bg.wasm.gz", import.meta.url);
+// D2E: the module is embedded gzip-compressed and base64-encoded in a JS module, so it is part
+// of the module graph wherever the functions are bundled or copied (see README.md).
+import wasmGzBase64 from "./sqlrender_wasm_bg.wasm.gz.js";
 
 async function compile() {
-  let body;
-  if (wasmUrl.protocol === "file:" && typeof Deno !== "undefined") {
-    body = new Blob([await Deno.readFile(wasmUrl)]).stream();
-  } else if (wasmUrl.protocol === "file:") {
-    const { readFile } = await import("node:fs/promises");
-    body = new Blob([await readFile(wasmUrl)]).stream();
-  } else {
-    const response = await fetch(wasmUrl);
-    if (!response.ok) throw new Error(`cannot load ${wasmUrl}: ${response.status}`);
-    body = response.body;
-  }
-  const bytes = await new Response(body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
-  return WebAssembly.compile(bytes);
+  const text = atob(wasmGzBase64);
+  const gz = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) gz[i] = text.charCodeAt(i);
+  const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return WebAssembly.compile(await new Response(stream).arrayBuffer());
 }
 
 const compiled = await compile();
