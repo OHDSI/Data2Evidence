@@ -612,7 +612,7 @@ def _dbx_columns_filter(schema: str, table: str) -> dict:
     """Bound values for ``information_schema`` filters, never pasted into the SQL."""
     _dbx_ident(schema, "schema")
     _dbx_ident(table, "table")
-    return {"schema_name": schema, "table_name": table}
+    return {"schema_name": schema.lower(), "table_name": table.lower()}
 
 
 def dbx_candidates_sql(catalog: str, schema: str, table: str) -> tuple[str, dict]:
