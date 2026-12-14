@@ -591,35 +591,48 @@ def is_orderable_dbx_type(data_type) -> bool:
     return _base_type(data_type).upper() in ORDERABLE_DBX_TYPES
 
 
+def _dbx_ident(value: str, what: str) -> str:
+    """A Databricks identifier in backticks, any backtick inside doubled.
+
+    Unity Catalog accepts names that are not plain identifiers (``omop-prod``,
+    ``2024_cdm``) once quoted, so quote them rather than refuse them.
+    """
+    if not isinstance(value, str) or not value:
+        raise PlannerError(f"Refusing to build SQL for {what} {value!r}: an empty name.")
+    return "`" + value.replace("`", "``") + "`"
+
+
 def _dbx_table(catalog: str, schema: str, table: str) -> str:
-    _check_identifier(catalog, "catalog")
-    _check_identifier(schema, "schema")
-    _check_identifier(table, "table")
-    return f"`{catalog}`.`{schema}`.`{table}`"
-
-
-def dbx_candidates_sql(catalog: str, schema: str, table: str) -> str:
-    """Columns of one table: name, Databricks type, nullable."""
-    _check_identifier(catalog, "catalog")
-    _check_identifier(schema, "schema")
-    _check_identifier(table, "table")
-    return (
-        "SELECT column_name, data_type, is_nullable = 'YES' AS nullable "
-        f"FROM `{catalog}`.information_schema.columns "
-        f"WHERE table_schema = '{schema}' AND table_name = '{table}' "
-        "ORDER BY ordinal_position"
+    return ".".join(
+        (_dbx_ident(catalog, "catalog"), _dbx_ident(schema, "schema"), _dbx_ident(table, "table"))
     )
 
 
-def dbx_timezone_columns_sql(catalog: str, schema: str, table: str) -> str:
-    """Columns of Databricks type TIMESTAMP, which carries a time zone (TIMESTAMP_NTZ does not)."""
-    _check_identifier(catalog, "catalog")
-    _check_identifier(schema, "schema")
-    _check_identifier(table, "table")
+def _dbx_columns_filter(schema: str, table: str) -> dict:
+    """Bound values for ``information_schema`` filters, never pasted into the SQL."""
+    _dbx_ident(schema, "schema")
+    _dbx_ident(table, "table")
+    return {"schema_name": schema, "table_name": table}
+
+
+def dbx_candidates_sql(catalog: str, schema: str, table: str) -> tuple[str, dict]:
+    """Columns of one table: name, Databricks type, nullable."""
     return (
-        f"SELECT column_name FROM `{catalog}`.information_schema.columns "
-        f"WHERE table_schema = '{schema}' AND table_name = '{table}' AND data_type = 'TIMESTAMP' "
-        "ORDER BY ordinal_position"
+        "SELECT column_name, data_type, is_nullable = 'YES' AS nullable "
+        f"FROM {_dbx_ident(catalog, 'catalog')}.information_schema.columns "
+        "WHERE table_schema = :schema_name AND table_name = :table_name "
+        "ORDER BY ordinal_position",
+        _dbx_columns_filter(schema, table),
+    )
+
+
+def dbx_timezone_columns_sql(catalog: str, schema: str, table: str) -> tuple[str, dict]:
+    """Columns of Databricks type TIMESTAMP, which carries a time zone (TIMESTAMP_NTZ does not)."""
+    return (
+        f"SELECT column_name FROM {_dbx_ident(catalog, 'catalog')}.information_schema.columns "
+        "WHERE table_schema = :schema_name AND table_name = :table_name AND data_type = 'TIMESTAMP' "
+        "ORDER BY ordinal_position",
+        _dbx_columns_filter(schema, table),
     )
 
 
@@ -629,20 +642,18 @@ def dbx_exact_count_sql(catalog: str, schema: str, table: str) -> str:
 
 
 def dbx_null_count_sql(catalog: str, schema: str, table: str, column: str) -> str:
-    _check_identifier(column, "column")
     return (
         f"SELECT count(*) AS null_count FROM {_dbx_table(catalog, schema, table)} "
-        f"WHERE `{column}` IS NULL"
+        f"WHERE {_dbx_ident(column, 'column')} IS NULL"
     )
 
 
 def dbx_boundaries_sql(catalog: str, schema: str, table: str, column: str, chunk_count: int) -> str:
     """Approximate quantile cuts, one row per cut, minimum and maximum included."""
-    _check_identifier(column, "column")
     count = max(int(chunk_count), 1)
     fractions = ", ".join(f"{i / count:.6f}" for i in range(count + 1))
     return (
-        f"SELECT explode(percentile_approx(`{column}`, array({fractions}))) AS bound "
+        f"SELECT explode(percentile_approx({_dbx_ident(column, 'column')}, array({fractions}))) AS bound "
         f"FROM {_dbx_table(catalog, schema, table)}"
     )
 
@@ -689,20 +700,20 @@ class _BaseAdapter:
     def __init__(self, read_conn):
         self.read_conn = read_conn
 
-    def _rows(self, statement: str) -> list:
+    def _rows(self, statement: str, params: dict | None = None) -> list:
         # sqlalchemy is imported here, not at module scope, so the SQL
         # builders and candidate pickers above stay importable in the bare
         # planner test virtualenv.
         import sqlalchemy as sql
 
         with self.read_conn.engine.connect() as connection:
-            return list(connection.execute(sql.text(statement)).fetchall())
+            return list(connection.execute(sql.text(statement), params or {}).fetchall())
 
-    def _scalar(self, statement: str):
+    def _scalar(self, statement: str, params: dict | None = None):
         import sqlalchemy as sql
 
         with self.read_conn.engine.connect() as connection:
-            row = connection.execute(sql.text(statement)).fetchone()
+            row = connection.execute(sql.text(statement), params or {}).fetchone()
         return None if row is None else row[0]
 
     # -- to be provided by the dialect -------------------------------------
@@ -954,7 +965,7 @@ class DatabricksSourceAdapter(_BaseAdapter):
         self, schema: str, table: str, allowed_columns=None, excluded_columns=(), row_count=0
     ):
         excluded = {str(name).lower() for name in excluded_columns}
-        rows = _without(self._rows(dbx_candidates_sql(self._catalog, schema, table)), excluded)
+        rows = _without(self._rows(*dbx_candidates_sql(self._catalog, schema, table)), excluded)
         return pick_dbx_candidate(
             rows, mapped_column=CHUNK_COLUMN_MAP.get(table), allowed_columns=allowed_columns
         )
@@ -967,7 +978,7 @@ class DatabricksSourceAdapter(_BaseAdapter):
         return int(self._scalar(dbx_null_count_sql(self._catalog, schema, table, column)) or 0)
 
     def timezone_columns(self, schema: str, table: str) -> tuple[str, ...]:
-        rows = self._rows(dbx_timezone_columns_sql(self._catalog, schema, table))
+        rows = self._rows(*dbx_timezone_columns_sql(self._catalog, schema, table))
         return tuple(row[0] for row in rows)
 
 

@@ -10,8 +10,14 @@ import logging
 import pytest
 
 from create_cachedb_file_plugin.planner_types import ChunkConfig, ChunkStrategy, ColumnKind
+from create_cachedb_file_plugin.errors import PlannerError
 from create_cachedb_file_plugin.source_stats import (
     DatabricksSourceAdapter,
+    dbx_boundaries_sql,
+    dbx_candidates_sql,
+    dbx_exact_count_sql,
+    dbx_null_count_sql,
+    dbx_timezone_columns_sql,
     pick_dbx_candidate,
     plan_table,
 )
@@ -38,6 +44,7 @@ class StubReadConn:
         self.nulls = nulls
         self.bounds = bounds if bounds is not None else list(range(0, 41))
         self.statements = []
+        self.params = []
 
     def answer(self, statement):
         self.statements.append(statement)
@@ -53,11 +60,12 @@ class StubReadConn:
 class StubAdapter(DatabricksSourceAdapter):
     """The real adapter, with the engine round trip replaced by the stub."""
 
-    def _rows(self, statement):
+    def _rows(self, statement, params=None):
+        self.read_conn.params.append(params)
         return list(self.read_conn.answer(statement))
 
-    def _scalar(self, statement):
-        rows = self._rows(statement)
+    def _scalar(self, statement, params=None):
+        rows = self._rows(statement, params)
         return rows[0][0] if rows else None
 
 
@@ -100,6 +108,50 @@ def test_a_large_table_is_chunked_on_the_mapped_id_with_sorted_bounds():
     assert list(stats.boundaries) == sorted(stats.boundaries)
     assert plan.strategy is not ChunkStrategy.SINGLE_STATEMENT
     assert not any("IS NULL" in s for s in conn.statements)  # NOT NULL column: no null scan
+
+
+# ---------------------------------------------------------------------------
+# Unity Catalog names that are not plain identifiers
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("catalog", ["omop-prod", "2024_cdm"])
+def test_unity_catalog_names_are_quoted_not_refused(catalog):
+    assert dbx_exact_count_sql(catalog, "cdm", "person") == (
+        f"SELECT count(*) AS row_count FROM `{catalog}`.`cdm`.`person`"
+    )
+
+
+def test_a_backtick_inside_a_name_is_doubled():
+    sql = dbx_null_count_sql("omop", "c`dm", "person", "per`son_id")
+    assert "`omop`.`c``dm`.`person`" in sql
+    assert "WHERE `per``son_id` IS NULL" in sql
+    assert "`per``son_id`" in dbx_boundaries_sql("omop", "cdm", "person", "per`son_id", 4)
+
+
+@pytest.mark.parametrize("builder", [dbx_candidates_sql, dbx_timezone_columns_sql])
+def test_information_schema_filters_are_bound_not_pasted(builder):
+    sql, params = builder("omop-prod", "cdm'--", "person")
+    assert sql.startswith("SELECT") and "FROM `omop-prod`.information_schema.columns" in sql
+    assert "table_schema = :schema_name AND table_name = :table_name" in sql
+    assert "cdm'--" not in sql
+    assert params == {"schema_name": "cdm'--", "table_name": "person"}
+
+
+@pytest.mark.parametrize("name", ["", None])
+def test_an_empty_name_is_still_refused(name):
+    with pytest.raises(PlannerError):
+        dbx_exact_count_sql("omop", name, "person")
+
+
+def test_a_hyphenated_catalog_plans_end_to_end():
+    conn = StubReadConn(row_count=1_000)
+    conn.tenant_configs = type("tc", (), {"databaseName": "omop-prod"})
+    adapter = StubAdapter(conn)
+    adapter.timezone_columns("cdm", "measurement")
+    plan_table(adapter, "databricks", "cdm", "measurement", CONFIG, LOGGER)
+    assert all("`omop-prod`" in s for s in conn.statements)
+    assert {"schema_name": "cdm", "table_name": "measurement"} in conn.params
 
 
 # ---------------------------------------------------------------------------
