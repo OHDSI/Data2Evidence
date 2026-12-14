@@ -213,8 +213,9 @@ export function toSqlRenderParamTypes(parameters?: TranslationParameter[]): Para
       case "num":
       case "integer":
         return "number";
+      // `%t` carries dates (query-gen filters) and full timestamps (config Created/Modified,
+      // LONGDATE). A timestamp cast keeps both; a date cast would drop the time of day.
       case "time":
-        return "date";
       case "datetime":
         return "timestamp";
       case "buffer":

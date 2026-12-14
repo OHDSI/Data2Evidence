@@ -135,7 +135,7 @@ Deno.test("D2E parameter types map to sqlrender-rs parameter types", () => {
       { value: SECRET, type: "datetime" },
       { value: SECRET, type: "buffer" },
     ]),
-    ["text", "text", "text", "number", "number", "date", "timestamp", "binary"],
+    ["text", "text", "text", "number", "number", "timestamp", "timestamp", "binary"],
   );
   assertEquals(toSqlRenderParamTypes(undefined), []);
 });
@@ -155,7 +155,7 @@ Deno.test("an unknown parameter type is an Unsupported construct", () => {
 const PARAM_SQL = `SELECT P0."person_id" FROM $$SCHEMA$$."person" P0 ` +
   `WHERE P0."birth_datetime" >= ? AND P0."gender" = ?`;
 
-Deno.test("sqlrender-rs: placeholders, dollar parameters and date casts", async () => {
+Deno.test("sqlrender-rs: placeholders, dollar parameters and timestamp casts", async () => {
   await withTranslator("sqlrender-rs", (events) => {
     const sql = `SELECT P0."person_id" FROM $$SCHEMA$$."person" P0 JOIN $$VOCAB_SCHEMA$$."concept" C ` +
       `ON C."concept_id" = P0."gender_concept_id" WHERE P0."birth_datetime" >= ? AND C."concept_name" = ? ` +
@@ -169,7 +169,7 @@ Deno.test("sqlrender-rs: placeholders, dollar parameters and date casts", async 
       assert(!out.includes("$$"), out);
       assert(!out.includes("?"), out);
       assert(/cdm/.test(out) && /vocab/.test(out), out);
-      assert(/CAST\(\$1 AS DATE\)/i.test(out), out);
+      assert(/CAST\(\$1 AS TIMESTAMP\)/i.test(out), out);
       assert(out.includes("$2") && out.includes("$3"), out);
     }
     assertEquals(events, []);
@@ -274,6 +274,17 @@ Deno.test("shadow: a buffer parameter is translated as binary", async () => {
     await flushShadowWork();
     assertEquals(events[0].outcome, "same");
     assertEquals(events[0].paramTypes, ["buffer"]);
+  });
+});
+
+Deno.test("sqlrender-rs: a config write keeps the time of day of its %t parameters", async () => {
+  await withTranslator("sqlrender-rs", () => {
+    const out = pg(`UPDATE "ConfigDbModels_Config" SET "Modified" = ? WHERE "Id" = ?`, [
+      { value: SECRET, type: "time" },
+      { value: SECRET, type: "text" },
+    ]);
+    assert(!/AS DATE\)/i.test(out), out);
+    assert(/CAST\(\$1 AS TIMESTAMP\)/i.test(out), out);
   });
 });
 
