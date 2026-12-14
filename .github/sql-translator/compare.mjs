@@ -1,0 +1,337 @@
+#!/usr/bin/env node
+// Compares the HTTP test runs made under SQL_TRANSLATOR=legacy, shadow and sqlrender-rs.
+//
+//   node compare.mjs <results dir> <summary.md> <report.json>
+//
+// <results dir>/<mode>/ holds what _test-http-duckdb.yml captured for that mode: outcomes.json,
+// responses.jsonl, events.jsonl, load.json. Missing modes are reported as missing.
+//
+// Exit code 1 only when shadow mode is not invisible: the translator failed to load, shadow
+// produced no events, or a test that passes under legacy does not pass under shadow.
+// Text differences and sqlrender-rs results are reported, never fatal.
+
+import fs from "node:fs";
+import path from "node:path";
+
+const [resultsDir, summaryFile, reportFile] = process.argv.slice(2);
+if (!resultsDir || !summaryFile || !reportFile) {
+  console.error("usage: compare.mjs <results dir> <summary.md> <report.json>");
+  process.exit(2);
+}
+
+const MODES = ["legacy", "shadow", "sqlrender-rs"];
+
+function readJson(file, fallback) {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return fallback;
+  }
+}
+
+function readJsonl(file) {
+  if (!fs.existsSync(file)) return null;
+  return fs
+    .readFileSync(file, "utf8")
+    .split("\n")
+    .filter((l) => l.trim())
+    .map((l) => {
+      try {
+        return JSON.parse(l);
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean);
+}
+
+const runs = {};
+for (const mode of MODES) {
+  const dir = path.join(resultsDir, mode);
+  const outcomes = readJson(path.join(dir, "outcomes.json"), null);
+  runs[mode] = {
+    present: fs.existsSync(dir),
+    outcomes,
+    responses: readJsonl(path.join(dir, "responses.jsonl")) ?? [],
+    events: readJsonl(path.join(dir, "events.jsonl")) ?? [],
+    load: readJson(path.join(dir, "load.json"), null),
+  };
+}
+
+const cell = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
+const short = (s, n = 160) => {
+  const t = cell(s);
+  return t.length > n ? t.slice(0, n - 1) + "…" : t;
+};
+
+// Statement text with formatting, case, identifier quotes and parameter style removed, to
+// separate cosmetic differences from ones that can change the result.
+const cosmetic = (s) =>
+  String(s ?? "")
+    .toLowerCase()
+    .replace(/"/g, "")
+    .replace(/\$\d+/g, "?")
+    .replace(/\s+/g, "");
+
+// ---------- events ----------
+function eventStats(events) {
+  const byOutcome = {};
+  const errors = {};
+  const diffs = new Map();
+  let notLoaded = 0;
+  let cosmeticOnly = 0;
+  for (const e of events) {
+    const key = `${e.target}|${e.outcome}`;
+    byOutcome[key] ??= { target: e.target, outcome: e.outcome, events: 0, hashes: new Set() };
+    byOutcome[key].events++;
+    byOutcome[key].hashes.add(e.statementHash);
+    if (e.outcome === "error") {
+      if (e.kind === "NotLoaded") notLoaded++;
+      const ek = `${e.target}|${e.kind}|${e.construct ?? ""}`;
+      errors[ek] ??= { target: e.target, kind: e.kind, construct: e.construct ?? "", events: 0, hashes: new Set() };
+      errors[ek].events++;
+      errors[ek].hashes.add(e.statementHash);
+    }
+    if (e.outcome === "different" && !diffs.has(`${e.target}|${e.statementHash}`)) {
+      const isCosmetic = cosmetic(e.legacy) === cosmetic(e.sqlrenderRs);
+      if (isCosmetic) cosmeticOnly++;
+      diffs.set(`${e.target}|${e.statementHash}`, {
+        target: e.target,
+        statementHash: e.statementHash,
+        cosmeticOnly: isCosmetic,
+        paramTypes: e.paramTypes,
+        statement: e.statement,
+        legacy: e.legacy,
+        sqlrenderRs: e.sqlrenderRs,
+      });
+    }
+  }
+  return { byOutcome, errors, diffs, notLoaded, cosmeticOnly };
+}
+
+// ---------- outcomes ----------
+function outcomeMap(outcomes) {
+  const m = new Map();
+  for (const o of outcomes ?? []) m.set(o.title, o);
+  return m;
+}
+
+function responsesByTest(responses) {
+  const m = new Map();
+  for (const r of responses) {
+    const k = r.test ?? "(outside tests)";
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(r);
+  }
+  return m;
+}
+
+const sig = (list) => (list ?? []).map((r) => `${r.method} ${r.path} ${r.status} ${r.bodyHash}`).join("\n");
+
+function compareTo(base, other) {
+  const b = outcomeMap(runs[base].outcomes);
+  const o = outcomeMap(runs[other].outcomes);
+  const br = responsesByTest(runs[base].responses);
+  const or = responsesByTest(runs[other].responses);
+  const titles = new Set([...b.keys(), ...o.keys(), ...br.keys(), ...or.keys()]);
+  const outcomeDiffs = [];
+  const responseDiffs = [];
+  for (const t of [...titles].sort()) {
+    const bs = b.get(t)?.state ?? "missing";
+    const os = o.get(t)?.state ?? "missing";
+    const constructs = [
+      ...new Set(
+        (or.get(t) ?? [])
+          .filter((r) => r.translationError)
+          .map((r) => `${r.translationError.kind}${r.translationError.construct ? `: ${r.translationError.construct}` : ""}`),
+      ),
+    ];
+    if (bs !== os && (b.has(t) || o.has(t))) {
+      outcomeDiffs.push({ title: t, [base]: bs, [other]: os, error: o.get(t)?.error, constructs });
+    }
+    if (sig(br.get(t)) !== sig(or.get(t))) {
+      const a = br.get(t) ?? [];
+      const c = or.get(t) ?? [];
+      const firstDiff = a.findIndex((r, i) => sig([r]) !== sig([c[i]]));
+      const at = firstDiff >= 0 ? firstDiff : a.length;
+      responseDiffs.push({
+        title: t,
+        responses: [a.length, c.length],
+        first: { [base]: a[at] ?? null, [other]: c[at] ?? null },
+        constructs,
+      });
+    }
+  }
+  return { outcomeDiffs, responseDiffs };
+}
+
+const counts = (outcomes) => {
+  const c = { passed: 0, failed: 0, pending: 0 };
+  for (const o of outcomes ?? []) c[o.state] = (c[o.state] ?? 0) + 1;
+  return c;
+};
+
+// ---------- build ----------
+const report = { modes: {}, gate: { ok: true, reasons: [] } };
+const md = [];
+md.push("# SQL translator: legacy vs shadow vs sqlrender-rs (HTTP tests, DuckDB/PostgreSQL)");
+md.push("");
+
+for (const mode of MODES) {
+  const r = runs[mode];
+  report.modes[mode] = {
+    present: r.present,
+    tests: counts(r.outcomes),
+    responses: r.responses.length,
+    events: r.events.length,
+    load: r.load,
+  };
+}
+
+// Shadow gate
+const shadow = runs.shadow;
+const legacy = runs.legacy;
+const fail = (msg) => {
+  report.gate.ok = false;
+  report.gate.reasons.push(msg);
+};
+if (!shadow.present || !shadow.outcomes) fail("shadow run produced no test outcomes");
+if (!legacy.present || !legacy.outcomes) fail("legacy run produced no test outcomes, so shadow cannot be checked against it");
+if (shadow.load?.loadFailures?.length) fail(`sqlrender-rs failed to load in shadow mode (${shadow.load.loadFailures.length} times)`);
+const shadowStats = eventStats(shadow.events);
+if (shadowStats.notLoaded) fail(`${shadowStats.notLoaded} shadow events report NotLoaded`);
+if (shadow.present && shadow.events.length === 0) fail("shadow mode logged no translator events (SQL_TRANSLATOR not applied, or logs not captured)");
+if (legacy.events.length) fail(`legacy mode logged ${legacy.events.length} translator events`);
+let shadowCmp = { outcomeDiffs: [], responseDiffs: [] };
+if (shadow.outcomes && legacy.outcomes) {
+  shadowCmp = compareTo("legacy", "shadow");
+  const broken = shadowCmp.outcomeDiffs.filter((d) => d.legacy === "passed");
+  if (broken.length) fail(`${broken.length} tests pass under legacy but not under shadow`);
+}
+
+md.push(`## Shadow gate: ${report.gate.ok ? "PASS" : "FAIL"}`);
+for (const r of report.gate.reasons) md.push(`- ${r}`);
+md.push("");
+
+md.push("## Runs");
+md.push("| mode | passed | failed | pending | responses | translator events | wasm load failures |");
+md.push("|---|---|---|---|---|---|---|");
+for (const mode of MODES) {
+  const m = report.modes[mode];
+  if (!m.present) {
+    md.push(`| ${mode} | missing | | | | | |`);
+    continue;
+  }
+  md.push(
+    `| ${mode} | ${m.tests.passed} | ${m.tests.failed} | ${m.tests.pending} | ${m.responses} | ${m.events} | ${m.load?.loadFailures?.length ?? "?"} |`,
+  );
+}
+md.push("");
+for (const mode of MODES) {
+  for (const f of runs[mode].load?.loadFailures ?? []) md.push(`- ${mode}: \`${short(f, 300)}\``);
+}
+md.push("");
+
+function eventTables(title, stats) {
+  md.push(`## ${title}`);
+  md.push("| target | outcome | events | distinct statements |");
+  md.push("|---|---|---|---|");
+  for (const v of Object.values(stats.byOutcome).sort((a, b) => `${a.target}${a.outcome}`.localeCompare(`${b.target}${b.outcome}`))) {
+    md.push(`| ${v.target} | ${v.outcome} | ${v.events} | ${v.hashes.size} |`);
+  }
+  if (stats.diffs.size) {
+    md.push("");
+    md.push(
+      `Text differences: ${stats.diffs.size} distinct statements, ${stats.cosmeticOnly} of them only in case, identifier quoting, whitespace or parameter style.`,
+    );
+  }
+  const errs = Object.values(stats.errors).sort((a, b) => b.events - a.events);
+  if (errs.length) {
+    md.push("");
+    md.push("| target | kind | construct | events | distinct statements | statement hashes (first 5) |");
+    md.push("|---|---|---|---|---|---|");
+    for (const e of errs) {
+      md.push(
+        `| ${e.target} | ${e.kind} | ${cell(e.construct)} | ${e.events} | ${e.hashes.size} | ${[...e.hashes].slice(0, 5).join(" ")} |`,
+      );
+    }
+  }
+  md.push("");
+}
+
+eventTables("Shadow events", shadowStats);
+const rsStats = eventStats(runs["sqlrender-rs"].events);
+if (runs["sqlrender-rs"].present) eventTables("sqlrender-rs mode: translation errors", rsStats);
+
+function diffTables(title, cmp, other) {
+  md.push(`## ${title}`);
+  if (!cmp.outcomeDiffs.length) md.push("No test outcome differs from legacy.");
+  else {
+    md.push(`| test | legacy | ${other} | translation error in responses | ${other} failure (first 200 chars) |`);
+    md.push("|---|---|---|---|---|");
+    for (const d of cmp.outcomeDiffs) {
+      md.push(`| ${short(d.title)} | ${d.legacy} | ${d[other]} | ${cell(d.constructs.join("; "))} | ${short(d.error, 200)} |`);
+    }
+  }
+  md.push("");
+  md.push(`Tests whose responses differ from legacy (status or body hash, debug fields excluded): ${cmp.responseDiffs.length}`);
+  if (cmp.responseDiffs.length) {
+    md.push("");
+    md.push(`| test | responses (legacy/${other}) | first differing request | legacy | ${other} | translation error |`);
+    md.push("|---|---|---|---|---|---|");
+    for (const d of cmp.responseDiffs) {
+      const l = d.first.legacy;
+      const o = d.first[other];
+      const req = l ? `${l.method} ${l.path}` : o ? `${o.method} ${o.path}` : "";
+      md.push(
+        `| ${short(d.title)} | ${d.responses[0]}/${d.responses[1]} | ${cell(req)} | ${l ? `${l.status} ${l.bodyHash}` : "-"} | ${o ? `${o.status} ${o.bodyHash}` : "-"} | ${cell(d.constructs.join("; "))} |`,
+      );
+    }
+  }
+  md.push("");
+}
+
+diffTables("Shadow vs legacy (must not differ in outcome)", shadowCmp, "shadow");
+
+let rsCmp = { outcomeDiffs: [], responseDiffs: [] };
+if (runs["sqlrender-rs"].outcomes && legacy.outcomes) {
+  rsCmp = compareTo("legacy", "sqlrender-rs");
+  // A response that also differs between legacy and shadow (which returns legacy SQL) is
+  // run-to-run noise, not a translator difference.
+  const noisy = new Set(shadowCmp.responseDiffs.map((d) => d.title));
+  rsCmp.responseNoise = rsCmp.responseDiffs.filter((d) => noisy.has(d.title)).map((d) => d.title);
+  rsCmp.responseDiffs = rsCmp.responseDiffs.filter((d) => !noisy.has(d.title));
+  diffTables("sqlrender-rs vs legacy (result equality, informational)", rsCmp, "sqlrender-rs");
+  if (rsCmp.responseNoise.length) {
+    md.push(`${rsCmp.responseNoise.length} further tests differ in responses under shadow as well and are left out as noise.`);
+    md.push("");
+  }
+} else {
+  md.push("## sqlrender-rs vs legacy");
+  md.push("Not compared: a run produced no outcomes.");
+  md.push("");
+}
+
+report.shadow = {
+  events: Object.values(shadowStats.byOutcome).map((v) => ({ ...v, hashes: v.hashes.size })),
+  errors: Object.values(shadowStats.errors).map((v) => ({ ...v, hashes: [...v.hashes] })),
+  textDiffs: shadowStats.diffs.size,
+  cosmeticOnly: shadowStats.cosmeticOnly,
+  outcomeDiffs: shadowCmp.outcomeDiffs,
+  responseDiffs: shadowCmp.responseDiffs,
+};
+report.sqlrenderRs = {
+  errors: Object.values(rsStats.errors).map((v) => ({ ...v, hashes: [...v.hashes] })),
+  outcomeDiffs: rsCmp.outcomeDiffs,
+  responseDiffs: rsCmp.responseDiffs,
+  responseNoise: rsCmp.responseNoise ?? [],
+};
+
+fs.writeFileSync(summaryFile, md.join("\n") + "\n");
+fs.writeFileSync(reportFile, JSON.stringify(report, null, 1));
+fs.writeFileSync(
+  path.join(path.dirname(reportFile), "shadow-diffs.jsonl"),
+  [...shadowStats.diffs.values()].map((d) => JSON.stringify(d)).join("\n") + "\n",
+);
+console.log(md.join("\n"));
+process.exit(report.gate.ok ? 0 : 1);
