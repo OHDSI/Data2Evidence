@@ -6,7 +6,7 @@
  *
  * - outcomes.json: one entry per test or failed hook (full title, state, error message)
  * - responses.jsonl: one line per response (test, method, path without query, status, a hash
- *   of the body without debug fields, the translation error kind/construct if any)
+ *   of the body without debug fields, duration, the translation error kind/construct if any)
  *
  * @module run_capture
  */
@@ -54,9 +54,10 @@ function bodyHash(body) {
 }
 
 /**
- * Record one response. `options` are the request options, `data` the parsed body.
+ * Record one response. `options` are the request options, `data` the parsed body, `ms` the
+ * time from sending the request to the response.
  */
-function recordResponse(options, response, data) {
+function recordResponse(options, response, data, ms) {
   if (!captureDir) {
     return
   }
@@ -67,7 +68,8 @@ function recordResponse(options, response, data) {
       method: String(options.method || '').toUpperCase(),
       path: urlPath,
       status: response ? response.statusCode : null,
-      bodyHash: bodyHash(data)
+      bodyHash: bodyHash(data),
+      ms: ms
     }
     if (data && typeof data === 'object' && data.translationError) {
       entry.translationError = {

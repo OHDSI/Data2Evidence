@@ -267,6 +267,7 @@ HanaRequest.prototype.request = function (query, cb) {
     var options = that._makeRequestOptions(query)
 
     log.debug('theRequest is executed')
+    var startedAt = Date.now()
     request(options, function (error, response, body) {
       if (error) {
         log.debug('Error executing request', request, error)
@@ -293,7 +294,7 @@ HanaRequest.prototype.request = function (query, cb) {
         log.debug(e)
         data = body
       }
-      recordResponse(options, response, data)
+      recordResponse(options, response, data, Date.now() - startedAt)
 
       if (error) {
         log.debug('Error executing request', request, error)
