@@ -1,4 +1,6 @@
-import { translateHana } from "./sqlRenderRs.ts";
+import { nativeSql, translateHana } from "./sqlRenderRs.ts";
+
+export { nativeSql };
 
 interface ParameterInterface {
   value: string | number;

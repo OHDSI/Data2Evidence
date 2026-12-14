@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
-import { translateHanaToDuckdb, translateHanaToPostgres } from "./hanaTranslation.ts";
+import { nativeSql, translateHanaToDuckdb, translateHanaToPostgres } from "./hanaTranslation.ts";
+import { QueryObject } from "../QueryObject.ts";
 import {
   getSqlTranslatorMode,
   flushShadowWork,
@@ -273,6 +274,55 @@ Deno.test("shadow: a buffer parameter is translated as binary", async () => {
     await flushShadowWork();
     assertEquals(events[0].outcome, "same");
     assertEquals(events[0].paramTypes, ["buffer"]);
+  });
+});
+
+// ---- engine-native statements ----------------------------------------------------------------
+
+// The DuckDB statements analytics-svc sends through the translating connection (DBDAO's cache
+// clear, the HTTP-test null order). They are not HANA and sqlrender-rs rejects some of them.
+const NATIVE = [
+  "CALL postgres_clear_cache();",
+  "CALL bigquery_clear_cache();",
+  "SET default_null_order = 'NULLS_FIRST'",
+];
+
+for (const mode of ["legacy", "shadow", "sqlrender-rs"]) {
+  Deno.test(`${mode}: a nativeSql statement passes through unchanged and logs nothing`, async () => {
+    await withTranslator(mode, async (events) => {
+      for (const sql of NATIVE) {
+        assertEquals(duck(nativeSql(sql)), sql);
+        assertEquals(pg(nativeSql(sql)), sql);
+      }
+      await flushShadowWork();
+      assertEquals(events, []);
+    });
+  });
+}
+
+Deno.test("sqlrender-rs: the same text without nativeSql is still translated", async () => {
+  await withTranslator("sqlrender-rs", (events) => {
+    const sql = "SET default_null_order = 'NULLS_LAST'";
+    assertThrows(() => duck(sql), SqlTranslationError);
+    assertEquals(events.length, 1);
+  });
+});
+
+Deno.test("sqlrender-rs: QueryObject keeps a nativeSql statement native up to the connection", async () => {
+  await withTranslator("sqlrender-rs", async (events) => {
+    const sql = "SET default_null_order = 'NULLS_FIRST'";
+    const executed: string[] = [];
+    const connection = {
+      schemaName: "cdm",
+      executeQuery: (q: string, params: never[], cb: (err: unknown, r: unknown) => void) => {
+        executed.push(duck(q, params));
+        cb(null, []);
+      },
+      getTranslatedSql: (q: string) => duck(q),
+    };
+    await QueryObject.format(nativeSql(sql)).executeQuery(connection as never);
+    assertEquals(executed, [sql]);
+    assertEquals(events, []);
   });
 });
 

@@ -186,10 +186,12 @@ export function loadSqlRenderRs(): Promise<void> {
   if (loading) return loading;
   if (loadError && Date.now() - lastLoadAttempt < LOAD_RETRY_MS) return Promise.resolve();
   lastLoadAttempt = Date.now();
+  const started = performance.now();
   loading = import("../../../sqlrender-rs/index.js")
     .then((m) => {
       sqlRender = m as SqlRenderModule;
       loadError = null;
+      console.info(`sqlrender-rs loaded in ${Math.round(performance.now() - started)} ms`);
     })
     .catch((err) => {
       loadError = err;
@@ -298,6 +300,20 @@ function deferShadowWork(work: () => void) {
  * Dispatches on SQL_TRANSLATOR. `legacy` is called lazily so the sqlrender-rs mode never runs
  * the regex translator. In shadow mode sqlrender-rs runs after the legacy result is returned.
  */
+const nativeStatements = new Set<string>();
+
+/**
+ * Marks a statement written in the target engine's own SQL (not HANA), such as DuckDB's
+ * `CALL postgres_clear_cache()`: translation returns it unchanged in every mode, and shadow mode
+ * logs nothing for it. Wrap the constant statement at the call site, e.g.
+ * `connection.executeQuery(nativeSql("CALL postgres_clear_cache();"), [], cb)`; the connection
+ * passes the string to the translator, which looks it up by its exact text.
+ */
+export function nativeSql(sql: string): string {
+  nativeStatements.add(sql);
+  return sql;
+}
+
 export function translateHana(
   sql: string,
   target: SqlRenderTarget,
@@ -305,6 +321,7 @@ export function translateHana(
   parameters: TranslationParameter[] | undefined,
   legacy: () => string,
 ): string {
+  if (nativeStatements.has(sql)) return sql;
   const mode = getSqlTranslatorMode();
   if (mode === "legacy") return legacy();
 

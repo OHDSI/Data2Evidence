@@ -1,4 +1,4 @@
-import { Logger, Connection as connLib } from "@alp/alp-base-utils";
+import { Logger, Connection as connLib, nativeSql } from "@alp/alp-base-utils";
 import ConnectionInterface = connLib.ConnectionInterface;
 import CreateLogger = Logger.CreateLogger;
 import {
@@ -117,7 +117,7 @@ export class DBDAO {
                 let sql;
                 switch (dialect) {
                     case ANALYTICS_DB_DIALECTS.BIGQUERY:
-                        sql = "CALL bigquery_clear_cache();";
+                        sql = nativeSql("CALL bigquery_clear_cache();");
                         break;
                     case ANALYTICS_DB_DIALECTS.HANA:
                         // HANA has no Trex ATTACH cache to clear.
@@ -127,7 +127,7 @@ export class DBDAO {
                     default:
                         // Trex is postgres-backed by default; clear that cache even for
                         // an unknown/undefined dialect so new schemas become visible.
-                        sql = "CALL postgres_clear_cache();";
+                        sql = nativeSql("CALL postgres_clear_cache();");
                 }
 
                 this.connection.executeQuery(
