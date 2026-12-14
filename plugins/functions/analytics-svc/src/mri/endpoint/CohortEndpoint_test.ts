@@ -28,7 +28,7 @@ const today = () => new Date().toISOString().split("T")[0];
 
 // The UPDATE statement without COHORT_INITIATION_DATE.
 const updateQueryStringWithoutDate = `
-        UPDATE ${SCHEMA}.COHORT_DEFINITION SET (
+        UPDATE $$COHORT_SCHEMA$$.COHORT_DEFINITION SET (
             COHORT_DEFINITION_NAME,
             COHORT_DEFINITION_DESCRIPTION,
             DEFINITION_TYPE_CONCEPT_ID,
@@ -122,7 +122,7 @@ Deno.test("updateCohortDefinitionToDb with updateInitiationDate sets COHORT_INIT
     assert.assertEquals(
         actual.queryString,
         `
-        UPDATE ${SCHEMA}.COHORT_DEFINITION SET (
+        UPDATE $$COHORT_SCHEMA$$.COHORT_DEFINITION SET (
             COHORT_DEFINITION_NAME,
             COHORT_DEFINITION_DESCRIPTION,
             DEFINITION_TYPE_CONCEPT_ID,
