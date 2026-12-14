@@ -196,10 +196,33 @@ services:
     build:
       context: .
       dockerfile: ./services/alp-dataflow-gen-worker/Dockerfile
+      target: worker
       secrets:
         - github_pat
     # flows-dev overlay: devx/trex writes flow source here, worker executes it.
     # Local-dev only; inert unless D2E_FLOWS_DEV_DIR is set. See run-flow.sh.
+    volumes:
+      - flows-dev:/var/lib/d2e-flows-dev
+    environment:
+      D2E_FLOWS_DEV_DIR: ${D2E_FLOWS_DEV_DIR:-}
+  alp-dataflow-gen-worker-studies:
+    build:
+      context: .
+      dockerfile: ./services/alp-dataflow-gen-worker/Dockerfile
+      target: worker-studies
+      secrets:
+        - github_pat
+    volumes:
+      - flows-dev:/var/lib/d2e-flows-dev
+    environment:
+      D2E_FLOWS_DEV_DIR: ${D2E_FLOWS_DEV_DIR:-}
+  alp-dataflow-gen-worker-etl:
+    build:
+      context: .
+      dockerfile: ./services/alp-dataflow-gen-worker/Dockerfile
+      target: worker-etl
+      secrets:
+        - github_pat
     volumes:
       - flows-dev:/var/lib/d2e-flows-dev
     environment:
