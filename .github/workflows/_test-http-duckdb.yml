@@ -245,7 +245,10 @@ jobs:
         if: success() || failure()
         run: |
           if [ "${{ inputs.sql_translator }}" = "sqlrender-rs" ]; then
-            jq '.trex.functions.env["analytics-svc"].SQL_TRANSLATOR = "sqlrender-rs"' plugins/functions/package.json > "$RUNNER_TEMP/package.json"
+            # HTTPTEST_DB_DIALECT=duckdb makes analytics-svc run
+            # SET default_null_order before each query, a DuckDB statement the
+            # HANA translator rejects; sqlrender-rs writes NULLS FIRST itself.
+            jq '.trex.functions.env["analytics-svc"] += {SQL_TRANSLATOR: "sqlrender-rs", HTTPTEST_DB_DIALECT: "duckdb-sqlrender-rs"}' plugins/functions/package.json > "$RUNNER_TEMP/package.json"
             cp "$RUNNER_TEMP/package.json" plugins/functions/package.json
           fi
           ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions -c ./docker-compose-ci.yml stop
