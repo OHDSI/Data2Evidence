@@ -36,6 +36,10 @@ interface FormData {
   resultsSchemaName: string;
 }
 
+// Same limits as the add dialog and the portal API (#2714).
+const NAME_MAX_LENGTH = 50;
+const SUMMARY_MAX_LENGTH = 200;
+
 interface FormError {
   tokenStudyCode: {
     required: boolean;
@@ -280,10 +284,14 @@ const UpdateDataSourceDialog: FC<UpdateDataSourceDialogProps> = ({ dataset, open
                 label={getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__DATA_SOURCE_NAME)}
                 value={formData.name}
                 onChange={(value) => handleFormDataChange({ name: value })}
+                maxlength={NAME_MAX_LENGTH}
                 errorMessages={
                   formError.name.required ? getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__REQUIRED) : undefined
                 }
               />
+              <div className="update-data-source-dialog__counter">
+                {formData.name.length}/{NAME_MAX_LENGTH}
+              </div>
             </div>
             <div>
               <TextField
@@ -292,7 +300,11 @@ const UpdateDataSourceDialog: FC<UpdateDataSourceDialogProps> = ({ dataset, open
                 label={getText(i18nKeys.UPDATE_DATA_SOURCE_DIALOG__DATA_SOURCE_SUMMARY)}
                 value={formData.summary}
                 onChange={(value) => handleFormDataChange({ summary: value })}
+                maxlength={SUMMARY_MAX_LENGTH}
               />
+              <div className="update-data-source-dialog__counter">
+                {formData.summary.length}/{SUMMARY_MAX_LENGTH}
+              </div>
             </div>
             {!isNoCdm && (
               <>
