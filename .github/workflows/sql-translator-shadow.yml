@@ -48,7 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        translator: [legacy, legacy-stub]
+        translator: [legacy, shadow, sqlrender-rs]
     uses: ./.github/workflows/_test-http-duckdb.yml
     with:
       attempt: "1"
@@ -60,6 +60,16 @@ jobs:
       sql_translator: ${{ matrix.translator }}
       capture_results: true
       ui_from_artifact: false
+    secrets: inherit
+
+  http_hana:
+    uses: ./.github/workflows/_test-http-hana.yml
+    with:
+      attempt: "1"
+      runner: ubuntu-24.04
+      run_tag: develop
+      reg_url: ghcr.io/ohdsi
+      prepull_flow_images: ""
     secrets: inherit
 
   report:

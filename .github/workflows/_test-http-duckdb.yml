@@ -129,12 +129,6 @@ jobs:
           mkdir -p ./plugins/ui-built
           tar -xzf "$TGZ" -C ./plugins/ui-built --strip-components=1
 
-      - name: Stub the embedded sqlrender-rs module (measurement only)
-        if: inputs.sql_translator == 'legacy-stub'
-        run: |
-          printf 'let data = "";\nexport function take() {\n  const d = data;\n  data = null;\n  return d;\n}\n' > plugins/functions/_shared/sqlrender-rs/sqlrender_wasm_bg.wasm.gz.js
-          wc -c plugins/functions/_shared/sqlrender-rs/sqlrender_wasm_bg.wasm.gz.js
-
       - name: Empty UI package mount
         if: ${{ !inputs.ui_from_artifact }}
         run: mkdir -p ./plugins/ui-built
