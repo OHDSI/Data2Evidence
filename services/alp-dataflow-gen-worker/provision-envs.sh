@@ -11,6 +11,9 @@
 #                         (used at image build for the baked release cache).
 #   --watch               Poll the Prefect API for deployments carrying
 #                         plugin_artifact refs and pre-warm any not yet cached.
+#                         With D2E_WORKER_QUEUE set, only deployments on that
+#                         queue of the worker's pool (D2E_WORKER_POOL, else
+#                         PREFECT_POOL, else process-pool) are considered.
 #
 # Provisioning is lockfile-only (pixi --frozen): no resolution at run time.
 # A .d2e-env-ready marker (artifact sha256, or lockfile hash for --dir) makes
@@ -199,9 +202,17 @@ watch_loop() {
     python3 - <<'EOF' | while IFS= read -r artifact; do provision_artifact "$artifact"; done
 import json, os, urllib.request
 try:
+    body = {}
+    queue = os.environ.get("D2E_WORKER_QUEUE")
+    if queue:
+        pool = os.environ.get("D2E_WORKER_POOL") or os.environ.get("PREFECT_POOL") or "process-pool"
+        body = {
+            "work_pools": {"name": {"any_": [pool]}},
+            "deployments": {"work_queue_name": {"any_": [queue]}},
+        }
     req = urllib.request.Request(
         os.environ["PREFECT_API_URL"] + "/deployments/filter",
-        data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+        data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(req, timeout=30) as r:
         seen = set()
         for dep in json.load(r):

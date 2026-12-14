@@ -2,13 +2,14 @@
   "name": "@data2evidence/cohort-discovery-flow",
   "version": "0.0.1",
   "scripts": {
-    "build": "docker build ../../.. -f ../../../services/alp-dataflow-gen-worker/Dockerfile -t d2e-dataflow-gen-worker:local --build-arg GITHUB_PAT=${GITHUB_PAT}",
+    "build": "docker build ../../.. -f ../../../services/alp-dataflow-gen-worker/Dockerfile --target worker-studies -t d2e-dataflow-gen-worker-studies:local --secret id=github_pat,env=GITHUB_PAT",
     "prepack": "bash ../build/stage_package.sh",
     "postpack": "bash ../build/stage_package.sh clean"
   },
   "license": "Apache-2.0",
   "trex": {
     "flow": {
+      "workQueue": "studies",
       "image": "ghcr.io/ohdsi/d2e/flow-cohort-discovery",
       "flows": [
         {

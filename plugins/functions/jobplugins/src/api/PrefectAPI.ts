@@ -3,6 +3,7 @@ import { decode } from "jsonwebtoken";
 import { services } from "../env.ts";
 import { FLOW_RUN_STATE_TYPES } from "../const.ts";
 import { IFlowRunQueryDto, IPrefectFlowRunDto } from "../types.ts";
+import { WorkerUnavailableError } from "./WorkerUnavailableError.ts";
 
 interface FlowRunParams {
   name: string;
@@ -120,6 +121,8 @@ export class PrefectAPI {
       return {
         deploymentId: result.id,
         infrastructureDocId: result.infrastructure_document_id,
+        workPoolName: result.work_pool_name as string | undefined,
+        workQueueName: result.work_queue_name as string | undefined,
       };
     } catch (error) {
       console.error(
@@ -221,10 +224,11 @@ export class PrefectAPI {
     schedule = null,
   }: FlowRunParams) {
     const errorMessage = "Error while executing flow run";
-    const { deploymentId, infrastructureDocId } = await this.getDeployment(
-      deploymentName,
-      flowName,
-    );
+    const { deploymentId, infrastructureDocId, workPoolName, workQueueName } =
+      await this.getDeployment(deploymentName, flowName);
+    if (!schedule) {
+      await this.assertWorkQueueReady(workPoolName, workQueueName);
+    }
     const data = {
       state: {
         type: "SCHEDULED",
@@ -257,6 +261,38 @@ export class PrefectAPI {
 
     const result = await response.json();
     return result.id;
+  }
+
+  // The default queue's worker is always deployed; the optional ones (studies,
+  // etl) may not be. Prefect marks a queue READY while a worker polls it. A
+  // failed lookup lets the run through rather than blocking on Prefect's API.
+  private async assertWorkQueueReady(
+    workPoolName: string | undefined,
+    workQueueName: string | undefined,
+  ) {
+    if (!workPoolName || !workQueueName || workQueueName === "default") {
+      return;
+    }
+    let status: string | undefined;
+    try {
+      const url = `${this.baseURL}/work_pools/${encodeURIComponent(
+        workPoolName,
+      )}/queues/${encodeURIComponent(workQueueName)}`;
+      const response = await fetch(url, this.createOptions("GET"));
+      if (!response.ok) {
+        console.warn(
+          `Could not read work queue ${workQueueName}: ${response.status}`,
+        );
+        return;
+      }
+      status = (await response.json()).status;
+    } catch (error) {
+      console.warn(`Could not read work queue ${workQueueName}: ${error}`);
+      return;
+    }
+    if (status !== "READY") {
+      throw new WorkerUnavailableError(workQueueName);
+    }
   }
 
   async getFlowRunsByDeploymentNames(
