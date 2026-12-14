@@ -456,7 +456,6 @@ jobs:
       matrix:
         include:
           - PKGPATH: ./plugins/flows/base/
-          - PKGPATH: ./plugins/flows/i2b2/
           - PKGPATH: ./plugins/flows/search_embedding/
           - PKGPATH: ./plugins/flows/data_management/
           - PKGPATH: ./plugins/flows/hades/
@@ -827,7 +826,7 @@ jobs:
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
-            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.45.gaedaba9
+            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.47.g1daa83a
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
             "github_token=${{ secrets.GITHUB_TOKEN }}"
@@ -849,8 +848,8 @@ jobs:
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
-            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.45.gaedaba9
-            TREXSQL_REF=sha-ae22db979dae5c6e04a073cfa3db382799a6f0dd@sha256:98d4ef6dc17c663ba08a0cbb1e032b064f7025e3c902bae719eda8e4908714c8
+            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.47.g1daa83a
+            TREXSQL_REF=sha-d15fd1d523d684ed5e0f2fb321529dbb76071577@sha256:33410d2a02affa32f53253d4734ca0b0d5417681735d98588b5bbe16c9f00884
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
             "github_token=${{ secrets.GITHUB_TOKEN }}"
@@ -1412,7 +1411,7 @@ jobs:
     # (OHDSI/trex#318), email-less federated sign-in (OHDSI/trex#319) and
     # linking under a caller-chosen user id (OHDSI/trex#320),
     # which all three TREXSQL_REF pins now carry: services/trex/Dockerfile.v2
-    # (ARG TREXSQL_REF), docker-compose-local.yml, and this workflow's devx
+    # (ARG TREXSQL_REF), docker-compose-devx.yml, and this workflow's devx
     # build-args -- the last of which is the one CI actually builds from, so a
     # bump that misses it changes nothing here. Not in docker-success's needs yet — promote it once it has
     # passed on three consecutive runs.
@@ -2122,7 +2121,7 @@ jobs:
       # build_trex_image pushes a second variant as <RUN_TAG>-devx off the same
       # Dockerfile. The matrix above iterates image *names*, so it cannot reach a
       # tag suffix — the canonical -devx alias was therefore never published for
-      # any branch. docker-compose-local.yml asks for <DOCKER_TAG_NAME>-devx,
+      # any branch. docker-compose-devx.yml asks for <DOCKER_TAG_NAME>-devx,
       # which for the compose default (develop) surfaces far from here as
       # "manifest unknown" on a pull.
       #
