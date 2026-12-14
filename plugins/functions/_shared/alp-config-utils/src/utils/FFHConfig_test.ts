@@ -1,3 +1,4 @@
+// Runs in CI through analytics-svc's `deno task test:ci` (alp-config-utils has no test task).
 import { assertEquals } from "jsr:@std/assert@1";
 import { QueryObject as qo } from "@alp/alp-base-utils";
 import { FFHConfig } from "./FFHConfig.ts";

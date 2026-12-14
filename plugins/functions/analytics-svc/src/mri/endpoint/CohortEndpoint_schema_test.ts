@@ -7,7 +7,6 @@ import type { CohortDefinitionTableType } from "../../types.ts";
 // again with a regex. These tests check that the `$$COHORT_SCHEMA$$` placeholder hands every
 // connection the same SQL as that regex did.
 
-const SCHEMA = "CDM_RESULTS";
 const SOURCE_SCHEMA = "SRC_RESULTS";
 const DATABASE_CODE = "db1";
 
@@ -30,24 +29,29 @@ function previousToSource(sql: string, schema: string, target: string) {
     );
 }
 
-type Setup = { trex: boolean; dialect: string; datasetType: string };
+type Setup = { trex: boolean; dialect: string; datasetType: string; schema: string };
 
 /** The statements the previous executeCohortQuery sent for `sql` (with the schema written in). */
 function previousStatements(sql: string, isWriteAction: boolean, setup: Setup): string[] {
+    const schema = setup.schema;
     if (setup.trex && setup.dialect !== "bigquery") {
-        if (setup.datasetType === "webapi") return [previousToSource(sql, SCHEMA, SCHEMA)];
-        return isWriteAction ? [previousToSource(sql, SCHEMA, SOURCE_SCHEMA), sql] : [sql];
+        if (setup.datasetType === "webapi") return [previousToSource(sql, schema, schema)];
+        return isWriteAction ? [previousToSource(sql, schema, SOURCE_SCHEMA), sql] : [sql];
     }
     return [sql];
 }
 
 class TrexConnection {}
 
+const SCHEMA = "CDM_RESULTS";
 const setups: Setup[] = [
-    { trex: true, dialect: "postgresql", datasetType: "omop" },
-    { trex: true, dialect: "postgresql", datasetType: "webapi" },
-    { trex: true, dialect: "bigquery", datasetType: "omop" },
-    { trex: false, dialect: "hana", datasetType: "omop" },
+    { trex: true, dialect: "postgresql", datasetType: "omop", schema: SCHEMA },
+    { trex: true, dialect: "postgresql", datasetType: "webapi", schema: SCHEMA },
+    { trex: true, dialect: "bigquery", datasetType: "omop", schema: SCHEMA },
+    { trex: false, dialect: "hana", datasetType: "omop", schema: SCHEMA },
+    // A lower-case schema: the previous regex matched it case-insensitively.
+    { trex: true, dialect: "postgresql", datasetType: "omop", schema: "cdm_results" },
+    { trex: true, dialect: "postgresql", datasetType: "webapi", schema: "cdm_results" },
 ];
 
 // Records what reaches the connection, and what executeCohortQuery was given.
@@ -69,7 +73,7 @@ async function run(setup: Setup, body: (endpoint: CohortEndpoint) => Promise<unk
         // deno-lint-ignore no-explicit-any
         const endpoint = new (CohortEndpoint as any)(
             setup.trex ? new TrexConnection() : {},
-            SCHEMA,
+            setup.schema,
             setup.dialect,
             DATABASE_CODE,
             setup.datasetType,
@@ -111,14 +115,14 @@ const endpointCalls: [string, (e: CohortEndpoint) => Promise<unknown>][] = [
 ];
 
 for (const setup of setups) {
-    const label = `${setup.dialect}/${setup.datasetType}${setup.trex ? "/trex" : ""}`;
+    const label = `${setup.dialect}/${setup.datasetType}${setup.trex ? "/trex" : ""}/${setup.schema}`;
 
     Deno.test(`cohort schema placeholder (${label}): the endpoint's statements reach the connection as before`, async () => {
         for (const [name, call] of endpointCalls) {
             const { sent, given } = await run(setup, call);
             assert.assert(given.length > 0, name);
             const expected = given.flatMap(({ sql, isWriteAction }) =>
-                previousStatements(sql.replaceAll("$$COHORT_SCHEMA$$", SCHEMA), isWriteAction, setup)
+                previousStatements(sql.replaceAll("$$COHORT_SCHEMA$$", setup.schema), isWriteAction, setup)
             );
             assert.assertEquals(sent, expected, name);
             assert.assertFalse(sent.some((s) => s.includes("$$")), name);
@@ -138,7 +142,7 @@ for (const setup of setups) {
         );
         assert.assertEquals(
             sent,
-            previousStatements(previousReplaceSchemaAlias(insert, SCHEMA), true, setup)
+            previousStatements(previousReplaceSchemaAlias(insert, setup.schema), true, setup)
         );
     });
 }

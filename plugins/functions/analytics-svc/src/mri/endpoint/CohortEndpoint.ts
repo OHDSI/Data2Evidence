@@ -309,6 +309,8 @@ export class CohortEndpoint {
             /\$\$SCHEMA\$\$\.COHORT/g,
             `${this.schemaName}.COHORT`
         );
+        // `i` matches query-gen's lower-case `cohort_definition`; the placeholder itself stays
+        // case-sensitive (startsWith), as the plain $$RESULT_SCHEMA$$ replacement below is.
         sql = sql.replace(
             /\$\$RESULT_SCHEMA\$\$\.(COHORT(?:_DEFINITION)?)\b/gi,
             (match, table: string) =>

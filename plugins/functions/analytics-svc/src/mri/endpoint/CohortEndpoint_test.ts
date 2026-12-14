@@ -2,7 +2,10 @@ import * as assert from "@std/assert";
 import { QueryObject as qo } from "@alp/alp-base-utils";
 import { CohortEndpoint } from "./CohortEndpoint.ts";
 import type { CohortDefinitionTableType } from "../../types.ts";
-import { translateHanaToDuckdb } from "../../../../_shared/alp-base-utils/src/helpers/hanaTranslation.ts";
+import {
+    translateHanaToDuckdb,
+    translateHanaToPostgres,
+} from "../../../../_shared/alp-base-utils/src/helpers/hanaTranslation.ts";
 import { loadSqlRenderRs } from "../../../../_shared/alp-base-utils/src/helpers/sqlRenderRs.ts";
 
 type FormattedQuery = {
@@ -233,12 +236,30 @@ Deno.test("cohort casts: sqlrender-rs mode writes TO_NVARCHAR and TO_DATE and tr
             bySyntax,
             "WHERE TO_NVARCHAR(cd.COHORT_DEFINITION_SYNTAX) LIKE {p0}"
         );
-        for (const sql of [byDate, bySyntax]) {
-            const hana = sql.replace("{p0}", "?");
-            const duckdb = translateHanaToDuckdb(hana, "cdm", "vocab", "results", [
+        // The real vendored translator, both targets the cohort endpoint reaches.
+        const translated = (sql: string, target: "duckdb" | "postgresql") => {
+            const hana = sql
+                .replace("{p0}", "?")
+                .replaceAll("$$COHORT_SCHEMA$$", SCHEMA);
+            const translate =
+                target === "duckdb" ? translateHanaToDuckdb : translateHanaToPostgres;
+            return translate(hana, "cdm", "vocab", "results", [
                 { value: "x", type: "text" },
             ]);
-            assert.assertFalse(/TO_NVARCHAR|TO_DATE|cd::date/.test(duckdb), duckdb);
+        };
+        const expected = (where: string) =>
+            `WITH filtered_cd AS (SELECT COHORT_DEFINITION_ID, COHORT_DEFINITION_NAME, CAST(COHORT_DEFINITION_DESCRIPTION AS VARCHAR) AS COHORT_DEFINITION_DESCRIPTION, COHORT_INITIATION_DATE, CAST(COHORT_DEFINITION_SYNTAX AS VARCHAR) AS COHORT_DEFINITION_SYNTAX FROM ${SCHEMA}.COHORT_DEFINITION AS cd WHERE ${where}), counts AS (SELECT c.COHORT_DEFINITION_ID, COUNT(DISTINCT c.SUBJECT_ID) AS count FROM ${SCHEMA}.COHORT AS c INNER JOIN filtered_cd AS cd ON cd.COHORT_DEFINITION_ID = c.COHORT_DEFINITION_ID GROUP BY c.COHORT_DEFINITION_ID) SELECT cd.COHORT_DEFINITION_ID AS "COHORT_DEFINITION_ID", cd.COHORT_DEFINITION_NAME AS "COHORT_DEFINITION_NAME", cd.COHORT_DEFINITION_DESCRIPTION AS "COHORT_DEFINITION_DESCRIPTION", cd.COHORT_INITIATION_DATE AS "COHORT_INITIATION_DATE", cd.COHORT_DEFINITION_SYNTAX AS "COHORT_DEFINITION_SYNTAX", COALESCE(c.count, 0) AS "count" FROM filtered_cd AS cd LEFT JOIN counts AS c ON cd.COHORT_DEFINITION_ID = c.COHORT_DEFINITION_ID`;
+        for (const target of ["duckdb", "postgresql"] as const) {
+            assert.assertEquals(
+                translated(byDate, target),
+                expected("CAST(cd.COHORT_INITIATION_DATE AS DATE) = CAST($1 AS DATE)"),
+                target
+            );
+            assert.assertEquals(
+                translated(bySyntax, target),
+                expected("CAST(cd.COHORT_DEFINITION_SYNTAX AS VARCHAR) LIKE $1"),
+                target
+            );
         }
     });
 });

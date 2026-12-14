@@ -1,7 +1,10 @@
 import * as assert from "@std/assert";
 import { FilterScopeQueryBuilder } from "./filter-scope-query-builder.ts";
 import { FilterQueryBuilder } from "./query-builder.ts";
-import { translateHanaToPostgres } from "../../../../_shared/alp-base-utils/src/helpers/hanaTranslation.ts";
+import {
+    translateHanaToDuckdb,
+    translateHanaToPostgres,
+} from "../../../../_shared/alp-base-utils/src/helpers/hanaTranslation.ts";
 import { loadSqlRenderRs } from "../../../../_shared/alp-base-utils/src/helpers/sqlRenderRs.ts";
 
 async function inMode<T>(mode: string | undefined, body: () => T): Promise<T> {
@@ -57,15 +60,54 @@ Deno.test("dataset filter: the regex translator does not reproduce the PostgreSQ
     });
 });
 
-Deno.test("dataset filter: sqlrender-rs mode writes HANA and translates it for PostgreSQL", async () => {
+// The dataset filter runs on the PostgreSQL connection and, for other non-HANA datasets, on
+// DuckDB (datasetFilter.ts), so the real vendored translator is checked for both.
+const translators = {
+    duckdb: translateHanaToDuckdb,
+    postgresql: translateHanaToPostgres,
+} as const;
+
+Deno.test("dataset filter: sqlrender-rs mode writes the current year in HANA and translates it per target", async () => {
     await inMode("sqlrender-rs", () => {
         const scope = scopeQuery("postgresql");
-        const filter = filterQuery("postgresql");
-        assert.assertStringIncludes(scope, "YEAR(CURRENT_DATE)");
+        assert.assertEquals(scope.match(/YEAR\(CURRENT_DATE\)/g)?.length, 2);
+        const currentYear = {
+            duckdb: "YEAR(CURRENT_DATE)",
+            postgresql: "CAST(EXTRACT(YEAR FROM CURRENT_DATE) AS INT)",
+        };
+        for (const target of ["duckdb", "postgresql"] as const) {
+            const sql = translators[target](scope, "cdm", "vocab", "results", []);
+            assert.assert(sql.startsWith(`SELECT ${currentYear[target]} - CAST(`), sql);
+            assert.assertEquals(
+                sql.split(`, ${currentYear[target]} - CAST(`).length,
+                2,
+                sql
+            );
+        }
+        assert.assertFalse(
+            translators.postgresql(scope, "cdm", "vocab", "results", []).includes("YEAR(")
+        );
+    });
+});
+
+Deno.test("dataset filter: sqlrender-rs mode writes FROM DUMMY and translates it per target", async () => {
+    await inMode("sqlrender-rs", () => {
+        const filter = new FilterQueryBuilder("postgresql", schemas, {
+            domains: ["death"],
+        }).build();
         assert.assertStringIncludes(filter, "FROM DUMMY");
-        for (const sql of [scope, filter]) {
-            const pg = translateHanaToPostgres(sql, "cdm", "vocab", "results", []);
-            assert.assertFalse(/FROM DUMMY|YEAR\(CURRENT_DATE\)/.test(pg), pg);
+        const expected = schemas
+            .map(
+                (schema) =>
+                    `SELECT '${schema}' AS "schema_name", (SELECT ar.count_value FROM ${schema}.achilles_results AS ar WHERE ar.analysis_id = 1) AS "total_subjects", CASE WHEN EXISTS(SELECT ar.stratum_1 FROM ${schema}.achilles_results AS ar WHERE ar.analysis_id = 500) THEN TRUE ELSE FALSE END AS "has_death" FROM (SELECT 'X' AS DUMMY) AS DUMMY`
+            )
+            .join(" UNION ALL ");
+        for (const target of ["duckdb", "postgresql"] as const) {
+            assert.assertEquals(
+                translators[target](filter, "cdm", "vocab", "results", []),
+                expected,
+                target
+            );
         }
     });
 });
