@@ -61,7 +61,7 @@ watch(
       role="dialog"
       aria-modal="true"
       aria-labelledby="wizard-dashboard-title"
-      :aria-busy="String(isWorking)"
+      :aria-busy="isWorking"
     >
       <div v-if="!isWorking" :class="styles.header">
         <h2 id="wizard-dashboard-title">Wizard dashboard</h2>

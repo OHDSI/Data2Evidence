@@ -217,7 +217,7 @@ export function defineDashboardModalScenarios(adapter: DashboardModalAdapter): v
       await component.update(() => window.dispatchEvent(message({ type: "SHINYLIVE_READY" })));
       await waitFor(() => expect(screen.queryByText("Loading dashboard…")).toBeNull());
       await waitFor(() => expect(post).toHaveBeenCalled());
-      const [sent, origin] = post.mock.calls.at(-1)!;
+      const [sent, origin] = post.mock.calls[post.mock.calls.length - 1];
       expect(origin).toBe(window.location.origin);
       expect(sent).toMatchObject({
         type: "AUTH_TOKEN",

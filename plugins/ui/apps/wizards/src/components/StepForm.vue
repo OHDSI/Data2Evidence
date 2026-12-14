@@ -413,7 +413,7 @@ const columnsClass = (columns = 2) =>
           <button
             type="button"
             :disabled="dashboardFlow.state.value.isOpen"
-            :aria-busy="String(dashboardFlow.state.value.isOpen && dashboardFlow.state.value.status !== 'ready')"
+            :aria-busy="dashboardFlow.state.value.isOpen && dashboardFlow.state.value.status !== 'ready'"
             :class="`${styles.button} ${styles.buttonPrimary}`"
             @click="submitWith(onOpenDashboard)()"
           >
