@@ -132,19 +132,20 @@ Deno.test("D2E parameter types map to sqlrender-rs parameter types", () => {
       { value: 1, type: "integer" },
       { value: SECRET, type: "time" },
       { value: SECRET, type: "datetime" },
+      { value: SECRET, type: "buffer" },
     ]),
-    ["text", "text", "text", "number", "number", "date", "timestamp"],
+    ["text", "text", "text", "number", "number", "date", "timestamp", "binary"],
   );
   assertEquals(toSqlRenderParamTypes(undefined), []);
 });
 
-Deno.test("a buffer parameter is an Unsupported construct", () => {
+Deno.test("an unknown parameter type is an Unsupported construct", () => {
   const err = assertThrows(
-    () => toSqlRenderParamTypes([{ value: SECRET, type: "buffer" }]),
+    () => toSqlRenderParamTypes([{ value: SECRET, type: "blob" }]),
     SqlTranslationError,
   );
   assertEquals(err.kind, "Unsupported");
-  assertEquals(err.construct, "buffer parameter");
+  assertEquals(err.construct, "blob parameter");
   assert(!err.message.includes(SECRET));
 });
 
@@ -198,15 +199,16 @@ Deno.test("sqlrender-rs: an untranslatable statement throws SqlTranslationError 
   });
 });
 
-Deno.test("sqlrender-rs: a buffer parameter fails the statement", async () => {
+Deno.test("sqlrender-rs: buffer and untyped byte parameters are binary, never cast", async () => {
   await withTranslator("sqlrender-rs", (events) => {
-    const err = assertThrows(
-      () => duck(`SELECT 1 AS "x" FROM $$SCHEMA$$."t" WHERE "b" = ?`, [{ value: SECRET, type: "buffer" }]),
-      SqlTranslationError,
-    );
-    assertEquals(err.construct, "buffer parameter");
-    assertEquals(events[0].construct, "buffer parameter");
-    assert(!JSON.stringify(events).includes(SECRET));
+    const sql = `UPDATE $$SCHEMA$$."t" SET "b" = ?, "c" = ? WHERE "id" = ?`;
+    const out = pg(sql, [
+      { value: SECRET, type: "buffer" },
+      { value: new TextEncoder().encode(SECRET) } as never,
+      { value: SECRET, type: "text" },
+    ]);
+    assertEquals(out.replace(/\s+/g, " "), `UPDATE "cdm"."t" SET "b" = $1, "c" = $2 WHERE "id" = $3`);
+    assertEquals(events, []);
   });
 });
 
@@ -264,13 +266,13 @@ Deno.test("shadow: a sqlrender-rs error is logged by construct and the legacy re
   });
 });
 
-Deno.test("shadow: a buffer parameter keeps the legacy result", async () => {
+Deno.test("shadow: a buffer parameter is translated as binary", async () => {
   await withTranslator("shadow", async (events) => {
     const sql = `SELECT 1 AS "x" FROM $$SCHEMA$$."t" WHERE "b" = ?`;
     assertEquals(duck(sql, [{ value: SECRET, type: "buffer" }]), `SELECT 1 AS "x" FROM "cdm"."t" WHERE "b" = $1`);
     await flushShadowWork();
-    assertEquals(events[0].outcome, "error");
-    assertEquals(events[0].construct, "buffer parameter");
+    assertEquals(events[0].outcome, "same");
+    assertEquals(events[0].paramTypes, ["buffer"]);
   });
 });
 
@@ -285,9 +287,10 @@ Deno.test("string literals are redacted, identifiers and escapes kept", () => {
   assertEquals(redactStringLiterals(`"a""b" = ''`), `"a""b" = '?'`);
 });
 
-// DomainValuesSvc inlines the user's search text into LIKE_REGEXPR as a literal.
+// DomainValuesSvc inlines the user's search text into LIKE_REGEXPR as a literal. The POSIX
+// class keeps the pattern outside what sqlrender-rs maps, so the statement fails.
 const INLINED = `SELECT "concept_name" FROM $$VOCAB_SCHEMA$$."concept" ` +
-  `WHERE "concept_name" LIKE_REGEXPR '${SECRET}' FLAG 'i'`;
+  `WHERE "concept_name" LIKE_REGEXPR '[[:alpha:]]${SECRET}' FLAG 'i'`;
 
 Deno.test("sqlrender-rs: an inlined literal reaches neither the log nor the error", async () => {
   await withTranslator("sqlrender-rs", (events) => {

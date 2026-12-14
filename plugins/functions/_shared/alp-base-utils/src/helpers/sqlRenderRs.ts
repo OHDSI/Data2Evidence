@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 
 export type SqlTranslatorMode = "legacy" | "shadow" | "sqlrender-rs";
 export type SqlRenderTarget = "duckdb" | "postgresql";
-type ParamType = "text" | "number" | "date" | "timestamp";
+type ParamType = "text" | "number" | "date" | "timestamp" | "binary";
 
 export interface TranslationParameter {
   value?: unknown;
@@ -216,12 +216,7 @@ export function toSqlRenderParamTypes(parameters?: TranslationParameter[]): Para
       case "datetime":
         return "timestamp";
       case "buffer":
-        throw new SqlTranslationError(
-          "Unsupported",
-          "buffer parameter",
-          "sqlrender-rs",
-          "buffer parameter: binary parameters are not supported",
-        );
+        return "binary";
       default:
         throw new SqlTranslationError(
           "Unsupported",
@@ -313,7 +308,10 @@ export function translateHana(
   const mode = getSqlTranslatorMode();
   if (mode === "legacy") return legacy();
 
-  const typesOnly = (parameters ?? []).map((p) => ({ type: p?.type }));
+  // Bytes passed without a type (a Node Buffer is a Uint8Array) are binary parameters too.
+  const typesOnly = (parameters ?? []).map((p) => ({
+    type: p?.type ?? (p?.value instanceof Uint8Array ? "buffer" : undefined),
+  }));
   const paramTypes = typesOnly.map((p) => p.type ?? "text");
   const base = { mode, target, paramTypes, statement: redactStringLiterals(sql), statementHash: statementHash(sql) };
 
