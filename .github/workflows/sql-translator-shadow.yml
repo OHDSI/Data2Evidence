@@ -15,11 +15,19 @@ name: SQL translator shadow run
 on:
   pull_request:
     paths:
-      - "plugins/functions/_shared/alp-base-utils/src/helpers/hanaTranslation.ts"
-      - "plugins/functions/_shared/alp-base-utils/src/helpers/sqlRenderRs.ts"
-      - "plugins/functions/_shared/alp-base-utils/src/PostgresConnection.ts"
+      # The translator and the code that generates or routes the SQL it
+      # translates (catalog/session queries, dialect branches, dataset filter,
+      # literals), so that changes there are shadow-checked too.
+      - "plugins/functions/_shared/alp-base-utils/src/**"
+      - "plugins/functions/_shared/alp-config-utils/src/**"
       - "plugins/functions/_shared/sqlrender-rs/**"
-      - "plugins/functions/analytics-svc/src/utils/trexParseSql.ts"
+      - "plugins/functions/analytics-svc/src/main.ts"
+      - "plugins/functions/analytics-svc/src/api/controllers/**"
+      - "plugins/functions/analytics-svc/src/dao/**"
+      - "plugins/functions/analytics-svc/src/mri/endpoint/**"
+      - "plugins/functions/analytics-svc/src/utils/**"
+      - "plugins/functions/query-gen-svc/src/**"
+      - "plugins/functions/cdw-svc/src/**"
       - "tests/backend_integration_tests/pg/**"
       - ".github/sql-translator/**"
       - ".github/workflows/sql-translator-shadow.yml"

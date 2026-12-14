@@ -81,6 +81,17 @@ function recordResponse(options, response, data) {
   }
 }
 
+// Assertion messages can carry whole response payloads; keep the assertion, not the data.
+var PAYLOAD_ASSERTION = /expected [\s\S]* to (not )?(deeply equal|equal|eql|include|have (all )?members|have (deep )?property)[\s\S]*/
+
+function failureMessage(err) {
+  var message = String((err && err.message) || err)
+  message = message.replace(PAYLOAD_ASSERTION, function (m, not, verb) {
+    return 'expected … to ' + (not || '') + verb + ' …'
+  })
+  return message.length > 300 ? message.slice(0, 299) + '…' : message
+}
+
 /**
  * Mocha reporter: the spec reporter's console output plus outcomes.json.
  */
@@ -106,7 +117,7 @@ function CaptureReporter(runner, options) {
       file: path.basename(test.file || ''),
       state: 'failed',
       hook: test.type === 'hook',
-      error: String((err && err.message) || err).slice(0, 2000)
+      error: failureMessage(err)
     })
   })
   runner.on('end', function () {

@@ -4,8 +4,8 @@
 //   node extract-events.mjs <trex.log> <out dir>
 //
 // Writes <out dir>/events.jsonl (one parsed event per line) and <out dir>/load.json (wasm load
-// failures, SQL_TRANSLATOR warnings, lines that looked like events but did not parse). Only the
-// events and the load messages leave the log; the rest of it is not copied.
+// failures, SQL_TRANSLATOR warnings, lines that looked like events but did not parse, and the
+// worker boot times trex logs per function). Only these leave the log; the rest is not copied.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -23,7 +23,9 @@ const LOAD_MARKER = "sqlrender-rs could not be loaded";
 const MODE_MARKER = "is not one of legacy, shadow, sqlrender-rs";
 
 const events = fs.createWriteStream(path.join(outDir, "events.jsonl"));
-const load = { loadFailures: [], modeWarnings: 0, unparsed: 0, events: 0 };
+const load = { loadFailures: [], modeWarnings: 0, unparsed: 0, events: 0, boots: {} };
+const ANSI = /\x1b\[[0-9;]*m/g;
+let boot = null;
 
 function parseEvent(text) {
   try {
@@ -40,7 +42,19 @@ function parseEvent(text) {
 }
 
 const rl = readline.createInterface({ input: fs.createReadStream(logFile), crlfDelay: Infinity });
-for await (const line of rl) {
+for await (const raw of rl) {
+  const line = raw.replace(ANSI, "");
+  // trex's multi-line worker Boot event: event_type, then boot_time, then service_path.
+  if (/event_type: "Boot"/.test(line)) boot = {};
+  else if (boot) {
+    const ms = /boot_time: (\d+)/.exec(line);
+    if (ms) boot.ms = Number(ms[1]);
+    const sp = /service_path: "([^"]+)"/.exec(line);
+    if (sp) {
+      if (boot.ms !== undefined) (load.boots[sp[1]] ??= []).push(boot.ms);
+      boot = null;
+    }
+  }
   const at = line.indexOf(EVENT_MARKER);
   if (at >= 0) {
     const event = parseEvent(line.slice(at));
@@ -62,5 +76,5 @@ for await (const line of rl) {
 events.end();
 fs.writeFileSync(path.join(outDir, "load.json"), JSON.stringify(load, null, 1));
 console.log(
-  `events=${load.events} unparsed=${load.unparsed} loadFailures=${load.loadFailures.length} modeWarnings=${load.modeWarnings}`,
+  `boots=${Object.values(load.boots).flat().length} events=${load.events} unparsed=${load.unparsed} loadFailures=${load.loadFailures.length} modeWarnings=${load.modeWarnings}`,
 );

@@ -414,6 +414,8 @@ jobs:
           mkdir -p ./_sql_translator
           docker logs "${PROJECT_NAME:-d2e}-trex" > "$RUNNER_TEMP/trex.log" 2>&1 || true
           node ./.github/sql-translator/extract-events.mjs "$RUNNER_TEMP/trex.log" ./_sql_translator
+          # Size of trex's compiled copy of the functions (sizes and paths only).
+          docker exec "${PROJECT_NAME:-d2e}-trex" sh -c 'du -sk /var/tmp/sb-compile-trex /var/tmp/sb-compile-trex/*/ /var/tmp/sb-compile-trex/d2e-functions/*/ 2>/dev/null; find /var/tmp/sb-compile-trex -name "sqlrender_wasm_bg*" -exec du -k {} +' > ./_sql_translator/compile-size.txt 2>&1 || true
           rm -f "$RUNNER_TEMP/trex.log"
 
       - name: Upload SQL translator results

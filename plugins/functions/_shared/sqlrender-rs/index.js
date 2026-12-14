@@ -4,12 +4,18 @@ import * as first from "./sqlrender_wasm.js";
 
 // D2E: the module is embedded gzip-compressed and base64-encoded in a JS module, so it is part
 // of the module graph wherever the functions are bundled or copied (see README.md).
-import wasmGzBase64 from "./sqlrender_wasm_bg.wasm.gz.js";
+import { take as takeWasmGzBase64 } from "./sqlrender_wasm_bg.wasm.gz.js";
+
+function decodeBase64(b64) {
+  if (typeof Uint8Array.fromBase64 === "function") return Uint8Array.fromBase64(b64);
+  const text = atob(b64);
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  return bytes;
+}
 
 async function compile() {
-  const text = atob(wasmGzBase64);
-  const gz = new Uint8Array(text.length);
-  for (let i = 0; i < text.length; i++) gz[i] = text.charCodeAt(i);
+  const gz = decodeBase64(takeWasmGzBase64());
   const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));
   return WebAssembly.compile(await new Response(stream).arrayBuffer());
 }

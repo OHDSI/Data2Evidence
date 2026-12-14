@@ -55,6 +55,9 @@ for (const mode of MODES) {
     responses: readJsonl(path.join(dir, "responses.jsonl")) ?? [],
     events: readJsonl(path.join(dir, "events.jsonl")) ?? [],
     load: readJson(path.join(dir, "load.json"), null),
+    compileSize: fs.existsSync(path.join(dir, "compile-size.txt"))
+      ? fs.readFileSync(path.join(dir, "compile-size.txt"), "utf8")
+      : null,
   };
 }
 
@@ -64,14 +67,21 @@ const short = (s, n = 160) => {
   return t.length > n ? t.slice(0, n - 1) + "…" : t;
 };
 
-// Token list with whitespace, keyword case, the optional AS keyword and the parameter style
-// removed, to separate cosmetic differences from ones that can change the result. Quoted
-// identifiers and string literals are kept as written.
-const cosmetic = (s) =>
-  (String(s ?? "").match(/"(?:[^"]|"")*"|'(?:[^']|'')*'|\$\d+|\?|[A-Za-z_][A-Za-z_0-9]*|\d+(?:\.\d+)?|\S/g) ?? [])
-    .map((t) => (t[0] === '"' || t[0] === "'" ? t : /^\$\d+$|^\?$/.test(t) ? "?" : t.toLowerCase()))
+// Token list with whitespace, keyword case and the optional AS keyword removed, and parameters
+// written as their index (`$n` is n, the k-th `?` is k), to separate cosmetic differences from
+// ones that can change the result. Quoted identifiers and string literals are kept as written.
+const cosmetic = (s) => {
+  let ordinal = 0;
+  return (String(s ?? "").match(/"(?:[^"]|"")*"|'(?:[^']|'')*'|\$\d+|\?|[A-Za-z_][A-Za-z_0-9]*|\d+(?:\.\d+)?|\S/g) ?? [])
+    .map((t) => {
+      if (t[0] === '"' || t[0] === "'") return t;
+      if (t === "?") return `$${++ordinal}`;
+      if (/^\$\d+$/.test(t)) return t;
+      return t.toLowerCase();
+    })
     .filter((t) => t !== "as")
     .join(" ");
+};
 
 // ---------- events ----------
 function eventStats(events) {
@@ -149,20 +159,31 @@ function compareTo(base, other) {
     if (bs !== os && (b.has(t) || o.has(t))) {
       outcomeDiffs.push({ title: t, [base]: bs, [other]: os, error: o.get(t)?.error, constructs });
     }
-    if (sig(br.get(t)) !== sig(or.get(t))) {
-      const a = br.get(t) ?? [];
-      const c = or.get(t) ?? [];
-      const firstDiff = a.findIndex((r, i) => sig([r]) !== sig([c[i]]));
-      const at = firstDiff >= 0 ? firstDiff : a.length;
-      responseDiffs.push({
-        title: t,
-        responses: [a.length, c.length],
-        first: { [base]: a[at] ?? null, [other]: c[at] ?? null },
-        constructs,
-      });
+    const a = br.get(t) ?? [];
+    const c = or.get(t) ?? [];
+    const indices = [];
+    for (let i = 0; i < Math.max(a.length, c.length); i++) {
+      if (sig([a[i]].filter(Boolean)) !== sig([c[i]].filter(Boolean))) indices.push(i);
+    }
+    if (indices.length) {
+      responseDiffs.push(withFirst({ title: t, responses: [a.length, c.length], indices, a, c, constructs }, base, other));
     }
   }
   return { outcomeDiffs, responseDiffs };
+}
+
+// The response lists are kept for re-filtering but left out of report.json.
+function withFirst(d, base, other) {
+  const at = d.indices[0];
+  const out = {
+    title: d.title,
+    responses: d.responses,
+    indices: d.indices,
+    first: { [base]: d.a[at] ?? null, [other]: d.c[at] ?? null },
+    constructs: d.constructs,
+  };
+  Object.defineProperty(out, "lists", { value: { a: d.a, c: d.c }, enumerable: false });
+  return out;
 }
 
 const counts = (outcomes) => {
@@ -211,6 +232,15 @@ if (shadow.outcomes && legacy.outcomes) {
 
 md.push(`## Shadow gate: ${report.gate.ok ? "PASS" : "FAIL"}`);
 for (const r of report.gate.reasons) md.push(`- ${r}`);
+const legacyFailed = (legacy.outcomes ?? []).filter((o) => o.state === "failed");
+if (legacyFailed.length) {
+  md.push(
+    `- Warning (not fatal): ${legacyFailed.length} tests fail under legacy, so they cannot show a difference: ${legacyFailed
+      .slice(0, 10)
+      .map((o) => short(o.title, 80))
+      .join("; ")}`,
+  );
+}
 md.push("");
 
 md.push("## Runs");
@@ -232,6 +262,40 @@ for (const mode of MODES) {
 }
 md.push("");
 
+function median(xs) {
+  const v = [...xs].sort((a, b) => a - b);
+  return v.length ? v[Math.floor((v.length - 1) / 2)] : null;
+}
+
+// Worker boot times trex logs per function, and the size of its compiled copy of the functions.
+function bootTables() {
+  const services = new Set();
+  for (const mode of MODES) for (const s of Object.keys(runs[mode].load?.boots ?? {})) services.add(s);
+  const d2e = [...services].filter((s) => s.includes("/d2e-functions/")).sort();
+  if (d2e.length) {
+    md.push("## Worker boot time (ms, median / max / boots)");
+    md.push(`| function | ${MODES.join(" | ")} |`);
+    md.push(`|---|${MODES.map(() => "---").join("|")}|`);
+    for (const s of d2e) {
+      const cells = MODES.map((m) => {
+        const v = runs[m].load?.boots?.[s];
+        return v?.length ? `${median(v)} / ${Math.max(...v)} / ${v.length}` : "";
+      });
+      md.push(`| ${s.split("/d2e-functions/")[1]} | ${cells.join(" | ")} |`);
+    }
+    md.push("");
+  }
+  const sizes = MODES.filter((m) => runs[m].compileSize);
+  if (sizes.length) {
+    md.push("## trex compile directory (KiB)");
+    for (const m of sizes) {
+      md.push(`- ${m}: ${runs[m].compileSize.split("\n").filter((l) => /sb-compile-trex(\/d2e-functions)?\/?$|sqlrender_wasm_bg/.test(l)).map((l) => l.trim().replace(/\s+/, " ")).join("; ")}`);
+    }
+    md.push("");
+  }
+  report.boots = Object.fromEntries(MODES.map((m) => [m, runs[m].load?.boots ?? {}]));
+}
+
 function eventTables(title, stats) {
   md.push(`## ${title}`);
   md.push("| target | outcome | events | distinct statements |");
@@ -242,7 +306,7 @@ function eventTables(title, stats) {
   if (stats.diffs.size) {
     md.push("");
     md.push(
-      `Text differences: ${stats.diffs.size} distinct statements, ${stats.cosmeticOnly} of them only in keyword case, whitespace, optional AS or parameter style.`,
+      `Text differences: ${stats.diffs.size} distinct statements, ${stats.cosmeticOnly} of them only in keyword case, whitespace or the optional AS.`,
     );
   }
   const errs = Object.values(stats.errors).sort((a, b) => b.events - a.events);
@@ -259,12 +323,13 @@ function eventTables(title, stats) {
   md.push("");
 }
 
+bootTables();
 eventTables("Shadow events", shadowStats);
 const rsStats = eventStats(runs["sqlrender-rs"].events);
 if (runs["sqlrender-rs"].present) eventTables("sqlrender-rs mode: translation errors", rsStats);
 
 function diffTables(title, cmp, other) {
-  md.push(`## ${title}`);
+  if (title) md.push(`## ${title}`);
   if (!cmp.outcomeDiffs.length) md.push("No test outcome differs from legacy.");
   else {
     md.push(`| test | legacy | ${other} | translation error in responses | ${other} failure (first 200 chars) |`);
@@ -296,16 +361,32 @@ diffTables("Shadow vs legacy (must not differ in outcome)", shadowCmp, "shadow")
 let rsCmp = { outcomeDiffs: [], responseDiffs: [] };
 if (runs["sqlrender-rs"].outcomes && legacy.outcomes) {
   rsCmp = compareTo("legacy", "sqlrender-rs");
-  // A response that also differs between legacy and shadow (which returns legacy SQL) is
-  // run-to-run noise, not a translator difference.
-  const noisy = new Set(shadowCmp.responseDiffs.map((d) => d.title));
-  rsCmp.responseNoise = rsCmp.responseDiffs.filter((d) => noisy.has(d.title)).map((d) => d.title);
-  rsCmp.responseDiffs = rsCmp.responseDiffs.filter((d) => !noisy.has(d.title));
-  diffTables("sqlrender-rs vs legacy (result equality, informational)", rsCmp, "sqlrender-rs");
-  if (rsCmp.responseNoise.length) {
-    md.push(`${rsCmp.responseNoise.length} further tests differ in responses under shadow as well and are left out as noise.`);
-    md.push("");
-  }
+  // A response that also differs between legacy and shadow (which returns legacy SQL) at the
+  // same position in the same test is run-to-run noise, not a translator difference.
+  const noisy = new Set(shadowCmp.responseDiffs.flatMap((d) => d.indices.map((i) => `${d.title}#${i}`)));
+  let noiseResponses = 0;
+  const noiseTests = new Set();
+  rsCmp.responseDiffs = rsCmp.responseDiffs
+    .map((d) => {
+      // A changed status is never noise.
+      const kept = d.indices.filter(
+        (i) => !noisy.has(`${d.title}#${i}`) || d.lists.a[i]?.status !== d.lists.c[i]?.status,
+      );
+      noiseResponses += d.indices.length - kept.length;
+      if (kept.length < d.indices.length) noiseTests.add(d.title);
+      if (!kept.length) return null;
+      return withFirst({ ...d, indices: kept, a: d.lists.a, c: d.lists.c }, "legacy", "sqlrender-rs");
+    })
+    .filter(Boolean);
+  rsCmp.responseNoise = { tests: noiseTests.size, responses: noiseResponses };
+  md.push("## sqlrender-rs vs legacy (result equality, informational)");
+  md.push(
+    `Scope: sqlrender-rs translates for analytics-svc only; dataset setup and config (every other function) stay on legacy; ` +
+      `the test-only "SET default_null_order" is skipped; ${noiseResponses} responses in ${noiseTests.size} tests are ` +
+      `excluded as noise (same status, and the body differs between legacy and shadow too).`,
+  );
+  md.push("");
+  diffTables("", rsCmp, "sqlrender-rs");
 } else {
   md.push("## sqlrender-rs vs legacy");
   md.push("Not compared: a run produced no outcomes.");
@@ -324,7 +405,7 @@ report.sqlrenderRs = {
   errors: Object.values(rsStats.errors).map((v) => ({ ...v, hashes: [...v.hashes] })),
   outcomeDiffs: rsCmp.outcomeDiffs,
   responseDiffs: rsCmp.responseDiffs,
-  responseNoise: rsCmp.responseNoise ?? [],
+  responseNoise: rsCmp.responseNoise ?? null,
 };
 
 fs.writeFileSync(summaryFile, md.join("\n") + "\n");
