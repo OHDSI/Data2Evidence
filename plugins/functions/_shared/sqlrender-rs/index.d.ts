@@ -7,8 +7,11 @@ export interface TranslateOptions {
   schemaPlaceholders?: Record<string, string>;
   /** HANA input: how `?` parameters are written; `"question"` by default. */
   paramStyle?: "question" | "dollar";
-  /** HANA input: the type of each `?` parameter, in order; the rest are `"text"`. */
-  paramTypes?: Array<"text" | "number" | "date" | "timestamp">;
+  /**
+   * HANA input: the type of each `?` parameter, in order; the rest are `"text"`. `"date"` and
+   * `"timestamp"` are cast; `"binary"` (bytes, e.g. a Node `Buffer`) is never cast.
+   */
+  paramTypes?: Array<"text" | "number" | "date" | "timestamp" | "binary">;
 }
 
 /** The dialects `translateFrom` reads. */

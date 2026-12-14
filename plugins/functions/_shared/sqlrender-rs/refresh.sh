@@ -10,7 +10,10 @@ cp "$src"/index.js "$src"/index.d.ts "$src"/sqlrender_wasm.js "$src"/sqlrender_w
   printf 'let data = "'
   gzip -9 -n -c "$src"/sqlrender_wasm_bg.wasm | base64 -w 0
   printf '";\n\n'
-  echo "/** Returns the data once and drops this module's reference to it. */"
+  echo "/**"
+  echo " * Returns the data once and drops this module's reference to it; a second call returns null,"
+  echo " * so only index.js (evaluated once per worker) may call it."
+  echo " */"
   echo "export function take() {"
   echo "  const d = data;"
   echo "  data = null;"

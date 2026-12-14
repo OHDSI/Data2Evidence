@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 
 export type SqlTranslatorMode = "legacy" | "shadow" | "sqlrender-rs";
 export type SqlRenderTarget = "duckdb" | "postgresql";
-type ParamType = "text" | "number" | "date" | "timestamp";
+type ParamType = "text" | "number" | "date" | "timestamp" | "binary";
 
 export interface TranslationParameter {
   value?: unknown;
@@ -218,12 +218,7 @@ export function toSqlRenderParamTypes(parameters?: TranslationParameter[]): Para
       case "datetime":
         return "timestamp";
       case "buffer":
-        throw new SqlTranslationError(
-          "Unsupported",
-          "buffer parameter",
-          "sqlrender-rs",
-          "buffer parameter: binary parameters are not supported",
-        );
+        return "binary";
       default:
         throw new SqlTranslationError(
           "Unsupported",
@@ -305,6 +300,20 @@ function deferShadowWork(work: () => void) {
  * Dispatches on SQL_TRANSLATOR. `legacy` is called lazily so the sqlrender-rs mode never runs
  * the regex translator. In shadow mode sqlrender-rs runs after the legacy result is returned.
  */
+const nativeStatements = new Set<string>();
+
+/**
+ * Marks a statement written in the target engine's own SQL (not HANA), such as DuckDB's
+ * `CALL postgres_clear_cache()`: translation returns it unchanged in every mode, and shadow mode
+ * logs nothing for it. Wrap the constant statement at the call site, e.g.
+ * `connection.executeQuery(nativeSql("CALL postgres_clear_cache();"), [], cb)`; the connection
+ * passes the string to the translator, which looks it up by its exact text.
+ */
+export function nativeSql(sql: string): string {
+  nativeStatements.add(sql);
+  return sql;
+}
+
 export function translateHana(
   sql: string,
   target: SqlRenderTarget,
@@ -312,10 +321,14 @@ export function translateHana(
   parameters: TranslationParameter[] | undefined,
   legacy: () => string,
 ): string {
+  if (nativeStatements.has(sql)) return sql;
   const mode = getSqlTranslatorMode();
   if (mode === "legacy") return legacy();
 
-  const typesOnly = (parameters ?? []).map((p) => ({ type: p?.type }));
+  // Bytes passed without a type (a Node Buffer is a Uint8Array) are binary parameters too.
+  const typesOnly = (parameters ?? []).map((p) => ({
+    type: p?.type ?? (p?.value instanceof Uint8Array ? "buffer" : undefined),
+  }));
   const paramTypes = typesOnly.map((p) => p.type ?? "text");
   const base = { mode, target, paramTypes, statement: redactStringLiterals(sql), statementHash: statementHash(sql) };
 
