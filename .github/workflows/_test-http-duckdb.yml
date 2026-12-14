@@ -72,7 +72,11 @@ jobs:
       isTestEnv: "true"
       isHttpTestRun: "true"
       HTTPTEST_DB_DIALECT: "duckdb"
-      SQL_TRANSLATOR: ${{ inputs.sql_translator }}
+      # sqlrender-rs mode cannot set up the dataset yet (DuckDB statements such
+      # as CALL postgres_clear_cache() go through the HANA translator), so the
+      # setup runs under legacy and the mode applies from the restart before
+      # the tests.
+      SQL_TRANSLATOR: ${{ inputs.sql_translator == 'sqlrender-rs' && 'legacy' || inputs.sql_translator }}
     steps:
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@main
@@ -238,6 +242,8 @@ jobs:
 
       - name: Restart d2e services
         if: success() || failure()
+        env:
+          SQL_TRANSLATOR: ${{ inputs.sql_translator }}
         run: |
           ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions -c ./docker-compose-ci.yml stop
           ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions -c ./docker-compose-ci.yml -p 41100 start
