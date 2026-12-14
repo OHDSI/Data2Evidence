@@ -1,6 +1,7 @@
 import { Request, Response, Router } from "express";
 import { PrefectService } from "../services/PrefectService.ts";
 import { validateFlowrunId } from "../middlewares/PrefectValidatorMiddlewares.ts";
+import { WorkerUnavailableError } from "../api/WorkerUnavailableError.ts";
 
 export class PrefectController {
   private prefectService: PrefectService;
@@ -18,6 +19,9 @@ export class PrefectController {
       const flowrunId = await this.prefectService.createFlowrun(id, token);
       return res.status(200).send(flowrunId);
     } catch (error) {
+      if (error instanceof WorkerUnavailableError) {
+        return res.status(error.status).send({ message: error.message });
+      }
       console.log(`createFlowrun: ${error}`);
       return res.status(500).send({ message: "Internal error occurred" });
     }
@@ -50,6 +54,9 @@ export class PrefectController {
       );
       return res.status(200).send(flowrunId);
     } catch (error) {
+      if (error instanceof WorkerUnavailableError) {
+        return res.status(error.status).send({ message: error.message });
+      }
       console.log(`createAnalysisRun: ${error}`);
       return res.status(500).send({ message: "Internal error occurred" });
     }
@@ -107,6 +114,9 @@ export class PrefectController {
         .status(200)
         .send({ flowrunId, status: "Successfully created a flow run" });
     } catch (error: Error | any) {
+      if (error instanceof WorkerUnavailableError) {
+        return res.status(error.status).send({ message: error.message });
+      }
       console.log(error);
       return res
         .status(500)
@@ -127,6 +137,9 @@ export class PrefectController {
         .status(200)
         .send({ flowrunId, status: "Successfully created a flow run" });
     } catch (error) {
+      if (error instanceof WorkerUnavailableError) {
+        return res.status(error.status).send({ message: error.message });
+      }
       console.log(`removeResultsSchema: ${error}`);
       return res.status(500).send({ message: "Internal error occurred" });
     }
@@ -152,6 +165,9 @@ export class PrefectController {
         .status(200)
         .send({ flowrunId, status: "Successfully started upload flow" });
     } catch (error) {
+      if (error instanceof WorkerUnavailableError) {
+        return res.status(error.status).send({ message: error.message });
+      }
       console.log(`uploadResultsFromStorage: ${error}`);
       return res.status(500).send({ message: "Internal error occurred" });
     }
@@ -171,6 +187,9 @@ export class PrefectController {
         .status(200)
         .send({ flowrunId, status: "Successfully started drop flow" });
     } catch (error) {
+      if (error instanceof WorkerUnavailableError) {
+        return res.status(error.status).send({ message: error.message });
+      }
       console.log(`dropResultsFromStorage: ${error}`);
       return res.status(500).send({ message: "Internal error occurred" });
     }
