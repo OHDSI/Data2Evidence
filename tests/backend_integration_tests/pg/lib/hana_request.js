@@ -13,6 +13,7 @@ var request = require('request')
 var querystring = require('querystring')
 var assert = require('assert')
 var utils = require('./utils')
+var recordResponse = require('./run_capture').recordResponse
 
 // Define current logging behavior
 var doNothing = function () {
@@ -292,6 +293,7 @@ HanaRequest.prototype.request = function (query, cb) {
         log.debug(e)
         data = body
       }
+      recordResponse(options, response, data)
 
       if (error) {
         log.debug('Error executing request', request, error)

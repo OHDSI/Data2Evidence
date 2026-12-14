@@ -1,0 +1,122 @@
+/* eslint-env node */
+
+/**
+ * Optional capture of test outcomes and API responses, used to compare runs of the suite (for
+ * example under different SQL_TRANSLATOR modes). Off unless HTTPTEST_CAPTURE_DIR is set.
+ *
+ * - outcomes.json: one entry per test or failed hook (full title, state, error message)
+ * - responses.jsonl: one line per response (test, method, path without query, status, a hash
+ *   of the body without debug fields, the translation error kind/construct if any)
+ *
+ * @module run_capture
+ */
+
+'use strict'
+
+var crypto = require('crypto')
+var fs = require('fs')
+var path = require('path')
+var util = require('util')
+var Spec = require('mocha/lib/reporters/spec')
+
+var captureDir = process.env.HTTPTEST_CAPTURE_DIR || ''
+
+// Debug output that differs between runs or translators without changing the result.
+var VOLATILE_KEYS = { sql: true, sqlParameters: true, debug: true, logId: true }
+
+var currentTest = null
+
+function canonical(value) {
+  if (Array.isArray(value)) {
+    return value.map(canonical)
+  }
+  if (value && typeof value === 'object') {
+    var out = {}
+    Object.keys(value)
+      .sort()
+      .forEach(function (key) {
+        if (!VOLATILE_KEYS[key]) {
+          out[key] = canonical(value[key])
+        }
+      })
+    return out
+  }
+  return value
+}
+
+function bodyHash(body) {
+  var text = typeof body === 'string' ? body : JSON.stringify(canonical(body))
+  return crypto
+    .createHash('sha256')
+    .update(text || '')
+    .digest('hex')
+    .slice(0, 16)
+}
+
+/**
+ * Record one response. `options` are the request options, `data` the parsed body.
+ */
+function recordResponse(options, response, data) {
+  if (!captureDir) {
+    return
+  }
+  try {
+    var urlPath = String(options.url || '').replace(/^https?:\/\/[^/]+/, '').split('?')[0]
+    var entry = {
+      test: currentTest,
+      method: String(options.method || '').toUpperCase(),
+      path: urlPath,
+      status: response ? response.statusCode : null,
+      bodyHash: bodyHash(data)
+    }
+    if (data && typeof data === 'object' && data.translationError) {
+      entry.translationError = {
+        kind: data.translationError.kind,
+        construct: data.translationError.construct
+      }
+    }
+    fs.appendFileSync(path.join(captureDir, 'responses.jsonl'), JSON.stringify(entry) + '\n')
+  } catch (e) {
+    // Capture must never change a test's outcome.
+  }
+}
+
+/**
+ * Mocha reporter: the spec reporter's console output plus outcomes.json.
+ */
+function CaptureReporter(runner, options) {
+  Spec.call(this, runner, options)
+  var results = []
+
+  runner.on('hook', function (hook) {
+    currentTest = hook.fullTitle()
+  })
+  runner.on('test', function (test) {
+    currentTest = test.fullTitle()
+  })
+  runner.on('pass', function (test) {
+    results.push({ title: test.fullTitle(), file: path.basename(test.file || ''), state: 'passed' })
+  })
+  runner.on('pending', function (test) {
+    results.push({ title: test.fullTitle(), file: path.basename(test.file || ''), state: 'pending' })
+  })
+  runner.on('fail', function (test, err) {
+    results.push({
+      title: test.fullTitle(),
+      file: path.basename(test.file || ''),
+      state: 'failed',
+      hook: test.type === 'hook',
+      error: String((err && err.message) || err).slice(0, 2000)
+    })
+  })
+  runner.on('end', function () {
+    if (captureDir) {
+      fs.writeFileSync(path.join(captureDir, 'outcomes.json'), JSON.stringify(results, null, 1))
+    }
+  })
+}
+
+util.inherits(CaptureReporter, Spec)
+
+module.exports = CaptureReporter
+module.exports.recordResponse = recordResponse
