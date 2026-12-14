@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Compares the HTTP test runs made under SQL_TRANSLATOR=legacy, shadow and sqlrender-rs.
+// "sqlrender-rs-analytics" is sqlrender-rs for analytics-svc only, after a legacy setup.
 //
 //   node compare.mjs <results dir> <summary.md> <report.json>
 //
@@ -19,7 +20,11 @@ if (!resultsDir || !summaryFile || !reportFile) {
   process.exit(2);
 }
 
-const MODES = ["legacy", "shadow", "sqlrender-rs"];
+const RS_MODES = {
+  "sqlrender-rs": "every function translates with sqlrender-rs, dataset setup and config writes included",
+  "sqlrender-rs-analytics": "sqlrender-rs translates for analytics-svc only; dataset setup and config (every other function) stay on legacy",
+};
+const MODES = ["legacy", "shadow", ...Object.keys(RS_MODES)];
 
 function readJson(file, fallback) {
   try {
@@ -325,8 +330,11 @@ function eventTables(title, stats) {
 
 bootTables();
 eventTables("Shadow events", shadowStats);
-const rsStats = eventStats(runs["sqlrender-rs"].events);
-if (runs["sqlrender-rs"].present) eventTables("sqlrender-rs mode: translation errors", rsStats);
+const rsStats = {};
+for (const mode of Object.keys(RS_MODES)) {
+  rsStats[mode] = eventStats(runs[mode].events);
+  if (runs[mode].present) eventTables(`${mode} mode: translation errors`, rsStats[mode]);
+}
 
 function diffTables(title, cmp, other) {
   if (title) md.push(`## ${title}`);
@@ -358,15 +366,21 @@ function diffTables(title, cmp, other) {
 
 diffTables("Shadow vs legacy (must not differ in outcome)", shadowCmp, "shadow");
 
-let rsCmp = { outcomeDiffs: [], responseDiffs: [] };
-if (runs["sqlrender-rs"].outcomes && legacy.outcomes) {
-  rsCmp = compareTo("legacy", "sqlrender-rs");
-  // A response that also differs between legacy and shadow (which returns legacy SQL) at the
-  // same position in the same test is run-to-run noise, not a translator difference.
-  const noisy = new Set(shadowCmp.responseDiffs.flatMap((d) => d.indices.map((i) => `${d.title}#${i}`)));
+// A response that also differs between legacy and shadow (which returns legacy SQL) at the
+// same position in the same test is run-to-run noise, not a translator difference.
+const noisy = new Set(shadowCmp.responseDiffs.flatMap((d) => d.indices.map((i) => `${d.title}#${i}`)));
+const rsCmps = {};
+for (const [mode, scope] of Object.entries(RS_MODES)) {
+  if (!(runs[mode].outcomes && legacy.outcomes)) {
+    md.push(`## ${mode} vs legacy`);
+    md.push(runs[mode].present ? "Not compared: a run produced no outcomes." : "Not run.");
+    md.push("");
+    continue;
+  }
+  const cmp = compareTo("legacy", mode);
   let noiseResponses = 0;
   const noiseTests = new Set();
-  rsCmp.responseDiffs = rsCmp.responseDiffs
+  cmp.responseDiffs = cmp.responseDiffs
     .map((d) => {
       // A changed status is never noise.
       const kept = d.indices.filter(
@@ -375,22 +389,18 @@ if (runs["sqlrender-rs"].outcomes && legacy.outcomes) {
       noiseResponses += d.indices.length - kept.length;
       if (kept.length < d.indices.length) noiseTests.add(d.title);
       if (!kept.length) return null;
-      return withFirst({ ...d, indices: kept, a: d.lists.a, c: d.lists.c }, "legacy", "sqlrender-rs");
+      return withFirst({ ...d, indices: kept, a: d.lists.a, c: d.lists.c }, "legacy", mode);
     })
     .filter(Boolean);
-  rsCmp.responseNoise = { tests: noiseTests.size, responses: noiseResponses };
-  md.push("## sqlrender-rs vs legacy (result equality, informational)");
+  cmp.responseNoise = { tests: noiseTests.size, responses: noiseResponses };
+  rsCmps[mode] = cmp;
+  md.push(`## ${mode} vs legacy (result equality, informational)`);
   md.push(
-    `Scope: sqlrender-rs translates for analytics-svc only; dataset setup and config (every other function) stay on legacy; ` +
-      `the test-only "SET default_null_order" is skipped; ${noiseResponses} responses in ${noiseTests.size} tests are ` +
+    `Scope: ${scope}; ${noiseResponses} responses in ${noiseTests.size} tests are ` +
       `excluded as noise (same status, and the body differs between legacy and shadow too).`,
   );
   md.push("");
-  diffTables("", rsCmp, "sqlrender-rs");
-} else {
-  md.push("## sqlrender-rs vs legacy");
-  md.push("Not compared: a run produced no outcomes.");
-  md.push("");
+  diffTables("", cmp, mode);
 }
 
 report.shadow = {
@@ -401,12 +411,17 @@ report.shadow = {
   outcomeDiffs: shadowCmp.outcomeDiffs,
   responseDiffs: shadowCmp.responseDiffs,
 };
-report.sqlrenderRs = {
-  errors: Object.values(rsStats.errors).map((v) => ({ ...v, hashes: [...v.hashes] })),
-  outcomeDiffs: rsCmp.outcomeDiffs,
-  responseDiffs: rsCmp.responseDiffs,
-  responseNoise: rsCmp.responseNoise ?? null,
-};
+report.sqlrenderRs = Object.fromEntries(
+  Object.keys(RS_MODES).map((mode) => [
+    mode,
+    {
+      errors: Object.values(rsStats[mode].errors).map((v) => ({ ...v, hashes: [...v.hashes] })),
+      outcomeDiffs: rsCmps[mode]?.outcomeDiffs ?? [],
+      responseDiffs: rsCmps[mode]?.responseDiffs ?? [],
+      responseNoise: rsCmps[mode]?.responseNoise ?? null,
+    },
+  ]),
+);
 
 fs.writeFileSync(summaryFile, md.join("\n") + "\n");
 fs.writeFileSync(reportFile, JSON.stringify(report, null, 1));

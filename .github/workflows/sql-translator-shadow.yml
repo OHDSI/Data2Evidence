@@ -1,7 +1,8 @@
 name: SQL translator shadow run
 
-# Runs the DuckDB/PostgreSQL HTTP tests three times, with SQL_TRANSLATOR set to
-# legacy, shadow and sqlrender-rs, and compares the runs:
+# Runs the DuckDB/PostgreSQL HTTP tests four times, with SQL_TRANSLATOR set to
+# legacy, shadow, sqlrender-rs (every function) and sqlrender-rs for
+# analytics-svc only (sqlrender-rs-analytics), and compares the runs:
 # - shadow must be invisible: the WebAssembly translator loads, shadow events
 #   are logged, and every test that passes under legacy passes under shadow.
 #   The report job fails otherwise. Text differences never fail it.
@@ -48,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        translator: [legacy, shadow, sqlrender-rs]
+        translator: [legacy, shadow, sqlrender-rs, sqlrender-rs-analytics]
     uses: ./.github/workflows/_test-http-duckdb.yml
     with:
       attempt: "1"

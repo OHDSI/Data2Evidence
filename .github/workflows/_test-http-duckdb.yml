@@ -21,7 +21,8 @@ on:
       prepull_flow_images:
         required: true
         type: string
-      # legacy | shadow | sqlrender-rs, passed to the functions as SQL_TRANSLATOR.
+      # legacy | shadow | sqlrender-rs, passed to the functions as SQL_TRANSLATOR;
+      # sqlrender-rs-analytics: legacy, except sqlrender-rs for analytics-svc.
       sql_translator:
         required: false
         type: string
@@ -72,12 +73,10 @@ jobs:
       isTestEnv: "true"
       isHttpTestRun: "true"
       HTTPTEST_DB_DIALECT: "duckdb"
-      # sqlrender-rs cannot run the whole stack yet: dataset setup sends DuckDB
-      # statements (CALL postgres_clear_cache()) through the HANA translator,
-      # and config writes carry buffer parameters. So in that mode everything
-      # stays on legacy except analytics-svc, which is switched in the restart
-      # before the tests.
-      SQL_TRANSLATOR: ${{ inputs.sql_translator == 'sqlrender-rs' && 'legacy' || inputs.sql_translator }}
+      # sqlrender-rs-analytics: everything (dataset setup and config included)
+      # stays on legacy except analytics-svc, which is switched to sqlrender-rs
+      # in the restart before the tests.
+      SQL_TRANSLATOR: ${{ inputs.sql_translator == 'sqlrender-rs-analytics' && 'legacy' || inputs.sql_translator }}
     steps:
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@main
@@ -244,11 +243,8 @@ jobs:
       - name: Restart d2e services
         if: success() || failure()
         run: |
-          if [ "${{ inputs.sql_translator }}" = "sqlrender-rs" ]; then
-            # HTTPTEST_DB_DIALECT=duckdb makes analytics-svc run
-            # SET default_null_order before each query, a DuckDB statement the
-            # HANA translator rejects; sqlrender-rs writes NULLS FIRST itself.
-            jq '.trex.functions.env["analytics-svc"] += {SQL_TRANSLATOR: "sqlrender-rs", HTTPTEST_DB_DIALECT: "duckdb-sqlrender-rs"}' plugins/functions/package.json > "$RUNNER_TEMP/package.json"
+          if [ "${{ inputs.sql_translator }}" = "sqlrender-rs-analytics" ]; then
+            jq '.trex.functions.env["analytics-svc"] += {SQL_TRANSLATOR: "sqlrender-rs"}' plugins/functions/package.json > "$RUNNER_TEMP/package.json"
             cp "$RUNNER_TEMP/package.json" plugins/functions/package.json
           fi
           ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions -c ./docker-compose-ci.yml stop
