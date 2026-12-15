@@ -12,10 +12,11 @@ export type SaveTarget =
   | { kind: 'picker'; fileName: string; handle: FileSystemFileHandle }
   | { kind: 'fallback'; fileName: string }
 
-export type SaveFileType = 'csv' | 'png' | 'svg' | 'zip'
+export type SaveFileType = 'csv' | 'png' | 'svg' | 'zip' | 'sql'
 
 const ACCEPT: Record<SaveFileType, { description: string; accept: Record<string, string[]> }> = {
   csv: { description: 'CSV file', accept: { 'text/csv': ['.csv'] } },
+  sql: { description: 'SQL file', accept: { 'application/sql': ['.sql'] } },
   png: { description: 'PNG image', accept: { 'image/png': ['.png'] } },
   svg: { description: 'SVG image', accept: { 'image/svg+xml': ['.svg'] } },
   zip: { description: 'ZIP archive', accept: { 'application/zip': ['.zip'] } },

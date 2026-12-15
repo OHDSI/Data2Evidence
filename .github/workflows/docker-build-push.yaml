@@ -251,6 +251,7 @@ jobs:
             push_by_digest: "true"
             build_disable: ${{ (needs.setup.outputs.changes_dataflow != 'true') && 'true' || 'false' }}
             DOCKER_BUILD_FILE_PATH: ./services/alp-dataflow-gen-worker/Dockerfile
+            DOCKER_BUILD_TARGET: worker
             # repo-root context: the image bakes plugins/flows (pixi envs + R)
             DOCKER_BUILD_CONTEXT_PATH: .
             cache_enabled: "true"
@@ -261,6 +262,7 @@ jobs:
             push_by_digest: "true"
             build_disable: ${{ (needs.setup.outputs.changes_dataflow != 'true') && 'true' || 'false' }}
             DOCKER_BUILD_FILE_PATH: ./services/alp-dataflow-gen-worker/Dockerfile
+            DOCKER_BUILD_TARGET: worker
             DOCKER_BUILD_CONTEXT_PATH: .
             cache_enabled: "true"
             needs_github_pat_secret: "true"
@@ -309,6 +311,7 @@ jobs:
           builder: ${{ steps.builder.outputs.name }}
           context: ${{ matrix.DOCKER_BUILD_CONTEXT_PATH }}
           file: ${{ matrix.DOCKER_BUILD_FILE_PATH }}
+          target: ${{ matrix.DOCKER_BUILD_TARGET }}
           platforms: ${{ matrix.PLATFORMS || 'linux/amd64,linux/arm64' }}
           # push_by_digest entries push a per-arch <RUN_TAG>-<ARCH> image that
           # merge_worker_image joins by digest. It must be tagged: the builds are
@@ -333,18 +336,78 @@ jobs:
             BUILD_TYPE=OSS
             ${{ env.DOCKER_BUILD_ARG1 }}
 
-      - name: Export digest
+      # The studies and etl workers come from the same Dockerfile. Building them
+      # here, on the builder that just built `worker`, reuses its worker-base
+      # stage, so the three images share those layers in the registry.
+      - name: Build and Push d2e-dataflow-gen-worker-studies
+        id: build_studies
+        if: matrix.AZ_REG_REPOSITORY == 'd2e-dataflow-gen-worker' && steps.build.outcome == 'success'
+        uses: docker/build-push-action@v6
+        with:
+          builder: ${{ steps.builder.outputs.name }}
+          context: ${{ matrix.DOCKER_BUILD_CONTEXT_PATH }}
+          file: ${{ matrix.DOCKER_BUILD_FILE_PATH }}
+          target: worker-studies
+          platforms: ${{ matrix.PLATFORMS }}
+          push: true
+          tags: ${{ env.REG_URL }}/d2e-dataflow-gen-worker-studies:${{ env.RUN_TAG }}-${{ matrix.ARCH }}
+          provenance: false
+          sbom: false
+          cache-from: |
+            type=registry,ref=${{ env.REG_URL }}/d2e-dataflow-gen-worker-studies:buildcache-${{ env.CACHE_SLUG }}${{ env.ARCH_SUFFIX }}
+            type=registry,ref=${{ env.REG_URL }}/d2e-dataflow-gen-worker-studies:buildcache${{ env.ARCH_SUFFIX }}
+          cache-to: ${{ format('type=registry,ref={0}/{1}:buildcache{2}{3},mode=max', env.REG_URL, 'd2e-dataflow-gen-worker-studies', needs.setup.outputs.is_publish_push != 'true' && format('-{0}', env.CACHE_SLUG) || '', env.ARCH_SUFFIX) }}
+          secrets: ${{ format('github_pat={0}', secrets.GITHUB_TOKEN) }}
+          build-args: |
+            GIT_COMMIT_ARG=${{ github.sha }}
+            BUILD_TYPE=OSS
+            ${{ env.DOCKER_BUILD_ARG1 }}
+
+      - name: Build and Push d2e-dataflow-gen-worker-etl
+        id: build_etl
+        if: matrix.AZ_REG_REPOSITORY == 'd2e-dataflow-gen-worker' && steps.build.outcome == 'success'
+        uses: docker/build-push-action@v6
+        with:
+          builder: ${{ steps.builder.outputs.name }}
+          context: ${{ matrix.DOCKER_BUILD_CONTEXT_PATH }}
+          file: ${{ matrix.DOCKER_BUILD_FILE_PATH }}
+          target: worker-etl
+          platforms: ${{ matrix.PLATFORMS }}
+          push: true
+          tags: ${{ env.REG_URL }}/d2e-dataflow-gen-worker-etl:${{ env.RUN_TAG }}-${{ matrix.ARCH }}
+          provenance: false
+          sbom: false
+          cache-from: |
+            type=registry,ref=${{ env.REG_URL }}/d2e-dataflow-gen-worker-etl:buildcache-${{ env.CACHE_SLUG }}${{ env.ARCH_SUFFIX }}
+            type=registry,ref=${{ env.REG_URL }}/d2e-dataflow-gen-worker-etl:buildcache${{ env.ARCH_SUFFIX }}
+          cache-to: ${{ format('type=registry,ref={0}/{1}:buildcache{2}{3},mode=max', env.REG_URL, 'd2e-dataflow-gen-worker-etl', needs.setup.outputs.is_publish_push != 'true' && format('-{0}', env.CACHE_SLUG) || '', env.ARCH_SUFFIX) }}
+          secrets: ${{ format('github_pat={0}', secrets.GITHUB_TOKEN) }}
+          build-args: |
+            GIT_COMMIT_ARG=${{ github.sha }}
+            BUILD_TYPE=OSS
+            ${{ env.DOCKER_BUILD_ARG1 }}
+
+      - name: Export digests
         if: matrix.push_by_digest == 'true' && steps.build.outcome == 'success'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          DIGEST_STUDIES: ${{ steps.build_studies.outputs.digest }}
+          DIGEST_ETL: ${{ steps.build_etl.outputs.digest }}
         run: |
-          mkdir -p "${{ runner.temp }}/digests"
-          digest="${{ steps.build.outputs.digest }}"
-          touch "${{ runner.temp }}/digests/${digest#sha256:}"
+          export_digest() { # <image> <digest>
+            [ -n "$2" ] || return 0
+            mkdir -p "${{ runner.temp }}/digests/$1"
+            touch "${{ runner.temp }}/digests/$1/${2#sha256:}"
+          }
+          export_digest "${{ matrix.AZ_REG_REPOSITORY }}" "$DIGEST"
+          export_digest d2e-dataflow-gen-worker-studies "$DIGEST_STUDIES"
+          export_digest d2e-dataflow-gen-worker-etl "$DIGEST_ETL"
 
       - uses: actions/upload-artifact@v4
         if: matrix.push_by_digest == 'true' && steps.build.outcome == 'success'
         with:
           name: digest-${{ matrix.AZ_REG_REPOSITORY }}-${{ matrix.ARCH }}
-          path: ${{ runner.temp }}/digests/*
+          path: ${{ runner.temp }}/digests/
           if-no-files-found: error
           retention-days: 1
 
@@ -389,6 +452,7 @@ jobs:
     env:
       RUN_TAG: ${{ needs.setup.outputs.run_tag }}
       FALLBACK_TAG: ${{ needs.setup.outputs.fallback_tag }}
+      WORKER_IMAGES: d2e-dataflow-gen-worker d2e-dataflow-gen-worker-studies d2e-dataflow-gen-worker-etl
       # Must match the worker entries' Build and Push condition in build_images.
       WORKER_BUILT: ${{ needs.setup.outputs.changes_dataflow == 'true' || github.event_name == 'workflow_dispatch' || needs.setup.outputs.is_develop_push == 'true' || contains(github.ref_name, 'release/') || github.event_name == 'merge_group' }}
     steps:
@@ -408,29 +472,34 @@ jobs:
           pattern: digest-d2e-dataflow-gen-worker-*
           merge-multiple: true
 
-      - name: Create manifest list
+      - name: Create manifest lists
         if: env.WORKER_BUILT == 'true'
         working-directory: ${{ runner.temp }}/digests
         run: |
-          IMAGE=${REG_URL}/d2e-dataflow-gen-worker
-          [ "$(ls | wc -l)" -eq 2 ] || { echo "::error::expected 2 digests, got: $(ls)"; exit 1; }
-          docker buildx imagetools create -t "${IMAGE}:${RUN_TAG}" $(printf "${IMAGE}@sha256:%s " *)
-          docker buildx imagetools inspect "${IMAGE}:${RUN_TAG}"
+          for name in $WORKER_IMAGES; do
+            IMAGE=${REG_URL}/${name}
+            [ "$(ls "$name" | wc -l)" -eq 2 ] || { echo "::error::expected 2 digests for ${name}, got: $(ls "$name")"; exit 1; }
+            docker buildx imagetools create -t "${IMAGE}:${RUN_TAG}" $(cd "$name" && printf "${IMAGE}@sha256:%s " *)
+            docker buildx imagetools inspect "${IMAGE}:${RUN_TAG}"
+          done
 
-      - name: Publish run tag for skipped build
+      - name: Publish run tags for skipped build
         if: env.WORKER_BUILT != 'true'
         run: |
-          DST=${REG_URL}/d2e-dataflow-gen-worker:${RUN_TAG}
-          for SRC_TAG in "${FALLBACK_TAG}" develop; do
-            SRC=${REG_URL}/d2e-dataflow-gen-worker:${SRC_TAG}
-            if docker manifest inspect "$SRC" >/dev/null 2>&1; then
-              echo "Build skipped; publishing $DST from $SRC"
-              docker buildx imagetools create -t "$DST" "$SRC"
-              exit 0
-            fi
+          for name in $WORKER_IMAGES; do
+            DST=${REG_URL}/${name}:${RUN_TAG}
+            published=false
+            for SRC_TAG in "${FALLBACK_TAG}" develop; do
+              SRC=${REG_URL}/${name}:${SRC_TAG}
+              if docker manifest inspect "$SRC" >/dev/null 2>&1; then
+                echo "Build skipped; publishing $DST from $SRC"
+                docker buildx imagetools create -t "$DST" "$SRC"
+                published=true
+                break
+              fi
+            done
+            $published || { echo "::error::no source tag available to publish ${DST} from"; exit 1; }
           done
-          echo "::error::no source tag available to publish ${DST} from"
-          exit 1
 
   # Lockfile discipline for pixi-managed flow plugin environments: manifests
   # must not change without their committed pixi.lock, and locks must stay
@@ -456,7 +525,6 @@ jobs:
       matrix:
         include:
           - PKGPATH: ./plugins/flows/base/
-          - PKGPATH: ./plugins/flows/i2b2/
           - PKGPATH: ./plugins/flows/search_embedding/
           - PKGPATH: ./plugins/flows/data_management/
           - PKGPATH: ./plugins/flows/hades/
@@ -827,7 +895,7 @@ jobs:
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
-            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.45.gaedaba9
+            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.47.g1daa83a
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
             "github_token=${{ secrets.GITHUB_TOKEN }}"
@@ -849,8 +917,8 @@ jobs:
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
-            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.45.gaedaba9
-            TREXSQL_REF=sha-ae22db979dae5c6e04a073cfa3db382799a6f0dd@sha256:98d4ef6dc17c663ba08a0cbb1e032b064f7025e3c902bae719eda8e4908714c8
+            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.47.g1daa83a
+            TREXSQL_REF=sha-54f536f2a0258d9398b7842213bc0a68ef6b7fa1@sha256:ce709bc58f6470139337c893d0cda20d3f9ef2a77e1e0bfa039d332565e0e1ff
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
             "github_token=${{ secrets.GITHUB_TOKEN }}"
@@ -1412,7 +1480,7 @@ jobs:
     # (OHDSI/trex#318), email-less federated sign-in (OHDSI/trex#319) and
     # linking under a caller-chosen user id (OHDSI/trex#320),
     # which all three TREXSQL_REF pins now carry: services/trex/Dockerfile.v2
-    # (ARG TREXSQL_REF), docker-compose-local.yml, and this workflow's devx
+    # (ARG TREXSQL_REF), docker-compose-devx.yml, and this workflow's devx
     # build-args -- the last of which is the one CI actually builds from, so a
     # bump that misses it changes nothing here. Not in docker-success's needs yet — promote it once it has
     # passed on three consecutive runs.
@@ -2082,6 +2150,8 @@ jobs:
           - d2e-trex
           - d2e-dataflow-gen
           - d2e-dataflow-gen-worker
+          - d2e-dataflow-gen-worker-studies
+          - d2e-dataflow-gen-worker-etl
           - d2e-materialize-cohorts
     steps:
       - name: Login to GitHub Container Registry
@@ -2122,7 +2192,7 @@ jobs:
       # build_trex_image pushes a second variant as <RUN_TAG>-devx off the same
       # Dockerfile. The matrix above iterates image *names*, so it cannot reach a
       # tag suffix — the canonical -devx alias was therefore never published for
-      # any branch. docker-compose-local.yml asks for <DOCKER_TAG_NAME>-devx,
+      # any branch. docker-compose-devx.yml asks for <DOCKER_TAG_NAME>-devx,
       # which for the compose default (develop) surfaces far from here as
       # "manifest unknown" on a pull.
       #
