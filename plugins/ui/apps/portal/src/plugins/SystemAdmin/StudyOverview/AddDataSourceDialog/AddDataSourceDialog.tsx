@@ -37,7 +37,7 @@ const customDataModelOption: Datamodel = {
 
 const hanaDatasetTypeOptions: { title: string; type: CacheDatasetType }[] = [
   { title: "OMOP", type: CacheDatasetType.OMOP },
-  { title: "Other datamodel", type: CacheDatasetType.NON_OMOP },
+  { title: "Non-OMOP", type: CacheDatasetType.NON_OMOP },
 ];
 
 interface FormData {
@@ -280,7 +280,6 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
 
   const isFormError = useCallback(() => {
     const {
-      type,
       tokenStudyCode,
       category,
       schemaOption,
@@ -293,7 +292,6 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
       databaseCode,
       paConfigId,
       name,
-      dialect,
     } = formData;
 
     let formError: FormError | {} = {};
@@ -350,11 +348,6 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
 
     if (!name.trim()) {
       formError = { ...formError, name: { required: true } };
-    }
-
-    // Type selection is required for HANA databases
-    if (isOmopCategory && dialect === "hana" && !type) {
-      formError = { ...formError, type: { required: true } };
     }
 
     if (Object.keys(formError).length > 0) {
@@ -462,15 +455,15 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
       open={open}
       busy={loading}
       onClose={() => handleClose("cancelled")}
+      leadingActions={
+        <Button variant="ghost" onClick={() => handleClose("cancelled")} disabled={loading}>
+          {getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__CANCEL)}
+        </Button>
+      }
       actions={
-        <>
-          <Button variant="secondary" onClick={() => handleClose("cancelled")} disabled={loading}>
-            {getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__CANCEL)}
-          </Button>
-          <Button variant="primary" onClick={handleSubmit} loading={loading}>
-            {getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__ADD_DATA_SOURCE)}
-          </Button>
-        </>
+        <Button variant="primary" onClick={handleSubmit} loading={loading}>
+          {getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__ADD_DATA_SOURCE)}
+        </Button>
       }
     >
       <div className="add-data-source-dialog__content">
@@ -612,7 +605,8 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
                   cdmSchemaValue: "",
                   vocabSchemaValue: "",
                   dataModel: "",
-                  type: isHana ? "" : SourceDatasetType.SOURCE,
+                  // HANA Type is optional in the design, so start it on OMOP.
+                  type: isHana ? CacheDatasetType.OMOP : SourceDatasetType.SOURCE,
                 });
               }}
             />
@@ -649,22 +643,27 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
         {isFhirCategory && <TextField disabled label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__TYPE)} value="fhir" />}
         {isOmopCategory && formData.databaseCode && formData.dialect !== "hana" && (
           <>
-            <TextField disabled label="Management mode *" value="WebAPI - managed" />
-            <TextField
+            {/* WebAPI-managed is the only mode today, so the choice is fixed. */}
+            <Select
+              required
+              label="Management mode"
+              value="webapi-managed"
+              items={[{ label: "WebAPI - managed", value: "webapi-managed" }]}
+            />
+            <Select
               disabled
               label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__TYPE)}
               value={WebApiDatasetType.WEBAPI}
+              items={[{ label: "WebAPI", value: WebApiDatasetType.WEBAPI }]}
             />
           </>
         )}
         {isOmopCategory && formData.dialect === "hana" && (
           <div>
             <Select
-              required
               label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__HANA_TYPE)}
               value={formData.type}
               items={hanaDatasetTypeOptions.map((option) => ({ label: option.title, value: option.type }))}
-              errorMessages={formError.type.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined}
               onChange={(value) => handleFormDataChange({ type: value as CacheDatasetType, dataModel: "" })}
             />
           </div>

@@ -10,18 +10,43 @@
   .u-padding-vertical--small {
     padding-right: 20px;
   }
+
+  // Radio and checkbox rows are 40px tall, with the box 9px in from the field edge.
+  .MuiFormControlLabel-root {
+    min-height: 40px;
+    margin-left: 0;
+  }
 }
 
-.add-data-source-dialog__field-hint {
-  margin-top: 4px;
-  font-size: 12px;
+// Hints and counters under a field match the MUI helper text in the design:
+// 6px below the field, 16px in, 12px / 1.66 with 0.4px tracking.
+.add-data-source-dialog__field-hint,
+.add-data-source-dialog__helper-row {
+  margin-top: 6px;
+  padding-inline: 16px;
   color: var(--d2e-color-neutral);
+  font-size: 12px;
+  line-height: 1.66;
+  letter-spacing: 0.4px;
+}
+
+.add-data-source-dialog__helper-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+
+  // Counter
+  > :last-child {
+    flex: none;
+    color: rgba(0, 0, 0, 0.62);
+  }
 }
 
 .add-data-source-dialog__section-label {
   display: flex;
   align-items: center;
   gap: 12px;
+  height: 24px;
   color: var(--d2e-color-neutral);
   font-size: 11px;
   font-weight: 600;
@@ -31,17 +56,9 @@
   &::after {
     height: 1px;
     flex: 1;
-    background: var(--d2e-color-border);
+    background: var(--d2e-color-neutral-lighter);
     content: "";
   }
-}
-
-.add-data-source-dialog__helper-row {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 4px;
-  color: var(--d2e-color-neutral);
-  font-size: 12px;
 }
 
 .add-data-source-dialog__asterisk {
@@ -73,21 +90,34 @@
 }
 
 .add-data-source-dialog__empty-configuration {
-  padding: 24px;
   color: var(--d2e-color-neutral);
+  font-size: 14px;
+  font-style: italic;
+  line-height: normal;
   text-align: center;
 }
 
+// MUI Alert look from the design: 8px corners, 22px icon, 14px / 1.5 black text.
 .add-data-source-dialog__info-banner {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 12px 16px;
-  border-radius: 4px;
-  background: var(--d2e-color-information-light, #eaf4ff);
-  color: var(--d2e-color-primary);
-  font-size: 13px;
-  line-height: 20px;
+  padding: 6px 16px;
+  border-radius: 8px;
+  background: var(--d2e-color-primary-xtra-lightest);
+  color: var(--d2e-color-neutral-black);
+  font-size: 14px;
+  line-height: 1.5;
+
+  .MuiSvgIcon-root {
+    flex: none;
+    margin: 7px 12px 7px 0;
+    color: var(--d2e-color-primary);
+    font-size: 22px;
+  }
+
+  > span {
+    padding-block: 8px;
+  }
 }
 
 // Match the floated look of the ui-react field labels for the rich-text editor,
