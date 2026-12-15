@@ -240,3 +240,53 @@ describe('createDatasetSnapshot — cache dataset gets its own catalog', () => {
     assertEquals(inserted[0].cacheId, 'HANA_DB')
   })
 })
+
+describe('createDatasetSnapshot — schema option', () => {
+  const snapshotDto = () =>
+    ({
+      id: SNAPSHOT_ID,
+      sourceDatasetId: SOURCE_ID,
+      newDatasetName: 'My Cache',
+      schemaName: 'cdm',
+      timestamp: new Date(0),
+      type: 'omop',
+    }) as any
+  const source = (schemaOption?: string) => ({
+    id: SOURCE_ID,
+    tenantId: 'tenant-1',
+    databaseCode: 'pg_db',
+    cacheId: 'pg_db',
+    dialect: 'postgres',
+    type: 'source',
+    vocabSchemaName: 'vocab',
+    resultsSchemaName: 'results',
+    tokenDatasetCode: 'tok_1',
+    paConfigId: 'pa-1',
+    dataModel: 'omop',
+    plugin: null,
+    schemaOption,
+  })
+
+  it('copies the source schema option, because schema_option is NOT NULL', async () => {
+    const { svc, inserted } = buildService(source('create_cdm'))
+
+    await svc.createDatasetSnapshot(snapshotDto())
+
+    assertEquals(inserted[0].schemaOption, 'create_cdm')
+  })
+
+  it('falls back to existing_cdm when the source has none', async () => {
+    const { svc, inserted } = buildService(source(undefined))
+
+    await svc.createDatasetSnapshot(snapshotDto())
+
+    assertEquals(inserted[0].schemaOption, 'existing_cdm')
+  })
+
+  it('refuses to copy a No CDM dataset', async () => {
+    const { svc, inserted } = buildService(source('no_cdm'))
+
+    await assertRejects(() => svc.createDatasetSnapshot(snapshotDto()))
+    assertEquals(inserted.length, 0)
+  })
+})

@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from "npm:typeorm";
 
-export class AddDatasetSchemaOption1796947200000 implements MigrationInterface {
-  name = "AddDatasetSchemaOption1796947200000";
+export class AddDatasetSchemaOption17969472000000 implements MigrationInterface {
+  name = "AddDatasetSchemaOption17969472000000";
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`

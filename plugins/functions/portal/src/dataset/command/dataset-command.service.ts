@@ -563,7 +563,16 @@ export class DatasetCommandService {
         dataModel,
         dialect,
         plugin,
+        schemaOption: sourceSchemaOption,
       } = sourceDataset;
+
+      // A No CDM dataset has no database or schema to copy.
+      if (sourceSchemaOption === CDM_SCHEMA_OPTION.NO_CDM) {
+        throw new HttpException(
+          400,
+          `Dataset ${sourceDatasetId} has no CDM, so it cannot be copied`,
+        );
+      }
 
       // Sanitize the new dataset name to create a valid token dataset code
       const sanitizedName = newDatasetName
@@ -608,6 +617,8 @@ export class DatasetCommandService {
         dataModel,
         plugin,
         sourceDatasetId,
+        // schema_option is NOT NULL with no default, so every insert must set it.
+        schemaOption: sourceSchemaOption ?? CDM_SCHEMA_OPTION.EXISTING_CDM,
         visibilityStatus: "DEFAULT",
         flowParameters: flowParameters ?? null,
       };
