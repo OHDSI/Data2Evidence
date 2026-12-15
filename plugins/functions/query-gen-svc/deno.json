@@ -2,7 +2,8 @@
   "workspace": [],
   "nodeModulesDir": "auto",
   "tasks": {
-    "test": "deno test --allow-read --allow-env --no-check"
+    "test": "deno test --allow-read --allow-env --no-check",
+    "test:ci": "deno test --sloppy-imports --preload=spec/support/bdd_globals.ts --allow-read --allow-env --no-check spec/qe/utils_test.ts spec/svc/DomainValuesSvc_test.ts spec/mri/request_iterator_test.ts"
   },
   "compilerOptions": {
     "lib": [

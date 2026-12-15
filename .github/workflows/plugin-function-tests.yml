@@ -54,6 +54,20 @@ jobs:
         working-directory: plugins/functions/analytics-svc
         run: deno task test:ci
 
+  deno-test-query-gen-svc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      # The specs use jasmine-style globals, supplied by a preload. test:ci
+      # lists the specs that pass today; the others (spyOn, jasmine, missing
+      # npm imports) are stale.
+      - name: query-gen-svc tests
+        working-directory: plugins/functions/query-gen-svc
+        run: deno task test:ci
+
   deno-test-idp-misc:
     runs-on: ubuntu-latest
     steps:
