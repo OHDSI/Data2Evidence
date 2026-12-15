@@ -56,9 +56,10 @@
     }
   }
 
-  // MUI puts a thin space before the required "*"; widen it to a normal space as in the design.
+  // Required "*" is red, after a normal space (MUI puts a thin one), as in the design.
   .MuiFormLabel-asterisk {
     margin-inline-start: 0.12em;
+    color: var(--d2e-color-alarm);
   }
 
   .MuiFormHelperText-root {

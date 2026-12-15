@@ -44,7 +44,6 @@
   font-size: 12px;
 }
 
-.add-data-source-dialog__content .MuiFormLabel-asterisk,
 .add-data-source-dialog__asterisk {
   color: var(--d2e-color-alarm);
 }
@@ -54,6 +53,18 @@
   margin-left: 4px;
   vertical-align: -2px;
   pointer-events: auto;
+}
+
+// Info icon after a radio or checkbox label, sized like the label text.
+.add-data-source-dialog__option-icon {
+  margin-left: 8px;
+  vertical-align: -3px;
+  color: var(--d2e-color-neutral);
+  font-size: 18px;
+}
+
+.add-data-source-dialog__tooltip-code {
+  font-weight: 600;
 }
 
 .add-data-source-dialog__tooltip-list {

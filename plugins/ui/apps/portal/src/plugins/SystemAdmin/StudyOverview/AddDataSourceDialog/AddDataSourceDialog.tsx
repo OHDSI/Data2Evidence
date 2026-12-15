@@ -671,18 +671,29 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
 
         {isOmopCategory && (
           <>
-            <div className="add-data-source-dialog__section-label">
-              <span>CDM SCHEMA</span>
-              <Tooltip title="Create new schema names the schema from the data source code. Choose Use existing schema when the schema already exists.">
-                <InfoOutlinedIcon fontSize="inherit" />
-              </Tooltip>
-            </div>
+            <div className="add-data-source-dialog__section-label">CDM SCHEMA</div>
             <RadioGroup
               row
               name="cdmSchemaOption"
               value={formData.schemaOption}
               options={[
-                { label: "Create new schema", value: SchemaTypes.CreateCDM },
+                {
+                  label: (
+                    <>
+                      Create new schema
+                      <Tooltip
+                        placement="right"
+                        title="The new schema will be named after your data source code. To use a schema that already exists, choose “Use existing schema” and enter its name below."
+                      >
+                        <InfoOutlinedIcon
+                          className="add-data-source-dialog__option-icon"
+                          onClick={(event) => event.preventDefault()}
+                        />
+                      </Tooltip>
+                    </>
+                  ),
+                  value: SchemaTypes.CreateCDM,
+                },
                 { label: "Use existing schema", value: SchemaTypes.ExistingCDM },
               ]}
               onChange={(schemaOption) =>
@@ -734,15 +745,33 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
               />
             )}
 
-            <div className="add-data-source-dialog__section-label">
-              <span>RESULT SCHEMA</span>
-              <Tooltip title="The default result schema uses the CDM schema name with _results added, for example cdm_synpuf_results.">
-                <InfoOutlinedIcon fontSize="inherit" />
-              </Tooltip>
-            </div>
+            <div className="add-data-source-dialog__section-label">RESULT SCHEMA</div>
             <Checkbox
               checked={formData.autoGenerateResultsSchema}
-              label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__AUTO_GENERATE_RESULT_SCHEMA)}
+              label={
+                <>
+                  {getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__AUTO_GENERATE_RESULT_SCHEMA)}
+                  <Tooltip
+                    placement="right"
+                    title={
+                      <>
+                        When checked, the result schema is named after your CDM schema, with “_results” added.
+                        <br />
+                        Example:{" "}
+                        <code className="add-data-source-dialog__tooltip-code">cdm_synpuf → cdm_synpuf_results</code>
+                        <br />
+                        <br />
+                        Uncheck to name it differently
+                      </>
+                    }
+                  >
+                    <InfoOutlinedIcon
+                      className="add-data-source-dialog__option-icon"
+                      onClick={(event) => event.preventDefault()}
+                    />
+                  </Tooltip>
+                </>
+              }
               onChange={(checked) =>
                 handleFormDataChange({
                   autoGenerateResultsSchema: checked,
