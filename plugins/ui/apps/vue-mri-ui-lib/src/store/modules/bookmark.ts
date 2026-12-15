@@ -347,7 +347,16 @@ const actions = {
   setAddNewCohort({ commit }, { addNewCohort }) {
     commit(types.SET_ADD_NEW_COHORT, { addNewCohort })
   },
-  fireBookmarkQuery({ state, commit, dispatch, rootGetters }, { method = 'post', params, bookmarkId, cancelToken, suppressToast }) {
+  /**
+   * @param configReady - loadAll only: a pending config load to wait for before the
+   *   response is processed. Processing reads the PA config (paConfigId, panel
+   *   options), but the request itself does not, so a dataset switch can send it
+   *   alongside the config request instead of after it.
+   */
+  fireBookmarkQuery(
+    { state, commit, dispatch, rootGetters },
+    { method = 'post', params, bookmarkId, cancelToken, suppressToast, configReady }
+  ) {
     commit(types.SET_BOOKMARKS_LOADING, { loading: true })
     const isLoadAll = params.cmd === 'loadAll'
     const requestDatasetId = isLoadAll ? rootGetters.getSelectedDataset.id : ''
@@ -379,9 +388,12 @@ const actions = {
       dispatchOptions.datasetId = requestDatasetId
     }
     return dispatch('ajaxAuth', dispatchOptions)
-      .then(({ data }) => {
+      .then(async ({ data }) => {
         let toastMessage = ''
         if (isLoadAll) {
+          if (configReady) {
+            await configReady
+          }
           if (!isCurrentLoadAll()) {
             return data
           }
@@ -479,14 +491,30 @@ const actions = {
     })
     await dispatch('fireBookmarkQuery', { method: 'get', params: { cmd: 'loadAll' } })
   },
-  async refreshBookmarksForDatasetSwitch({ dispatch, rootGetters }) {
+  /**
+   * @param configReady - the new dataset's pending config load, when the caller
+   *   started it. The cohort list is requested straight away and only processed
+   *   once the config is in; the shared list waits for it because whether it is
+   *   enabled is read from the config.
+   */
+  async refreshBookmarksForDatasetSwitch(
+    { dispatch, rootGetters },
+    { configReady }: { configReady?: Promise<unknown> } = {}
+  ) {
     // Non-blocking: buttons stay disabled until the check resolves and commits.
     dispatch('fireCheckIfDatasetCanMaterializeCohorts')
-    await dispatch('fireBookmarkQuery', { method: 'get', params: { cmd: 'loadAll' } })
+    const listLoaded = dispatch('fireBookmarkQuery', { method: 'get', params: { cmd: 'loadAll' }, configReady })
 
-    const chartConfig = rootGetters.getAllChartConfigs
-    if (chartConfig?.shared?.enabled) {
-      await dispatch('loadSharedBookmarkList')
+    let sharedLoaded: Promise<unknown> | undefined
+    try {
+      await configReady
+      const chartConfig = rootGetters.getAllChartConfigs
+      if (chartConfig?.shared?.enabled) {
+        sharedLoaded = dispatch('loadSharedBookmarkList')
+      }
+    } finally {
+      // Settle the list even when the config failed, so its rejection is not left unhandled.
+      await Promise.all([listLoaded, sharedLoaded])
     }
   },
   setFilterSummaryVisibility({ commit }, { filterSummaryVisibility }) {
