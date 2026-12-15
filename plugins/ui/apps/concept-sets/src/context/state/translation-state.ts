@@ -1,7 +1,7 @@
 export const i18nDefault = {
   default: {
-    COHORT_HIERARCHY__ERROR: "Please try again.",
-    COHORT_HIERARCHY__ERROR_DESCRIPTION: "An error has occured.",
+    COHORT_HIERARCHY__ERROR: "An error has occurred.",
+    COHORT_HIERARCHY__ERROR_DESCRIPTION: "Please try again.",
     CONCEPT_SETS__SEARCH: "Concept search",
     CONCEPT_SETS__ADD_CONCEPT_SET: "Add concept set",
     CONCEPT_SETS__AUTHOR: "Author",
@@ -12,7 +12,7 @@ export const i18nDefault = {
     CONCEPT_SETS__LEGACY: "Legacy",
     CONCEPT_SETS__LEGACY_TOOLTIP: "Stored in legacy terminology service",
     CONCEPT_SETS__LIST: "Concept set list",
-    CONCEPT_SETS__Name: "Name",
+    CONCEPT_SETS__NAME: "Name",
     CONCEPT_SETS__REFERENCE_CONCEPTS: "Reference concepts from dataset",
     CONCEPT_SETS__SHARED: "Shared",
     CONCEPT_SETS__SOURCE: "Source",
@@ -85,7 +85,6 @@ export const i18nDefault = {
     TERMINOLOGY_DETAIL__VALIDITY: "Validity",
     TERMINOLOGY_DETAIL__VOCABULARY_ID: "Vocabulary ID",
     TERMINOLOGY_DETAIL__VOCABULARY: "Vocabulary",
-    TERMINOLOGY_LIST__: "Please try again.",
     TERMINOLOGY_LIST__CLASS: "Class",
     TERMINOLOGY_LIST__CODE: "Code",
     TERMINOLOGY_LIST__CONCEPT: "Concept",
