@@ -58,9 +58,9 @@
 // Info icon after a radio or checkbox label, sized like the label text.
 .add-data-source-dialog__option-icon {
   margin-left: 8px;
-  vertical-align: -3px;
+  vertical-align: -2px;
   color: var(--d2e-color-neutral);
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .add-data-source-dialog__tooltip-code {
@@ -97,4 +97,10 @@
   margin-bottom: 8px;
   font-size: var(--d2e-font-caption1-size);
   color: var(--d2e-color-primary);
+}
+
+// Summary box is 64px tall in the design: 2 lines of 20px + 12px padding.
+.add-data-source-dialog__summary .MuiInputBase-multiline {
+  padding-top: 12px;
+  padding-bottom: 12px;
 }

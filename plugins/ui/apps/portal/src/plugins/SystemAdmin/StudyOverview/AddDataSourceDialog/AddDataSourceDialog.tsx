@@ -529,7 +529,8 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
         <div>
           <TextField
             multiline
-            rows={3}
+            rows={2}
+            className="add-data-source-dialog__summary"
             label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__DATA_SOURCE_SUMMARY)}
             value={formData.summary}
             onChange={(value) => handleFormDataChange({ summary: value })}
