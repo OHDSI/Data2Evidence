@@ -236,8 +236,8 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
   );
 
   const filteredDataModelOptions = useMemo(
-    () => filterCreatableDataModels(dataModelOptions, isWebApiManaged),
-    [dataModelOptions, isWebApiManaged]
+    () => filterCreatableDataModels(dataModelOptions, isWebApiManaged, formData.dialect),
+    [dataModelOptions, isWebApiManaged, formData.dialect]
   );
 
   const getDataModels = useCallback(async () => {
