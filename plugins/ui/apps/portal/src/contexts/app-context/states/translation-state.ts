@@ -1154,6 +1154,7 @@ export const i18nDefault = {
     STUDY_OVERVIEW__DATASETS: "Datasets",
     STUDY_OVERVIEW__DATASET_ID: "Dataset ID",
     STUDY_OVERVIEW__DATA_SOURCE_ID: "Data source ID",
+    STUDY_OVERVIEW__DATA_SOURCE_CODE: "Data source code",
     STUDY_OVERVIEW__DATA_MODEL: "Data model",
     STUDY_OVERVIEW__DOWNLOAD_STRATEGUS_ERROR_NOT_FOUND:
       "No results file found for study {0}. Please upload results first.",

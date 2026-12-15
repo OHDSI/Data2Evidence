@@ -355,7 +355,7 @@ export function DataSourcesPage() {
             sortDirection={sortCol === "code" ? sortDir : false}
             onSort={() => toggleSort("code")}
           >
-            {getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__TOKEN_DATA_SOURCE_CODE)}
+            {getText(i18nKeys.STUDY_OVERVIEW__DATA_SOURCE_CODE)}
           </TableCell>
           <TableCell header />
         </TableRow>

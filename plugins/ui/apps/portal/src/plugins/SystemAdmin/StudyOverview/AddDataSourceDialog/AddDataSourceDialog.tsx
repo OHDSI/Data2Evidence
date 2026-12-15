@@ -497,6 +497,7 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
             </Tooltip>
           </div>
           <TextField
+            inputProps={{ "aria-label": "Data source code" }}
             value={formData.tokenStudyCode}
             onChange={(value) => handleFormDataChange({ tokenStudyCode: value })}
             maxlength={80}
@@ -528,7 +529,7 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
         <div>
           <Select
             required
-            label="Data source category *"
+            label="Data source category"
             value={formData.category}
             items={categoryOptions.map((option) => ({ label: option.title, value: option.type }))}
             errorMessages={
@@ -581,7 +582,7 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
           <div>
             <Select
               required
-              label="Database *"
+              label="Database"
               value={formData.databaseCode}
               items={(databases ?? []).map((db) => ({ label: `${db.code}-${db.dialect}`, value: db.code }))}
               errorMessages={
@@ -607,7 +608,7 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
           <div>
             <Select
               required
-              label={`${getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__DATA_MODEL_OPTION)} *`}
+              label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__DATA_MODEL_OPTION)}
               value={formData.dataModel}
               items={(filteredDataModelOptions ?? []).map((model) => ({ label: model, value: model }))}
               errorMessages={
@@ -645,7 +646,7 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
           <div>
             <Select
               required
-              label={`${getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__HANA_TYPE)} *`}
+              label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__HANA_TYPE)}
               value={formData.type}
               items={hanaDatasetTypeOptions.map((option) => ({ label: option.title, value: option.type }))}
               errorMessages={formError.type.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined}
@@ -754,7 +755,7 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
             <div className="add-data-source-dialog__section-label">DATA EXPLORATION</div>
             <Select
               required
-              label={`${getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__PA_CONFIG)} *`}
+              label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__PA_CONFIG)}
               value={formData.paConfigId}
               items={(paConfigs ?? []).map((config) => ({ label: config.configName, value: config.configId }))}
               errorMessages={
