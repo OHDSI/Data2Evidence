@@ -14,10 +14,16 @@ export const PublicRoot: FC = () => {
   // Skip the public overview and go straight to login when no active
   // OIDC session exists. This avoids the ~6s delay from the OIDC
   // library initializing its service worker on the public page before
-  // deciding the user is unauthenticated.
-  const hasSession = Object.keys(sessionStorage).some(
-    (k) => k.startsWith("oidc.") || k.startsWith("oidc_")
-  );
+  // deciding the user is unauthenticated. The library writes its key for every
+  // visitor, so only stored tokens mean a session.
+  const hasSession = Object.keys(sessionStorage).some((k) => {
+    if (!k.startsWith("oidc.")) return false;
+    try {
+      return !!JSON.parse(sessionStorage.getItem(k) ?? "null")?.tokens;
+    } catch {
+      return false;
+    }
+  });
   if (!hasSession) {
     return <Navigate to={config.ROUTES.login} />;
   }
