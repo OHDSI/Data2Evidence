@@ -22,9 +22,16 @@
         autofocus
         hide-details="auto"
         density="compact"
-        :append-inner-icon="oldPasswordShown ? 'mdi-eye-off' : 'mdi-eye'"
-        @click:append-inner="oldPasswordShown = !oldPasswordShown"
-      />
+      >
+        <template #append-inner>
+          <D2eIconButton
+            size="sm"
+            :icon="oldPasswordShown ? 'mdi-eye-off' : 'mdi-eye'"
+            :ariaLabel="oldPasswordShown ? TEXT.passwordDialog.hidePassword : TEXT.passwordDialog.showPassword"
+            @click="oldPasswordShown = !oldPasswordShown"
+          />
+        </template>
+      </D2eTextField>
       <div class="change-password__new">
         <div class="change-password__field">
           <D2eTextField
@@ -35,9 +42,16 @@
             required
             hide-details="auto"
             density="compact"
-            :append-inner-icon="passwordShown ? 'mdi-eye-off' : 'mdi-eye'"
-            @click:append-inner="passwordShown = !passwordShown"
-          />
+          >
+            <template #append-inner>
+              <D2eIconButton
+                size="sm"
+                :icon="passwordShown ? 'mdi-eye-off' : 'mdi-eye'"
+                :ariaLabel="passwordShown ? TEXT.passwordDialog.hidePassword : TEXT.passwordDialog.showPassword"
+                @click="passwordShown = !passwordShown"
+              />
+            </template>
+          </D2eTextField>
           <ul class="change-password__rules" data-testid="password-rules">
             <li
               v-for="rule in rules"
@@ -68,7 +82,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { VIcon } from 'vuetify/components'
-import { D2eButton, D2eDialog, D2eTextField } from '@d2e/ui'
+import { D2eButton, D2eDialog, D2eIconButton, D2eTextField } from '@d2e/ui'
 import { changeMyPassword } from '../api/account'
 import { ApiError } from '../api/client'
 import { generatePassword, meetsAllRules, meetsRule, MIN_PASSWORD_LENGTH, PASSWORD_RULES } from '../utils/password'
@@ -155,11 +169,6 @@ async function submit(): Promise<void> {
     flex-direction: column;
     gap: var(--d2e-spacing-xxs);
     min-width: 0;
-  }
-
-  :deep(.v-field__append-inner .v-icon) {
-    color: var(--d2e-color-primary);
-    opacity: 1;
   }
 
   &__rules {

@@ -15,6 +15,9 @@
     <template v-if="required && label" #label>
       {{ label }}<span class="d2e-text-field__required" aria-hidden="true">&nbsp;*</span>
     </template>
+    <template v-if="$slots['append-inner']" #append-inner>
+      <slot name="append-inner" />
+    </template>
   </v-text-field>
 </template>
 

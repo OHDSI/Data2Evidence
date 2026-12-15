@@ -58,6 +58,18 @@ describe('ChangePasswordDialog', () => {
     wrapper.unmount()
   })
 
+  it('names each password toggle by what it will do', async () => {
+    const wrapper = mountDialog()
+    await flushPromises()
+    const toggles = () => [...document.querySelectorAll('.change-password button[aria-label]')].map(b => b.getAttribute('aria-label'))
+    expect(toggles()).toEqual(['Show password', 'Show password'])
+    ;(document.querySelectorAll<HTMLButtonElement>('.change-password button[aria-label]')[1]).click()
+    await flushPromises()
+    expect(toggles()).toEqual(['Show password', 'Hide password'])
+    expect(inputs()[1].type).toBe('text')
+    wrapper.unmount()
+  })
+
   it('shows the failure in a banner under the title', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('', { status: 500 }))))
     const wrapper = mountDialog()
