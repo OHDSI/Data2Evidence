@@ -500,14 +500,23 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
                     </>
                   }
                 >
-                  <InfoOutlinedIcon className="add-data-source-dialog__label-icon" fontSize="inherit" />
+                  {/* Focusable so keyboard users can open the tooltip too. */}
+                  <span
+                    tabIndex={0}
+                    role="button"
+                    aria-label="About the data source code"
+                    className="add-data-source-dialog__info-trigger add-data-source-dialog__label-icon"
+                  >
+                    <InfoOutlinedIcon fontSize="inherit" />
+                  </span>
                 </Tooltip>
               </>
             }
             inputProps={{ "aria-label": "Data source code", "aria-required": true }}
             value={formData.tokenStudyCode}
             onChange={(value) => handleFormDataChange({ tokenStudyCode: value })}
-            maxlength={80}
+            // Create CDM rejects codes over 48 characters, so keep the limit develop had.
+            maxlength={48}
             errorMessages={[
               ...(formError.tokenStudyCode.required ? [getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED)] : []),
               ...(formError.tokenStudyCode.valid
@@ -685,10 +694,15 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
                         placement="right"
                         title="The new schema will be named after your data source code. To use a schema that already exists, choose “Use existing schema” and enter its name below."
                       >
-                        <InfoOutlinedIcon
-                          className="add-data-source-dialog__option-icon"
+                        <span
+                          tabIndex={0}
+                          role="button"
+                          aria-label="About creating a new schema"
+                          className="add-data-source-dialog__info-trigger add-data-source-dialog__option-icon"
                           onClick={(event) => event.preventDefault()}
-                        />
+                        >
+                          <InfoOutlinedIcon fontSize="inherit" />
+                        </span>
                       </Tooltip>
                     </>
                   ),
@@ -703,6 +717,8 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
                   vocabSchemaValue: "",
                   resultsSchemaValue: "",
                   autoGenerateResultsSchema: false,
+                  // The custom data model is offered for an existing schema only.
+                  ...(displayCustomDataModelInput ? { dataModel: "", dataModelCustom: "" } : {}),
                 })
               }
             />
@@ -765,10 +781,15 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
                       </>
                     }
                   >
-                    <InfoOutlinedIcon
-                      className="add-data-source-dialog__option-icon"
+                    <span
+                      tabIndex={0}
+                      role="button"
+                      aria-label="About the default result schema name"
+                      className="add-data-source-dialog__info-trigger add-data-source-dialog__option-icon"
                       onClick={(event) => event.preventDefault()}
-                    />
+                    >
+                      <InfoOutlinedIcon fontSize="inherit" />
+                    </span>
                   </Tooltip>
                 </>
               }

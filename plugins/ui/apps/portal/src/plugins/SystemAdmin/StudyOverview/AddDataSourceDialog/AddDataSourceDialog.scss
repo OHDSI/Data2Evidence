@@ -65,6 +65,24 @@
   color: var(--d2e-color-alarm);
 }
 
+// Focusable wrapper around an info icon, so its tooltip opens on keyboard focus too.
+.add-data-source-dialog__info-trigger {
+  display: inline-flex;
+  border-radius: 50%;
+  cursor: help;
+
+  &:focus-visible {
+    outline: 2px solid var(--d2e-color-primary);
+    outline-offset: 1px;
+  }
+
+  // MUI copies the label into the outline's hidden <legend> to size the notch; hide
+  // that copy so it is not a second, invisible tab stop.
+  .MuiOutlinedInput-notchedOutline & {
+    visibility: hidden;
+  }
+}
+
 // The outlined label ignores the pointer until it floats; the icon still needs hover.
 .add-data-source-dialog__label-icon {
   margin-left: 4px;

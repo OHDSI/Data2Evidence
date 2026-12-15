@@ -14,7 +14,9 @@ export function useDataSourceController() {
   const { getText, i18nKeys } = useTranslation();
   const { setSuccessFeedback } = useFeedback();
   const [refetch, setRefetch] = useState(0);
-  const [lastCreatedSchemaOption, setLastCreatedSchemaOption] = useState<string>();
+  // A new object per creation, so creating the same category twice still fires the
+  // page's effect (a repeated string value would not).
+  const [lastCreated, setLastCreated] = useState<{ schemaOption?: string; id: number }>();
   const [fetchUpdatesLoading, setFetchUpdatesLoading] = useState(false);
   const [datasets, loadingDatasets, error] = useDatasets("systemAdmin", undefined, undefined, refetch);
   const [databases] = useDatabases();
@@ -476,7 +478,7 @@ export function useDataSourceController() {
     (type: CloseDialogType, schemaOption?: string) => {
       closeAddStudyDialog();
       if (type === "success") {
-        setLastCreatedSchemaOption(schemaOption);
+        setLastCreated((prev) => ({ schemaOption, id: (prev?.id ?? 0) + 1 }));
         setRefetch((refetch) => refetch + 1);
       }
     },
@@ -652,7 +654,7 @@ export function useDataSourceController() {
     error,
     sourceOmopHanaDatasets,
     noCdmDatasets,
-    lastCreatedSchemaOption,
+    lastCreated,
     fhirDatasets,
     studyDatasets,
     strategusAnalysisDatasets,

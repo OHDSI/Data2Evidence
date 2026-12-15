@@ -177,10 +177,10 @@ export function DataSourcesPage() {
   }, [tab, ctrl.fhirDatasets, ctrl.noCdmDatasets, ctrl.sourceOmopHanaDatasets]);
 
   useEffect(() => {
-    if (!ctrl.lastCreatedSchemaOption) return;
-    setTab(TAB_BY_CATEGORY[getDataSourceCategory({ schemaOption: ctrl.lastCreatedSchemaOption })]);
+    if (!ctrl.lastCreated) return;
+    setTab(TAB_BY_CATEGORY[getDataSourceCategory({ schemaOption: ctrl.lastCreated.schemaOption })]);
     setPage(1);
-  }, [ctrl.lastCreatedSchemaOption]);
+  }, [ctrl.lastCreated]);
 
   const filteredRows = useMemo(() => {
     const term = search.trim().toLowerCase();
