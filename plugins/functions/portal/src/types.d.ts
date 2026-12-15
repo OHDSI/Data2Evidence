@@ -68,6 +68,7 @@ export interface IDatasetDto {
   vocabSchemaName?: string | null;
   resultsSchemaName?: string | null;
   dataModel?: string | null;
+  plugin?: string | null;
   paConfigId?: string | null;
   detail: IDatasetDetailBaseDto;
   dashboards: IDatasetDashboardBaseDto[];

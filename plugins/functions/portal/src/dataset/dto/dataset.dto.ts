@@ -121,6 +121,9 @@ export class DatasetDto implements IDatasetDto {
   @IsNotEmpty()
   dataModel?: string | null
 
+  @IsOptional()
+  plugin?: string | null
+
   @ValidateIf(requiresCdmConfig)
   @IsNotEmpty()
   @IsUUID()

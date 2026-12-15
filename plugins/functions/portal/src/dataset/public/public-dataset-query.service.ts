@@ -34,6 +34,7 @@ export class PublicDatasetQueryService {
         "dataset.databaseCode",
         "dataset.schemaName",
         "dataset.dataModel",
+        "dataset.schemaOption",
         "datasetDetail.id",
         "datasetDetail.name",
         "datasetDetail.description",

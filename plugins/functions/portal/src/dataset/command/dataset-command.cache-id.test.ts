@@ -1,6 +1,6 @@
 import { describe, it } from '@std/testing/bdd'
-import { assertEquals, assertRejects } from '@std/assert'
-import { DatasetCommandService } from './dataset-command.service.ts'
+import { assertEquals, assertRejects, assertThrows } from '@std/assert'
+import { DatasetCommandService, normalizeDatasetDetail } from './dataset-command.service.ts'
 import { sanitizeIdForCacheId } from '../entity/dataset.entity.ts'
 
 // Issue #2877 — cache_id assignment on the dataset write paths.
@@ -133,6 +133,15 @@ describe('createDataset — cache_id assignment', () => {
     assertEquals(inserted[0].paConfigId, null)
     assertEquals(inserted[0].cacheId, null)
     assertEquals(attachCalls.length, 0)
+  })
+
+  it('clears a supplied plugin on a No CDM dataset', async () => {
+    const { svc, inserted } = buildService()
+
+    await svc.createDataset(datasetDto({ schemaOption: 'no_cdm', plugin: 'omop_cdm_plugin', dataModel: 'omop5-4' }))
+
+    assertEquals(inserted[0].plugin, null)
+    assertEquals(inserted[0].dataModel, null)
   })
 
   it('rolls back the dataset row when post-insert setup fails', async () => {
@@ -287,6 +296,37 @@ describe('createDatasetSnapshot — schema option', () => {
     const { svc, inserted } = buildService(source('no_cdm'))
 
     await assertRejects(() => svc.createDatasetSnapshot(snapshotDto()))
+    assertEquals(inserted.length, 0)
+  })
+})
+
+// Danet ignores class-validator on @Body(), so the API enforces these limits in the service.
+describe('data source name and summary limits', () => {
+  it('trims name and summary', () => {
+    assertEquals(normalizeDatasetDetail({ name: '  My source  ', summary: ' Short ' }), {
+      name: 'My source',
+      summary: 'Short',
+    })
+  })
+
+  it('accepts exactly 50 / 200 characters after trimming', () => {
+    const detail = normalizeDatasetDetail({ name: ` ${'n'.repeat(50)} `, summary: 's'.repeat(200) })
+    assertEquals(detail.name.length, 50)
+    assertEquals(detail.summary.length, 200)
+  })
+
+  it('rejects a name over 50 characters', () => {
+    assertThrows(() => normalizeDatasetDetail({ name: 'n'.repeat(51), summary: '' }), Error, '50 characters')
+  })
+
+  it('rejects a summary over 200 characters', () => {
+    assertThrows(() => normalizeDatasetDetail({ name: 'ok', summary: 's'.repeat(201) }), Error, '200 characters')
+  })
+
+  it('createDataset rejects an over-long name before inserting anything', async () => {
+    const { svc, inserted } = buildService()
+
+    await assertRejects(() => svc.createDataset(datasetDto({ detail: { name: 'n'.repeat(51) } })))
     assertEquals(inserted.length, 0)
   })
 })

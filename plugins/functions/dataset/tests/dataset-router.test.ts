@@ -298,3 +298,22 @@ Deno.test("create rejects an i2b2 dataset", async () => {
   );
   assertEquals(createCalls, 0);
 });
+
+Deno.test("schema preparation skips a No CDM request that still carries a dialect", async () => {
+  const { generateDatasetSchema } = await import("../GenerateDatasetSchema.ts");
+  const req = createMockRequest({
+    body: { schemaOption: "no_cdm", dialect: "postgres", tokenStudyCode: "TOKEN_1" },
+    headers: AUTH,
+  });
+  const { res, captured } = createMockResponse();
+  let nextCalls = 0;
+
+  // deno-lint-ignore no-explicit-any
+  await generateDatasetSchema(req as any, res as any, () => {
+    nextCalls++;
+  });
+
+  assertEquals(nextCalls, 1);
+  assertEquals(captured.statusCode, null);
+  assertEquals((req as { body: { schemaName?: string } }).body.schemaName, undefined);
+});
