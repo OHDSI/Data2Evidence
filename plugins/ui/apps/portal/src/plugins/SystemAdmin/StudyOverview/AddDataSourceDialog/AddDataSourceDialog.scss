@@ -44,13 +44,21 @@
   font-size: 12px;
 }
 
-.add-data-source-dialog__label-with-icon {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-bottom: 6px;
-  color: var(--d2e-color-primary);
-  font-size: 12px;
+.add-data-source-dialog__content .MuiFormLabel-asterisk,
+.add-data-source-dialog__asterisk {
+  color: var(--d2e-color-alarm);
+}
+
+// The outlined label ignores the pointer until it floats; the icon still needs hover.
+.add-data-source-dialog__label-icon {
+  margin-left: 4px;
+  vertical-align: -2px;
+  pointer-events: auto;
+}
+
+.add-data-source-dialog__tooltip-list {
+  margin: 0;
+  padding-left: 16px;
 }
 
 .add-data-source-dialog__empty-configuration {

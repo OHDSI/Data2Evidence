@@ -490,14 +490,28 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
           </div>
         </div>
         <div>
-          <div className="add-data-source-dialog__label-with-icon">
-            <span>Data source code *</span>
-            <Tooltip title="A short, unique name used by APIs and, for OMOP data sources, default schema naming. It cannot be changed after creation.">
-              <InfoOutlinedIcon fontSize="inherit" />
-            </Tooltip>
-          </div>
           <TextField
-            inputProps={{ "aria-label": "Data source code" }}
+            label={
+              <>
+                Data source code<span className="add-data-source-dialog__asterisk"> *</span>
+                <Tooltip
+                  placement="top-start"
+                  title={
+                    <>
+                      A short, unique name for this data source. Use it to:
+                      <ul className="add-data-source-dialog__tooltip-list">
+                        <li>Link this data source to other apps through the API</li>
+                        <li>Name the default CDM schema when you create a new one (for OMOP data sources only)</li>
+                      </ul>
+                      You can&apos;t change it after the data source is created.
+                    </>
+                  }
+                >
+                  <InfoOutlinedIcon className="add-data-source-dialog__label-icon" fontSize="inherit" />
+                </Tooltip>
+              </>
+            }
+            inputProps={{ "aria-label": "Data source code", "aria-required": true }}
             value={formData.tokenStudyCode}
             onChange={(value) => handleFormDataChange({ tokenStudyCode: value })}
             maxlength={80}
