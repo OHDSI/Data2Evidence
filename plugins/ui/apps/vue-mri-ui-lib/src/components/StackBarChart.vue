@@ -26,6 +26,7 @@ import processCSV from '../utils/ProcessCSV'
 import { isAbortError } from '../utils/saveFile'
 import { generateDownloadFileName } from '../utils/generateDownloadFileName'
 import { postProcessBarChartData } from './helpers/postProcessBarChartData'
+import { ChartNoDataState, getChartNoDataState } from './helpers/chartNoDataState'
 import StackBarChartLegend from './StackBarChartLegend.vue'
 import { applyById, getEffectiveBarChartMode, OVERLAY_BAR_OPACITY, KDE_FILL_ALPHA } from './StackBarModes/modes'
 
@@ -162,12 +163,15 @@ export default {
             }
             this.setupPlotly()
 
+            const noDataState = getChartNoDataState(this.chartData, this.getText('MRI_PA_NO_MATCHING_PATIENTS'))
+            this.$emit('noDataStateChange', noDataState)
+
             if (this.chartData.hasOwnProperty('noDataReason')) {
               this.setCurrentPatientCount({
                 currentPatientCount: '--',
               })
 
-              if (this.chartData.noDataReason !== this.getText('MRI_PA_NO_MATCHING_PATIENTS')) {
+              if (noDataState === ChartNoDataState.ERROR) {
                 this.notificationStore.setAlertMessage({
                   message: this.chartData.noDataReason,
                 })
@@ -490,6 +494,10 @@ export default {
       }
     },
     handleNoDataResponse(noDataReason) {
+      this.$emit('noDataStateChange', ChartNoDataState.ERROR)
+      this.notificationStore.setAlertMessage({
+        message: noDataReason || this.getText('MRI_PA_CHART_NO_DATA_DEFAULT_MESSAGE'),
+      })
       if (this.stackBarChart) {
         Plotly.purge(this.stackBarChart)
       }

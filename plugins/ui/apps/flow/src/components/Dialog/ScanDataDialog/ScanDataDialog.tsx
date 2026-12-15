@@ -500,9 +500,8 @@ export const ScanDataDialog: FC<ScanDataDialogProps> = ({
           onClick={handleApply}
           variant="contained"
           disabled={selectedTables.length === 0}
-          style={{ marginLeft: "20px" }}
         >
-          {loading ? "Loading..." : "Apply"}
+          {loading ? "Loading..." : "Scan"}
         </Button>
       </div>
       {connectionErrorDialogVisible && (

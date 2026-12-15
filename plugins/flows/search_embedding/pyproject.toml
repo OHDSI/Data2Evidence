@@ -23,16 +23,15 @@ dependencies = [
     "pydantic==2.10.6",
     "pyjwt==2.13.0",
     "sqlalchemy==2.0.38",
-    # CPU wheel, pinned by URL: the PyPI sdist/wheel pulls the CUDA runtime
-    # (nvidia-* 2.7GB + triton 684MB + cusparselt 203MB) and a CUDA-linked
-    # torch, none of which any deployment can use - no chart or compose file
-    # requests a GPU, so flow.py always resolves device to cpu. Same form as
-    # data_transformation's ner feature.
-    "torch @ https://download.pytorch.org/whl/cpu/torch-2.6.0%2Bcpu-cp312-cp312-linux_x86_64.whl",
+    # gte-small inference. ONNX Runtime instead of torch + transformers: the
+    # model repo ships an ONNX export with identical outputs, and this drops
+    # ~450MB (torch, transformers, sympy, networkx) from the environment.
+    # tokenizers and huggingface-hub were transformers' transitive deps.
+    "huggingface-hub==0.36.2",
+    "numpy",
+    "onnxruntime==1.32.0",
+    "tokenizers==0.22.2",
     "tqdm==4.66.4",
-    # ==4.57.6: develop's uv.lock resolution — transformers v5 changes embedding
-# outputs, breaking score-exact e2e assertions (hybrid search)
-"transformers==4.57.6",
 ]
 
 [project.optional-dependencies]
@@ -61,9 +60,6 @@ python = "3.12.*"
 
 [tool.pixi.activation.env]
 PYTHONPATH = "$PIXI_PROJECT_ROOT"
-
-[tool.pixi.tasks]
-setup-assets = "bash setup_assets.sh"
 
 # The hana feature comes from [project.optional-dependencies]; the environment
 # is provisioned at runtime only (INSTALL_SQLALCHEMY_HANA) — never shipped.

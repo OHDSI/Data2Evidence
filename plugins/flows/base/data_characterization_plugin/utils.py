@@ -24,6 +24,17 @@ def failed_analysis_ids_to_str(failed_ids: list[int]) -> str:
     return failed_ids_str
 
 
+def exclude_failed_analysis_ids(exclude_analysis_ids: str, failed_ids: list[int]) -> str:
+    """
+    Add the failed analysis IDs to a comma separated exclusion list.
+    """
+    excluded = [item.strip() for item in str(exclude_analysis_ids or "").split(",") if item.strip()]
+    for failed_id in failed_ids:
+        if str(failed_id) not in excluded:
+            excluded.append(str(failed_id))
+    return ",".join(excluded)
+
+
 def run_sql_statements(engine, sql_script: str, is_ignorable_error=lambda e: False) -> None:
     """
     Run a `;`-separated script in one transaction and commit it.
@@ -202,6 +213,8 @@ RESULTS_SCHEMA_TABLES = [
     "ir_analysis_strata_stats",
     "ir_strata",
     "cc_results",
+    "cc_temporal_results",
+    "cc_temporal_annual_results",
     "pathway_analysis_codes",
     "pathway_analysis_events",
     "pathway_analysis_paths",

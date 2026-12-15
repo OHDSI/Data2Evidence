@@ -269,8 +269,8 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
   );
 
   const filteredDataModelOptions = useMemo(
-    () => filterCreatableDataModels(dataModelOptions, formData.dialect),
-    [dataModelOptions, formData.dialect]
+    () => filterCreatableDataModels(dataModelOptions, isWebApiManaged),
+    [dataModelOptions, isWebApiManaged]
   );
 
   const getDataModels = useCallback(async () => {
@@ -620,7 +620,7 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
               value={formData.type}
               items={hanaDatasetTypeOptions.map((option) => ({ label: option.title, value: option.type }))}
               errorMessages={formError.type?.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined}
-              onChange={(value) => handleFormDataChange({ type: value as CacheDatasetType })}
+              onChange={(value) => handleFormDataChange({ type: value as CacheDatasetType, dataModel: "" })}
             />
           </div>
         )}

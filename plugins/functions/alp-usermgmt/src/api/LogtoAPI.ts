@@ -25,33 +25,40 @@ export class LogtoAPI extends BaseIDPAPI {
     return resource.id
   }
 
-  private async ensureScopeForRole(roleId: string, scopeName: string): Promise<void> {
-    this.logger.info(`Ensuring scope ${scopeName} exists for role ${roleId}`)
+  private async ensureScopesForRole(roleId: string, scopeNames: string[]): Promise<void> {
+    if (scopeNames.length === 0) return
+    this.logger.info(`Ensuring scopes ${scopeNames.join(', ')} exist for role ${roleId}`)
 
     const resourceId = await this.getResourceId()
     const options = await this.getRequestConfig('all', { resource: env.IDP_ALP_ADMIN_RESOURCE })
 
     const scopesPath = `/api/resources/${resourceId}/scopes`
     const existingScopes = await this.fetchAllPages<{ id: string; name: string }>(scopesPath)
-    let scope = existingScopes.find(s => s.name === scopeName)
+    const roleScopesPath = `/api/roles/${roleId}/scopes`
+    const roleScopeIds = new Set(
+      (await this.fetchAllPages<{ id: string; name: string }>(roleScopesPath)).map(s => s.id)
+    )
 
-    if (!scope) {
-      this.logger.info(`Creating scope ${scopeName} on resource ${resourceId}`)
-      const createResult = await post<{ id: string; name: string }>(
-        `${this.baseUrl}${scopesPath}`,
-        { name: scopeName, description: scopeName },
-        options
-      )
-      scope = createResult.data
+    const missingScopeIds: string[] = []
+    for (const scopeName of new Set(scopeNames)) {
+      let scope = existingScopes.find(s => s.name === scopeName)
+      if (!scope) {
+        this.logger.info(`Creating scope ${scopeName} on resource ${resourceId}`)
+        const createResult = await post<{ id: string; name: string }>(
+          `${this.baseUrl}${scopesPath}`,
+          { name: scopeName, description: scopeName },
+          options
+        )
+        scope = createResult.data
+      }
+      if (!roleScopeIds.has(scope.id)) {
+        missingScopeIds.push(scope.id)
+      }
     }
 
-    const roleScopesPath = `/api/roles/${roleId}/scopes`
-    const existingRoleScopes = await this.fetchAllPages<{ id: string; name: string }>(roleScopesPath)
-    const alreadyAssigned = existingRoleScopes.some(s => s.id === scope!.id)
-
-    if (!alreadyAssigned) {
-      this.logger.info(`Assigning scope ${scopeName} to role ${roleId}`)
-      await post(`${this.baseUrl}${roleScopesPath}`, { scopeIds: [scope!.id] }, options)
+    if (missingScopeIds.length > 0) {
+      this.logger.info(`Assigning ${missingScopeIds.length} scope(s) to role ${roleId}`)
+      await post(`${this.baseUrl}${roleScopesPath}`, { scopeIds: missingScopeIds }, options)
     }
   }
 
@@ -231,9 +238,7 @@ export class LogtoAPI extends BaseIDPAPI {
     }
 
     if (scopes?.length) {
-      for (const scopeName of scopes) {
-        await this.ensureScopeForRole(role.id, scopeName)
-      }
+      await this.ensureScopesForRole(role.id, scopes)
     }
 
     // Check if user already has the role
@@ -278,17 +283,15 @@ export class LogtoAPI extends BaseIDPAPI {
     }
 
     const scopeNames = datasetResearcherScopes(roleName, datasetId, type)
-    for (const scopeName of scopeNames) {
-      try {
-        await this.ensureScopeForRole(role.id, scopeName)
-      } catch (err: any) {
-        const status = err?.response?.status
-        const body = err?.response?.data
-        const detail = body ? JSON.stringify(body) : err?.message
-        throw new Error(
-          `ensureScopeForRole "${scopeName}" on role ${roleName} failed: ${status ?? 'no-status'} ${detail}`
-        )
-      }
+    try {
+      await this.ensureScopesForRole(role.id, scopeNames)
+    } catch (err: any) {
+      const status = err?.response?.status
+      const body = err?.response?.data
+      const detail = body ? JSON.stringify(body) : err?.message
+      throw new Error(
+        `ensureScopesForRole "${scopeNames.join(', ')}" on role ${roleName} failed: ${status ?? 'no-status'} ${detail}`
+      )
     }
   }
 

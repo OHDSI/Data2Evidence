@@ -81,10 +81,15 @@
     }
   }
 
+  .MuiButton-root {
+    text-transform: none;
+  }
+
   .button-group-actions {
     display: flex;
-    justify-content: center;
+    justify-content: space-between;
     margin: 24px 0;
+    padding: 0 24px;
 
     .alp-button__container {
       margin: 0 0 0 8px;

@@ -7,6 +7,5 @@ export * from "./getPluginChildPath";
 export * from "./isValidRedirectUrl";
 export * from "./notFound";
 export * from "./prefectParams";
-export * from "./deepLinkHandler";
-export * from "./deepLinkStorage";
 export * from "./password";
+export * from "./resourceUpload";

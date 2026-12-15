@@ -29,7 +29,8 @@ export default class InputParser {
     const normalizedInput = sInput
       .replace(/([><=]+)\s+(-?(?:\d*\.)?\d+)/g, '$1$2') // "> 30" -> ">30"
       .replace(/(\[|\])\s+(-?(?:\d*\.)?\d+)/g, '$1$2') // "[ 10" -> "[10"
-      .replace(/(-?(?:\d*\.)?\d+)\s+(\[|\])/g, '$1$2') // "10 ]" -> "10]"
+      // "10 ]" -> "10]", only for a bracket that closes a range, so "5 [10-20]" stays two expressions
+      .replace(/(-?(?:\d*\.)?\d+)\s+(\[|\])(?=\s|$)/g, '$1$2')
       .replace(/(-?(?:\d*\.)?\d+)\s+-\s+(-?(?:\d*\.)?\d+)/g, '$1-$2') // "10 - 20" -> "10-20"
 
     // const normalizedInput = sInput.replace(/([><=\[\]-])\s+/g, '$1').replace(/\s+([><=\[\]-])/g, '$1')

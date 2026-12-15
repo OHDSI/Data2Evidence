@@ -1,15 +1,14 @@
-import pandas as pd
 import os
-from transformers import AutoTokenizer, AutoModel
-import duckdb
-import torch
 import time
 from concurrent.futures import ThreadPoolExecutor
 import sqlalchemy as sqla
 
+import onnxruntime as ort
+from huggingface_hub import hf_hub_download
+from tokenizers import Tokenizer
+
 from prefect import flow, task
 from prefect.logging import get_run_logger
-from prefect.variables import Variable
 
 from .types import *
 from .utils import *
@@ -17,12 +16,27 @@ from _shared_flow_utils.dao.DBDao import DBDao, SupportedDatabaseDialects
 
 os.environ['plugin_name'] = 'search_embedding_plugin'
 
-# Define global variables for shared configurations
-device = 'cuda' if torch.cuda.is_available() else 'cpu'
-if device == 'cpu':
-    torch.set_num_threads(max(1, int((os.cpu_count() or 1) * 0.8)))
-tokenizer = AutoTokenizer.from_pretrained("Supabase/gte-small")
-model = AutoModel.from_pretrained("Supabase/gte-small", attn_implementation="sdpa").to(device).eval()
+# gte-small through ONNX Runtime rather than PyTorch: the model repo publishes the
+# ONNX export beside the PyTorch weights. Token ids are identical and the vectors
+# match the PyTorch output to ~1e-7, so new embeddings stay comparable with the
+# query embeddings terminology-svc computes and with caches embedded before.
+# Pinned to a revision so an upstream model change cannot silently alter them.
+MODEL_REPO = "Supabase/gte-small"
+MODEL_REVISION = "93b36ff09519291b77d6000d2e86bd8565378086"
+# Concept names are at most 255 chars, about 64 tokens.
+MAX_TOKENS = 64
+
+tokenizer = Tokenizer.from_file(hf_hub_download(MODEL_REPO, "tokenizer.json", revision=MODEL_REVISION))
+tokenizer.enable_truncation(max_length=MAX_TOKENS)
+tokenizer.enable_padding()
+
+session_options = ort.SessionOptions()
+session_options.intra_op_num_threads = max(1, int((os.cpu_count() or 1) * 0.8))
+model = ort.InferenceSession(
+    hf_hub_download(MODEL_REPO, "onnx/model.onnx", revision=MODEL_REVISION),
+    sess_options=session_options,
+    providers=["CPUExecutionProvider"],
+)
 embedding_col_name = 'concept_name_embedding'
 index_col = 'embedding_cos_idx'
 
@@ -30,36 +44,26 @@ index_col = 'embedding_cos_idx'
 def search_embedding_plugin(options: SearchEmbeddingType):
     logger = get_run_logger()
     logger.info(f"Flow parameters: {options.json()}")
-    logger.info(f'Device: {device} | PyTorch threads: {torch.get_num_threads()}')
+    logger.info(f'ONNX Runtime threads: {session_options.intra_op_num_threads}')
     schema_name = options.schema_name
     database_code = options.database_code
     cache_id = options.cache_id
-    use_trex_connection = options.use_trex_connection
     chunksize = options.chunksize
     db_parameters = {
         'database_code': database_code,
         'cache_id': cache_id,
     }
-    if use_trex_connection:
-        logger.info("Using TREX connection")
-        # -------------------- Trex connection to cache --------------------
-        dbdao = DBDao(**db_parameters)
-        if dbdao.dialect == SupportedDatabaseDialects.HANA:
-            create_embeddings_hana(dbdao, database_code, schema_name, chunksize)
-        else:
-            db_parameters['dialect'] = SupportedDatabaseDialects.TREX
-            dbdao = DBDao(**db_parameters)
-            ## Vss extension is installed by default in trex, just need to load it before use
-            dbdao.execute_sql("LOAD vss")
-            create_embeddings_cache(dbdao, schema_name, chunksize)
+    # Embeddings are written through trex (pgwire), which owns the cache file
+    # and ships the vss extension.
+    dbdao = DBDao(**db_parameters)
+    if dbdao.dialect == SupportedDatabaseDialects.HANA:
+        create_embeddings_hana(dbdao, database_code, schema_name, chunksize)
     else:
-        logger.info("Using direct DuckDB connection")
-        # -------------------- Direct file connection to cache --------------------
-        duckdb_file_path = resolve_duckdb_file_path(database_code, Variable.get("duckdb_data_folder"))
-        vss_extension_path = f'{DUCKDB_EXTENSIONS_FILEPATH}/vss.duckdb_extension';
-        with duckdb.connect(duckdb_file_path) as conn:
-            conn.load_extension(vss_extension_path)
-            create_embeddings_duckdb(conn, schema_name, chunksize)
+        db_parameters['dialect'] = SupportedDatabaseDialects.TREX
+        dbdao = DBDao(**db_parameters)
+        ## Vss extension is installed by default in trex, just need to load it before use
+        dbdao.execute_sql("LOAD vss")
+        create_embeddings_cache(dbdao, schema_name, chunksize)
 
 @task(log_prints=True, task_run_name="embedding_concept_table_hana_{schema_name}.concept")
 def create_embeddings_hana(dbdao_hana, database_code, schema_name, chunksize):
@@ -101,7 +105,7 @@ def create_embeddings_hana(dbdao_hana, database_code, schema_name, chunksize):
                 yield [row[0] for row in partition], [row[1] for row in partition]
 
         batch_embedding_concept_table(
-            hana_batches(), total_row, tokenizer, model, device,
+            hana_batches(), total_row, tokenizer, model,
             cache_dao, db_schema, embedding_table, embedding_cols,
         )
 
@@ -136,7 +140,7 @@ def create_embeddings_cache(dbdao, schema_name, chunksize):
                     yield [r[0] for r in rows], [r[1] for r in rows]
 
     batch_embedding_concept_table(
-        cache_batches(), total_row, tokenizer, model, device,
+        cache_batches(), total_row, tokenizer, model,
         dbdao, schema_name, embedding_table, embedding_cols,
     )
 
@@ -146,55 +150,7 @@ def create_embeddings_cache(dbdao, schema_name, chunksize):
     logger.info("***************** Cache embedding complete *****************")
 
     
-@task(log_prints=True, task_run_name="embedding_concept_table_duckdb")
-def create_embeddings_duckdb(conn, schema_name, chunksize, tmp_embedding_table='tmp_embeddings'):
-    logger = get_run_logger()
-    logger.info("***************** Start embedding *****************")
-    logger.info(f'Loading concept table from duckdb for schema {schema_name}')
-
-    total = conn.execute(f'SELECT COUNT(*) FROM "{schema_name}".concept').fetchone()[0]
-
-    ## Create temporary table for embeddings
-    conn.execute(f'DROP TABLE IF EXISTS "{schema_name}"."{tmp_embedding_table}"')
-    conn.execute(f'CREATE TABLE "{schema_name}"."{tmp_embedding_table}" (concept_id int, vec FLOAT[384]);')
-
-    ## Stream concept rows in Arrow RecordBatches of ~chunksize rows so we
-    ## never materialize the full 6M-row table in memory. Read on a separate
-    ## cursor: the INSERTs below would otherwise end the stream after one batch.
-    reader = conn.cursor().sql(
-        f'SELECT concept_id, concept_name FROM "{schema_name}".concept'
-    ).to_arrow_reader(chunksize)
-
-    processed = 0
-    for batch in reader:
-        concept_id = batch.column('concept_id').to_pylist()
-        concept_name = batch.column('concept_name').to_pylist()
-        embeddings = embedding_concept_table(concept_name, tokenizer, model, device).tolist()
-        rst = pd.DataFrame({'concept_id': concept_id, 'embedding': embeddings})
-        ## Insert embedding into tmp embedding table
-        conn.execute(f"INSERT INTO {schema_name}.{tmp_embedding_table} SELECT concept_id, embedding FROM rst")
-        processed += len(concept_id)
-        percent = round(processed / total * 100, 2) if total else 100.0
-        logger.info(f'{percent} % completed ({processed}/{total})')
-
-    logger.info("***************** Insert embedding *****************")
-    ## Check if column exists using parameterized query
-    column_exists = check_duckdb_column_exists(conn, f"{schema_name}.concept", embedding_col_name)
-    if not column_exists:
-        conn.execute(f"ALTER TABLE \"{schema_name}\".concept ADD COLUMN {embedding_col_name} FLOAT[384];")
-
-    conn.execute(f"DROP INDEX IF EXISTS \"{schema_name}\".{index_col};")
-
-    conn.execute(f"""
-        UPDATE \"{schema_name}\".concept AS c
-        SET {embedding_col_name} = t.vec
-        FROM \"{schema_name}\".\"{tmp_embedding_table}\" AS t
-        WHERE c.concept_id = t.concept_id;
-        """)
-
-    conn.execute(f"DROP TABLE \"{schema_name}\".\"{tmp_embedding_table}\";")
-
-def batch_embedding_concept_table(batch_iter, total_rows, tokenizer, model, device, dbdao, schema_name, embedding_table, embedding_cols):
+def batch_embedding_concept_table(batch_iter, total_rows, tokenizer, model, dbdao, schema_name, embedding_table, embedding_cols):
     """
     Stream-embed concept rows into `schema_name.embedding_table`.
 
@@ -220,7 +176,7 @@ def batch_embedding_concept_table(batch_iter, total_rows, tokenizer, model, devi
         future = None
         for concept_id, concept_name in batch_iter:
             t0 = time.time()
-            embeddings = embedding_concept_table(concept_name, tokenizer, model, device).tolist()
+            embeddings = embedding_concept_table(concept_name, tokenizer, model).tolist()
             embed_time = time.time() - t0
 
             col_values = list(zip(concept_id, embeddings))

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatNumericFilterValues,
   getWizardGroupCompletionHint,
   getWizardGroupValidationMessage,
   getWizardFlow,
@@ -7,6 +8,8 @@ import {
   isWizardVisibleOnSurface,
   numericFilterContainsNegativeValue,
   normalizeWizardFieldValueForComparison,
+  parseNumericExpression,
+  parseWizardNumericExpression,
   parseNumericInput,
   resolveWizardFormLayout,
   validateRequiredFields,
@@ -353,4 +356,173 @@ describe('wizard form sections', () => {
     expect(isWizardFieldDisabledByGroupLimit(group, 'height', { height: '170', weight: '70' })).toBe(false)
     expect(isWizardFieldDisabledByGroupLimit(group, 'bmi', { height: '170' })).toBe(false)
   })
+})
+
+describe('parseNumericExpression', () => {
+  it('parses the filter-card syntax, including space-separated expressions', () => {
+    expect(parseNumericExpression('>5')).toEqual([{ op: '>', value: 5 }])
+    expect(parseNumericExpression('[10-20]')).toEqual([
+      {
+        and: [
+          { op: '>=', value: 10 },
+          { op: '<=', value: 20 },
+        ],
+      },
+    ])
+    expect(parseNumericExpression('>50 <=70')).toEqual([
+      { op: '>', value: 50 },
+      { op: '<=', value: 70 },
+    ])
+    expect(parseNumericExpression('NoValue')).toEqual([{ op: '=', value: 'NoValue' }])
+  })
+
+  it('falls back to the legacy comma-separated syntax', () => {
+    expect(parseNumericExpression('>50,<=70')).toEqual([
+      { op: '>', value: 50 },
+      { op: '<=', value: 70 },
+    ])
+    expect(parseNumericExpression('!=3')).toEqual([{ op: '!=', value: 3 }])
+    expect(parseNumericExpression('<=-2.5')).toEqual([{ op: '<=', value: -2.5 }])
+  })
+
+  it('returns an empty list for empty or invalid input', () => {
+    expect(parseNumericExpression('')).toEqual([])
+    expect(parseNumericExpression('abc')).toEqual([])
+    expect(parseNumericExpression('>5 abc')).toEqual([])
+  })
+})
+
+describe('parseWizardNumericExpression', () => {
+  it.each([
+    ['60', { op: '=', value: 60 }],
+    ['>60', { op: '>', value: 60 }],
+    ['<60', { op: '<', value: 60 }],
+    ['>=60', { op: '>=', value: 60 }],
+    ['<=60', { op: '<=', value: 60 }],
+    ['  >=60  ', { op: '>=', value: 60 }],
+    ['2.5', { op: '=', value: 2.5 }],
+    ['>=(-5)', { op: '>=', value: -5 }],
+    [
+      '[50-80]',
+      {
+        and: [
+          { op: '>=', value: 50 },
+          { op: '<=', value: 80 },
+        ],
+      },
+    ],
+    [
+      ']50-80[',
+      {
+        and: [
+          { op: '>', value: 50 },
+          { op: '<', value: 80 },
+        ],
+      },
+    ],
+    [
+      '[(-10)-5]',
+      {
+        and: [
+          { op: '>=', value: -10 },
+          { op: '<=', value: 5 },
+        ],
+      },
+    ],
+  ])('accepts "%s"', (input, expected) => {
+    expect(parseWizardNumericExpression(input)).toEqual(expected)
+  })
+
+  it.each([
+    '',
+    'abc',
+    '>50 <=70',
+    '>50,<=70',
+    '>=50, <70',
+    '>= 60',
+    '[50 - 80]',
+    '[ 50-80 ]',
+    '50,5',
+    '[50-80[',
+    ']50-80]',
+    'NoValue',
+    '!=3',
+    '=5',
+    '-5',
+  ])('rejects "%s"', input => {
+    expect(parseWizardNumericExpression(input)).toBeNull()
+  })
+})
+
+describe('formatNumericFilterValues', () => {
+  it('restores the operator of an open range', () => {
+    expect(formatNumericFilterValues([{ op: '>', value: 5 }])).toBe('>5')
+    expect(formatNumericFilterValues([{ op: '<=', value: 70 }])).toBe('<=70')
+  })
+
+  it('omits the "=" operator for exact values', () => {
+    expect(formatNumericFilterValues([{ op: '=', value: 5 }])).toBe('5')
+  })
+
+  it('restores inclusive and exclusive intervals', () => {
+    expect(
+      formatNumericFilterValues([
+        {
+          and: [
+            { op: '>=', value: 10 },
+            { op: '<=', value: 20 },
+          ],
+        },
+      ])
+    ).toBe('[10-20]')
+    expect(
+      formatNumericFilterValues([
+        {
+          and: [
+            { op: '>', value: 10 },
+            { op: '<', value: 20 },
+          ],
+        },
+      ])
+    ).toBe(']10-20[')
+  })
+
+  it('writes negative operands in the "(-x)" form', () => {
+    expect(formatNumericFilterValues([{ op: '>=', value: -5 }])).toBe('>=(-5)')
+    expect(
+      formatNumericFilterValues([
+        {
+          and: [
+            { op: '>=', value: -10 },
+            { op: '<=', value: -5 },
+          ],
+        },
+      ])
+    ).toBe('[(-10)-(-5)]')
+  })
+
+  it('still shows values the modal cannot express, so the modal flags them instead of dropping them', () => {
+    const formatted = formatNumericFilterValues([
+      { op: '>', value: 50 },
+      { op: '<=', value: 70 },
+    ])
+    expect(formatted).toBe('>50 <=70')
+    expect(parseWizardNumericExpression(formatted)).toBeNull()
+  })
+
+  it('returns an empty string for empty or malformed values', () => {
+    expect(formatNumericFilterValues([])).toBe('')
+    expect(formatNumericFilterValues([{ and: [{ op: '>=', value: 10 }] }])).toBe('')
+  })
+
+  it.each(['5', '>5', '>=5', '<5', '<=2.5', '>=(-5)', '[10-20]', ']10-20[', '[(-10)-(-5)]'])(
+    'round-trips valid modal input "%s" through save and restore',
+    input => {
+      const parsed = parseWizardNumericExpression(input)
+      expect(parsed).not.toBeNull()
+      const saved = parseNumericExpression(input)
+      expect(saved).toEqual([parsed])
+      expect(formatNumericFilterValues(saved)).toBe(input)
+    }
+  )
 })

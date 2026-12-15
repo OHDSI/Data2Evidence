@@ -7,10 +7,3 @@ class SearchEmbeddingType(BaseModel):
     cache_id: Optional[str] = None
     schema_name: str
     chunksize: int = 1024
-
-    @property
-    def use_trex_connection(self) -> bool:
-        """
-        Whether to use the TREX sql connection or direct database connection.
-        """
-        return True

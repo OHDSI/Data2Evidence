@@ -44,21 +44,23 @@ export function formatRunTimestamp(raw: string | null | undefined): string {
   return `${date}, ${time}`;
 }
 
-function pluralize(value: number, unit: string): string {
-  return `${value} ${unit}${value === 1 ? '' : 's'}`;
-}
-
 /**
- * Prefer the duration the artifact already phrased ("2 hours"); fall back to the
- * seconds count, which is all older artifacts carry.
+ * Show the exact seconds like the Jobs page ("3m 46s"); when the service sent
+ * none (or an invalid value), fall back to the artifact's rounded string.
  */
 export function formatDuration(timing: OverviewTiming | undefined): string {
-  if (timing?.executionTime) return timing.executionTime;
   const seconds = timing?.executionTimeSeconds;
-  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return '';
-  if (seconds < 60) return pluralize(Math.round(seconds), 'second');
-  const minutes = seconds / 60;
-  if (minutes < 60) return pluralize(Math.round(minutes), 'minute');
-  const hours = minutes / 60;
-  return `${Number(hours.toFixed(1))} ${hours === 1 ? 'hour' : 'hours'}`;
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) {
+    return timing?.executionTime ?? '';
+  }
+  // Round up first, like the Prefect UI (55.4 s reads '56s'; 59.1 s reads '1m').
+  const total = Math.ceil(seconds);
+  const parts = [
+    [Math.floor(total / 3600), 'h'],
+    [Math.floor((total % 3600) / 60), 'm'],
+    [total % 60, 's'],
+  ]
+    .filter(([n]) => n)
+    .map(([n, unit]) => `${n}${unit}`);
+  return parts.join(' ') || '0s';
 }

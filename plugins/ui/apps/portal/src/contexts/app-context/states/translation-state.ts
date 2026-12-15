@@ -13,7 +13,6 @@ export const i18nDefault = {
     ACCESS_PANEL__ROLE: "Role",
     ACCESS_PANEL__SUCCESS: "User {0} has been granted permission to access the dataset.",
     ACCESS_PANEL__SUCCESS_REVOKE: "User {0} has had their permission revoked.",
-    ACCOUNT_BUTTON__ACCOUNT: "Account",
     ACCOUNT_BUTTON__LOGIN: "Login",
     ACCOUNT_TAB__LINK: "Account",
     ACCOUNT__ACCOUNT: "Account",
@@ -430,6 +429,7 @@ export const i18nDefault = {
     DATASET_FILTERS__YEAR_RANGE: "Year range:",
     DATASET_RESOURCES_DIALOG__ACTION: "Action",
     DATASET_RESOURCES_DIALOG__ADD_FILE: "Add file",
+    DATASET_RESOURCES_DIALOG__ADD_FILE_TOOLTIP: "Accepted format: {0}\nMax {1} per file",
     DATASET_RESOURCES_DIALOG__CANCEL: "Cancel",
     DATASET_RESOURCES_DIALOG__DELETE: "Delete",
     DATASET_RESOURCES_DIALOG__DONE: "Done",
@@ -440,6 +440,7 @@ export const i18nDefault = {
     DATASET_RESOURCES_DIALOG__NO_FILE_AVAILABLE: "No file available",
     DATASET_RESOURCES_DIALOG__SIZE: "Size",
     DATASET_RESOURCES_DIALOG__SUCCESS: "File deleted successfully.",
+    DATASET_RESOURCES_DIALOG__UPLOAD_SUCCESS: "“{0}” added successfully",
     DATASET_RESOURCES_DIALOG__TITLE_1: "Resources",
     DATASET_RESOURCES_DIALOG__TITLE_2: "Untitled",
     DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ADD: "Add",
@@ -449,6 +450,18 @@ export const i18nDefault = {
     DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_DESCRIPTION:
       "Please try again. To report the error, please send an email to your administrator.",
     DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__FILE: "File",
+    DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_TYPE:
+      "This file type isn't supported. Only these file types can be added: {0}.",
+    DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_EMPTY: "This file is empty. Check the file or choose a different one.",
+    DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_BLOCKED:
+      "This file can't be added because we found a potential security threat. Check the file or choose a different one.",
+    DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_SCAN_UNAVAILABLE:
+      "We couldn't check this file for security threats right now, so it can't be uploaded. Please try again later.",
+    DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_CORRUPTED:
+      "This file can't be added. It may be damaged or saved in a unsupported format. Check the file or choose a different one.",
+    DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_NAME:
+      "This file can't be added because the filename has unsupported characters. Rename the file using only letters, numbers, spaces, hyphens (-), underscores (_), periods (.), or brackets ( ), then try again.",
+    DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__ERROR_TOO_LARGE: "This file is too large. Only files up to {0} can be added.",
     DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__UNTITLED: "Untitled",
     DATASET_SELECTOR__SELECT_STUDY: "Select study",
     DATA_CHARACTERIZATION_REPORTS__REPORT_SELECTOR_LABEL: "Select data characterization report",
@@ -722,7 +735,6 @@ export const i18nDefault = {
     FEATURE__CONCEPTS: "Concepts",
     FEATURE__DASHBOARD: "Dashboard",
     FEATURE__DATAFLOW: "Dataflow",
-    FEATURE__ATLAS: "Atlas (experimental)",
     FEATURE__PYTHIA: "Pythia (Atlas AI assistant) (experimental)",
     FEATURE__DATASET_FILTER: "Dataset filter",
     FEATURE__DATASET_SEARCH: "Dataset search",
@@ -971,6 +983,10 @@ export const i18nDefault = {
     PIE_CHART__NO_DATA: "Results not available",
     PLUGIN_MENU_ITEM__TITLE: "Plugins",
     PLUGIN_TABLE__NO_DATA: "No data available",
+    PORTAL_UNAVAILABLE__GO_TO_ATLAS: "Go to Atlas",
+    PORTAL_UNAVAILABLE__INFO:
+      "The researcher portal has been retired. Researcher workflows are now available in Atlas.",
+    PORTAL_UNAVAILABLE__TITLE: "This page is no longer available.",
     PRIVACY_POLICY__TITLE: "Privacy policy",
     PUBLIC_DATASET_CARD__DATA_MODEL: "Data model",
     PUBLIC_DATASET_CARD__DATE: "Date",
@@ -1471,6 +1487,8 @@ export const i18nDefault = {
     DATA_SOURCE_PERMISSION__USER: "User: {0}",
     TRANSFORM_TO_WEBAPI__BODY:
       "This merges the cache dataset into the source row and deletes the cache row. Researcher roles on the cache row will be orphaned and must be re-granted on the source after migration. Continue?",
+    TRANSFORM_TO_WEBAPI__BODY_HANA:
+      "This registers the dataset as a WebAPI source so it can be used in Atlas, including as a vocabulary source for concept search. Continue?",
     TRANSFORM_TO_WEBAPI__TITLE: "Convert dataset to WebAPI-managed",
     USER_OVERVIEW__ACTIVATE_ERROR: "Failed to activate user. Please try again.",
     USER_OVERVIEW__ACTIVATE_SUCCESS: "User activated successfully",

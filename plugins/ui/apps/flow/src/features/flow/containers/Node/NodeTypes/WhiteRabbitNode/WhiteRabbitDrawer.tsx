@@ -134,12 +134,8 @@ export const WhiteRabbitDrawer: FC<WhiteRabbitDrawerProps> = ({
                 Please scan data to see Source tables
               </div>
               <div className="button-group">
-                <Button
-                  variant="contained"
-                  fullWidth
-                  onClick={openScanDataDialog}
-                >
-                  Scan Data
+                <Button variant="contained" onClick={openScanDataDialog}>
+                  Scan data
                 </Button>
               </div>
             </div>
