@@ -707,6 +707,25 @@ jobs:
           mkdir -p "$DS_DEST"
           cp -r "$DS_OUT/." "$DS_DEST/"
           echo "Staged datasource at /atlas/plugins/datasource"
+      # Account page sub-plugin. Mirrors the same steps in scripts/build-atlas.sh;
+      # keep the two in sync.
+      - name: Build Atlas sub-plugin (account)
+        if: ${{ matrix.ATLAS }}
+        env:
+          CI: "true"
+        run: |
+          AC_DIR=plugins/ui/apps/account
+          AC_OUT=$AC_DIR/dist-atlas
+          ( cd "$AC_DIR" && npm install --workspaces=false --legacy-peer-deps && npm run build )
+          if [ ! -f "$AC_OUT/index.system.js" ]; then
+            echo "::error::account did not produce $AC_OUT/index.system.js"
+            exit 1
+          fi
+          AC_DEST=plugins/atlas/resources/atlas/plugins/account
+          rm -rf "$AC_DEST"
+          mkdir -p "$AC_DEST"
+          cp -r "$AC_OUT/." "$AC_DEST/"
+          echo "Staged account at /atlas/plugins/account"
       - name: Patch Package
         if: ${{ matrix.NPM }}
         working-directory: ${{ matrix.PKGPATH }}
