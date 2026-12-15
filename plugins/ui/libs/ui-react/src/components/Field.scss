@@ -56,6 +56,11 @@
     }
   }
 
+  // MUI puts a thin space before the required "*"; widen it to a normal space as in the design.
+  .MuiFormLabel-asterisk {
+    margin-inline-start: 0.12em;
+  }
+
   .MuiFormHelperText-root {
     margin-block-start: 6px;
     margin-inline: 16px;
