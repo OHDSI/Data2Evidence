@@ -716,6 +716,35 @@
   color: var(--d2e-color-alarm, #d53939);
 }
 
+/* The required asterisk in red, as the other fields' .requiredAsterisk; the label text has none. */
+.groupInputs .requiredSelect :global(.v-field-label)::after {
+  content: " *";
+  color: var(--d2e-color-alarm, #d53939);
+}
+
+/*
+ * Border colours as the other fields' .input: black 38%, black 87% on hover,
+ * navy on focus, red on error. D2eSelect's own are neutral-light (#ACABA8) at
+ * rest and on hover, and primary-light (#333399) on focus; project#131 and its
+ * design image give the same colours as the text fields. The 2px focus width
+ * is D2eSelect's.
+ */
+.groupInputs :global(.d2e-select.v-input .v-field .v-field__outline) {
+  color: rgba(0, 0, 0, 0.38);
+}
+
+.groupInputs :global(.d2e-select.v-input .v-field:hover:not(.v-field--focused):not(.v-field--error) .v-field__outline) {
+  color: rgba(0, 0, 0, 0.87);
+}
+
+.groupInputs :global(.d2e-select.v-input .v-field--focused .v-field__outline) {
+  color: var(--d2e-color-primary, #000080);
+}
+
+.groupInputs :global(.d2e-select.v-input .v-field--error .v-field__outline) {
+  color: var(--d2e-color-alarm, #d53939);
+}
+
 .fieldGrid .outlinedField,
 .fieldGrid .groupInputs {
   width: 100%;

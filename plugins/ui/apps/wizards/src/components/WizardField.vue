@@ -67,7 +67,8 @@ const yearDescribedBy = computed(() => joinIds(!!yearRangeErrorMessage.value && 
 const textValue = (name: string) => String(form.values[name] ?? "");
 /** D2eSelect shows its label in place of an empty value only for null. */
 const selectValue = (name: string) => textValue(name) || null;
-const yearLabel = (text: string) => (props.field.required ? `${text} *` : text);
+/** A required year picker's red asterisk is drawn by CSS (.requiredSelect): D2eSelect takes its label as plain text. */
+const yearSelectClass = computed(() => (props.field.required ? styles.requiredSelect : undefined));
 
 /** D2eSelect exposes no focus(); focus goes to its input, as with a native select. */
 const bindSelect = (name: string) => (component: unknown) =>
@@ -118,7 +119,8 @@ const onChecked = (name: string, event: Event) => form.setValue(name, (event.tar
       <D2eSelect
         :id="fromName"
         :ref="bindSelect(fromName)"
-        :label="yearLabel('From year')"
+        label="From year"
+        :class="yearSelectClass"
         :items="yearItems"
         :model-value="selectValue(fromName)"
         :error="!!yearFromError"
@@ -133,7 +135,8 @@ const onChecked = (name: string, event: Event) => form.setValue(name, (event.tar
       <D2eSelect
         :id="toName"
         :ref="bindSelect(toName)"
-        :label="yearLabel('To year')"
+        label="To year"
+        :class="yearSelectClass"
         :items="yearItems"
         :model-value="selectValue(toName)"
         :error="isYearToInvalid"
