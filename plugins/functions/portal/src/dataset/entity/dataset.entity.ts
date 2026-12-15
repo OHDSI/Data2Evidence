@@ -64,7 +64,7 @@ export class Dataset extends Audit {
   @Column({ name: 'visibility_status', default: 'HIDDEN' })
   visibilityStatus: string
 
-  @Column({ name: 'schema_option' })
+  @Column({ name: 'schema_option', type: 'varchar' })
   schemaOption: CdmSchemaOption
 
   @Column({
@@ -74,7 +74,7 @@ export class Dataset extends Audit {
   })
   dialect: DatabaseDialect | null
 
-  @Column({ name: 'database_code', nullable: true })
+  @Column({ name: 'database_code', type: 'varchar', nullable: true })
   databaseCode: string | null
 
   @Column({ name: 'cache_id', type: 'varchar', nullable: true })
@@ -86,7 +86,7 @@ export class Dataset extends Audit {
   @Column({ name: 'vocab_schema_name', nullable: true })
   vocabSchemaName: string
 
-  @Column({ name: 'result_schema_name', nullable: true })
+  @Column({ name: 'result_schema_name', type: 'varchar', nullable: true })
   resultsSchemaName: string | null
 
   @Column({ name: 'flow_parameters', type: 'jsonb', nullable: true })
