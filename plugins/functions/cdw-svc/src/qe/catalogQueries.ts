@@ -4,7 +4,9 @@
  * These read the database catalog rather than domain data, so each dialect
  * writes its own SQL here instead of relying on the HANA-to-DuckDB translator
  * to pattern-match a HANA statement. Every dialect other than "hana" runs on
- * the Trex (DuckDB) engine.
+ * the Trex (DuckDB) engine. That SQL still passes through the HANA translator
+ * (legacy or sqlrender-rs), so it is written in a form both pass through:
+ * `?` parameters, CAST instead of `::`, no functions HANA does not have.
  */
 
 export interface CatalogParameter {
@@ -49,11 +51,11 @@ export function columnNamesQuery(
   return {
     sql: `SELECT COLUMN_NAME AS "COLUMN_NAME"
         from information_schema.columns
-        where table_catalog = $1::text AND table_schema = $2::text AND TABLE_NAME = $3::text
+        where table_catalog = CAST(? AS VARCHAR) AND table_schema = CAST(? AS VARCHAR) AND TABLE_NAME = CAST(? AS VARCHAR)
         UNION
         SELECT column_name as "COLUMN_NAME"
         from duckdb_columns()
-        WHERE database_name = $4::text and schema_name = $5::text and table_name = $6::text
+        WHERE database_name = CAST(? AS VARCHAR) and schema_name = CAST(? AS VARCHAR) and table_name = CAST(? AS VARCHAR)
         ORDER BY "column_name"`,
     parameters: params(database, schema, relation, database, schema, relation),
   };
@@ -117,8 +119,8 @@ export function relationCountQuery(
     };
   }
   return {
-    sql: `select count(*) AS tableCount from information_schema.tables where table_catalog=$1 and table_schema=$2 and table_name=$3
-    UNION select count(*) AS tableCount from duckdb_views where database_name=$4 and schema_name=$5 and view_name=$6`,
+    sql: `select count(*) AS tableCount from information_schema.tables where table_catalog=? and table_schema=? and table_name=?
+    UNION select count(*) AS tableCount from duckdb_views where database_name=? and schema_name=? and view_name=?`,
     parameters: params(database, schema, relation, database, schema, relation),
     countColumn: "tableCount",
   };
@@ -141,9 +143,10 @@ export function columnDataTypeSubquery(
          = '${relation}' AND COLUMN_NAME
          = '${column}'`;
   }
-  // The information_schema branch filters table_schema by the relation name, as
-  // the translated statement always did; the pg_attribute branch supplies the type.
-  return `Select format_type(atttypid, atttypmod) as "dataType" from pg_attribute WHERE attrelid = (SELECT oid FROM pg_class WHERE relname = '${relation}') and attname = '${column}'
+  // information_schema rather than pg_attribute and format_type(), which the
+  // HANA translator does not read. The table_schema branch filters by the
+  // relation name, as the translated statement always did.
+  return `Select data_type as "dataType" from information_schema.columns where table_name = '${relation}' and column_name = '${column}'
          UNION Select data_type as "dataType" from information_schema.columns where table_schema='${relation}' and column_name = '${column}'`;
 }
 
@@ -156,5 +159,5 @@ export function patientViewColumnsSelect(
     return `SELECT DISTINCT COLUMN_NAME AS BASIC_TYPE, 'PATIENT' AS origin, DATA_TYPE_NAME as DATATYPE FROM VIEW_COLUMNS
         WHERE VIEW_NAME='${view}'`;
   }
-  return `select distinct attname as "BASIC_TYPE", 'PATIENT' AS origin, format_type(atttypid, atttypmod) as "DATATYPE" FROM pg_attribute where attrelid= (SELECT oid FROM pg_class WHERE relname = '${view}')`;
+  return `select distinct column_name as "BASIC_TYPE", 'PATIENT' AS origin, data_type as "DATATYPE" FROM information_schema.columns where table_name = '${view}'`;
 }
