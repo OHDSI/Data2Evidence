@@ -1,45 +1,27 @@
-import os
-import torch.nn.functional as F
-from torch import Tensor
-import torch
+import numpy as np
 from prefect.logging import get_run_logger
 from psycopg2 import sql as pg_sql
-from pathlib import Path
 from typing import List, Dict, Any
-import duckdb
 from _shared_flow_utils.dao.DBDao import DBDao
 
-DUCKDB_EXTENSIONS_FILEPATH = os.path.join(os.getcwd(), "duckdb_extensions")
-
-def average_pool(last_hidden_states: Tensor,
-                 attention_mask: Tensor) -> Tensor:
+def embedding_concept_table(concept_name_list: List[str], tokenizer: Any, model: Any) -> np.ndarray:
     """
-    Performs average pooling on the token embeddings.
+    Embed concept names with gte-small: run the ONNX model, mean-pool the token
+    states over the attention mask and L2-normalise, as the model card prescribes.
+    `tokenizer` is a `tokenizers.Tokenizer` with truncation and padding enabled,
+    `model` an `onnxruntime.InferenceSession`.
     """
-    last_hidden = last_hidden_states.masked_fill(~attention_mask[..., None].bool(), 0.0)
-    return last_hidden.sum(dim=1) / attention_mask.sum(dim=1)[..., None]
-
-def embedding_concept_table(concept_name_list: List[str],tokenizer:Any, model:Any, device:str)  -> Tensor:
-    """
-    Generate embeddings for a list of concept names using the provided tokenizer and model.
-    """
-    # Tokenize the input texts
-    batch_dict = tokenizer(concept_name_list, max_length=64, padding=True, truncation=True, return_tensors='pt') # max_length based on longest concept name (255 chars ~ 64 token), set to 128 for some buffer    
-    batch_dict = {k: v.to(device) for k, v in batch_dict.items()} 
-    with torch.no_grad():  # prevents building the computation graph
-        outputs = model(**batch_dict)
-    embeddings = average_pool(outputs.last_hidden_state, batch_dict['attention_mask'])
-    # (Optionally) normalize embeddings
-    embeddings = F.normalize(embeddings, p=2, dim=1)
-    return embeddings.cpu() # move back to CPU for numpy/list conversion      
-
-def check_duckdb_column_exists(conn: duckdb.DuckDBPyConnection, table_name: str, column: str) -> bool:
-    """
-    Check if a column exists in a DuckDB table.
-    """
-    rst = conn.execute(f'PRAGMA table_info({table_name});').fetchall()
-    columns = [row[1] for row in rst]
-    return any(col.lower() == column.lower() for col in columns)
+    encodings = tokenizer.encode_batch(concept_name_list)
+    input_ids = np.array([e.ids for e in encodings], dtype=np.int64)
+    attention_mask = np.array([e.attention_mask for e in encodings], dtype=np.int64)
+    inputs = {"input_ids": input_ids, "attention_mask": attention_mask,
+              "token_type_ids": np.zeros_like(input_ids)}
+    feed = {i.name: inputs[i.name] for i in model.get_inputs()}
+    last_hidden_state = model.run(["last_hidden_state"], feed)[0]
+    mask = attention_mask[..., None]
+    embeddings = (last_hidden_state * mask).sum(axis=1) / mask.sum(axis=1)
+    embeddings /= np.linalg.norm(embeddings, axis=1, keepdims=True)
+    return embeddings.astype(np.float32)
 
 def create_tmp_embedding_table(trexdao: DBDao, schema_name: str, emb_tmp_table:str, embedding_cols: Dict[str, str]) -> None:
     """
@@ -125,20 +107,3 @@ def update_concept_embedding(dbdao:DBDao, schema_name:str, emb_tmp_table:str, em
         emb_tmp_table=pg_sql.Identifier(emb_tmp_table)
         )
     dbdao.execute_sql(sql)
-    
-# The cache volume as a flow's container sees it. Kept in step with
-# create_cachedb_file_plugin/paths.py, which writes the files this plugin reads.
-DEFAULT_DUCKDB_DATA_FOLDER = "/app/duckdb_data/cache"
-
-
-def resolve_duckdb_file_path(duckdb_database_name: str, folder_path) -> str:
-    """
-    Returns the full path to the DuckDB database file
-    """
-    # `duckdb_data_folder` is seeded from DUCKDB__DATA_FOLDER, and a variable seeded
-    # from an unset env var exists with a null value, so Variable.get returns None
-    # rather than raising. Path(None) then kills the flow before it does any work.
-    if not (isinstance(folder_path, str) and folder_path.strip()):
-        folder_path = DEFAULT_DUCKDB_DATA_FOLDER
-    return str(Path(folder_path.strip()) / f"{duckdb_database_name}.db")
-

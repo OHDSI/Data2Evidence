@@ -59,26 +59,50 @@ export class DqdService {
     const checkResults = artifactData.CheckResults;
     const derivedResults = this.dataQualityOverviewParser.parse(checkResults);
     const dqdVersion = artifactData.Metadata?.[0]?.dqdVersion;
-    const timing = {
-      ...this.getArtifactTimingValue(
-        "startTimestamp",
-        artifactData.startTimestamp
-      ),
-      ...this.getArtifactTimingValue("endTimestamp", artifactData.endTimestamp),
-      ...this.getArtifactTimingValue(
-        "executionTime",
-        artifactData.executionTime
-      ),
-      ...this.getArtifactTimingValue(
-        "executionTimeSeconds",
-        artifactData.executionTimeSeconds
-      ),
-    };
+    const timing = this.buildTiming(completedFlowRun, artifactData);
 
     return {
       ...derivedResults,
       ...(Object.keys(timing).length > 0 ? { timing } : {}),
       ...(dqdVersion ? { dqdVersion } : {}),
+    };
+  }
+
+  /**
+   * Prefect's flow-run clock is the source of truth: the artifact only has a
+   * rounded duration string and zone-less timestamps in the worker's timezone.
+   * Each key falls back to the artifact when Prefect has no value for it.
+   */
+  private buildTiming(
+    flowRun: {
+      startTime?: string | null;
+      endTime?: string | null;
+      totalRunTime?: number | null;
+    },
+    artifact: IDataQualityResult
+  ) {
+    const startTime = flowRun.startTime ?? undefined;
+    const endTime = flowRun.endTime ?? undefined;
+    let seconds: number | undefined = flowRun.totalRunTime || undefined;
+    if (seconds === undefined && startTime && endTime) {
+      const diff = (Date.parse(endTime) - Date.parse(startTime)) / 1000;
+      seconds = diff > 0 ? diff : undefined;
+    }
+    seconds ??= Array.isArray(artifact.executionTimeSeconds)
+      ? artifact.executionTimeSeconds[0]
+      : artifact.executionTimeSeconds;
+    return {
+      ...this.getArtifactTimingValue(
+        "startTimestamp",
+        startTime ?? artifact.startTimestamp
+      ),
+      ...this.getArtifactTimingValue(
+        "endTimestamp",
+        endTime ?? artifact.endTimestamp
+      ),
+      ...(seconds !== undefined
+        ? { executionTimeSeconds: seconds }
+        : this.getArtifactTimingValue("executionTime", artifact.executionTime)),
     };
   }
 
