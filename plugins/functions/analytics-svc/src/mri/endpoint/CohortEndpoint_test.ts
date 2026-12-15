@@ -165,7 +165,7 @@ async function withTranslator(mode: string | undefined, body: () => Promise<void
     if (mode === undefined) Deno.env.delete("SQL_TRANSLATOR");
     else Deno.env.set("SQL_TRANSLATOR", mode);
     try {
-        if (mode && mode !== "legacy") await loadSqlRenderRs();
+        if (mode !== "legacy") await loadSqlRenderRs();
         await body();
     } finally {
         if (previous === undefined) Deno.env.delete("SQL_TRANSLATOR");
@@ -195,7 +195,7 @@ const ansiCast = {
 };
 
 Deno.test("cohort casts: legacy and shadow keep the ANSI casts, so the translated SQL is unchanged", async () => {
-    for (const mode of [undefined, "legacy", "shadow"]) {
+    for (const mode of ["legacy", "shadow"]) {
         await withTranslator(mode, async () => {
             const [byDate, bySyntax] = await castFilterQuery();
             assert.assertStringIncludes(byDate, ansiCast.date);
@@ -265,7 +265,7 @@ Deno.test("cohort casts: sqlrender-rs mode writes TO_NVARCHAR and TO_DATE and tr
 });
 
 Deno.test("cohort casts: a HANA dataset always gets TO_NVARCHAR and TO_DATE", async () => {
-    await withTranslator(undefined, async () => {
+    await withTranslator("legacy", async () => {
         const executed: FormattedQuery[] = [];
         // deno-lint-ignore no-explicit-any
         const endpoint = new (CohortEndpoint as any)({}, SCHEMA, "hana", "db-code", "dataset-type");

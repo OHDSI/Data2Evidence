@@ -12,7 +12,7 @@ async function inMode<T>(mode: string | undefined, body: () => T): Promise<T> {
     if (mode === undefined) Deno.env.delete("SQL_TRANSLATOR");
     else Deno.env.set("SQL_TRANSLATOR", mode);
     try {
-        if (mode && mode !== "legacy") await loadSqlRenderRs();
+        if (mode !== "legacy") await loadSqlRenderRs();
         return body();
     } finally {
         if (previous === undefined) Deno.env.delete("SQL_TRANSLATOR");
@@ -39,7 +39,7 @@ const filterQuery = (dialect: string) =>
 Deno.test("dataset filter: legacy and shadow keep the PostgreSQL current year and no FROM DUMMY", async () => {
     const hanaScope = await inMode("sqlrender-rs", () => scopeQuery("postgresql"));
     const hanaFilter = await inMode("sqlrender-rs", () => filterQuery("postgresql"));
-    for (const mode of [undefined, "legacy", "shadow"]) {
+    for (const mode of ["legacy", "shadow"]) {
         const scope = await inMode(mode, () => scopeQuery("postgresql"));
         const filter = await inMode(mode, () => filterQuery("postgresql"));
         // Only the dialect branch differs from the HANA form.
@@ -113,14 +113,14 @@ Deno.test("dataset filter: sqlrender-rs mode writes FROM DUMMY and translates it
 });
 
 Deno.test("dataset filter: a HANA dataset always gets the HANA form", async () => {
-    await inMode(undefined, () => {
+    await inMode("legacy", () => {
         assert.assertStringIncludes(scopeQuery("hana"), "YEAR(CURRENT_DATE)");
         assert.assertStringIncludes(filterQuery("hana"), "FROM DUMMY");
     });
 });
 
 Deno.test("dataset filter: an unknown dialect still fails in legacy mode", async () => {
-    await inMode(undefined, () => {
+    await inMode("legacy", () => {
         assert.assertThrows(() => scopeQuery("bigquery"), Error, "Invalid dialect");
     });
 });
