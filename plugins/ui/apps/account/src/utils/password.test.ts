@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { generatePassword, meetsAllRules, meetsRule } from './password'
+import { generatePassword, meetsAllRules, meetsRule, SPECIAL_CHARACTERS } from './password'
 
 describe('password rules', () => {
   it('needs at least 8 characters', () => {
@@ -28,5 +28,10 @@ describe('password rules', () => {
       expect(password).toMatch(/^[A-Za-z0-9!@#$%&*]+$/)
       expect(meetsAllRules(password)).toBe(true)
     }
+  })
+
+  it('can pick every character', () => {
+    const seen = new Set(Array.from({ length: 500 }, () => generatePassword()).join(''))
+    for (const char of 'AZaz09' + SPECIAL_CHARACTERS) expect(seen.has(char)).toBe(true)
   })
 })

@@ -20,8 +20,14 @@ export const meetsAllRules = (password: string): boolean => PASSWORD_RULES.every
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 const DIGITS = '0123456789'
 
+// Rejection sampling, so every index is equally likely.
 function randomIndex(max: number): number {
-  return crypto.getRandomValues(new Uint32Array(1))[0] % max
+  const mask = 2 ** Math.ceil(Math.log2(max)) - 1
+  const buffer = new Uint32Array(1)
+  for (;;) {
+    const value = crypto.getRandomValues(buffer)[0] & mask
+    if (value < max) return value
+  }
 }
 
 const pick = (chars: string): string => chars[randomIndex(chars.length)]
