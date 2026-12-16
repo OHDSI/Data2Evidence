@@ -1,3 +1,4 @@
+import { assertDatasetHasCdm } from "../errors/DatasetErrors.ts";
 import { z } from "zod";
 
 import {
@@ -118,6 +119,7 @@ export const generateCohort = async (
   const portalServerApi = new PortalServerAPI(token);
   // Get dataset
   const dataset = await portalServerApi.getStudy(datasetId);
+  assertDatasetHasCdm(dataset);
   const { databaseCode, schemaName, vocabSchemaName, resultsSchemaName } =
     dataset;
   const cacheId = dataset.cacheId ?? dataset.databaseCode;

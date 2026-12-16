@@ -1,11 +1,16 @@
 import { ISourceDto, IDaimonPriorityResponseDto } from "../dto/source.ts";
 
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
+import type { IDataset } from "../api/types.ts";
+
+// A source is something to query, so a dataset without a CDM is not one. Its null
+// schema would also fail the response schema and break the list for every dataset.
+const hasCdm = (dataset: IDataset): boolean => dataset.schemaName != null;
 
 export const getSources = async (token: string): Promise<ISourceDto[]> => {
   // Get researcher datasets
   const portalServerApi = new PortalServerAPI(token);
-  const datasets = await portalServerApi.getResearcherDatasets();
+  const datasets = (await portalServerApi.getResearcherDatasets()).filter(hasCdm);
 
   // Construct response
   let idx = 1; // Dummy idx for sourceId and sourceDaimonId
@@ -40,7 +45,7 @@ export const getDaimonPriority = async (
 ): Promise<IDaimonPriorityResponseDto> => {
   // Get researcher datasets
   const portalServerApi = new PortalServerAPI(token);
-  const datasets = await portalServerApi.getResearcherDatasets();
+  const datasets = (await portalServerApi.getResearcherDatasets()).filter(hasCdm);
 
   // Construct response
   let idx = 1; // Dummy idx for sourceId and sourceDaimonId

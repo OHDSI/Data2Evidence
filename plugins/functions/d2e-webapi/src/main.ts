@@ -6,6 +6,7 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from "fastify-type-provider-zod";
+import { errorHandler } from "./errors/DatasetErrors.ts";
 import routes from "./routes/routes.ts";
 
 const main = () => {
@@ -59,6 +60,7 @@ const main = () => {
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+  app.setErrorHandler(errorHandler);
 
   app.register(fastifySwagger, {
     openapi: {

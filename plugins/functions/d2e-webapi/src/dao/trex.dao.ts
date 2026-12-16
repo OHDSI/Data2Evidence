@@ -9,6 +9,7 @@ import {
   IConceptRecommended,
 } from "./types.ts";
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
+import { assertDatasetHasCdm } from "../errors/DatasetErrors.ts";
 import TrexConnection from "./TrexConnection.ts";
 import { ICohortExpression } from "../types.ts";
 import { ICohortDefinitionCheckV2ResponseDto } from "../dto/cohortdefinition.ts";
@@ -50,6 +51,7 @@ export class TrexDAO {
   public static async getTrexDao(token: string, datasetId: string) {
     const portalServerApi = new PortalServerAPI(token);
     const dataset = await portalServerApi.getDataset(datasetId);
+    assertDatasetHasCdm(dataset);
     const {
       databaseCode,
       schemaName,
