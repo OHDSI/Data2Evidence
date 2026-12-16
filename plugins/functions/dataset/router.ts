@@ -10,6 +10,7 @@ import { JobPluginsAPI } from "./api/JobpluginsAPI.ts";
 import { PortalAPI } from "./api/PortalAPI.ts";
 import {
   CDMSchemaTypes,
+  DATASET_HAS_NO_CDM,
   DbDialect,
   NON_WEBAPI_DATASET_TYPES,
   SourceDatasetType,
@@ -67,7 +68,10 @@ export class DatasetRouter {
           const metadata =
             await analyticsSvcAPI.getCdmSchemaSnapshotMetadata(datasetId);
           return res.status(200).json(metadata);
-        } catch (error) {
+        } catch (error: any) {
+          if (error?.response?.data?.code === DATASET_HAS_NO_CDM.code) {
+            return res.status(400).json(DATASET_HAS_NO_CDM);
+          }
           this.logger.error(
             `Error when getting CDM schema snapshot metadata: ${JSON.stringify(
               error,
@@ -423,6 +427,10 @@ export class DatasetRouter {
         return res
           .status(400)
           .send("Creating new versions of source datasets is no longer supported");
+      }
+
+      if (schemaName == null) {
+        return res.status(400).json(DATASET_HAS_NO_CDM);
       }
 
       const sourceHasSchema = schemaName.trim() !== "";
