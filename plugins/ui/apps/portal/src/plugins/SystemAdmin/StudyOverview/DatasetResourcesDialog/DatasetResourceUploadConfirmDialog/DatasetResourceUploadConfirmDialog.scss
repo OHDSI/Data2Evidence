@@ -1,60 +1,44 @@
 .dataset-resource-upload-confirm-dialog {
-  &__content {
-    padding: 1.5em;
+  &__label {
+    margin-bottom: 4px;
+    font-size: 12px;
+    color: var(--d2e-color-neutral-dark, #5f6368);
   }
 
+  // The picked file: icon and name on the left, size and type on the right.
   &__file {
-    border: 1px solid #979797;
-    border-radius: 0.5em;
-    margin-top: 0.5em;
-    margin-left: 0;
-    width: 100%;
-    padding: 1em;
     display: flex;
     align-items: center;
-
-    .MuiGrid-item {
-      display: flex;
-      align-items: center;
-    }
-
-    // Size and type in dark grey, as in the design; the filename keeps its colour.
-    .MuiGrid-item:not(:first-child) {
-      color: #333333;
-    }
+    gap: 12px;
+    padding: 12px 16px;
+    border: 1px solid #979797;
+    border-radius: 8px;
 
     &--error {
-      border: 2px solid #d32f2f;
+      border: 2px solid var(--d2e-color-alarm);
 
-      .MuiGrid-item:first-child {
-        color: #d32f2f;
-
-        // The icon's colour is set on its path, so override it there.
-        svg path {
-          fill: #d32f2f;
-        }
+      .dataset-resource-upload-confirm-dialog__name,
+      .dataset-resource-upload-confirm-dialog__icon {
+        color: var(--d2e-color-alarm);
       }
     }
   }
 
-  .button-group-actions {
-    display: flex;
-    justify-content: center;
-    margin: 24px 0;
+  &__icon {
+    flex: none;
+    color: var(--d2e-color-primary);
+  }
 
-    .alp-button__container {
-      margin: 0 0 0 8px;
-      width: 247px;
-    }
+  &__name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--d2e-color-primary);
+  }
 
-    // Error state: Cancel is the only button and spans the dialog, as in the design.
-    &--single {
-      padding: 0 1.5em;
-
-      .alp-button__container {
-        margin: 0;
-        width: 100%;
-      }
-    }
+  // Size and type in dark grey, as in the design.
+  &__meta {
+    flex: none;
+    color: #333333;
   }
 }
