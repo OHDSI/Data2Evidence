@@ -10,7 +10,7 @@ import {
 const TEST_NAME = 'patient-analytics-cohort-entry-and-exit'
 const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
-test.describe.configure({ retries: 3 }) // Re-try up to 3 times for flaky tests
+test.describe.configure({ retries: process.env.E2E_SINGLE_PASS === '1' ? 0 : 3 }) // Re-try up to 3 times for flaky tests
 
 async function openPaConfigAppTab(page: Page) {
   await page.getByRole('link', { name: 'Setup' }).click()
@@ -68,12 +68,12 @@ test(TEST_NAME, async ({ page }) => {
     await page.locator('#pane-right').getByRole('list').getByText('Condition Occurrence A').click()
     await expect(page.locator('.loading-animation-component')).not.toBeVisible()
     await page.waitForTimeout(2000) // Wait 2 seconds for "A filter card has been added..." popup in previous action to disappear
-    await expect(page).toHaveScreenshot()
+    await expect.soft(page).toHaveScreenshot()
 
     // Change AND to OR, CEE should be removed from filtercards
     await page.getByRole('button', { name: 'AND ' }).click()
     await expect(page.locator('.loading-animation-component')).not.toBeVisible()
-    await expect(page).toHaveScreenshot()
+    await expect.soft(page).toHaveScreenshot()
   } finally {
     // Always switch CEE off again: later PA specs and their screenshots assume it is off.
     // The cohort has unsaved changes (filter cards + Entry/Exit + AND→OR), so navigating
