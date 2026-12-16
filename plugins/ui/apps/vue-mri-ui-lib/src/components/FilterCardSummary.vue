@@ -113,14 +113,14 @@
 </template>
 
 <script lang="ts">
-import { mapGetters } from 'vuex'
+import { mapActions, mapGetters } from 'vuex'
 import { useNotificationStore } from '../stores/notifications'
 import { D2eButton, D2eIconButton } from '@d2e/ui'
 import appButton from '../lib/ui/app-button.vue'
 import appLabel from '../lib/ui/app-label.vue'
 import bsBadge from '../lib/ui/bs-badge.vue'
 import CreateCohortDefinitionDialog from './CreateCohortDefinitionDialog.vue'
-import { getAttributeName, getAdvanceTimeFilterFormatted } from '../utils/filterCardUtils'
+import { getAttributeName, getAdvanceTimeFilterFormatted, toConceptSetNames } from '../utils/filterCardUtils'
 import { pickSaveTarget, writeBlobToSaveTarget } from '../utils/saveFile'
 
 export default {
@@ -153,6 +153,7 @@ export default {
       'getFilterCard',
       'getActiveBookmark',
       'getResponse',
+      'getDomainValues',
     ]),
     currentBookmark() {
       return this.getBookmarksData
@@ -239,7 +240,9 @@ export default {
                   }
                   const attributeObj = {
                     name,
-                    visibleConstraints,
+                    visibleConstraints: this.isConceptSetAttribute(attributes.content[iii].configPath)
+                      ? toConceptSetNames(visibleConstraints, this.getDomainValues('conceptSets').values)
+                      : visibleConstraints,
                   }
                   visibleAttributes.push(attributeObj)
                 }
@@ -280,7 +283,28 @@ export default {
       return !!this.getMriFrontendConfig?._internalConfig?.panelOptions?.atlasCohortDefinition
     },
   },
+  mounted() {
+    this.loadConceptSetNames()
+  },
   methods: {
+    ...mapActions(['loadValuesForAttributePath']),
+    async loadConceptSetNames() {
+      try {
+        await this.loadValuesForAttributePath({
+          attributePathUid: 'conceptSets',
+          searchQuery: '',
+          attributeType: 'conceptSet',
+        })
+      } catch (err) {
+        console.warn(
+          '[FilterCardSummary] Concept set names could not load. The summary shows the concept set IDs.',
+          err
+        )
+      }
+    },
+    isConceptSetAttribute(configPath: string) {
+      return this.getMriFrontendConfig?.getAttributeByPath(configPath)?.getType?.() === 'conceptSet'
+    },
     unloadBookmark() {
       this.$emit('unloadFilterCardSummaryEv')
     },
