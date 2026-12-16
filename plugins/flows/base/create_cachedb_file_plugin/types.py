@@ -17,9 +17,6 @@ class QueryColumns:
     columns_to_copy: Set[str]
     patient_filter_col: str | None
     timestamp_filter_col: str | None
-    # False for a table that must be copied whole whatever patient and date
-    # filter is set, so that the filter columns are not looked up again later.
-    apply_filters: bool = True
 
 
 @dataclass
