@@ -3,6 +3,7 @@ import { Buffer } from "node:buffer";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { v4 as uuidv4 } from "npm:uuid";
+import { assertHasCdm } from "../_shared/no-cdm.ts";
 import { AnalyticsSvcAPI } from "./api/AnalyticsSvcAPI.ts";
 import { DbCredentialsAPI } from "./api/DbCredentialsAPI.ts";
 import { FhirGatewayAPI } from "./api/FhirGatewayAPI.ts";
@@ -10,7 +11,6 @@ import { JobPluginsAPI } from "./api/JobpluginsAPI.ts";
 import { PortalAPI } from "./api/PortalAPI.ts";
 import {
   CDMSchemaTypes,
-  DATASET_HAS_NO_CDM,
   DbDialect,
   NON_WEBAPI_DATASET_TYPES,
   SourceDatasetType,
@@ -69,8 +69,8 @@ export class DatasetRouter {
             await analyticsSvcAPI.getCdmSchemaSnapshotMetadata(datasetId);
           return res.status(200).json(metadata);
         } catch (error: any) {
-          if (error?.response?.data?.code === DATASET_HAS_NO_CDM.code) {
-            return res.status(400).json(DATASET_HAS_NO_CDM);
+          if (error.status === 400) {
+            return res.status(400).json(error.response?.data);
           }
           this.logger.error(
             `Error when getting CDM schema snapshot metadata: ${JSON.stringify(
@@ -413,6 +413,8 @@ export class DatasetRouter {
         vocabSchemaValue,
         resultsSchemaValue,
       } = req.body;
+      const sourceDataset = await portalAPI.getDataset(sourceStudyId);
+      assertHasCdm(sourceDataset);
       const {
         type: sourceDatasetType,
         dialect,
@@ -421,16 +423,12 @@ export class DatasetRouter {
         vocabSchemaName,
         resultsSchemaName,
         tokenStudyCode,
-      } = await portalAPI.getDataset(sourceStudyId);
+      } = sourceDataset;
 
       if (sourceDatasetType === SourceDatasetType.SOURCE) {
         return res
           .status(400)
           .send("Creating new versions of source datasets is no longer supported");
-      }
-
-      if (schemaName == null) {
-        return res.status(400).json(DATASET_HAS_NO_CDM);
       }
 
       const sourceHasSchema = schemaName.trim() !== "";

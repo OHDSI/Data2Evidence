@@ -21,13 +21,6 @@ export const CDMSchemaTypes = {
   FHIR: 'fhir'
 }
 
-// Same answer as analytics-svc gives for a dataset without a CDM.
-export const DATASET_HAS_NO_CDM = {
-  status: 400,
-  code: 'DATASET_HAS_NO_CDM',
-  message: 'This dataset has no CDM.'
-}
-
 export enum DbDialect {
   Postgres = "postgres",
   Hana = "hana",

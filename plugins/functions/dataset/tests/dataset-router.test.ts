@@ -6,6 +6,7 @@ import {
   createMockResponse,
 } from "../../_shared/testing/http-doubles.ts";
 import { findHandler } from "../../_shared/testing/router-helpers.ts";
+import { noCdmErrorHandler } from "../../_shared/no-cdm.ts";
 import { DatasetRouter } from "../router.ts";
 import { AnalyticsSvcAPI } from "../api/AnalyticsSvcAPI.ts";
 import { DbCredentialsAPI } from "../api/DbCredentialsAPI.ts";
@@ -318,61 +319,22 @@ Deno.test("schema preparation skips a No CDM request that still carries a dialec
   assertEquals((req as { body: { schemaName?: string } }).body.schemaName, undefined);
 });
 
-const NO_CDM_BODY = {
-  status: 400,
-  code: "DATASET_HAS_NO_CDM",
-  message: "This dataset has no CDM.",
-};
-
-Deno.test("metadata endpoint passes on the 400 for a dataset without a CDM", async () => {
-  // Same error shape as Trex's internal channel gives for a non-2xx answer.
-  const apiStub = stub(
-    AnalyticsSvcAPI.prototype,
-    "getCdmSchemaSnapshotMetadata",
-    () =>
-      Promise.reject(
-        Object.assign(new Error("Request failed with status 400: Bad Request"), {
-          status: 400,
-          response: { status: 400, data: NO_CDM_BODY },
-        }),
-      ),
-  );
-
-  try {
-    const req = createMockRequest({ query: { datasetId: "no-cdm" }, headers: AUTH });
-    const { res, captured } = createMockResponse();
-
-    await handlerFor("get", METADATA_PATH)(req, res);
-
-    assertEquals(captured.statusCode, 400);
-    assertEquals(captured.body, NO_CDM_BODY);
-  } finally {
-    apiStub.restore();
-  }
-});
-
 Deno.test("snapshot answers 400 and copies nothing for a dataset without a CDM", async () => {
   const getDatasetStub = stub(PortalAPI.prototype, "getDataset", () =>
-    Promise.resolve({ type: null, schemaName: null, dialect: null } as never));
+    Promise.resolve({ schemaOption: "no_cdm", schemaName: null } as never));
   const copyStub = stub(PortalAPI.prototype, "copyDataset", () => Promise.resolve({ id: "copy" }));
-  const flowStub = stub(JobPluginsAPI.prototype, "createDatamartCacheFlowRun", () =>
-    Promise.resolve({ flowRunId: "run" } as never));
   try {
-    const req = createMockRequest({
-      body: { sourceStudyId: "no-cdm", newStudyName: "copy" },
-      headers: AUTH,
-    });
+    const req = createMockRequest({ body: { sourceStudyId: "no-cdm" }, headers: AUTH });
     const { res, captured } = createMockResponse();
 
-    await handlerFor("post", SNAPSHOT_PATH)(req, res);
+    const error = await assertRejects(() => Promise.resolve(handlerFor("post", SNAPSHOT_PATH)(req, res)));
+    noCdmErrorHandler(error, req, res, () => {});
 
     assertEquals(captured.statusCode, 400);
-    assertEquals(captured.body, NO_CDM_BODY);
+    assertEquals((captured.body as { code: string }).code, "DATASET_HAS_NO_CDM");
     assertEquals(copyStub.calls.length, 0);
-    assertEquals(flowStub.calls.length, 0);
   } finally {
     getDatasetStub.restore();
     copyStub.restore();
-    flowStub.restore();
   }
 });

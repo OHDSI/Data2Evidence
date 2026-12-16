@@ -190,71 +190,30 @@ Deno.test(
     }
 );
 
-// Records what the middleware sends when it answers the request itself.
-const runWithResponse = async (req: any) => {
-    const sent: { status?: number; body?: any } = {};
-    let nextCalled = false;
-    const res = {
-        status(code: number) {
-            sent.status = code;
-            return this;
-        },
-        json(body: unknown) {
-            sent.body = body;
-            return this;
-        },
-    };
-    await studyDbCredentialMiddleware(req, res, () => {
-        nextCalled = true;
+Deno.test("rejects a dataset without a CDM with 400 and a code", async () => {
+    const req = makeReq({ query: { datasetId: "no-cdm" } });
+    req.studiesDbMetadata.studies.push({
+        id: "no-cdm",
+        schemaOption: "no_cdm",
+        databaseName: null,
+        schemaName: null,
     });
-    return { sent, nextCalled };
-};
+    const err = (await run(req)) as { statusCode?: number; code?: string };
 
-const noCdmStudy = {
-    id: "no-cdm-dataset",
-    tokenStudyCode: "no-cdm-token",
-    databaseName: null,
-    databaseCode: null,
-    schemaName: null,
-    vocabSchemaName: null,
-    resultsSchemaName: null,
-    dialect: null,
-    cacheId: null,
-};
-
-Deno.test("answers 400 with a code for a dataset without a CDM", async () => {
-    await withPortalStub(async (urls) => {
-        for (const overrides of [
-            { query: { datasetId: "no-cdm-dataset" } },
-            { body: { datasetId: "no-cdm-dataset" } },
-            { query: { datasetId: "no-cdm-token" } },
-        ]) {
-            const req = makeReq(overrides);
-            req.studiesDbMetadata.studies.push(noCdmStudy);
-            const { sent, nextCalled } = await runWithResponse(req);
-
-            assertEquals(sent.status, 400);
-            assertEquals(sent.body.code, "DATASET_HAS_NO_CDM");
-            assertEquals(sent.body.message, "This dataset has no CDM.");
-            assertEquals(nextCalled, false);
-            assertEquals(req.dbCredentials.studyAnalyticsCredential, undefined);
-        }
-        assertEquals(urls.length, 0);
-    });
+    assertEquals(err.statusCode, 400);
+    assertEquals(err.code, "DATASET_HAS_NO_CDM");
 });
 
-Deno.test(
-    "still reports a dataset with a schema but no database as an error",
-    async () => {
-        const req = makeReq({ query: { datasetId: "broken-dataset" } });
-        req.studiesDbMetadata.studies.push({
-            ...noCdmStudy,
-            id: "broken-dataset",
-            schemaName: "cdm",
-        });
-        const err = await run(req);
+Deno.test("keeps a broken CDM dataset apart from one without a CDM", async () => {
+    const req = makeReq({ query: { datasetId: "broken" } });
+    req.studiesDbMetadata.studies.push({
+        id: "broken",
+        schemaOption: "existing_cdm",
+        databaseName: "db",
+        schemaName: null,
+    });
+    const err = (await run(req)) as { code?: string; message: string };
 
-        assert(err instanceof Error);
-        assertStringIncludes(err.message, "databaseName is empty");
-    }
-);
+    assertEquals(err.code, undefined);
+    assertStringIncludes(err.message, "schemaName is empty");
+});

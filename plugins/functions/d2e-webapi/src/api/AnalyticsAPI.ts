@@ -1,4 +1,3 @@
-import { isDatasetHasNoCdm } from "../errors/DatasetErrors.ts";
 import { env } from "../env.ts";
 import { CohortCacheShapeError } from "../errors/CohortCacheErrors.ts";
 import {
@@ -138,7 +137,6 @@ export class AnalyticsSvcAPI {
       // it fails here. Rethrowing the bare error surfaced only the status, so
       // the caller reported a failed request and nothing about the table.
       console.error(`Error while getting cdm version: ${error}`);
-      if (isDatasetHasNoCdm(error)) throw error;
       const detail = error instanceof Error ? error.message : String(error);
       throw new Error(
         `Could not determine the CDM version for dataset ${datasetId}. ` +

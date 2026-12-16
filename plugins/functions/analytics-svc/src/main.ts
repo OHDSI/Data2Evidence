@@ -26,6 +26,7 @@ import { controllers } from "./api/controllers/index.ts";
 import noCacheMiddleware from "./middleware/NoCache";
 import timerMiddleware from "./middleware/Timer";
 import studyDbCredentialMiddleware from "./middleware/StudyDbCredential";
+import { noCdmErrorHandler } from "../../_shared/no-cdm.ts";
 import { MriConfigConnection } from "@alp/alp-config-utils";
 import { StudyDbMetadata, IMRIRequest, ANALYTICS_DB_DIALECTS } from "./types";
 import PortalServerAPI from "./api/PortalServerAPI";
@@ -122,6 +123,7 @@ const initRoutes = async (app: express.Application) => {
     // Get Analytics Credential for study based on selected study
     // Otherwise, default it to the first db connection and use default schema in the connection string
     await app.use(studyDbCredentialMiddleware);
+    app.use(noCdmErrorHandler);
 
     app.use(async (req: IMRIRequest, res, next) => {
         try {

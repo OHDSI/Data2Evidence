@@ -2,6 +2,7 @@
 import express, { NextFunction, Response, Request } from "express";
 import { z } from "zod";
 import "./env.ts"; // Ensure env var validation is done on start
+import { noCdmErrorHandler } from "../../_shared/no-cdm.ts";
 import { router } from "./routes.ts";
 
 const main = () => {
@@ -9,6 +10,7 @@ const main = () => {
   app.use(express.json());
 
   app.use(router);
+  app.use(noCdmErrorHandler);
 
   app.use((e: Error, _req: Request, res: Response, _next: NextFunction) => {
     if (e instanceof z.ZodError) {
