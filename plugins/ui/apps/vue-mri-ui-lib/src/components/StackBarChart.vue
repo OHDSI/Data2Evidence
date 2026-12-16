@@ -164,7 +164,7 @@ export default {
             this.setupPlotly()
 
             const noDataState = getChartNoDataState(this.chartData, this.getText('MRI_PA_NO_MATCHING_PATIENTS'))
-            this.$emit('noDataStateChange', noDataState)
+            this.$emit('noDataStateChange', noDataState, this.chartData.maxResultSize)
 
             if (this.chartData.hasOwnProperty('noDataReason')) {
               this.setCurrentPatientCount({
