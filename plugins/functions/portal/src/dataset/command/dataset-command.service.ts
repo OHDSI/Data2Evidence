@@ -1,6 +1,7 @@
 import { HttpException, Injectable, SCOPE } from "@danet/core";
 import { EntityManager, In } from "npm:typeorm";
 import { v4 as uuidv4 } from "uuid";
+import { CDM_SCHEMA_OPTION } from "../../common/const.ts";
 import { TransactionRunner } from "../../common/data-source/transaction-runner.ts";
 import { RequestContextService } from "../../common/request-context.service.ts";
 import { getDbCredentialsByCode, toUpperCaseIfHana } from "../../env.ts";
@@ -43,6 +44,24 @@ const SWAP_TO = {
   DATASET: ["study", "dataset"],
 };
 
+export const DATASET_NAME_MAX_LENGTH = 50;
+export const DATASET_SUMMARY_MAX_LENGTH = 200;
+
+// Danet's @Body() ignores class-validator, so the DatasetDetailDto limits are
+// enforced here: trim name and summary, then reject values over the limit.
+export function normalizeDatasetDetail<T extends { name?: string; summary?: string }>(detail: T): T {
+  if (!detail) return detail;
+  const name = typeof detail.name === "string" ? detail.name.trim() : detail.name;
+  const summary = typeof detail.summary === "string" ? detail.summary.trim() : detail.summary;
+  if (name !== undefined && name.length > DATASET_NAME_MAX_LENGTH) {
+    throw new HttpException(400, `Data source name must be ${DATASET_NAME_MAX_LENGTH} characters or fewer`);
+  }
+  if (summary && summary.length > DATASET_SUMMARY_MAX_LENGTH) {
+    throw new HttpException(400, `Data source summary must be ${DATASET_SUMMARY_MAX_LENGTH} characters or fewer`);
+  }
+  return { ...detail, name, summary };
+}
+
 @Injectable({ scope: SCOPE.REQUEST })
 export class DatasetCommandService {
   private readonly userId: string;
@@ -68,15 +87,33 @@ export class DatasetCommandService {
   }
 
   async createDataset(datasetDto: IDatasetDto) {
-    // if the dialect is hana, vocabSchemaName and resultsSchemaName are required to be in uppercase due to HANA's case sensitivity
-    datasetDto.vocabSchemaName = toUpperCaseIfHana(
-      datasetDto.vocabSchemaName,
-      datasetDto.dialect,
-    );
-    datasetDto.resultsSchemaName = toUpperCaseIfHana(
-      datasetDto.resultsSchemaName,
-      datasetDto.dialect,
-    );
+    datasetDto = { ...datasetDto, detail: normalizeDatasetDetail(datasetDto.detail) };
+    const isNoCdm = datasetDto.schemaOption === CDM_SCHEMA_OPTION.NO_CDM;
+    if (isNoCdm) {
+      datasetDto = {
+        ...datasetDto,
+        type: undefined,
+        dialect: null,
+        databaseCode: null,
+        cacheId: null,
+        schemaName: null,
+        vocabSchemaName: null,
+        resultsSchemaName: null,
+        dataModel: null,
+        plugin: null,
+        paConfigId: null,
+      };
+    } else {
+      // HANA schema names are uppercase because HANA identifiers are case-sensitive.
+      datasetDto.vocabSchemaName = toUpperCaseIfHana(
+        datasetDto.vocabSchemaName!,
+        datasetDto.dialect ?? undefined,
+      );
+      datasetDto.resultsSchemaName = toUpperCaseIfHana(
+        datasetDto.resultsSchemaName!,
+        datasetDto.dialect ?? undefined,
+      );
+    }
 
     const createDatasetFn = async (
       entityMgr: EntityManager,
@@ -152,30 +189,51 @@ export class DatasetCommandService {
     // the same helper the insert path uses, so the attached value cannot drift from the
     // value persisted to cache_id. Runs before the WebAPI sync because a HANA dataset's
     // WebAPI source reads the `<databaseCode>__srcdb` catalog this attach creates.
-    const cacheId = datasetDto.cacheId ?? resolveCacheId(datasetDto);
-    await this.trexApiService.attach({
-      cacheIds: cacheId ? [cacheId] : [],
-      connectionIds: datasetDto.databaseCode ? [datasetDto.databaseCode] : [],
-    });
+    try {
+      if (!isNoCdm) {
+        const cacheId = datasetDto.cacheId ?? resolveCacheId(datasetDto);
+        await this.trexApiService.attach({
+          cacheIds: cacheId ? [cacheId] : [],
+          connectionIds: datasetDto.databaseCode
+            ? [datasetDto.databaseCode]
+            : [],
+        });
 
-    // Then register the source and kick off the TrexSQL cache build. The cache build
-    // is fire-and-forget inside syncDatasetToWebApi — downstream consumers (DQD, DC)
-    // must poll cache readiness via GET /system-portal/dataset/:id/cache-status
-    // before issuing queries that read the cache catalog.
-    await this.syncDatasetToWebApi(
-      {
-        id: datasetDto.id,
-        databaseCode: datasetDto.databaseCode,
-        dialect: datasetDto.dialect,
-        schemaName: datasetDto.schemaName,
-        vocabSchemaName: datasetDto.vocabSchemaName,
-        resultsSchemaName: datasetDto.resultsSchemaName,
-        cacheId: datasetDto.cacheId ?? resolveCacheId(datasetDto),
-        type: datasetDto.type,
-        fhirDatasetId: datasetDto.fhirDatasetId ?? null,
-      },
-      datasetDto.detail,
-    );
+        // Then register the source and kick off the TrexSQL cache build. The cache build
+        // is fire-and-forget inside syncDatasetToWebApi — downstream consumers (DQD, DC)
+        // must poll cache readiness via GET /system-portal/dataset/:id/cache-status
+        // before issuing queries that read the cache catalog.
+        await this.syncDatasetToWebApi(
+          {
+            id: datasetDto.id,
+            databaseCode: datasetDto.databaseCode!,
+            dialect: datasetDto.dialect!,
+            schemaName: datasetDto.schemaName!,
+            vocabSchemaName: datasetDto.vocabSchemaName!,
+            resultsSchemaName: datasetDto.resultsSchemaName!,
+            cacheId: datasetDto.cacheId ?? resolveCacheId(datasetDto),
+            type: datasetDto.type,
+            fhirDatasetId: datasetDto.fhirDatasetId ?? null,
+          },
+          datasetDto.detail,
+          // A failed registration rolls this dataset back below, so do not start its cache.
+          { startCacheOnSourceError: false },
+        );
+      }
+    } catch (error) {
+      try {
+        await this.transactionRunner.run(
+          (entityMgr: EntityManager, id: string) =>
+            this.datasetRepo.deleteDataset(entityMgr, id),
+          datasetDto.id,
+        );
+      } catch (cleanupError) {
+        this.logger.error(
+          `Failed to roll back dataset ${datasetDto.id} after creation failure: ${cleanupError}`,
+        );
+      }
+      throw error;
+    }
 
     // Sync of the per-dataset Logto role + scopes; lazy-recreated on first researcher assignment if it fails.
     if (datasetDto.tokenDatasetCode) {
@@ -527,7 +585,16 @@ export class DatasetCommandService {
         dataModel,
         dialect,
         plugin,
+        schemaOption: sourceSchemaOption,
       } = sourceDataset;
+
+      // A No CDM dataset has no database or schema to copy.
+      if (sourceSchemaOption === CDM_SCHEMA_OPTION.NO_CDM) {
+        throw new HttpException(
+          400,
+          `Dataset ${sourceDatasetId} has no CDM, so it cannot be copied`,
+        );
+      }
 
       // Sanitize the new dataset name to create a valid token dataset code
       const sanitizedName = newDatasetName
@@ -572,6 +639,8 @@ export class DatasetCommandService {
         dataModel,
         plugin,
         sourceDatasetId,
+        // schema_option is NOT NULL with no default, so every insert must set it.
+        schemaOption: sourceSchemaOption ?? CDM_SCHEMA_OPTION.EXISTING_CDM,
         visibilityStatus: "DEFAULT",
         flowParameters: flowParameters ?? null,
       };
@@ -698,6 +767,10 @@ export class DatasetCommandService {
   async updateDatasetDetailMetadata(
     datasetDetailMetadataUpdateDto: IDatasetDetailMetadataUpdateDto,
   ) {
+    datasetDetailMetadataUpdateDto = {
+      ...datasetDetailMetadataUpdateDto,
+      detail: normalizeDatasetDetail(datasetDetailMetadataUpdateDto.detail),
+    };
     // Set inside the transaction, read after it commits. Recomputed if the
     // runner retries the function, so a retry cannot leave it stale.
     let daimonsChanged = false;
@@ -841,11 +914,11 @@ export class DatasetCommandService {
     }
     const dataset: Partial<Dataset> = {
       ...currDataset,
-      type,
       tokenDatasetCode,
       visibilityStatus,
-      paConfigId,
       fhirDatasetId,
+      ...(type !== undefined ? { type } : {}),
+      ...(paConfigId !== undefined ? { paConfigId } : {}),
     };
 
     if (vocabSchemaName !== undefined) {
@@ -1323,6 +1396,7 @@ export class DatasetCommandService {
       fhirDatasetId: string | null;
     },
     detail: DatasetDetail | { name: string },
+    options: { startCacheOnSourceError?: boolean } = {},
   ): Promise<void> {
     if (!ownsWebApiSource(datasetInfo)) {
       this.logger.info(
@@ -1365,6 +1439,7 @@ export class DatasetCommandService {
         detailEntity,
         dbCredentials,
         authToken,
+        options,
       );
     } catch (err) {
       this.logger.error(`WebAPI sync failed for ${datasetInfo.id}: ${err}`);

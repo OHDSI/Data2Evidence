@@ -10,7 +10,7 @@ async function deleteUser(page: Page, row: Locator) {
   await row.getByRole('button', { name: 'Actions' }).click()
   await page.getByRole('menuitem', { name: 'Delete user' }).click()
   await page.getByRole('button', { name: 'Yes, delete' }).click()
-  await expect(page.getByText('Delete userAre you sure you')).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Delete user?' })).toBeHidden()
 }
 
 test(TEST_NAME, async ({ page }) => {

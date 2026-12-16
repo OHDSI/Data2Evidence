@@ -1,6 +1,7 @@
 import { BeforeInsert, Column, Entity, OneToMany, OneToOne, PrimaryColumn } from 'npm:typeorm'
+import { CDM_SCHEMA_OPTION } from '../../common/const.ts'
 import { Audit } from '../../common/entity/audit.entity.ts'
-import { type DatabaseDialect } from '../../types.d.ts'
+import { type CdmSchemaOption, type DatabaseDialect } from '../../types.d.ts'
 import { DatasetAttribute, DatasetDashboard, DatasetDetail, DatasetTag } from '../entity/index.ts'
 
 // Convert a UUID into a valid SQL/DuckDB identifier:
@@ -29,6 +30,7 @@ export interface CacheIdInput {
   type?: string | null
   id?: string | null
   databaseCode?: string | null
+  schemaOption?: string | null
 }
 
 // Single source of truth for a dataset's default cache_id. Every write path that persists
@@ -44,6 +46,7 @@ export interface CacheIdInput {
 //     builds. Consumers resolve `cacheId ?? databaseCode`, so a bogus non-null value
 //     suppresses the fallback and queries hit a missing catalog. See issue #2877.
 export function resolveCacheId(dataset: CacheIdInput): string | null {
+  if (dataset.schemaOption === CDM_SCHEMA_OPTION.NO_CDM) return null
   if (dataset.dialect === 'hana') return dataset.databaseCode ?? null
   if (dataset.type === SOURCE_DATASET_TYPE) return dataset.databaseCode ?? null
   if (dataset.id) return sanitizeIdForCacheId(dataset.id)
@@ -61,14 +64,18 @@ export class Dataset extends Audit {
   @Column({ name: 'visibility_status', default: 'HIDDEN' })
   visibilityStatus: string
 
+  @Column({ name: 'schema_option', type: 'varchar' })
+  schemaOption: CdmSchemaOption
+
   @Column({
     name: 'dialect',
     type: 'varchar',
+    nullable: true,
   })
-  dialect: DatabaseDialect
+  dialect: DatabaseDialect | null
 
-  @Column({ name: 'database_code' })
-  databaseCode: string
+  @Column({ name: 'database_code', type: 'varchar', nullable: true })
+  databaseCode: string | null
 
   @Column({ name: 'cache_id', type: 'varchar', nullable: true })
   cacheId: string | null
@@ -79,8 +86,8 @@ export class Dataset extends Audit {
   @Column({ name: 'vocab_schema_name', nullable: true })
   vocabSchemaName: string
 
-  @Column({ name: 'result_schema_name' })
-  resultsSchemaName: string
+  @Column({ name: 'result_schema_name', type: 'varchar', nullable: true })
+  resultsSchemaName: string | null
 
   @Column({ name: 'flow_parameters', type: 'jsonb', nullable: true })
   flowParameters: Record<string, unknown> | null

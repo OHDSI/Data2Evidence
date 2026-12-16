@@ -81,7 +81,10 @@ export class WebApiSourceService {
     dataset: Dataset,
     datasetDetail: DatasetDetail,
     dbCredentials: IDbCredentials,
-    authToken?: string
+    authToken?: string,
+    // Creation deletes the dataset when registration fails, so it turns this off to
+    // avoid starting a cache build for a row that is about to be removed.
+    { startCacheOnSourceError = true }: { startCacheOnSourceError?: boolean } = {}
   ): Promise<void> {
     const sourceDialect = this.mapDialect(dataset.dialect)
     const isHana = sourceDialect === 'hana'
@@ -113,6 +116,7 @@ export class WebApiSourceService {
       sourceError = error
     }
 
+    if (sourceError && !startCacheOnSourceError) throw sourceError
     await this.startCacheBuild(dataset, isHana, authToken)
     if (sourceError) throw sourceError
   }

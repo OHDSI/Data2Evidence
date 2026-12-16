@@ -35,9 +35,9 @@ export class DatasetDetailMetadataUpdateDto implements IDatasetDetailMetadataUpd
   @IsNotEmpty()
   visibilityStatus: string
 
-  @IsNotEmpty()
+  @IsOptional()
   @IsUUID()
-  paConfigId: string
+  paConfigId?: string
 
   @IsUUID()
   fhirDatasetId?: string

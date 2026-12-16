@@ -158,10 +158,13 @@ export class DatasetRouter {
           typeof dataModel === "string" &&
           dataModel.toLowerCase().startsWith("omop");
 
-        const isWebApiManaged =
-          typeof webApiManaged === "boolean" ? webApiManaged : isOmopDataModel;
-
         const isFhirDataset = type === SourceDatasetType.FHIR;
+        const isNoCdm = schemaOption === CDMSchemaTypes.NoCDM;
+        const isWebApiManaged = isNoCdm
+          ? false
+          : typeof webApiManaged === "boolean"
+            ? webApiManaged
+            : isOmopDataModel;
 
         if (isWebApiManaged && !isOmopDataModel) {
           return res
@@ -175,7 +178,11 @@ export class DatasetRouter {
             .send("Creating cache datasets is no longer supported");
         }
 
-        if (!isWebApiManaged && !NON_WEBAPI_DATASET_TYPES.includes(type)) {
+        if (
+          !isNoCdm &&
+          !isWebApiManaged &&
+          !NON_WEBAPI_DATASET_TYPES.includes(type)
+        ) {
           return res
             .status(400)
             .send(
@@ -184,7 +191,10 @@ export class DatasetRouter {
         }
 
         // Incoming dataset type is either SourceDatasetType.FHIR or SourceDatasetType.SOURCE
-        if (isFhirDataset) {
+        if (isNoCdm) {
+          vocabSchema = undefined;
+          resultsSchemaName = undefined;
+        } else if (isFhirDataset) {
           // Resolve fhirDatasetId here
           // Fail portal dataset creation if fhir dataset creation fails
           try {
@@ -247,18 +257,30 @@ export class DatasetRouter {
           this.logger.info(`Creating new dataset in Portal with id ${id}`);
           const newDatasetInput = {
             id,
-            type: isWebApiManaged ? "webapi" : type,
+            type: isNoCdm ? undefined : isWebApiManaged ? "webapi" : type,
             tokenDatasetCode: tokenStudyCode,
             schemaOption,
-            dialect: isFhirDataset ? DbDialect.Duckdb : (dialect as DbDialect),
-            databaseCode: isFhirDataset ? env.FHIR_DATABASE_CODE : databaseCode,
-            schemaName: isFhirDataset ? fhirSchemaName : schemaName,
-            vocabSchemaName: vocabSchema,
-            resultsSchemaName: resultsSchemaName,
-            dataModel,
-            plugin,
+            dialect: isNoCdm
+              ? null
+              : isFhirDataset
+                ? DbDialect.Duckdb
+                : (dialect as DbDialect),
+            databaseCode: isNoCdm
+              ? null
+              : isFhirDataset
+                ? env.FHIR_DATABASE_CODE
+                : databaseCode,
+            schemaName: isNoCdm
+              ? null
+              : isFhirDataset
+                ? fhirSchemaName
+                : schemaName,
+            vocabSchemaName: isNoCdm ? null : vocabSchema,
+            resultsSchemaName: isNoCdm ? null : resultsSchemaName,
+            dataModel: isNoCdm ? null : dataModel,
+            plugin: isNoCdm ? null : plugin,
             tenantId,
-            paConfigId,
+            paConfigId: isNoCdm ? null : paConfigId,
             visibilityStatus: isWebApiManaged ? "DEFAULT" : visibilityStatus,
             detail,
             dashboards,
