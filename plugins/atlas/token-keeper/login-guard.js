@@ -77,6 +77,8 @@
       location.replace("/atlas-login/?redirectUrl=" + encodeURIComponent(ret));
     }
   } else {
+    // The bounce worked, so the next sign-in (another user, seconds later) may bounce again.
+    sessionStorage.removeItem(GUARD_TS);
     // Logged in: enforce the admin feature flags (Setup -> Feature flags).
     enforceFeatures(flags);
     // Atlas is the researcher portal: same roles as the retired one.
