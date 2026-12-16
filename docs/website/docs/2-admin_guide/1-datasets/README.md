@@ -60,7 +60,7 @@ A data mart of a WebAPI dataset is an OMOP dataset with its own cache. It is reg
 
 - **Which datasets:** only WebAPI datasets that are not on HANA. The WebAPI dataset must have its own results schema, set and different from its CDM schema.
 - **Filters:** the table, cohort (patient) and date filters are available in the **Create data mart** dialog, alone or together. The data mart's results tables always start empty, whichever filters are set.
-- **Vocabulary:** the vocabulary tables are always included in a data mart, whether or not the table filter lists them. The cohort and date filters are not applied to the vocabulary tables that are added this way.
+- **Vocabulary:** the vocabulary tables are always included in a data mart, whether or not the table filter lists them.
 - **Results schema:** the data mart's results tables start empty. Atlas cohort generation, Data Characterization and Patient Analytics fill them.
 - **If the build does not start:** the request fails, but the data mart row is kept. Delete it and create the data mart again.
 - **If the build starts but the WebAPI registration fails:** the data mart is created, but it does not appear in Atlas. Retry the registration with `POST /system-portal/dataset/<data mart id>/sync-webapi-source`.
