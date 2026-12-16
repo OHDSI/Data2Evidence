@@ -1,8 +1,6 @@
 import { describe, it } from '@std/testing/bdd'
-import { assertEquals, assertRejects } from '@std/assert'
-import { HttpException } from '@danet/core'
+import { assertEquals } from '@std/assert'
 import { DatasetCommandService } from './dataset-command.service.ts'
-import { TransactionRunner } from '../../common/data-source/transaction-runner.ts'
 import { DATAMART_CASES } from '../../../../_shared/testing/webapi-datamart-cases.ts'
 
 // A data mart is an `omop` row cut from a `webapi` dataset. It is registered as
@@ -159,36 +157,6 @@ describe('syncWebApiSource — data marts', () => {
 
 describe('offboardDataset — data marts', () => {
   const [datamartCase, legacyCase] = DATAMART_CASES
-
-  it('refuses to delete a webapi dataset that still has data marts', async () => {
-    const { svc, rowDeletes, sourceDeletes } = buildService(rowsFor(datamartCase))
-
-    const error = await assertRejects(() => svc.offboardDataset(datamartCase.parent!.id), HttpException)
-    assertEquals((error as HttpException).status, 400)
-    assertEquals(rowDeletes, [])
-    assertEquals(sourceDeletes, [])
-  })
-
-  it('answers 400 through the real transaction runner, which rolls back', async () => {
-    const { svc, rowDeletes, sourceDeletes, entityMgr } = buildService(rowsFor(datamartCase))
-    const calls: string[] = []
-    const queryRunner = {
-      manager: entityMgr,
-      startTransaction: () => Promise.resolve(calls.push('start')),
-      commitTransaction: () => Promise.resolve(calls.push('commit')),
-      rollbackTransaction: () => Promise.resolve(calls.push('rollback')),
-      release: () => Promise.resolve(calls.push('release')),
-    }
-    const dataSource = { isInitialized: true, createQueryRunner: () => queryRunner }
-    ;(svc as any).transactionRunner = new TransactionRunner({ getDataSource: () => dataSource } as any)
-
-    const error = await assertRejects(() => svc.offboardDataset(datamartCase.parent!.id), HttpException)
-    assertEquals((error as HttpException).status, 400)
-    assertEquals(error.message, `400 - Dataset ${datamartCase.parent!.id} still has 1 data mart(s); delete them first.`)
-    assertEquals(calls, ['start', 'rollback', 'release'])
-    assertEquals(rowDeletes, [])
-    assertEquals(sourceDeletes, [])
-  })
 
   it('deletes a webapi dataset with no data marts and removes its source', async () => {
     const { svc, rowDeletes, sourceDeletes } = buildService([datamartCase.parent!])

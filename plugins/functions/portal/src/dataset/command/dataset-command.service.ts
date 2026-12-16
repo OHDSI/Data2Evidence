@@ -1,4 +1,4 @@
-import { BadRequestException, HttpException, Injectable, SCOPE } from "@danet/core";
+import { HttpException, Injectable, SCOPE } from "@danet/core";
 import { EntityManager, In } from "npm:typeorm";
 import { v4 as uuidv4 } from "uuid";
 import { TransactionRunner } from "../../common/data-source/transaction-runner.ts";
@@ -233,21 +233,6 @@ export class DatasetCommandService {
     const parent = await this.getParentDataset(dataset);
 
     const deleteDatasetFn = async (entityMgr: EntityManager, id: string) => {
-      // source_dataset_id has no foreign key, so nothing else stops a WebAPI
-      // dataset from being deleted under its data marts. Delete them first.
-      if (dataset?.type === "webapi") {
-        const datamarts = await entityMgr.count(Dataset, {
-          where: { sourceDatasetId: id },
-        });
-        if (datamarts > 0) {
-          // The transaction runner turns every HttpException except
-          // BadRequestException into a 500, and Danet's BadRequestException
-          // takes no message, so the message is set after construction.
-          const error = new BadRequestException();
-          error.message = `400 - Dataset ${id} still has ${datamarts} data mart(s); delete them first.`;
-          throw error;
-        }
-      }
       const result = await entityMgr.getRepository(Dataset).delete(id);
       if (result.affected === 0) {
         throw new HttpException(400, `Invalid dataset ID provided: ${id}`);

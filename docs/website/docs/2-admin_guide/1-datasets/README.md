@@ -66,7 +66,7 @@ A data mart of a WebAPI dataset is an OMOP dataset with its own cache. It is reg
 - **If the build starts but the WebAPI registration fails:** the data mart is created, but it does not appear in Atlas. Retry the registration with `POST /system-portal/dataset/<data mart id>/sync-webapi-source`.
 - **Rebuilding:** use **Create cache** on the data mart. Do not call `refresh-cache` on a data mart: it is refused and reports `success: false`.
 - **Dashboards:** run **Data characterization** on the data mart after its first build completes, to fill its Atlas dashboards. Run it again after each **Create cache** to refresh them.
-- **Deleting:** a WebAPI dataset cannot be deleted while it has data marts. The **Delete dataset** dialog deletes the data marts first.
+- **Deleting:** the **Delete dataset** dialog deletes the data marts first, then the WebAPI dataset. Delete the data marts before the WebAPI dataset if you use the API directly; deleting the WebAPI dataset alone leaves its data marts without a parent.
 - **Upgrading:** data marts of WebAPI datasets created before this release should be deleted and created again.
 
 ---
