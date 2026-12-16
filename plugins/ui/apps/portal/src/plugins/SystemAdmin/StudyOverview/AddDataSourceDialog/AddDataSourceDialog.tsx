@@ -406,7 +406,8 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
       cdmSchemaValue: isOmopCategory ? cdmSchemaValue : undefined,
       vocabSchemaValue: isOmopCategory ? vocabSchemaValue : undefined,
       resultsSchemaValue: isOmopCategory ? resultsSchemaValue : undefined,
-      dataModel: isOmopCategory ? parsedDataModel : undefined,
+      // FHIR sends "" as before: older services call dataModel.replace on every listed row.
+      dataModel: isNoCdmCategory ? undefined : parsedDataModel,
       plugin: isOmopCategory ? dataModelDetails.plugin : undefined,
       databaseCode: isOmopCategory ? databaseCode : undefined,
       dialect: isOmopCategory ? dialect : undefined,
