@@ -60,11 +60,12 @@ test(TEST_NAME, async ({ page }) => {
   // Add new dataset
   await page.getByRole('link', { name: 'Data sources' }).click()
   await page.getByRole('button', { name: 'Add data source' }).click()
-  await page.getByRole('textbox', { name: 'Data source name - Displayed on' }).fill(datasetNewSchema)
+  await page.getByRole('textbox', { name: 'Data source name' }).fill(datasetNewSchema)
   await page.getByRole('textbox', { name: 'Data source summary' }).fill(datasetNewSchema)
-  await page.getByRole('combobox', { name: 'CDM schema option' }).click()
-  await page.getByRole('option', { name: 'Create new schema', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Databases' }).click()
+  await page.getByRole('combobox', { name: 'Data source category' }).click()
+  await page.getByRole('option', { name: 'OMOP', exact: true }).click()
+  await page.getByRole('radio', { name: 'Create new schema' }).check()
+  await page.getByRole('combobox', { name: 'Database', exact: true }).click()
   await page.getByRole('option', { name: 'demo_database-postgres' }).click()
   // Uncheck the "Use default result schema name" checkbox to enable custom input
   await page.getByRole('checkbox', { name: /use default result schema name/i }).uncheck()
@@ -73,8 +74,8 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('option', { name: 'omop5-4 [omop_cdm_plugin]' }).click()
   await page.getByRole('combobox', { name: 'Data exploration configuration' }).click()
   await page.getByRole('option', { name: 'OMOP', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Token data source code' }).fill(`${randomString}1`)
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Data source code' }).fill(`${randomString}1`)
+  await page.getByRole('dialog', { name: 'Add data source' }).getByRole('button', { name: 'Add data source' }).click()
   // Close the "Dataset Created" notification dialog
   await page.getByRole('button', { name: 'Close', exact: true }).click({ timeout: MINUTE_2 })
   // Wait for table to load first
@@ -99,11 +100,12 @@ test(TEST_NAME, async ({ page }) => {
 
   // Add dataset with existing schema
   await page.getByRole('button', { name: 'Add data source' }).click()
-  await page.getByRole('textbox', { name: 'Data source name - Displayed on' }).fill(datasetExistingSchema)
+  await page.getByRole('textbox', { name: 'Data source name' }).fill(datasetExistingSchema)
   await page.getByRole('textbox', { name: 'Data source summary' }).fill(datasetExistingSchema)
-  await page.getByRole('combobox', { name: 'CDM schema option' }).click()
-  await page.getByRole('option', { name: 'Use existing schema', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Databases' }).click()
+  await page.getByRole('combobox', { name: 'Data source category' }).click()
+  await page.getByRole('option', { name: 'OMOP', exact: true }).click()
+  await page.getByRole('radio', { name: 'Use existing schema' }).check()
+  await page.getByRole('combobox', { name: 'Database', exact: true }).click()
   await page.getByRole('option', { name: 'demo_database-postgres' }).click()
   await page.getByRole('textbox', { name: 'Schema name', exact: true }).fill('demo_cdm')
   // Uncheck the "Use default result schema name" checkbox to enable custom input
@@ -114,8 +116,8 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('option', { name: 'omop5-3 [omop_cdm_plugin]' }).click()
   await page.getByRole('combobox', { name: 'Data exploration configuration' }).click()
   await page.getByRole('option', { name: 'OMOP', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Token data source code' }).fill(`${randomString}2`)
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Data source code' }).fill(`${randomString}2`)
+  await page.getByRole('dialog', { name: 'Add data source' }).getByRole('button', { name: 'Add data source' }).click()
   // Close the "Dataset Created" notification dialog
   await page.getByRole('button', { name: 'Close', exact: true }).click({ timeout: MINUTE_2 })
   // Wait for table to load and dataset to appear (single row for webapi-managed)
