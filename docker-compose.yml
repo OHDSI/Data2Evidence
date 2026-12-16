@@ -191,6 +191,14 @@ services:
       SPRING_FLYWAY_SCHEMAS: webapi
       SPRING_FLYWAY_TABLE: flyway_schema_history
       SPRING_FLYWAY_PLACEHOLDERS_OHDSISCHEMA: webapi
+      # Apply migrations numbered below the newest one already applied. WebAPI
+      # ships some (V2.99.0007__one_time_code, V2.99.0008__external_role_map)
+      # under its 3.0.0 baseline; a database baselined before they existed
+      # skipped them for good, so sign-in failed on "relation
+      # webapi.sec_external_role_map does not exist" and the one-time-code
+      # cleanup logged the same for sec_one_time_code on every run. A fresh
+      # schema applies everything in order either way.
+      SPRING_FLYWAY_OUT_OF_ORDER: "true"
       # No SPRING_FLYWAY_BASELINE_VERSION: on an empty schema Flyway baselines at v1
       # and applies all migrations, including the early ones that create cc_* tables.
       # Existing installs already have history rows so this is a no-op for them.

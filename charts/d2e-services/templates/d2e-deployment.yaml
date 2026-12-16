@@ -823,6 +823,12 @@ spec:
               value: flyway_schema_history
             - name: SPRING_FLYWAY_PLACEHOLDERS_OHDSISCHEMA
               value: webapi
+            # Apply migrations numbered below the newest applied one: WebAPI
+            # ships some under its 3.0.0 baseline (V2.99.0007/0008), which a
+            # database baselined before them otherwise never gets. See
+            # docker-compose.yml.
+            - name: SPRING_FLYWAY_OUT_OF_ORDER
+              value: "true"
             # No SPRING_FLYWAY_BASELINE_VERSION: on an empty schema Flyway baselines at v1
             # and applies all migrations, including the early ones that create cc_* tables.
             # Existing installs already have history rows so this is a no-op for them.
