@@ -60,6 +60,28 @@ try {
     console.log(`devx-ui-test-account: rotated the password of ${EMAIL}`);
   }
 
+  // The D2E user-management record, as UserService.createUser makes it: an
+  // account trex knows but usermgmt does not is treated as a stray on its
+  // first sign-in — role sync fails for it and the identity-provider account
+  // is deleted (grant-roles-by-scopes.ts). Created BEFORE the sign-in check
+  // below, which is itself a sign-in.
+  const username = EMAIL.split("@")[0];
+  const byIdp = await db.query(`SELECT id FROM usermgmt."user" WHERE idp_user_id = $1`, [userId]);
+  if (byIdp.rows.length > 0) {
+    await db.query(`UPDATE usermgmt."user" SET username = $1, active = true WHERE id = $2`, [username, byIdp.rows[0].id]);
+  } else {
+    const byName = await db.query(`SELECT id FROM usermgmt."user" WHERE username = $1`, [username]);
+    if (byName.rows.length > 0) {
+      await db.query(`UPDATE usermgmt."user" SET idp_user_id = $1, active = true WHERE id = $2`, [userId, byName.rows[0].id]);
+    } else {
+      await db.query(
+        `INSERT INTO usermgmt."user" (id, username, idp_user_id, active) VALUES (gen_random_uuid(), $1, $2, true)`,
+        [username, userId],
+      );
+    }
+  }
+  console.log(`devx-ui-test-account: user-management record for "${username}" in place`);
+
   // Same rows trex's POST /trex/admin/roles/assign writes, mirrored from the
   // admin so the tooling can reach every page the admin can. The per-identity
   // "Source user (...)" role belongs to that one account and is not copied.
@@ -76,6 +98,22 @@ try {
   const total = await db.query(`SELECT count(*)::int AS n FROM trexdb.user_role WHERE "userId" = $1`, [userId]);
   console.log(`devx-ui-test-account: ${roles.rowCount} role(s) added, ${total.rows[0].n} held (mirrored from ${ROLES_FROM})`);
   if (total.rows[0].n === 0) console.error(`devx-ui-test-account: warning: ${ROLES_FROM} has no roles to mirror`);
+
+  // D2E's own access grants live in user-management groups (system/user admin,
+  // tenant viewer, researcher per dataset), not in trex roles: without them the
+  // portal signs the account in and then shows /no-access. Mirrored from the
+  // same admin as the roles above.
+  const groups = await db.query(
+    `INSERT INTO usermgmt.user_group (id, user_id, b2c_group_id)
+       SELECT gen_random_uuid(), me.id, ug.b2c_group_id
+         FROM usermgmt.user_group ug
+         JOIN usermgmt."user" src ON src.id = ug.user_id
+         JOIN usermgmt."user" me ON me.idp_user_id = $1
+        WHERE src.idp_user_id = (SELECT id FROM trexdb."user" WHERE email = $2)
+     ON CONFLICT (user_id, b2c_group_id) DO NOTHING`,
+    [userId, ROLES_FROM],
+  );
+  console.log(`devx-ui-test-account: ${groups.rowCount} user-management group membership(s) added`);
 
   // Prove the credential works before publishing it.
   const s = await fetch(`${AUTH}/token?grant_type=password`, {
