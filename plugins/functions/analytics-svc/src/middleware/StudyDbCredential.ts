@@ -10,6 +10,14 @@ import PortalServerAPI from "../api/PortalServerAPI";
 import { env } from "../env";
 const log = Logger.CreateLogger("analytics-log");
 
+// Having no CDM is a valid state of a dataset, not a server error.
+class DatasetHasNoCdmError extends Error {
+    readonly code = "DATASET_HAS_NO_CDM";
+    constructor() {
+        super("This dataset has no CDM.");
+    }
+}
+
 export default async (req: IMRIRequest, res, next) => {
     log.addRequestCorrelationID(req);
 
@@ -198,12 +206,12 @@ export default async (req: IMRIRequest, res, next) => {
             getDefaultDbConnection();
             return;
         }
-        // Throw error if studyMetadata.databaseName or studyMetadata.schemaName is undefined
+        // Checked before databaseName, because a dataset without a CDM has neither.
+        if (studyMetadata.schemaName == null) {
+            throw new DatasetHasNoCdmError();
+        }
         if (studyMetadata.databaseName == null) {
             throw new Error("studyMetadata.databaseName is empty");
-        }
-        if (studyMetadata.schemaName == null) {
-            throw new Error("studyMetadata.schemaName is empty");
         }
         const studyDatabaseName: string = studyMetadata.databaseName;
         const studySchemaName: string = studyMetadata.schemaName;
@@ -328,6 +336,14 @@ export default async (req: IMRIRequest, res, next) => {
         }
         next();
     } catch (err) {
+        // Answered here, because the service has no JSON error handler: next(err)
+        // would send Express's HTML page and lose the code.
+        if (err instanceof DatasetHasNoCdmError) {
+            log.info(`${err.message} Path: ${req.url}`);
+            return res
+                .status(400)
+                .json({ status: 400, code: err.code, message: err.message });
+        }
         log.enrichErrorWithRequestCorrelationID(err, req);
         log.error(err);
         next(err);
