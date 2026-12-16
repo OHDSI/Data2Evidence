@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures'
+import { test, expect, acceptAtlasLicense } from '../fixtures'
 import type { Page } from '@playwright/test'
 import { MINUTE_1, MINUTE_2 } from '../const'
 
@@ -22,15 +22,6 @@ async function login(page: Page) {
   await expect(page.getByText('Demo dataset').first()).toBeVisible({ timeout: MINUTE_1 })
 }
 
-/** Atlas shows its SNOMED licence dialog in a new session; close it without accepting. */
-async function closeLicenceDialog(page: Page) {
-  const licence = page.getByRole('dialog').filter({ hasText: 'License Agreement' })
-  if (await licence.isVisible()) {
-    await licence.getByRole('button').first().click()
-    await expect(licence).toBeHidden()
-  }
-}
-
 /**
  * The year pickers are design-system selects: open one from the keyboard (its
  * input sits under Vuetify's field overlay, so a pointer click on it is
@@ -45,9 +36,12 @@ async function chooseYear(page: Page, name: 'From year *' | 'To year *', year: s
 
 test(TEST_NAME, async ({ page }) => {
   await login(page)
+  // Accept Atlas's licence dialog before changing the route: while a Vuetify
+  // dialog is open, its back-button guard cancels the hash navigation and Atlas
+  // stays on the data sources page. Reject leaves the dialog open.
+  await acceptAtlasLicense(page)
   await page.goto('/atlas/#/analysis/x/wizards/wizards')
   await expect(page.getByRole('heading', { name: 'Calculate Incidence' })).toBeVisible({ timeout: MINUTE_1 })
-  await closeLicenceDialog(page)
 
   await test.step('Find a wizard by search, in grid and list view', async () => {
     const search = page.getByRole('textbox', { name: 'Search wizards' })
