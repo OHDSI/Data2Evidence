@@ -709,6 +709,8 @@
           "jobplugins",
           "jobplugins.dqd.read",
           "jobplugins.dqd.execute",
+          "rD2E.jupyter.kernel.flowRun.read",
+          "rD2E.jupyter.kernel.flowRun.cancel",
           "usermgmt.dataAdmin.read",
           "usermgmt.datasetRole.write",
           "usermgmt.datasetRole.sync",
@@ -940,6 +942,8 @@
         ],
         "STUDY_WRITE_DQD_RESEARCHER": [
           "rD2E.jupyter.kernel.flowRun.add",
+          "rD2E.jupyter.kernel.flowRun.read",
+          "rD2E.jupyter.kernel.flowRun.cancel",
           "strategus.analysis.read",
           "strategus.analysis.write",
           "jobplugins.flowRun.strategus.removeResults.add",
@@ -2590,6 +2594,24 @@
           "scopes": [
             "rD2E.jupyter.kernel.flowRun.add",
             "portal.dataset.read"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "path": "^/jobplugins/prefect/jupyter-kernel/flow-run/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/status",
+          "scopes": [
+            "rD2E.jupyter.kernel.flowRun.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/jobplugins/prefect/jupyter-kernel/flow-run/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/cancellation",
+          "scopes": [
+            "rD2E.jupyter.kernel.flowRun.cancel"
           ],
           "httpMethods": [
             "POST"
