@@ -3,24 +3,8 @@ import { param, validationResult } from "express-validator";
 import { validateCreateCachedbFileFlowRunDto } from "../middlewares/CachedbValidatorMiddlewares.ts";
 import { CachedbService } from "../services/CachedbService.ts";
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
+import { getSnapshotConfigError } from "../../../_shared/webapi-datamart-config.ts";
 import { resolveCacheWriteTarget } from "../utils/cacheWriteTarget.ts";
-
-// The options the flow reads from a snapshot config. It drops any other
-// spelling without an error, so a data mart's config may hold only these.
-const DATAMART_CONFIG_KEYS = new Set([
-  "tableConfig",
-  "patientsToBeCopied",
-  "timestamp",
-]);
-
-function hasUnsupportedDatamartConfig(snapshotCopyConfig: unknown): boolean {
-  return (
-    snapshotCopyConfig != null &&
-    (typeof snapshotCopyConfig !== "object" ||
-      Array.isArray(snapshotCopyConfig) ||
-      Object.keys(snapshotCopyConfig).some((k) => !DATAMART_CONFIG_KEYS.has(k)))
-  );
-}
 
 export class CachedbController {
   private cachedbService: CachedbService;
@@ -109,14 +93,11 @@ export class CachedbController {
         cacheDataset.id !== dataset.id &&
         dataset.type === "webapi";
 
-      if (
-        resultsStructureOnly &&
-        hasUnsupportedDatamartConfig(params.snapshotCopyConfig)
-      ) {
-        return res.status(400).json({
-          message:
-            "The snapshot copy config of a WebAPI data mart may only hold tableConfig, patientsToBeCopied and timestamp",
-        });
+      const configError = resultsStructureOnly
+        ? getSnapshotConfigError(params.snapshotCopyConfig)
+        : null;
+      if (configError) {
+        return res.status(400).json({ message: configError });
       }
 
       // params.cacheId, when present, overrides the derived write target. Portal sends it

@@ -380,9 +380,10 @@ export class DatasetRouter {
       const {
         sourceStudyId,
         newStudyName,
-        snapshotCopyConfig,
         type,
       } = req.body;
+      // null means "no config", as a missing field does.
+      const snapshotCopyConfig = req.body.snapshotCopyConfig ?? undefined;
       const parent = await portalAPI.getDataset(sourceStudyId);
       const { dialect, schemaName, resultsSchemaName } = parent;
 

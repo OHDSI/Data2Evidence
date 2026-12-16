@@ -329,6 +329,7 @@ async function postSnapshot(
   }
 }
 
+const TIMESTAMP_MESSAGE = "snapshotCopyConfig.timestamp must be a date such as 2010-01-01 23:59:59";
 const PERSON_TABLE = [{ tableName: "person", columnsToBeCopied: ["person_id"] }];
 
 for (const [name, config, message] of [
@@ -339,6 +340,9 @@ for (const [name, config, message] of [
   ["a tableConfig entry without columns", { tableConfig: [{ tableName: "person" }] }, "snapshotCopyConfig.tableConfig must be a list of { tableName, columnsToBeCopied }"],
   ["patientsToBeCopied that are not ids", { patientsToBeCopied: ["a"] }, "snapshotCopyConfig.patientsToBeCopied must be a list of integer patient ids"],
   ["a timestamp that is not a string", { timestamp: 20200101 }, "snapshotCopyConfig.timestamp must be a string"],
+  ["a timestamp that is not a date", { timestamp: "not-a-date" }, TIMESTAMP_MESSAGE],
+  ["a timestamp with an impossible day", { timestamp: "2010-02-30 00:00:00" }, TIMESTAMP_MESSAGE],
+  ["a timestamp with an impossible time", { timestamp: "2010-01-01 25:00:00" }, TIMESTAMP_MESSAGE],
 ] as const) {
   Deno.test(`snapshot of a WebAPI dataset refuses ${name} without writing a row`, async () => {
     const run = await postSnapshot({ snapshotCopyConfig: config });
@@ -358,6 +362,7 @@ for (const [name, config] of [
   ["a patient filter", { patientsToBeCopied: [1, 2] }],
   ["a patient filter sent as numeric strings", { patientsToBeCopied: ["1", "2"] }],
   ["a date filter", { timestamp: "2019-12-31 23:59:59" }],
+  ["a date filter without a time", { timestamp: "2019-12-31" }],
   ["a patient and a date filter", { patientsToBeCopied: [1, 2], timestamp: "2019-12-31 23:59:59" }],
   ["a table, a patient and a date filter together", { tableConfig: PERSON_TABLE, patientsToBeCopied: [1, 2], timestamp: "2019-12-31 23:59:59" }],
 ] as const) {
@@ -447,6 +452,14 @@ for (const [name, parent, message] of [
     assertEquals(run.flowStarts.length, 0);
   });
 }
+
+Deno.test("snapshot treats a null snapshot config as none", async () => {
+  const run = await postSnapshot({ snapshotCopyConfig: null });
+
+  assertEquals(run.captured.statusCode, 200);
+  assertEquals(run.flowStarts[0][2], undefined);
+  assertEquals(run.copied[0].flowParameters, undefined);
+});
 
 Deno.test("getDatamartCreationError refuses a snapshot config that is not an object", () => {
   assertEquals(getDatamartCreationError(WEBAPI_PARENT, "timestamp")?.includes("must be an object"), true);

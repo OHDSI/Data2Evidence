@@ -15,8 +15,6 @@ import { CachedbController } from "../src/controllers/CachedbController.ts";
 import { CachedbService } from "../src/services/CachedbService.ts";
 
 const AUTH = { authorization: "Bearer test-token" };
-const CONFIG_MESSAGE =
-  "The snapshot copy config of a WebAPI data mart may only hold tableConfig, patientsToBeCopied and timestamp";
 
 // The portal's dataset response renames every "dataset" key to "study", so the
 // parent arrives as sourceStudyId. This mirrors that rename for the fixtures.
@@ -115,21 +113,27 @@ for (const row of [DATAMART, DATAMART_CASES.find((c) => c.name.startsWith("orpha
   });
 }
 
-for (const config of [
-  { patients_to_be_copied: [1, 2] },
-  { table_config: [] },
-  { tableConfig: [], somethingElse: 1 },
-  ["tableConfig"],
-  "not an object",
-]) {
-  Deno.test(`create-file refuses a snapshot config of a WebAPI data mart that holds keys the flow would drop: ${JSON.stringify(config)}`, async () => {
+const SHAPE_MESSAGE = "snapshotCopyConfig.tableConfig must be a list of { tableName, columnsToBeCopied }";
+for (const [config, message] of [
+  [{ patients_to_be_copied: [1, 2] }, "snapshotCopyConfig.patients_to_be_copied is not supported. Use tableConfig, patientsToBeCopied or timestamp"],
+  [{ table_config: [] }, "snapshotCopyConfig.table_config is not supported. Use tableConfig, patientsToBeCopied or timestamp"],
+  [{ tableConfig: [], somethingElse: 1 }, "snapshotCopyConfig.somethingElse is not supported. Use tableConfig, patientsToBeCopied or timestamp"],
+  [["tableConfig"], "snapshotCopyConfig must be an object"],
+  ["not an object", "snapshotCopyConfig must be an object"],
+  [{ tableConfig: { tableName: "person" } }, SHAPE_MESSAGE],
+  [{ tableConfig: [{ tableName: "person" }] }, SHAPE_MESSAGE],
+  [{ patientsToBeCopied: ["a", "b"] }, "snapshotCopyConfig.patientsToBeCopied must be a list of integer patient ids"],
+  [{ timestamp: "not-a-date" }, "snapshotCopyConfig.timestamp must be a date such as 2010-01-01 23:59:59"],
+  [{ timestamp: 20200101 }, "snapshotCopyConfig.timestamp must be a string"],
+] as const) {
+  Deno.test(`create-file refuses a snapshot config of a WebAPI data mart that the flow would drop or fail on: ${JSON.stringify(config)}`, async () => {
     const { captured, flowStarted } = await postCreateFile({
       datasetId: WEBAPI_PARENT.id,
       cacheDatasetId: DATAMART.id,
       snapshotCopyConfig: config,
     });
     assertEquals(captured.statusCode, 400);
-    assertEquals(captured.body, { message: CONFIG_MESSAGE });
+    assertEquals(captured.body, { message });
     assertEquals(flowStarted, false);
   });
 }
