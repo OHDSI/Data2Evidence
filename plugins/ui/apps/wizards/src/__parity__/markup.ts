@@ -16,13 +16,21 @@ function normalizeAttributes(root: Element): void {
   }
 }
 
+/** Vue's <!--v-if--> and fragment placeholders, removed until none is left. */
+function removeComments(html: string): string {
+  let previous: string;
+  do {
+    previous = html;
+    html = html.replace(/<!--[\s\S]*?-->/g, "");
+  } while (html !== previous);
+  return html;
+}
+
 export function markup(element: Element): string {
   const copy = element.cloneNode(true) as Element;
   normalizeAttributes(copy);
-  return (
-    copy.innerHTML
-      // Vue's <!--v-if--> and fragment placeholders.
-      .replace(/<!--[\s\S]*?-->/g, "")
-      .replace(/class="\s*([^"]*?)\s*"/g, (_match, classes: string) => `class="${classes.replace(/\s+/g, " ")}"`)
+  return removeComments(copy.innerHTML).replace(
+    /class="\s*([^"]*?)\s*"/g,
+    (_match, classes: string) => `class="${classes.replace(/\s+/g, " ")}"`,
   );
 }

@@ -244,6 +244,15 @@ export function defineStepFormScenarios(adapter: StepFormAdapter): void {
         await submit();
         await waitFor(() => expect(alerts()).toContain("To year is required"));
       });
+
+      it("clears a chosen year with the blank first choice", async () => {
+        await mount();
+        await adapter.driver.chooseYear(harness!, "year", "from", "2010");
+        await adapter.driver.chooseYear(harness!, "year", "to", "2020");
+        await adapter.driver.chooseYear(harness!, "year", "from", "From year");
+        await submit();
+        await waitFor(() => expect(alerts()).toContain("From year is required"));
+      });
     });
 
     describe("group limits", () => {

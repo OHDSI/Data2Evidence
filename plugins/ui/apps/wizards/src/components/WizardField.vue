@@ -25,6 +25,9 @@ const currentYear = new Date().getFullYear();
 const yearItems = Array.from({ length: currentYear - START_YEAR + 1 }, (_, i) => String(currentYear - i)).map(
   (year) => ({ value: year, label: year }),
 );
+/** Each list starts with a blank choice, as the native selects did, so a chosen year can be cleared. */
+const fromYearItems = [{ value: "", label: "From year" }, ...yearItems];
+const toYearItems = [{ value: "", label: "To year" }, ...yearItems];
 
 const id = computed(() => props.field.id);
 const fieldError = computed(() => form.errors[id.value]);
@@ -121,7 +124,7 @@ const onChecked = (name: string, event: Event) => form.setValue(name, (event.tar
         :ref="bindSelect(fromName)"
         label="From year"
         :class="yearSelectClass"
-        :items="yearItems"
+        :items="fromYearItems"
         :model-value="selectValue(fromName)"
         :error="!!yearFromError"
         :aria-invalid="String(!!yearFromError)"
@@ -137,7 +140,7 @@ const onChecked = (name: string, event: Event) => form.setValue(name, (event.tar
         :ref="bindSelect(toName)"
         label="To year"
         :class="yearSelectClass"
-        :items="yearItems"
+        :items="toYearItems"
         :model-value="selectValue(toName)"
         :error="isYearToInvalid"
         :aria-invalid="String(isYearToInvalid)"

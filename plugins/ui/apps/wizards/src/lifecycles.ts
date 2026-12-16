@@ -19,8 +19,13 @@ type MountProps = PortalProps & {
   containerId?: string;
 };
 
-let pinia: Pinia | null = null;
-let stopPropsListener: (() => void) | null = null;
+/**
+ * Each mounted parcel has its own Pinia and props listener, kept by its single-spa
+ * `name`, as keepMountPropsOnUpdate keeps its props: an update or unmount of one
+ * parcel must not reach another parcel's store or listener.
+ */
+type ParcelState = { pinia: Pinia; stopPropsListener: () => void };
+const parcels = new Map<string | undefined, ParcelState>();
 
 function resolveContainer(props: MountProps): HTMLElement | undefined {
   if (props?.domElement) {
@@ -49,12 +54,14 @@ const vueLifecycles = singleSpaVue({
     },
   }),
   handleInstance: (app: VueApp, props: object) => {
-    pinia = createPinia();
+    const mountProps = props as MountProps;
+    const pinia = createPinia();
     app.use(pinia);
     app.use(createVuetify({ ...buildVuetifyOptions(), theme: false }));
     const portalPropsStore = usePortalPropsStore(pinia);
-    portalPropsStore.applyProps(normalizeWizardPortalProps(props as MountProps));
-    stopPropsListener = installPortalPropsListener(portalPropsStore);
+    portalPropsStore.applyProps(normalizeWizardPortalProps(mountProps));
+    parcels.get(mountProps.name)?.stopPropsListener();
+    parcels.set(mountProps.name, { pinia, stopPropsListener: installPortalPropsListener(portalPropsStore) });
     app.config.errorHandler = (err, _instance, info) => {
       console.error("[Wizards] Uncaught error:", err, info);
     };
@@ -65,13 +72,13 @@ export const { bootstrap, mount, unmount, update } = keepMountPropsOnUpdate<Moun
   bootstrap: vueLifecycles.bootstrap,
   mount: vueLifecycles.mount,
   update: async (props) => {
-    if (pinia) usePortalPropsStore(pinia).applyProps(normalizeWizardPortalProps(props));
+    const parcel = parcels.get(props.name);
+    if (parcel) usePortalPropsStore(parcel.pinia).applyProps(normalizeWizardPortalProps(props));
   },
   unmount: async (props) => {
     const result = await vueLifecycles.unmount(props);
-    stopPropsListener?.();
-    stopPropsListener = null;
-    pinia = null;
+    parcels.get(props.name)?.stopPropsListener();
+    parcels.delete(props.name);
     return result;
   },
 });
