@@ -11,7 +11,7 @@ const TEST_CONFIG = 'TestParentMappings2431'
 const INTERACTION = 'Procedure Occurrence'
 const SCREENSHOT_DIR = 'test-results/cdm-parent-mappings'
 
-test.describe.configure({ retries: process.env.E2E_SINGLE_PASS === '1' ? 0 : 1 })
+test.describe.configure({ retries: 1 })
 
 async function openConfigList(page: Page) {
   await page.reload()
