@@ -31,6 +31,14 @@ services:
       - trex-dx:/home/node/.claude
       - trex-dx-gh:/root/.config/gh
       - studio-edge-functions:/app/edge-functions  # shared with the studio sidecar
+      # Public roots for strict TLS from the devx tooling (see devx-ca-bundle).
+      # Under ca-certificates so the update-ca-certificates in trex's command
+      # (docker-compose.yml) installs Caddy's root into the system store at
+      # start — it scans this tree recursively for *.crt.
+      - devx-ca:/usr/local/share/ca-certificates/d2e-local:ro
+    depends_on:
+      devx-ca-bundle:
+        condition: service_completed_successfully
     environment:
       TREX_DX_ENABLED: "true"
       TREX_WEB_NAV_EXTRA: '[{"path":"/devx","label":"Code","plugin":"devx"}]'
@@ -42,6 +50,62 @@ services:
       # Supabase Studio sidecar — trex proxies /plugins/trex/studio/** to it.
       STUDIO_INTERNAL_URL: http://${PROJECT_NAME:-d2e}-studio.${TLS__INTERNAL__DOMAIN:-d2e.local}:3000
       EDGE_FUNCTIONS_MANAGEMENT_FOLDER: /app/edge-functions
+      # PEM bundle of both local roots, for tools that take a CA file rather
+      # than reading the system store (NODE_EXTRA_CA_CERTS, Playwright's
+      # browser). Written by devx-ca-bundle; .pem, so not installed twice.
+      D2E_LOCAL_CA_BUNDLE: /usr/local/share/ca-certificates/d2e-local/d2e-local-roots.pem
+
+  # Public CA bundle for the devx tooling. A signed-in browser test must verify
+  # the server before it sends a credential, and the local stack uses two CAs:
+  # Caddy's own internal CA for the gateway (generated at Caddy's first start,
+  # so it exists only in the caddy volume) and the D2E Internal CA for the
+  # internal services such as Logto (TLS__INTERNAL__CA_CRT). trex already trusts
+  # the second; nothing gave the tooling the first.
+  #
+  # Only PUBLIC certificates leave here. Caddy's volume holds root.key beside
+  # root.crt, so it is mounted read-only into this one-shot job and never into
+  # trex; the job copies root.crt alone and refuses to publish anything that
+  # contains a private key. trex mounts the result read-only. Nothing is
+  # committed: both roots are generated per installation.
+  devx-ca-bundle:
+    container_name: ${PROJECT_NAME:-d2e}-devx-ca-bundle
+    image: caddy:2.8-alpine
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        root=/caddy-data/caddy/pki/authorities/local/root.crt
+        # Caddy creates its CA when it starts; give a first boot time to do it.
+        i=0
+        while [ ! -s "$$root" ] && [ $$i -lt 60 ]; do i=$$((i + 1)); sleep 2; done
+        tmp=/out/.d2e-local-roots.pem.tmp
+        # Never leave a partial file behind, whichever way this exits.
+        trap 'rm -f "$$tmp" /out/.caddy.tmp' EXIT
+        : > "$$tmp"
+        if [ -s "$$root" ]; then
+          if grep -q 'PRIVATE KEY' "$$root"; then echo "FATAL: $$root holds key material; refusing to publish it" >&2; exit 1; fi
+          # One certificate per .crt: update-ca-certificates only hashes a
+          # file's first certificate, so this one goes out on its own.
+          cp "$$root" /out/.caddy.tmp && chmod 0444 /out/.caddy.tmp && mv -f /out/.caddy.tmp /out/d2e-caddy-local-root.crt
+          cat "$$root" >> "$$tmp"
+        else
+          echo "warning: no Caddy root at $$root yet; only the internal CA is published" >&2
+        fi
+        printf '%s\n' "$$TLS__INTERNAL__CA_CRT" >> "$$tmp"
+        if grep -q 'PRIVATE KEY' "$$tmp"; then echo "FATAL: private key material in the CA bundle; refusing to publish it" >&2; rm -f "$$tmp"; exit 1; fi
+        if ! grep -q -- '-----BEGIN CERTIFICATE-----' "$$tmp"; then echo "FATAL: no certificate to publish" >&2; rm -f "$$tmp"; exit 1; fi
+        chmod 0444 "$$tmp"
+        mv -f "$$tmp" /out/d2e-local-roots.pem
+        echo "published $$(grep -c -- '-----BEGIN CERTIFICATE-----' /out/d2e-local-roots.pem) public root(s)"
+    restart: "no"
+    depends_on:
+      alp-caddy:
+        condition: service_started
+    environment:
+      TLS__INTERNAL__CA_CRT: ${TLS__INTERNAL__CA_CRT}
+    volumes:
+      - caddy:/caddy-data:ro
+      - devx-ca:/out
 
   # Jaeger UI for local trace inspection, on http://localhost:16686. trex
   # exports traces here because this file sets TREX_OTEL_ENABLED.
@@ -117,6 +181,7 @@ services:
       EDGE_FUNCTIONS_MANAGEMENT_FOLDER: /app/edge-functions
 
 volumes:
+  devx-ca:
   devx-workspaces:
   trex-dx:
   trex-dx-gh:
