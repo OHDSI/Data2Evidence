@@ -19,6 +19,7 @@ from .types import DCOptionsType, AchillesParams
 from .output import achilles_output, prune_failed_output, retain_output
 
 from _shared_flow_utils.api.WebAPI import WebAPI
+from _shared_flow_utils.api.PrefectAPI import preload_auth_tokens
 from _shared_flow_utils.dao.DBDao import DBDao
 from _shared_flow_utils.create_dataset_tasks import *
 from _shared_flow_utils.types import UserType, SupportedDatabaseDialects
@@ -42,6 +43,9 @@ def data_characterization_plugin(options: DCOptionsType):
     logger.info(f"These analysis IDs will be excluded from Achilles run: {exclude_analysis_ids}")
 
     flow_run_id = runtime.flow_run.id
+    # The first API call (the WebAPI cache clear) comes after Achilles, which
+    # can outlast the 5 minutes the token input is kept (#3815).
+    preload_auth_tokens(flow_run_id)
 
     # Resolve the real source dialect (dialect=None infers it from the dataset's
     # database). HANA datasets are served through trex pgwire's HANA passthrough, so
