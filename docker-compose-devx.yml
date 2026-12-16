@@ -27,6 +27,10 @@ services:
         TREXSQL_REF: ${TREXSQL_REF:-sha-54f536f2a0258d9398b7842213bc0a68ef6b7fa1@sha256:ce709bc58f6470139337c893d0cda20d3f9ef2a77e1e0bfa039d332565e0e1ff}
     volumes:
       - devx-workspaces:/tmp/devx-workspaces
+      # The coder's per-task git worktrees. The workspaces above record them,
+      # so without this a restart left git listing worktrees whose directories
+      # were gone — and the work in them (builds included) lost.
+      - devx-worktrees:/tmp/devx-worktrees
       - trex-dx:/root/.claude
       - trex-dx:/home/node/.claude
       - trex-dx-gh:/root/.config/gh
@@ -36,6 +40,9 @@ services:
       # (docker-compose.yml) installs Caddy's root into the system store at
       # start — it scans this tree recursively for *.crt.
       - devx-ca:/usr/local/share/ca-certificates/d2e-local:ro
+      # The signed-in UI test login (see devx-ui-test-account). Read-only here;
+      # the job writes it after trex is healthy.
+      - devx-ui-test:/run/secrets/d2e-ui-test:ro
     depends_on:
       devx-ca-bundle:
         condition: service_completed_successfully
@@ -54,6 +61,10 @@ services:
       # than reading the system store (NODE_EXTRA_CA_CERTS, Playwright's
       # browser). Written by devx-ca-bundle; .pem, so not installed twice.
       D2E_LOCAL_CA_BUNDLE: /usr/local/share/ca-certificates/d2e-local/d2e-local-roots.pem
+      # Where the tooling finds the login for signed-in UI tests. Paths, never
+      # values: the password lives only in the devx-ui-test volume.
+      D2E_UI_TEST_USERNAME_FILE: /run/secrets/d2e-ui-test/username
+      D2E_UI_TEST_PASSWORD_FILE: /run/secrets/d2e-ui-test/password
 
   # Public CA bundle for the devx tooling. A signed-in browser test must verify
   # the server before it sends a credential, and the local stack uses two CAs:
@@ -106,6 +117,36 @@ services:
     volumes:
       - caddy:/caddy-data:ro
       - devx-ca:/out
+
+  # The login the devx tooling uses for signed-in UI tests, provisioned so a
+  # test never needs a credential typed into or pasted through a chat. After
+  # trex is healthy it creates (or re-passwords) one account, mirrors the
+  # admin's D2E roles onto it, proves the new password signs in, and publishes
+  # username + password as root-only files trex mounts read-only. The password
+  # is generated here, rotates every start, and is never logged or committed.
+  # See scripts/devx/ui-test-account.ts.
+  devx-ui-test-account:
+    container_name: ${PROJECT_NAME:-d2e}-devx-ui-test-account
+    # The trex image already carries deno and the cached pg client.
+    image: ${TREX_IMAGE:-${DOCKER_IMAGE_PREFIX:-ghcr.io/ohdsi/}d2e-trex:${DOCKER_TAG_NAME:-develop}-devx}
+    entrypoint: ["deno", "run", "--no-check", "--no-config", "--allow-env", "--allow-net", "--allow-read=/out", "--allow-write=/out", "/devx/ui-test-account.ts"]
+    command: []
+    restart: "no"
+    depends_on:
+      trex:
+        condition: service_healthy
+    environment:
+      TREX_URL: http://${PROJECT_NAME:-d2e}-trex:33001
+      TREX__SERVICE_ROLE_KEY: ${TREX__SERVICE_ROLE_KEY:-}
+      DATABASE_URL: postgres://postgres:${PG_SUPER_PASSWORD}@${PG_HOST:-${PROJECT_NAME:-d2e}-minerva-postgres-1}:${PG_PORT:-5432}/alp
+      D2E_UI_TEST_EMAIL: ${D2E_UI_TEST_EMAIL:-ui-test@d2e.local}
+      D2E_UI_TEST_ROLES_FROM: ${D2E_UI_TEST_ROLES_FROM:-admin@d2e.local}
+    # trex and Postgres are only reachable on alp.
+    networks:
+      - alp
+    volumes:
+      - ./scripts/devx/ui-test-account.ts:/devx/ui-test-account.ts:ro
+      - devx-ui-test:/out
 
   # Jaeger UI for local trace inspection, on http://localhost:16686. trex
   # exports traces here because this file sets TREX_OTEL_ENABLED.
@@ -182,7 +223,9 @@ services:
 
 volumes:
   devx-ca:
+  devx-ui-test:
   devx-workspaces:
+  devx-worktrees:
   trex-dx:
   trex-dx-gh:
   studio-snippets:
