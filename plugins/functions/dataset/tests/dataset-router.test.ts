@@ -329,19 +329,22 @@ async function postSnapshot(
   }
 }
 
-const FILTER_MESSAGE = "Patient and date filters are not supported for WebAPI data marts";
+const PERSON_TABLE = [{ tableName: "person", columnsToBeCopied: ["person_id"] }];
 
-for (const config of [
-  { patientsToBeCopied: ["1", "2"] },
-  { patients_to_be_copied: ["1", "2"] },
-  { timestamp: "2019-12-31 23:59:59" },
-  { tableConfig: [{ tableName: "person", columnsToBeCopied: ["person_id"] }], timestamp: "2019-12-31 23:59:59" },
-]) {
-  Deno.test(`snapshot of a WebAPI dataset refuses ${Object.keys(config).join(" + ")} without writing a row`, async () => {
+for (const [name, config, message] of [
+  ["a snake_case table_config", { table_config: PERSON_TABLE }, "snapshotCopyConfig.table_config is not supported. Use tableConfig, patientsToBeCopied or timestamp"],
+  ["a snake_case patients_to_be_copied", { patients_to_be_copied: [1, 2] }, "snapshotCopyConfig.patients_to_be_copied is not supported. Use tableConfig, patientsToBeCopied or timestamp"],
+  ["an unknown key", { limit: 5 }, "snapshotCopyConfig.limit is not supported. Use tableConfig, patientsToBeCopied or timestamp"],
+  ["a tableConfig that is not a list", { tableConfig: { tableName: "person" } }, "snapshotCopyConfig.tableConfig must be a list of { tableName, columnsToBeCopied }"],
+  ["a tableConfig entry without columns", { tableConfig: [{ tableName: "person" }] }, "snapshotCopyConfig.tableConfig must be a list of { tableName, columnsToBeCopied }"],
+  ["patientsToBeCopied that are not ids", { patientsToBeCopied: ["a"] }, "snapshotCopyConfig.patientsToBeCopied must be a list of integer patient ids"],
+  ["a timestamp that is not a string", { timestamp: 20200101 }, "snapshotCopyConfig.timestamp must be a string"],
+] as const) {
+  Deno.test(`snapshot of a WebAPI dataset refuses ${name} without writing a row`, async () => {
     const run = await postSnapshot({ snapshotCopyConfig: config });
 
     assertEquals(run.captured.statusCode, 400);
-    assertEquals(run.captured.body, FILTER_MESSAGE);
+    assertEquals(run.captured.body, message);
     assertEquals(run.copied.length, 0);
     assertEquals(run.flowStarts.length, 0);
     assertEquals(run.registered.length, 0);
@@ -351,8 +354,12 @@ for (const config of [
 for (const [name, config] of [
   ["no snapshot config", undefined],
   ["an empty snapshot config", {}],
-  ["a tableConfig", { tableConfig: [{ tableName: "person", columnsToBeCopied: ["person_id"] }] }],
-  ["a table_config", { table_config: [{ tableName: "person", columnsToBeCopied: ["person_id"] }] }],
+  ["a table filter", { tableConfig: PERSON_TABLE }],
+  ["a patient filter", { patientsToBeCopied: [1, 2] }],
+  ["a patient filter sent as numeric strings", { patientsToBeCopied: ["1", "2"] }],
+  ["a date filter", { timestamp: "2019-12-31 23:59:59" }],
+  ["a patient and a date filter", { patientsToBeCopied: [1, 2], timestamp: "2019-12-31 23:59:59" }],
+  ["a table, a patient and a date filter together", { tableConfig: PERSON_TABLE, patientsToBeCopied: [1, 2], timestamp: "2019-12-31 23:59:59" }],
 ] as const) {
   Deno.test(`snapshot of a WebAPI dataset accepts ${name}`, async () => {
     const run = await postSnapshot({ snapshotCopyConfig: config });
@@ -361,8 +368,17 @@ for (const [name, config] of [
     assertEquals((run.captured.body as { flowRunId: string }).flowRunId, "run-1");
     assertEquals(run.copied.length, 1);
     assertEquals(run.flowStarts[0][2], config);
+    assertEquals(run.copied[0].flowParameters, config ? { snapshotCopyConfig: config } : undefined);
   });
 }
+
+Deno.test("snapshot of a WebAPI dataset refuses a type other than omop without writing a row", async () => {
+  const run = await postSnapshot({ type: "source" });
+
+  assertEquals(run.captured.statusCode, 400);
+  assertEquals(run.captured.body, "A data mart of a WebAPI dataset must be an OMOP dataset");
+  assertEquals(run.copied.length, 0);
+});
 
 Deno.test("snapshot of a WebAPI dataset stores the data mart's own vocab schema and the parent's results schema, whatever the request sends", async () => {
   const run = await postSnapshot({
@@ -433,8 +449,8 @@ for (const [name, parent, message] of [
 }
 
 Deno.test("getDatamartCreationError refuses a snapshot config that is not an object", () => {
-  assertEquals(getDatamartCreationError(WEBAPI_PARENT, "timestamp"), FILTER_MESSAGE);
-  assertEquals(getDatamartCreationError(WEBAPI_PARENT, [{ timestamp: "x" }]), FILTER_MESSAGE);
+  assertEquals(getDatamartCreationError(WEBAPI_PARENT, "timestamp")?.includes("must be an object"), true);
+  assertEquals(getDatamartCreationError(WEBAPI_PARENT, [{ timestamp: "x" }])?.includes("must be an object"), true);
   assertEquals(getDatamartCreationError(WEBAPI_PARENT, null), null);
 });
 

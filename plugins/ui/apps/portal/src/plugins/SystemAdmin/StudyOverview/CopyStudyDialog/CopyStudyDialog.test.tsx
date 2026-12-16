@@ -42,11 +42,11 @@ const renderDialog = (type: string) =>
   );
 
 describe("CopyStudyDialog filters", () => {
-  it("shows only the table filter for a webapi parent", () => {
+  it("shows the table, cohort and date filters for a webapi parent", () => {
     renderDialog("webapi");
     expect(screen.getByText("COPY_STUDY_DIALOG__TABLE_FILTER")).toBeTruthy();
-    expect(screen.queryByText("COPY_STUDY_DIALOG__COHORT_FILTER")).toBeNull();
-    expect(screen.queryByText("COPY_STUDY_DIALOG__DATE_FILTER")).toBeNull();
+    expect(screen.getByText("COPY_STUDY_DIALOG__COHORT_FILTER")).toBeTruthy();
+    expect(screen.getByText("COPY_STUDY_DIALOG__DATE_FILTER")).toBeTruthy();
   });
 
   it("keeps all three filters for a source parent", () => {

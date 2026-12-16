@@ -5,15 +5,19 @@ import { CachedbService } from "../services/CachedbService.ts";
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
 import { resolveCacheWriteTarget } from "../utils/cacheWriteTarget.ts";
 
-// A WebAPI data mart's snapshot config may only narrow it to chosen tables and
-// columns. The flow accepts each filter under two names, so this allows keys
-// rather than listing the refused ones.
-const DATAMART_CONFIG_KEYS = new Set(["tableConfig", "table_config"]);
+// The options the flow reads from a snapshot config. It drops any other
+// spelling without an error, so a data mart's config may hold only these.
+const DATAMART_CONFIG_KEYS = new Set([
+  "tableConfig",
+  "patientsToBeCopied",
+  "timestamp",
+]);
 
-function hasUnsupportedDatamartFilter(snapshotCopyConfig: unknown): boolean {
+function hasUnsupportedDatamartConfig(snapshotCopyConfig: unknown): boolean {
   return (
     snapshotCopyConfig != null &&
     (typeof snapshotCopyConfig !== "object" ||
+      Array.isArray(snapshotCopyConfig) ||
       Object.keys(snapshotCopyConfig).some((k) => !DATAMART_CONFIG_KEYS.has(k)))
   );
 }
@@ -107,11 +111,11 @@ export class CachedbController {
 
       if (
         resultsStructureOnly &&
-        hasUnsupportedDatamartFilter(params.snapshotCopyConfig)
+        hasUnsupportedDatamartConfig(params.snapshotCopyConfig)
       ) {
         return res.status(400).json({
           message:
-            "Patient and date filters are not supported for WebAPI data marts",
+            "The snapshot copy config of a WebAPI data mart may only hold tableConfig, patientsToBeCopied and timestamp",
         });
       }
 

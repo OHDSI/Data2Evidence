@@ -15,8 +15,8 @@ import { CachedbController } from "../src/controllers/CachedbController.ts";
 import { CachedbService } from "../src/services/CachedbService.ts";
 
 const AUTH = { authorization: "Bearer test-token" };
-const FILTER_MESSAGE =
-  "Patient and date filters are not supported for WebAPI data marts";
+const CONFIG_MESSAGE =
+  "The snapshot copy config of a WebAPI data mart may only hold tableConfig, patientsToBeCopied and timestamp";
 
 // The portal's dataset response renames every "dataset" key to "study", so the
 // parent arrives as sourceStudyId. This mirrors that rename for the fixtures.
@@ -116,32 +116,40 @@ for (const row of [DATAMART, DATAMART_CASES.find((c) => c.name.startsWith("orpha
 }
 
 for (const config of [
-  { patientsToBeCopied: [1, 2] },
   { patients_to_be_copied: [1, 2] },
-  { timestamp: "2020-01-01 23:59:59" },
-  { tableConfig: [], patientsToBeCopied: [1] },
+  { table_config: [] },
+  { tableConfig: [], somethingElse: 1 },
+  ["tableConfig"],
   "not an object",
 ]) {
-  Deno.test(`create-file refuses patient and date filters for a WebAPI data mart: ${JSON.stringify(config)}`, async () => {
+  Deno.test(`create-file refuses a snapshot config of a WebAPI data mart that holds keys the flow would drop: ${JSON.stringify(config)}`, async () => {
     const { captured, flowStarted } = await postCreateFile({
       datasetId: WEBAPI_PARENT.id,
       cacheDatasetId: DATAMART.id,
       snapshotCopyConfig: config,
     });
     assertEquals(captured.statusCode, 400);
-    assertEquals(captured.body, { message: FILTER_MESSAGE });
+    assertEquals(captured.body, { message: CONFIG_MESSAGE });
     assertEquals(flowStarted, false);
   });
 }
 
 const TABLE_CONFIG = [{ tableName: "person", columnsToBeCopied: ["person_id"] }];
-for (const config of [{}, { tableConfig: TABLE_CONFIG }, { table_config: TABLE_CONFIG }]) {
-  Deno.test(`create-file accepts a table-only config for a WebAPI data mart: ${JSON.stringify(config)}`, async () => {
-    const { dto } = await postCreateFile({
+for (const config of [
+  {},
+  { tableConfig: TABLE_CONFIG },
+  { patientsToBeCopied: [1, 2] },
+  { timestamp: "2020-01-01 23:59:59" },
+  { patientsToBeCopied: [1, 2], timestamp: "2020-01-01 23:59:59" },
+  { tableConfig: TABLE_CONFIG, patientsToBeCopied: [1, 2], timestamp: "2020-01-01 23:59:59" },
+]) {
+  Deno.test(`create-file accepts the table, patient and date filters for a WebAPI data mart, alone or combined: ${JSON.stringify(config)}`, async () => {
+    const { dto, captured } = await postCreateFile({
       datasetId: WEBAPI_PARENT.id,
       cacheDatasetId: DATAMART.id,
       snapshotCopyConfig: config,
     });
+    assertEquals(captured.statusCode, null);
     assertEquals(dto.resultsStructureOnly, true);
     assertEquals(dto.snapshotCopyConfig, config);
   });

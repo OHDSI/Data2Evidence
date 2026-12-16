@@ -24,9 +24,8 @@ test(TEST_NAME, async ({ page }) => {
 
   const dialog = page.getByTestId('dialog')
   await expect(dialog.getByText('Table filter')).toBeVisible()
-  // Patient and date filters are not supported for WebAPI data marts.
-  await expect(dialog.getByText('Cohort filter')).toHaveCount(0)
-  await expect(dialog.getByText('Date filter')).toHaveCount(0)
+  await expect(dialog.getByText('Cohort filter')).toBeVisible()
+  await expect(dialog.getByText('Date filter')).toBeVisible()
 
   // The only offered data mart type is OMOP.
   await dialog.getByRole('combobox', { name: 'omop' }).click()

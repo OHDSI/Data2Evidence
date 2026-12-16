@@ -9,6 +9,7 @@ import { FhirGatewayAPI } from "./api/FhirGatewayAPI.ts";
 import { JobPluginsAPI } from "./api/JobpluginsAPI.ts";
 import { PortalAPI } from "./api/PortalAPI.ts";
 import {
+  CacheDatasetType,
   CDMSchemaTypes,
   DbDialect,
   NON_WEBAPI_DATASET_TYPES,
@@ -390,7 +391,11 @@ export class DatasetRouter {
           .status(400)
           .send("Creating new versions of source datasets is no longer supported");
       }
-      const datamartError = getDatamartCreationError(parent, snapshotCopyConfig);
+      const datamartError = getDatamartCreationError(
+        parent,
+        snapshotCopyConfig,
+        type,
+      );
       if (datamartError) {
         return res.status(400).send(datamartError);
       }
@@ -413,7 +418,7 @@ export class DatasetRouter {
           vocabSchemaName: newSchemaName,
           resultsSchemaName,
           timestamp: new Date(),
-          type,
+          type: CacheDatasetType.OMOP,
           flowParameters: snapshotCopyConfig
             ? { snapshotCopyConfig }
             : undefined,

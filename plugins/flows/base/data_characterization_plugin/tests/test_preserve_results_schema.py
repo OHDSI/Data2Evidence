@@ -182,6 +182,7 @@ _STUBBED = [
     "rpy2", "rpy2.rinterface_lib", "rpy2.rinterface_lib.embedded",
     "prefect", "prefect.variables", "prefect.logging", "prefect.artifacts",
     "_shared_flow_utils", "_shared_flow_utils.api", "_shared_flow_utils.api.WebAPI",
+    "_shared_flow_utils.api.PrefectAPI",
     "_shared_flow_utils.dao", "_shared_flow_utils.dao.DBDao",
     "_shared_flow_utils.dao.trexdao", "_shared_flow_utils.create_dataset_tasks",
     "_shared_flow_utils.types", "_shared_flow_utils.rutils",

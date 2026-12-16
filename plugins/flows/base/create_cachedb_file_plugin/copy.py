@@ -1,6 +1,6 @@
 import time
 import duckdb
-from typing import Any
+from typing import Any, List
 from psycopg2 import connect
 
 from prefect import task
@@ -309,11 +309,22 @@ def create_schema_tables(write_conn: Any, read_conn: Any, copy_params: CopyParam
         patient_col = CDM_COLUMN_FILTER_MAP.get(table, {}).get("person_id_column")
         timestamp_col = CDM_COLUMN_FILTER_MAP.get(table, {}).get("timestamp_column")
 
+        # The vocabulary tables a data mart gets only because it always needs
+        # its own vocabulary were not chosen by the user, so no patient or date
+        # filter may thin them out.
+        added_vocab_table = (
+            copy_params.include_vocab_tables
+            and bool(copy_params.table_filter)
+            and table in VOCAB_TABLES
+            and table not in copy_params.table_filter
+        )
+
         query_columns = QueryColumns(
             table=table,
             columns_to_copy=columns_to_copy,
             patient_filter_col=patient_col if patient_col in columns_to_copy else None,
-            timestamp_filter_col=timestamp_col if timestamp_col in columns_to_copy else None
+            timestamp_filter_col=timestamp_col if timestamp_col in columns_to_copy else None,
+            apply_filters=not added_vocab_table,
         )
 
         if copy_params.structure_only:
@@ -616,6 +627,23 @@ def build_chunk_config(dialect: str, copy_params: CopyParameters) -> ChunkConfig
     )
 
 
+def expand_query_columns(query_columns: QueryColumns, actual_columns: List[str]) -> QueryColumns:
+    """Replace "*" with the table's real columns and find the filter columns among them."""
+    table = query_columns.table
+    if not query_columns.apply_filters:
+        return QueryColumns(table, actual_columns, None, None, apply_filters=False)
+    return QueryColumns(
+        table=table,
+        columns_to_copy=actual_columns,
+        patient_filter_col=find_column_case_insensitive(
+            actual_columns, CDM_COLUMN_FILTER_MAP.get(table, {}).get("person_id_column")
+        ),
+        timestamp_filter_col=find_column_case_insensitive(
+            actual_columns, CDM_COLUMN_FILTER_MAP.get(table, {}).get("timestamp_column")
+        ),
+    )
+
+
 def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, query_columns: QueryColumns, source_schema: str, logger=None):
     table = query_columns.table
     database = copy_params.target_database
@@ -673,16 +701,7 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
     # the source catalog's.
     if query_columns.columns_to_copy == ["*"]:
         actual_columns = read_conn.get_columns(source_schema, table)
-        query_columns = QueryColumns(
-            table=table,
-            columns_to_copy=actual_columns,
-            patient_filter_col=find_column_case_insensitive(
-                actual_columns, CDM_COLUMN_FILTER_MAP.get(table, {}).get("person_id_column")
-            ),
-            timestamp_filter_col=find_column_case_insensitive(
-                actual_columns, CDM_COLUMN_FILTER_MAP.get(table, {}).get("timestamp_column")
-            ),
-        )
+        query_columns = expand_query_columns(query_columns, actual_columns)
 
     elif plan.strategy is ChunkStrategy.PAGE_RANGE:
         # postgres_query sends quoted names to Postgres, which matches them by exact case.

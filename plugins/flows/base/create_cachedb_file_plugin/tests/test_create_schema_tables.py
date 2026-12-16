@@ -262,3 +262,68 @@ def test_a_normal_build_copies_only_the_tables_in_the_table_filter(copy_module):
     copied = _run_cdm_pass(copy_module, conn)
 
     assert sorted(copied) == ["observation_period", "person"]
+
+
+def _run_cdm_pass_recording_queries(copy_module, **kw):
+    conn = _structure_only_conn(seed_target=False)
+    conn.execute(f'CREATE SCHEMA "{DB}"."{CDM}"')
+    read_conn = SimpleNamespace(
+        get_table_names=lambda schema: list(CDM_SOURCE_TABLES),
+        tenant_configs=SimpleNamespace(dialect="postgres"),
+    )
+    seen = {}
+
+    def fake_copy(w, r, p, q, s):
+        seen[q.table] = q
+        w.execute(f'CREATE TABLE "{DB}"."{CDM}"."{q.table}" (id BIGINT)')
+
+    copy_module.prefect_flow_run = SimpleNamespace(id="run-1")
+    params = _params(source_schema=CDM, target_schema=CDM, vocab_schema=CDM, include_vocab_tables=True, **kw)
+    with mock.patch.object(copy_module, "copy_table_task", fake_copy), \
+         mock.patch.object(copy_module, "copy_indexes", lambda *a, **k: None):
+        copy_module.create_schema_tables(conn, read_conn, params, logging.getLogger("t"))
+    return seen
+
+
+def test_vocabulary_tables_added_to_a_table_filtered_data_mart_are_copied_whole_under_patient_and_date_filters(copy_module):
+    seen = _run_cdm_pass_recording_queries(
+        copy_module, table_filter=TABLE_FILTER,
+        patient_filter=[1, 2], timestamp_filter="2020-01-01 23:59:59",
+    )
+
+    assert seen["concept"].apply_filters is False
+    assert seen["vocabulary"].apply_filters is False
+    assert seen["person"].apply_filters is True
+    assert seen["person"].patient_filter_col == "person_id"
+    assert seen["observation_period"].apply_filters is True
+
+
+def test_a_vocabulary_table_the_user_chose_keeps_the_filters(copy_module):
+    seen = _run_cdm_pass_recording_queries(
+        copy_module,
+        table_filter={"person": ["person_id"], "concept": ["concept_id", "valid_start_date"]},
+        timestamp_filter="2020-01-01 23:59:59",
+    )
+
+    assert seen["concept"].apply_filters is True
+    assert seen["concept"].timestamp_filter_col == "valid_start_date"
+    assert seen["vocabulary"].apply_filters is False
+
+
+def test_without_a_table_filter_every_table_keeps_the_patient_and_date_filters(copy_module):
+    seen = _run_cdm_pass_recording_queries(copy_module, patient_filter=[1], timestamp_filter="2020-01-01 23:59:59")
+
+    assert all(q.apply_filters for q in seen.values())
+    assert sorted(seen) == sorted(CDM_SOURCE_TABLES)
+
+
+def test_expanding_star_columns_finds_the_filter_columns_unless_the_table_is_exempt(copy_module):
+    from create_cachedb_file_plugin.types import QueryColumns
+
+    columns = ["Concept_Id", "VALID_START_DATE"]
+    filtered = copy_module.expand_query_columns(QueryColumns("concept", ["*"], None, None), columns)
+    assert filtered.timestamp_filter_col == "VALID_START_DATE"
+
+    exempt = copy_module.expand_query_columns(QueryColumns("concept", ["*"], None, None, apply_filters=False), columns)
+    assert exempt.columns_to_copy == columns
+    assert exempt.patient_filter_col is None and exempt.timestamp_filter_col is None

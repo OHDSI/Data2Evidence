@@ -169,9 +169,6 @@ const CopyStudyDialog: FC<CopyStudyDialogProps> = ({ study, open, onClose, loadi
     }
   }, [fetchCopyStudyMetadata, fetchCohortDefinitionList, study]);
 
-  // Patient and date filters are not supported for WebAPI data marts.
-  const isWebApiParent = study?.type === WebApiDatasetType.WEBAPI;
-
   const [feedback, setFeedback] = useState<Feedback>({});
   const [flowRunId, setFlowRunId] = useState<string | null>(null);
   const [createdDatasetName, setCreatedDatasetName] = useState<string>("");
@@ -413,52 +410,48 @@ const CopyStudyDialog: FC<CopyStudyDialogProps> = ({ study, open, onClose, loadi
           {/* Hide filters for FHIR datasets */}
           {study?.type !== SourceDatasetType.FHIR && (
             <>
-              {!isWebApiParent && (
-                <div className="snapshotdate__filtergroup">
-                  <Checkbox
-                    checked={rootFilterCheckbox.isDateFilterSelected}
-                    checkbox-id={"isDateFilterSelected"}
-                    label={getText(i18nKeys.COPY_STUDY_DIALOG__DATE_FILTER)}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                      handleRootFilterCheckboxChange(event);
+              <div className="snapshotdate__filtergroup">
+                <Checkbox
+                  checked={rootFilterCheckbox.isDateFilterSelected}
+                  checkbox-id={"isDateFilterSelected"}
+                  label={getText(i18nKeys.COPY_STUDY_DIALOG__DATE_FILTER)}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                    handleRootFilterCheckboxChange(event);
+                  }}
+                />
+                {rootFilterCheckbox.isDateFilterSelected && (
+                  <TextField
+                    variant="standard"
+                    id="date"
+                    type="date"
+                    value={formData.date}
+                    InputLabelProps={{
+                      shrink: true,
                     }}
+                    onChange={handleTimestampChange}
+                    disabled={!rootFilterCheckbox.isDateFilterSelected}
                   />
-                  {rootFilterCheckbox.isDateFilterSelected && (
-                    <TextField
-                      variant="standard"
-                      id="date"
-                      type="date"
-                      value={formData.date}
-                      InputLabelProps={{
-                        shrink: true,
-                      }}
-                      onChange={handleTimestampChange}
-                      disabled={!rootFilterCheckbox.isDateFilterSelected}
-                    />
-                  )}
-                </div>
-              )}
-              {!isWebApiParent && (
-                <div className="u-padding-vertical--normal snapshotcohort__filtergroup">
-                  <Checkbox
-                    checked={rootFilterCheckbox.isCohortFilterSelected}
-                    checkbox-id={"isCohortFilterSelected"}
-                    label={getText(i18nKeys.COPY_STUDY_DIALOG__COHORT_FILTER)}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                      handleRootFilterCheckboxChange(event);
-                    }}
-                  />
-                  {rootFilterCheckbox.isCohortFilterSelected && (
-                    <CohortFilter
-                      cohortDefinitionId={formData.cohortDefinitionId}
-                      cohortDefinitionList={cohortDefinitionList}
-                      handleCohortDefinitionChange={handleCohortDefinitionChange}
-                      loading={isFetchingCohortDefinition}
-                      error={cohortDefinitionFetchError}
-                    ></CohortFilter>
-                  )}
-                </div>
-              )}
+                )}
+              </div>
+              <div className="u-padding-vertical--normal snapshotcohort__filtergroup">
+                <Checkbox
+                  checked={rootFilterCheckbox.isCohortFilterSelected}
+                  checkbox-id={"isCohortFilterSelected"}
+                  label={getText(i18nKeys.COPY_STUDY_DIALOG__COHORT_FILTER)}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                    handleRootFilterCheckboxChange(event);
+                  }}
+                />
+                {rootFilterCheckbox.isCohortFilterSelected && (
+                  <CohortFilter
+                    cohortDefinitionId={formData.cohortDefinitionId}
+                    cohortDefinitionList={cohortDefinitionList}
+                    handleCohortDefinitionChange={handleCohortDefinitionChange}
+                    loading={isFetchingCohortDefinition}
+                    error={cohortDefinitionFetchError}
+                  ></CohortFilter>
+                )}
+              </div>
               <div className="snapshotmetadata__filtergroup">
                 <Checkbox
                   checked={rootFilterCheckbox.isTableFilterSelected}
