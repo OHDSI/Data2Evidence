@@ -202,8 +202,12 @@ export class DBDAO {
     ) => {
         return new Promise(async (resolve, reject) => {
             try {
+                // Same source catalog as getSnapshotSchemaTableMetadata below: the source
+                // database is attached as `<databaseName>__srcdb`, and no catalog named
+                // `<databaseName>` exists, so listing under the bare name finds no tables.
+                // Non-Trex (HANA) connections ignore the catalog.
                 const tables: string[] = await this.getSnapshotSchemaTables(
-                    databaseName,
+                    `${databaseName}__srcdb`,
                     schemaName
                 );
 
