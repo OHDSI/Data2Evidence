@@ -56,7 +56,7 @@ jobs:
             - 'plugins/ui/apps/vue-mri-ui-lib/**'
             - 'plugins/atlas/libs/d2e-ui/**'
             - 'plugins/atlas/subplugins/data-quality/**'
-            - 'plugins/atlas/scripts/**'
+            - 'plugins/atlas/plugins.standalone.json'
             - '.github/workflows/ui-test-vue.yml'
 
     - name: Setup bun if vue files have changed
