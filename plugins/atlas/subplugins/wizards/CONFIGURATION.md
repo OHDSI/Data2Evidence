@@ -161,7 +161,7 @@ curl -X POST "https://your-domain/pa-config-svc/wizards/config?datasetId=YOUR_DA
 
 After uploading the configuration:
 
-1. Open **Analytics** → **Wizards** tab
+1. Open Atlas, then open the **Wizard** analysis tab
 2. Verify wizard cards load without errors
 3. Check the browser console - there should be no red error messages
 4. Click into a wizard and verify fields render correctly
