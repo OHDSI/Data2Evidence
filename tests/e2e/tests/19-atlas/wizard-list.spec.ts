@@ -227,3 +227,79 @@ test.describe('choosing a data source (a second source is faked)', () => {
     }
   })
 })
+
+test.describe('the bundle Atlas loads', () => {
+  /**
+   * The host contract, checked on the built file Atlas loads (plugins/atlas/plugins.standalone.json:
+   * "/resources/wizards/lifecycles.js"), through Atlas's own module loader: the four single-spa
+   * lifecycles, and a second copy mounted next to Atlas's that updates with only a host context (as
+   * Atlas3 does), unmounts cleanly and mounts again. Checked on React develop and on the Vue port.
+   */
+  const BUNDLE_URL = '/resources/wizards/lifecycles.js'
+  type Lifecycles = Record<string, (props?: unknown) => Promise<unknown>>
+  type CheckWindow = Window & {
+    System: { import(url: string): Promise<Lifecycles> }
+    wizardsBundle?: Lifecycles
+    wizardsCheckProps?: Record<string, unknown>
+  }
+
+  test('exports the single-spa lifecycles, and mounts, updates, unmounts and mounts again', async () => {
+    const { page } = session
+    const names = await page.evaluate(async url => {
+      const win = window as unknown as CheckWindow
+      const bundle = await win.System.import(url)
+      win.wizardsBundle = bundle
+      return Object.keys(bundle)
+        .filter(name => typeof bundle[name] === 'function')
+        .sort()
+    }, BUNDLE_URL)
+    expect(names).toEqual(['bootstrap', 'mount', 'unmount', 'update'])
+
+    const lifecycle = (step: string, hostContextOnly = false) =>
+      page.evaluate(
+        async ({ step, hostContextOnly }) => {
+          const win = window as unknown as CheckWindow
+          if (!win.wizardsCheckProps) {
+            const domElement = document.createElement('div')
+            domElement.id = 'wizards-bundle-check'
+            document.body.appendChild(domElement)
+            win.wizardsCheckProps = {
+              name: 'wizards-bundle-check',
+              appId: 'wizards-bundle-check',
+              domElement,
+              isAtlas: true,
+              getToken: async () => '',
+              username: 'admin',
+              locale: 'en',
+              hostContext: { check: 1 },
+              authContext: {}
+            }
+          }
+          const props = hostContextOnly
+            ? { name: 'wizards-bundle-check', hostContext: { check: 2 } }
+            : win.wizardsCheckProps
+          await win.wizardsBundle![step](props)
+        },
+        { step, hostContextOnly }
+      )
+    const check = page.locator('#wizards-bundle-check')
+    // The copy has no dataset, so it lists no wizards; its search box shows it is mounted.
+    const checkWizard = check.getByRole('searchbox', { name: 'Search wizards' })
+
+    try {
+      await lifecycle('bootstrap')
+      await lifecycle('mount')
+      await expect(checkWizard).toBeVisible()
+      await lifecycle('update', true)
+      await expect(checkWizard).toBeVisible()
+      await lifecycle('unmount')
+      await expect(check.locator('*')).toHaveCount(0)
+      await lifecycle('mount')
+      await expect(checkWizard).toBeVisible()
+      await lifecycle('unmount')
+      await expect(check.locator('*')).toHaveCount(0)
+    } finally {
+      await page.evaluate(() => document.getElementById('wizards-bundle-check')?.remove())
+    }
+  })
+})
