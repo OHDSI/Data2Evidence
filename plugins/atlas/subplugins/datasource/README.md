@@ -69,7 +69,7 @@ npm run build -- --mode development
 This plugin is built by `npm run build` in `plugins/atlas` (the list is
 `plugins/atlas/scripts/builds.js`). `scripts/build-atlas.sh` and the `ATLAS`
 matrix job in `.github/workflows/docker-build-push.yaml` call it. The build
-runs `npm install --legacy-peer-deps` + `npm run build` in this folder, then
+runs `npm ci --legacy-peer-deps` + `npm run build` in this folder, then
 the `plugins/atlas` install, whose `scripts/postinstall.js` copies `dist-atlas/`
 into `plugins/atlas/resources/atlas/plugins/datasource/`.
 
