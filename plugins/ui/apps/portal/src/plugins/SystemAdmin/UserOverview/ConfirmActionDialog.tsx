@@ -1,27 +1,27 @@
 import React, { FC, ReactNode, useState } from "react";
 import { Button, Dialog } from "ui-react";
-import { useTranslation } from "../../../../contexts";
 
-interface ConfirmPermissionDialogProps {
+interface ConfirmActionDialogProps {
   open: boolean;
   title: string;
   confirmLabel: string;
+  cancelLabel: string;
   danger?: boolean;
   children: ReactNode;
   onConfirm: () => Promise<void>;
   onClose: () => void;
 }
 
-export const ConfirmPermissionDialog: FC<ConfirmPermissionDialogProps> = ({
+export const ConfirmActionDialog: FC<ConfirmActionDialogProps> = ({
   open,
   title,
   confirmLabel,
+  cancelLabel,
   danger,
   children,
   onConfirm,
   onClose,
 }) => {
-  const { getText, i18nKeys } = useTranslation();
   const [busy, setBusy] = useState(false);
 
   const handleConfirm = async () => {
@@ -43,7 +43,7 @@ export const ConfirmPermissionDialog: FC<ConfirmPermissionDialogProps> = ({
       actions={
         <>
           <Button variant="secondary" disabled={busy} onClick={onClose}>
-            {getText(i18nKeys.DATA_SOURCE_PERMISSION__CANCEL)}
+            {cancelLabel}
           </Button>
           <Button
             variant={danger ? "danger-solid" : "primary"}
