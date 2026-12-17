@@ -6,11 +6,11 @@ The SQL translator used by `alp-base-utils/src/helpers/hanaTranslation.ts` when
 `legacy` (the regex translator) and `shadow` (legacy's result, with sqlrender-rs's compared and
 logged) stay selectable for one release.
 
-- Source: https://github.com/p-hoffmann/sqlrender-rs, branch `hana-source`, commit
-  `255f4c86b90d76bd6928b9afe348751b5d66a625`
-- Built by the `wasm` workflow, run 49236473757 (artifact `sqlrender-wasm-package`)
+- Source: https://github.com/p-hoffmann/sqlrender-rs, branch `main`, commit
+  `effd860a51e3005d6f693c7aa0c0a1fc3ee943ba`
+- Built by the `wasm` workflow, run 49557404456 (artifact `sqlrender-wasm-package`)
 - `sqlrender_wasm_bg.wasm` SHA-256 (before compression):
-  `9eb1803260d215494b2c0c6fa53a3d3331ee719c4eeac78dcee7afefafa4f172`
+  `97d26b8a91a3e5a79caf282eaa56e91358dab2e0c1ac2dcb59d29846de10aa9b`
 - API: `translateFrom(sql, "hana", target, { schemaPlaceholders, paramStyle, paramTypes })`,
   errors are `SqlRenderError { kind, message, construct? }`; see `index.d.ts` and
   `bindings/wasm/README.md` upstream.
@@ -30,7 +30,7 @@ This copy will be replaced by the published package once there is one.
 ## Refreshing
 
 ```sh
-gh run list -R p-hoffmann/sqlrender-rs -b hana-source --workflow wasm -L 5
+gh run list -R p-hoffmann/sqlrender-rs -b main --workflow wasm -L 5
 gh run download <run id> -R p-hoffmann/sqlrender-rs -n sqlrender-wasm-package -D <dir>
 ./refresh.sh <dir>
 ```

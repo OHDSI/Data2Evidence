@@ -58,7 +58,7 @@ export function translate(
 export function supportedDialects(): string[];
 
 /**
- * Resolves once an instance that overflowed the call stack has been replaced. Calls made after
- * the replacement is ready (normally a few milliseconds) work without it.
+ * Resolves once an instance that overflowed the call stack or trapped has been replaced. Calls
+ * made after the replacement is ready (normally a few milliseconds) work without it.
  */
 export function reinitialize(): Promise<void>;
