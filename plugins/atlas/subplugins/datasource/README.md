@@ -74,8 +74,8 @@ the `plugins/atlas` install, whose `scripts/postinstall.js` copies `dist-atlas/`
 into `plugins/atlas/resources/atlas/plugins/datasource/`.
 
 `@d2e/ui` is a `file:` dev dependency. The app imports the built `dist/` of
-`plugins/atlas/libs/d2e-ui`. Run `npm run build` in that folder first (or
-`npm run build` in `plugins/atlas`).
+`plugins/atlas/libs/d2e-ui`. Run `npm ci && npm run build` in that
+folder first (or `npm run build` in `plugins/atlas`).
 
 For local dev without a full image rebuild, `docker-compose-local.yml`
 bind-mounts this app's build output straight into the running `alp-trex`

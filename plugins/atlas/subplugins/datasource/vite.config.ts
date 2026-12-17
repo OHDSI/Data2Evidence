@@ -17,9 +17,8 @@ export default defineConfig(({ mode }) => {
       dedupe: ["vue", "vuetify"],
       alias: [
         // The bundled @d2e/ui dist imports `vuetify/components` with a bare
-        // specifier; resolve it to the installed copy so the isolated atlas
-        // build (npm install --legacy-peer-deps) can find it. Mirrors
-        // patient-analytics.
+        // specifier; resolve it to this app's copy, not the library's own.
+        // Mirrors patient-analytics.
         {
           find: /^vuetify\/(components|directives)(\/(.+))?$/,
           replacement: path.join(vuetifyDir, "lib/$1$2"),

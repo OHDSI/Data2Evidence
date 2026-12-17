@@ -18,7 +18,6 @@ export GITHUB_TOKEN=<GITHUB_PERSONAL_ACCESS_TOKEN>
 ### Local development setup
 
 - Copy contents of `.env.example` to a new `.env` file in the `/apps/portal` directory
-- Run `nx build vue-mri` to build patient analytics used by portal
 - Run `nx build jobs` to build log viewer used by jobs plugin in portal
 - Run `nx build mapping` to build mapping used by ETL plugin in portal
 - Run `nx build @portal/plugin` to build libs used by portal

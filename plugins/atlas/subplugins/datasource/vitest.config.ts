@@ -11,7 +11,7 @@ export default defineConfig({
     dedupe: ["vue", "vuetify"],
     alias: [
       // Match vite.config: resolve @d2e/ui's bare `vuetify/components` imports
-      // to the installed copy (hoisted or app-local).
+      // to this app's copy.
       {
         find: /^vuetify\/(components|directives)(\/(.+))?$/,
         replacement: path.join(vuetifyDir, "lib/$1$2"),
@@ -25,7 +25,7 @@ export default defineConfig({
     // @ohdsi/atlas-ui wraps Vuetify components, which import .css side-effect
     // files directly. Node's ESM loader can't handle those; inlining vuetify
     // routes it through Vite's own transform pipeline instead (same fix
-    // vue-mri-ui-lib's vite.config.ts test.deps.inline uses).
+    // patient-analytics' vite.config.ts test.deps.inline uses).
     server: {
       deps: {
         inline: ["vuetify", "@ohdsi/atlas-ui"],
