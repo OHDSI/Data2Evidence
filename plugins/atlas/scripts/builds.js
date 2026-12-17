@@ -46,4 +46,13 @@ export const BUILDS = [
     entry: 'index.system.js',
     stage: 'datasource',
   },
+  {
+    name: 'wizards',
+    dir: 'subplugins/wizards',
+    install: ['install', '--legacy-peer-deps'],
+    scripts: ['build'],
+    out: 'dist',
+    entry: 'index.system.js',
+    stage: 'wizards',
+  },
 ];
