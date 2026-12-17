@@ -6,12 +6,12 @@ describe('routes', () => {
     expect(pluginSourceHash('a b')).toBe('#/plugins/datasources/a%20b')
   })
 
-  it('keeps the open Atlas3 report only for an accessible source', () => {
-    expect(sourceTargetHash('abc', 'approved', '#/datasources/old/person')).toBe('#/datasources/abc/person')
-    expect(sourceTargetHash('abc', 'approved', '#/datasources/old/plugin:datasources:description')).toBe('#/plugins/datasources/abc')
-    expect(sourceTargetHash('abc', 'approved', '#/plugins/datasources/old')).toBe('#/plugins/datasources/abc')
-    expect(sourceTargetHash('abc', 'no-access', '#/datasources/old/person')).toBe('#/plugins/datasources/abc')
-    expect(sourceTargetHash('abc', 'pending', '#/datasources/old/dashboard')).toBe('#/plugins/datasources/abc')
+  it('keeps the open Atlas3 report only when reports are available', () => {
+    expect(sourceTargetHash('abc', true, '#/datasources/old/person')).toBe('#/datasources/abc/person')
+    expect(sourceTargetHash('abc', true, '#/datasources/old/plugin:datasources:description')).toBe('#/plugins/datasources/abc')
+    expect(sourceTargetHash('abc', true, '#/plugins/datasources/old')).toBe('#/plugins/datasources/abc')
+    expect(sourceTargetHash('abc', false, '#/datasources/old/person')).toBe('#/plugins/datasources/abc')
+    expect(sourceTargetHash('abc', false, '#/datasources/old/dashboard')).toBe('#/plugins/datasources/abc')
   })
 
   it('parses the plugin source key only from a source route', () => {

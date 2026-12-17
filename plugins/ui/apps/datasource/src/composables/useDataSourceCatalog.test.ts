@@ -51,7 +51,23 @@ describe('toCardVM', () => {
     expect(vm.version).toBe('omop5-2')
     expect(vm.isPublic).toBe(true)
     expect(vm.access).toBe('approved')
+    expect(vm.canViewReports).toBe(true)
   })
+
+  it.each(['pending', 'no-access', 'restricted'] as const)('hides reports for %s access', access => {
+    expect(toCardVM(base, access).canViewReports).toBe(false)
+  })
+
+  it('preserves approved access without offering reports for No CDM datasets', () => {
+    const noCdm = { ...base, type: null, dataModel: null, schemaOption: 'no_cdm' }
+    expect(systemPortal.isOverviewDataset(noCdm)).toBe(true)
+    expect(toCardVM(noCdm, 'approved')).toMatchObject({ access: 'approved', canViewReports: false })
+  })
+})
+
+it('does not infer No CDM from a missing type or an unrelated source type', () => {
+  expect(systemPortal.isOverviewDataset({ ...base, type: null })).toBe(false)
+  expect(systemPortal.isOverviewDataset({ ...base, type: 'source' })).toBe(false)
 })
 
 describe('sortCards / filterCards', () => {
