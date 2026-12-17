@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Component explorer for @d2e/ui. It runs Histoire. It is outside the bun workspace because Histoire needs vite 7 and the workspace pins vite 6.",
+  "description": "Component explorer for @d2e/ui. It runs Histoire.",
   "engines": {
     "node": ">=20.19"
   },
