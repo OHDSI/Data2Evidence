@@ -90,7 +90,7 @@ jobs:
       if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
       working-directory: ./plugins/atlas/subplugins/patient-analytics
       run: |
-        npm install --legacy-peer-deps
+        npm ci --legacy-peer-deps
         npm run test:ci
 
     - name: Run datasource unit tests
@@ -99,5 +99,5 @@ jobs:
       env:
         NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        npm install --legacy-peer-deps
+        npm ci --legacy-peer-deps
         npm run test:unit

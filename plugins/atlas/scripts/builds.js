@@ -31,7 +31,7 @@ export const BUILDS = [
   {
     name: 'patient-analytics',
     dir: 'subplugins/patient-analytics',
-    install: ['install', '--legacy-peer-deps'],
+    install: ['ci', '--legacy-peer-deps'],
     scripts: ['build:atlas-native'],
     out: 'dist-atlas-native',
     entry: 'index.system.js',
@@ -40,7 +40,7 @@ export const BUILDS = [
   {
     name: 'datasource',
     dir: 'subplugins/datasource',
-    install: ['install', '--legacy-peer-deps'],
+    install: ['ci', '--legacy-peer-deps'],
     scripts: ['build'],
     out: 'dist-atlas',
     entry: 'index.system.js',
