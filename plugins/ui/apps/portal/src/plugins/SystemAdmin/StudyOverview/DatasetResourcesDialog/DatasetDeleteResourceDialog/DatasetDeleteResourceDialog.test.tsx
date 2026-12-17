@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import DatasetDeleteResourceDialog from "./DatasetDeleteResourceDialog";
 
 const mockDeleteResource = jest.fn();
+const mockGetResources = jest.fn();
 const mockSetFeedback = jest.fn();
 
 jest.mock("../../../../../contexts", () => ({
@@ -18,6 +19,7 @@ jest.mock("../../../../../axios/api", () => ({
   api: {
     systemPortal: {
       deleteResource: (...args: unknown[]) => mockDeleteResource(...args),
+      getResources: (...args: unknown[]) => mockGetResources(...args),
     },
   },
 }));
@@ -57,6 +59,7 @@ const openDialog = () => {
 
 beforeEach(() => {
   mockDeleteResource.mockReset();
+  mockGetResources.mockReset();
   mockSetFeedback.mockReset();
 });
 
@@ -109,6 +112,7 @@ describe("DatasetDeleteResourceDialog", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledWith("success", "dqd_results.json"));
     expect(mockDeleteResource).toHaveBeenCalledWith("ds-1", "dqd_results.json");
     expect(mockSetFeedback).not.toHaveBeenCalled();
+    expect(mockGetResources).not.toHaveBeenCalled();
   });
 
   it("disables Yes, delete while the request is in progress", async () => {
@@ -127,6 +131,7 @@ describe("DatasetDeleteResourceDialog", () => {
   it("keeps the dialog open and shows the fixed error toast when deletion fails", async () => {
     const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
     mockDeleteResource.mockRejectedValue({ data: { message: "Error occurred in Supabase storage object deletion" } });
+    mockGetResources.mockResolvedValue({ resources: [RESOURCE, { name: "other.csv" }] });
     const { onClose } = openDialog();
 
     fireEvent.click(screen.getByText(YES));
@@ -142,6 +147,33 @@ describe("DatasetDeleteResourceDialog", () => {
     );
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByText(YES)).toBeTruthy();
+    consoleError.mockRestore();
+  });
+
+  it("reports success when the delete response fails but the file is no longer listed", async () => {
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    mockDeleteResource.mockRejectedValue({ status: 502 });
+    mockGetResources.mockResolvedValue({ resources: [{ name: "other.csv" }] });
+    const { onClose } = openDialog();
+
+    fireEvent.click(screen.getByText(YES));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith("success", "dqd_results.json"));
+    expect(mockGetResources).toHaveBeenCalledWith("ds-1");
+    expect(mockSetFeedback).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it("shows the error toast when the delete fails and the list can't be loaded either", async () => {
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    mockDeleteResource.mockRejectedValue({ status: 502 });
+    mockGetResources.mockRejectedValue({ status: 502 });
+    const { onClose } = openDialog();
+
+    fireEvent.click(screen.getByText(YES));
+
+    await waitFor(() => expect(mockSetFeedback).toHaveBeenCalledWith(expect.objectContaining({ type: "error" })));
+    expect(onClose).not.toHaveBeenCalled();
     consoleError.mockRestore();
   });
 });

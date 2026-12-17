@@ -4,6 +4,18 @@ import { api } from "../../../../../axios/api";
 import { useFeedback, useTranslation } from "../../../../../contexts";
 import { ConfirmActionDialog } from "../../../../../components/ConfirmActionDialog/ConfirmActionDialog";
 
+// True only when the list loads and the file isn't in it. If the list can't be
+// loaded either, we can't tell, so the delete is treated as failed.
+const isNoLongerListed = async (datasetId: string, fileName: string): Promise<boolean> => {
+  try {
+    const response = await api.systemPortal.getResources(datasetId);
+    const resources: DatasetResource[] | undefined = response?.resources;
+    return Array.isArray(resources) && !resources.some((r) => r.name === fileName);
+  } catch {
+    return false;
+  }
+};
+
 interface DatasetDeleteResourceDialogProps {
   datasetId: string;
   resource: DatasetResource;
@@ -23,6 +35,12 @@ const DatasetDeleteResourceDialog: FC<DatasetDeleteResourceDialogProps> = ({ dat
       await api.systemPortal.deleteResource(datasetId, resource.name);
     } catch (error) {
       console.error("Error when trying to delete resource", error);
+      // The file can be deleted even though the response failed (timeout, dropped
+      // connection, 502). If it's no longer listed, the delete worked.
+      if (await isNoLongerListed(datasetId, resource.name)) {
+        typeof onClose === "function" && onClose("success", resource.name);
+        return;
+      }
       setFeedback({
         variant: "alert",
         type: "error",

@@ -124,3 +124,26 @@ describe("SupabaseStorageClient object URLs, continued", () => {
     assert(objectRequest("GET").endsWith("/datasets/ds-1/Data_Dictionary-2024.csv"));
   });
 });
+
+// Review of #3508: a delete that worked but whose response was lost made every
+// retry fail, because storage reports the missing file as an error.
+describe("SupabaseStorageClient.delete when the file is already gone", () => {
+  const respondToDelete = (response: () => Response) => {
+    const recording = globalThis.fetch;
+    globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) =>
+      init?.method === "DELETE" ? Promise.resolve(response()) : recording(input, init)) as typeof fetch;
+  };
+
+  it("treats storage's not_found answer as deleted", async () => {
+    respondToDelete(() =>
+      new Response('{"statusCode":"404","error":"not_found","message":"Object not found"}', { status: 400 })
+    );
+    const result = await new SupabaseStorageClient().delete("ds-1", "gone.txt");
+    assertEquals(result.status, "success");
+  });
+
+  it("still reports other failures as a server error", async () => {
+    respondToDelete(() => new Response("boom", { status: 500 }));
+    await assertRejects(() => new SupabaseStorageClient().delete("ds-1", "file.txt"));
+  });
+});
