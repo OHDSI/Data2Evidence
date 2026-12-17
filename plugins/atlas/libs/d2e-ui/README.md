@@ -1,16 +1,15 @@
 # `@d2e/ui`
 
 Vue 3 and Vuetify components for D2E, with the design tokens from the D2E
-design system. The application and the Atlas data-quality plugin read the
-source directly through vite aliases. Every other consumer uses the built
-artifact — see below.
+design system. The Atlas apps (the data-quality plugin today) take this
+library as a `file:` dev dependency and import its built `dist/`. The vue-mri
+application still reads the source through aliases in
+`apps/vue-mri-ui-lib/vite.config*.ts`.
 
 ## Consuming the built package
 
-The application consumes this package as **source**, through aliases in
-`apps/vue-mri-ui-lib/vite.config*.ts`, and so does the Atlas data-quality
-plugin, through `plugins/atlas/subplugins/data-quality/vite.config.mjs`. Any
-other consumer should use the built artifact:
+An app lists `"@d2e/ui": "file:../../libs/d2e-ui"` in `devDependencies` and
+imports the built package:
 
 ```ts
 import { D2eButton, D2eDialog } from "@d2e/ui";
@@ -18,9 +17,11 @@ import "@d2e/ui/tokens.css";
 import "@d2e/ui/style.css";   // component styles — required for the built package
 ```
 
-`style.css` is new with the build. Scoped SFC styles used to be compiled into
-each consumer's own bundle; the built package emits them as one file instead.
-The application does not need it while it reads source.
+`style.css` holds the scoped SFC styles of the components. The app must import
+it next to `tokens.css`.
+
+A change to the library needs `npm run build` in `libs/d2e-ui` before an app
+build or test. `npm run build` in `plugins/atlas` does it first.
 
 `vue` and `vuetify` are peer dependencies and are never bundled. Components
 import the Vuetify pieces they use, so a consumer does **not** need

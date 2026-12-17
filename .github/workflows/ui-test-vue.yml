@@ -55,6 +55,8 @@ jobs:
           vue_mri_ui_lib_changed:
             - 'plugins/ui/apps/vue-mri-ui-lib/**'
             - 'plugins/atlas/libs/d2e-ui/**'
+            - 'plugins/atlas/subplugins/data-quality/**'
+            - 'plugins/atlas/scripts/**'
             - '.github/workflows/ui-test-vue.yml'
 
     - name: Setup bun if vue files have changed
@@ -103,3 +105,12 @@ jobs:
         # build the distributable and check its contract
         npm run build
         npm run verify:dist
+
+    - name: Run data-quality unit tests
+      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
+      working-directory: ./plugins/atlas/subplugins/data-quality
+      env:
+        NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        npm install
+        npm test
