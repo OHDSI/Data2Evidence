@@ -93,7 +93,6 @@ export default defineConfig({
   // finds. Order matters: the more specific patterns come before bare
   // `vuetify`.
   resolve: {
-    dedupe: ['vue', 'vuetify'],
     alias: [
       // Load the d4l loader from the un-bundled Stencil esm files staged next
       // to index.system.js (see copyD4lStencilChunks above)

@@ -124,7 +124,6 @@ export default defineConfig(({ command, mode }) => {
     },
 
     resolve: {
-      dedupe: ['vue', 'vuetify'],
       alias: [
         // Dedupe Vue to prevent multiple instances (matching webpack alias)
         { find: 'vue', replacement: vueDir },
