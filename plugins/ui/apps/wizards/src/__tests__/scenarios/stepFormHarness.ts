@@ -1,5 +1,5 @@
-import type { PortalProps } from "../types/portal";
-import type { WizardDefinition } from "../types/wizard";
+import type { PortalProps } from "../../types/portal";
+import type { WizardDefinition } from "../../types/wizard";
 
 /**
  * Contract between the shared StepForm scenarios and a framework adapter.

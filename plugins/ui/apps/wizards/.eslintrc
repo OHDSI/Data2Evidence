@@ -29,7 +29,7 @@
   "overrides": [
     {
       // Tests define small stub components inline.
-      "files": ["**/__tests__/**", "**/__parity__/**"],
+      "files": ["**/__tests__/**"],
       "rules": { "vue/one-component-per-file": "off" },
     },
   ],

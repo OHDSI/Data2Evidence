@@ -1,5 +1,5 @@
 /**
- * Runs the StepForm parity scenarios against the Vue StepForm (#3678).
+ * Runs the StepForm scenarios against the Vue StepForm (#3678).
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { screen, waitFor, within } from "@testing-library/dom";
@@ -7,40 +7,40 @@ import userEvent from "@testing-library/user-event";
 import { createPinia, setActivePinia } from "pinia";
 import { createVuetify } from "vuetify";
 import { expect, vi } from "vitest";
-import StepForm from "../components/StepForm.vue";
-import { usePortalPropsStore } from "../stores/portalProps";
-import { useWizardStore } from "../stores/wizard";
-import type { PortalProps } from "../types/portal";
+import StepForm from "../../components/StepForm.vue";
+import { usePortalPropsStore } from "../../stores/portalProps";
+import { useWizardStore } from "../../stores/wizard";
+import type { PortalProps } from "../../types/portal";
 import { defineStepFormScenarios } from "./stepForm.scenarios";
-import { parityMocks } from "./stepForm.mocks";
+import { scenarioMocks } from "./stepForm.mocks";
 import type { StepFormAdapter } from "./stepFormHarness";
 
-vi.mock("../config/wizardDefinitions", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../config/wizardDefinitions")>()),
-  getWizardById: (...args: unknown[]) => (parityMocks.getWizardById as (...a: unknown[]) => unknown)(...args),
+vi.mock("../../config/wizardDefinitions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../config/wizardDefinitions")>()),
+  getWizardById: (...args: unknown[]) => (scenarioMocks.getWizardById as (...a: unknown[]) => unknown)(...args),
 }));
 
-vi.mock("../config/cdwConfig", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../config/cdwConfig")>()),
-  fetchCdwConfig: (...args: unknown[]) => (parityMocks.fetchCdwConfig as (...a: unknown[]) => unknown)(...args),
+vi.mock("../../config/cdwConfig", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../config/cdwConfig")>()),
+  fetchCdwConfig: (...args: unknown[]) => (scenarioMocks.fetchCdwConfig as (...a: unknown[]) => unknown)(...args),
   fetchAttributeValues: (...args: unknown[]) =>
-    (parityMocks.fetchAttributeValues as (...a: unknown[]) => unknown)(...args),
+    (scenarioMocks.fetchAttributeValues as (...a: unknown[]) => unknown)(...args),
 }));
 
-vi.mock("../api/atlasSourceApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../api/atlasSourceApi")>()),
-  listAtlasSources: (...args: unknown[]) => (parityMocks.listAtlasSources as (...a: unknown[]) => unknown)(...args),
+vi.mock("../../api/atlasSourceApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../api/atlasSourceApi")>()),
+  listAtlasSources: (...args: unknown[]) => (scenarioMocks.listAtlasSources as (...a: unknown[]) => unknown)(...args),
 }));
 
-vi.mock("../services/wizardDashboardFlow", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../services/wizardDashboardFlow")>()),
+vi.mock("../../services/wizardDashboardFlow", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../services/wizardDashboardFlow")>()),
   runWizardDashboardFlow: (...args: unknown[]) =>
-    (parityMocks.runWizardDashboardFlow as (...a: unknown[]) => unknown)(...args),
+    (scenarioMocks.runWizardDashboardFlow as (...a: unknown[]) => unknown)(...args),
 }));
 
 // Keeps the bookmark cache off the network; it is not part of the form.
-vi.mock("../api/wizardCohortApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../api/wizardCohortApi")>()),
+vi.mock("../../api/wizardCohortApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../api/wizardCohortApi")>()),
   listPatientAnalyticsCohorts: async () => [],
 }));
 
@@ -54,7 +54,7 @@ const vueAdapter: StepFormAdapter = {
     // StepForm reads formData as its starting values, so set up first,
     // as WizardShell only shows it once a wizard is selected.
     if (options.wizard) {
-      parityMocks.getWizardById.mockResolvedValue(options.wizard);
+      scenarioMocks.getWizardById.mockResolvedValue(options.wizard);
       await store.selectWizard(options.wizard.id);
       if (options.formData) store.updateFormData(options.formData);
     }

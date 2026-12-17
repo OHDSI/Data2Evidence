@@ -1,17 +1,17 @@
 /**
- * Runs the dashboard flow parity scenarios against the Vue composable (#3678).
+ * Runs the dashboard flow scenarios against the Vue composable (#3678).
  */
 import { defineComponent, h, ref } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { vi } from "vitest";
-import { useWizardDashboardFlow } from "../composables/useWizardDashboardFlow";
+import { useWizardDashboardFlow } from "../../composables/useWizardDashboardFlow";
 import { defineDashboardFlowScenarios, type DashboardFlowMountOptions } from "./dashboardFlow.scenarios";
-import { parityMocks } from "./stepForm.mocks";
+import { scenarioMocks } from "./stepForm.mocks";
 
-vi.mock("../services/wizardDashboardFlow", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../services/wizardDashboardFlow")>()),
+vi.mock("../../services/wizardDashboardFlow", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../services/wizardDashboardFlow")>()),
   runWizardDashboardFlow: (...args: unknown[]) =>
-    (parityMocks.runWizardDashboardFlow as (...a: unknown[]) => unknown)(...args),
+    (scenarioMocks.runWizardDashboardFlow as (...a: unknown[]) => unknown)(...args),
 }));
 
 defineDashboardFlowScenarios({

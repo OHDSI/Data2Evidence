@@ -3,13 +3,14 @@ withDefaults(defineProps<{ size?: number }>(), { size: 16 });
 </script>
 
 <template>
+  <!-- Exposed as an image, as the React wizard's Generate icon was. -->
   <svg
     :width="size"
     :height="size"
     viewBox="0 0 45 45"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
-    aria-hidden="true"
+    role="img"
     style="vertical-align: middle"
   >
     <mask

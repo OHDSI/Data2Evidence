@@ -7,7 +7,6 @@ import type { FieldDefinition } from "../types/wizard";
 import { getYearOrderError, isFieldDisabledByGroupLimit, type ResolvedWizardFieldGroup } from "../utils/wizardSections";
 import { D2eSelect } from "@d2e/ui";
 import { FieldLabel } from "./FieldLabel";
-import { ICON_MENU_DOWN } from "./icons";
 import TypeaheadField from "./TypeaheadField.vue";
 import styles from "./StepForm.module.css";
 import { getFieldErrorId, getGroupErrorId, joinIds, wizardFormContextKey } from "./wizardFormContext";
@@ -42,7 +41,8 @@ const isTypeahead = computed(
   () => props.field.type === "text" && !!props.field.configPath && !!context.configMeta.value,
 );
 const excludeDescendantsKey = computed(() => `${id.value}_excludeDescendants`);
-const showsExcludeDescendants = computed(() => id.value.startsWith("condition") && !!form.values[id.value]);
+const isConditionField = computed(() => id.value.startsWith("condition"));
+const showsExcludeDescendants = computed(() => isConditionField.value && !!form.values[id.value]);
 
 const disabledByGroupLimit = computed(() =>
   props.group ? isFieldDisabledByGroupLimit(props.group, id.value, form.values) : false,
@@ -73,6 +73,13 @@ const selectValue = (name: string) => textValue(name) || null;
 /** A required year picker's red asterisk is drawn by CSS (.requiredSelect): D2eSelect takes its label as plain text. */
 const yearSelectClass = computed(() => (props.field.required ? styles.requiredSelect : undefined));
 
+/**
+ * The year pickers have no chevron and their list follows the #131 menu list
+ * design (styled in global.css under .wizard-select-menu). D2eSelect's own
+ * menu classes are carried through, since contentClass replaces them.
+ */
+const YEAR_MENU_PROPS = { contentClass: "v-select__content d2e-select__menu wizard-select-menu" };
+
 /** D2eSelect exposes no focus(); focus goes to its input, as with a native select. */
 const bindSelect = (name: string) => (component: unknown) =>
   form.bindElement(name)((component as { $el?: Element } | null)?.$el?.querySelector?.("input") ?? null);
@@ -97,6 +104,7 @@ const onChecked = (name: string, event: Event) => form.setValue(name, (event.tar
         :invalid="!!fieldError"
         :described-by="describedBy"
         :allow-free-text="field.allowFreeText"
+        :show-chevron="!isConditionField"
         @update:state="context.setTypeaheadState(id, $event)"
         @update:display-value="context.setDisplayValue(id, $event)"
         @update:model-value="form.setValue(id, $event)"
@@ -129,7 +137,8 @@ const onChecked = (name: string, event: Event) => form.setValue(name, (event.tar
         :error="!!yearFromError"
         :aria-invalid="String(!!yearFromError)"
         :aria-describedby="yearDescribedBy"
-        :menu-icon="ICON_MENU_DOWN"
+        menu-icon=""
+        :menu-props="YEAR_MENU_PROPS"
         size="sm"
         hide-details
         @update:model-value="form.setValue(fromName, $event ?? '')"
@@ -145,7 +154,8 @@ const onChecked = (name: string, event: Event) => form.setValue(name, (event.tar
         :error="isYearToInvalid"
         :aria-invalid="String(isYearToInvalid)"
         :aria-describedby="yearDescribedBy"
-        :menu-icon="ICON_MENU_DOWN"
+        menu-icon=""
+        :menu-props="YEAR_MENU_PROPS"
         size="sm"
         hide-details
         @update:model-value="form.setValue(toName, $event ?? '')"
@@ -160,7 +170,6 @@ const onChecked = (name: string, event: Event) => form.setValue(name, (event.tar
     <div
       :class="[
         styles.outlinedField,
-        styles.hasTrailing,
         styles.numericInputAnchor,
         disabledByGroupLimit ? styles.outlinedFieldDisabled : '',
       ]"
@@ -180,20 +189,23 @@ const onChecked = (name: string, event: Event) => form.setValue(name, (event.tar
         :value="textValue(id)"
         @input="onText(id, $event)"
       />
-      <FieldLabel :for="id" :label="field.label" :required="field.required" />
-      <span :class="[styles.trailing, styles.infoTooltip]">
-        <!-- prettier-ignore -->
-        <button type="button" :class="styles.infoButton" :aria-label="`${field.label} valid formats`" :aria-describedby="`${id}-numeric-help`">i</button>
-        <span :id="`${id}-numeric-help`" role="tooltip" :class="styles.infoTooltipContent">
-          <span>Valid format:</span>
-          <ul>
-            <li>Enter a single value</li>
-            <li>&gt; or &lt; for greater/less than</li>
-            <li>&gt;= or &lt;= for greater than or equal to/less than or equal to</li>
-            <li>[x-y] or ]x-y[ for an interval including or excluding the endpoints</li>
-            <li v-if="field.allowNegative === true">(-x) for negative values</li>
-          </ul>
-          <span>E.g: &gt;=60, [50-80]</span>
+      <!-- The "i" sits right after the label, as in the React wizard and the project#131 design. -->
+      <span :class="styles.labelRow">
+        <FieldLabel :for="id" :label="field.label" :required="field.required" />
+        <span :class="styles.infoTooltip">
+          <!-- prettier-ignore -->
+          <button type="button" :class="styles.infoButton" :aria-label="`${field.label} valid formats`" :aria-describedby="`${id}-numeric-help`">i</button>
+          <span :id="`${id}-numeric-help`" role="tooltip" :class="styles.infoTooltipContent">
+            <span>Valid format:</span>
+            <ul>
+              <li>Enter a single value</li>
+              <li>&gt; or &lt; for greater/less than</li>
+              <li>&gt;= or &lt;= for greater than or equal to/less than or equal to</li>
+              <li>[x-y] or ]x-y[ for an interval including or excluding the endpoints</li>
+              <li v-if="field.allowNegative === true">(-x) for negative values</li>
+            </ul>
+            <span>E.g: &gt;=60, [50-80]</span>
+          </span>
         </span>
       </span>
       <span

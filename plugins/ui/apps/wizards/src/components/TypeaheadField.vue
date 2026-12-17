@@ -10,9 +10,11 @@
  * Validation is the form's job (utils/typeahead.ts `validateTypeahead`), so
  * this component reports the value, the display text and the input state.
  *
- * It renders the design system's outlined field with a floating label and
- * a chevron that points up while the list is open (project#131), styled by
- * StepForm.module.css like the form's other fields.
+ * It renders the design system's outlined field with a floating label and,
+ * unless showChevron is false (the Condition search fields), a chevron that
+ * points up while the list is open (project#131), styled by
+ * StepForm.module.css like the form's other fields. The list follows the
+ * #131 menu list design: the picked option is marked with a check.
  */
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { fetchAttributeValues, type ConfigMeta } from "../config/cdwConfig";
@@ -41,6 +43,7 @@ const props = withDefaults(
     invalid?: boolean;
     describedBy?: string;
     allowFreeText?: boolean;
+    showChevron?: boolean;
   }>(),
   {
     required: false,
@@ -50,6 +53,7 @@ const props = withDefaults(
     invalid: false,
     describedBy: undefined,
     allowFreeText: false,
+    showChevron: true,
   },
 );
 
@@ -76,6 +80,7 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 const listId = `${props.fieldId}-listbox`;
 const optionId = (index: number) => `${props.fieldId}-option-${index}`;
+const isPicked = (option: TypeaheadOption) => hasSelection.value && formatTypeaheadOption(option) === inputText.value;
 
 const emitState = () => emit("update:state", { inputText: inputText.value, hasSelection: hasSelection.value });
 
@@ -177,7 +182,7 @@ defineExpose({ focus: () => inputRef.value?.focus() });
 </script>
 
 <template>
-  <div ref="wrapperRef" :class="[styles.outlinedField, styles.hasTrailing]">
+  <div ref="wrapperRef" :class="[styles.outlinedField, showChevron ? styles.hasTrailing : '']">
     <input
       :id="fieldId"
       ref="inputRef"
@@ -198,7 +203,7 @@ defineExpose({ focus: () => inputRef.value?.focus() });
       @keydown="onKeydown"
     />
     <FieldLabel :for="fieldId" :label="label" :required="required" />
-    <span :class="styles.trailing" aria-hidden="true">
+    <span v-if="showChevron" :class="styles.trailing" aria-hidden="true">
       <span :class="[styles.chevron, isOpen ? styles.chevronOpen : '']" />
     </span>
     <ul v-if="isOpen" :id="listId" :class="styles.typeaheadDropdown" role="listbox" :aria-label="label">
@@ -211,7 +216,11 @@ defineExpose({ focus: () => inputRef.value?.focus() });
           :key="option.value"
           role="option"
           :aria-selected="index === highlightIndex"
-          :class="[styles.typeaheadOption, index === highlightIndex ? styles.typeaheadOptionHighlighted : '']"
+          :class="[
+            styles.typeaheadOption,
+            index === highlightIndex ? styles.typeaheadOptionHighlighted : '',
+            isPicked(option) ? styles.typeaheadOptionPicked : '',
+          ]"
           @mousedown.prevent="select(option)"
           @mouseenter="highlightIndex = index"
         >

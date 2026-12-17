@@ -11,3 +11,42 @@
     BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans",
     "Helvetica Neue", sans-serif;
 }
+
+/* The year pickers' list (WizardField.vue YEAR_MENU_PROPS), as the #131 menu
+   list design: 40px rows, grey hover, and a darker grey with a check for the
+   picked year. Global because Vuetify renders the menu outside the app. */
+.wizard-select-menu .v-list .v-list-item.v-list-item {
+  min-height: 40px;
+  padding-inline: 16px;
+}
+
+.wizard-select-menu .v-list-item.v-list-item > .v-list-item__overlay {
+  opacity: 0;
+}
+
+.wizard-select-menu .v-list-item:hover,
+.wizard-select-menu .v-list-item:focus-visible {
+  background: #f6f6f6;
+}
+
+.wizard-select-menu .v-list-item--active,
+.wizard-select-menu .v-list-item--active:hover {
+  background: #e0e0e0;
+  padding-inline-end: 48px;
+}
+
+/* On the content, not the row: Vuetify uses the row's ::after for its focus ring. */
+.wizard-select-menu .v-list-item--active > .v-list-item__content::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+  background: var(--d2e-color-primary, #000080);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}

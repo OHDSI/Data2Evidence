@@ -101,7 +101,7 @@ wizards/
 │   ├── stores/             # Pinia stores (wizard state, portal props)
 │   ├── composables/        # Form state and dashboard flow
 │   ├── components/         # UI components
-│   ├── __parity__/         # Shared behaviour and markup scenarios
+│   ├── __tests__/scenarios/ # Behaviour, markup and request snapshot tests
 │   ├── config/             # Wizard definitions
 │   ├── types/              # TypeScript types
 │   └── utils/              # Helper functions

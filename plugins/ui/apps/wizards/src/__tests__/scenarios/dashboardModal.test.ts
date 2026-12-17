@@ -1,10 +1,10 @@
 /**
- * Runs the dashboard modal and iframe parity scenarios against the Vue components (#3678).
+ * Runs the dashboard modal and iframe scenarios against the Vue components (#3678).
  */
 import { flushPromises, mount } from "@vue/test-utils";
 import { h, nextTick, shallowRef, type Component } from "vue";
-import ShinyDashboardIframe from "../components/ShinyDashboardIframe.vue";
-import WizardDashboardModal from "../components/WizardDashboardModal.vue";
+import ShinyDashboardIframe from "../../components/ShinyDashboardIframe.vue";
+import WizardDashboardModal from "../../components/WizardDashboardModal.vue";
 import { defineDashboardModalScenarios, type ModalProps, type MountedComponent } from "./dashboardModal.scenarios";
 
 function mountVue<P extends object>(component: Component, props: P, toVueProps: (p: P) => object): MountedComponent<P> {

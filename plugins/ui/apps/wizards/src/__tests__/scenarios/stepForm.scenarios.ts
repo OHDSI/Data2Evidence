@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { waitFor, within } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
-import * as deepLinks from "../utils/deepLinks";
+import * as deepLinks from "../../utils/deepLinks";
 import { CONDITION_PATH, DATASET_ID, GENDER_PATH, incidenceWizard } from "./stepForm.fixtures";
 import { markup } from "./markup";
-import { parityMocks, resetParityMocks } from "./stepForm.mocks";
+import { scenarioMocks, resetScenarioMocks } from "./stepForm.mocks";
 import type { StepFormAdapter, StepFormHarness, StepFormMountOptions } from "./stepFormHarness";
 
 /**
@@ -25,7 +25,7 @@ const ATLAS_PROPS = { isAtlas: true, datasetId: DATASET_ID, username: "admin", g
 const labelOf = (label: string) => new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\*)?$`);
 
 export function defineStepFormScenarios(adapter: StepFormAdapter): void {
-  describe(`StepForm parity (${adapter.name})`, () => {
+  describe(`StepForm (${adapter.name})`, () => {
     let harness: StepFormHarness | undefined;
     const user = userEvent.setup();
 
@@ -53,7 +53,7 @@ export function defineStepFormScenarios(adapter: StepFormAdapter): void {
     };
 
     beforeEach(() => {
-      resetParityMocks();
+      resetScenarioMocks();
       // jsdom has no layout; the form scrolls invalid groups into view.
       Element.prototype.scrollIntoView = () => {};
     });
@@ -141,7 +141,7 @@ export function defineStepFormScenarios(adapter: StepFormAdapter): void {
       });
 
       it('shows "Data source unavailable" when the sources cannot be loaded', async () => {
-        parityMocks.listAtlasSources.mockRejectedValue(new Error("network"));
+        scenarioMocks.listAtlasSources.mockRejectedValue(new Error("network"));
         await mount();
         await waitFor(() => expect(showsSourceName("Data source unavailable")).toBe(true));
       });
@@ -149,7 +149,7 @@ export function defineStepFormScenarios(adapter: StepFormAdapter): void {
       it("has no data source field outside Atlas", async () => {
         await mount({ portalProps: { datasetId: DATASET_ID } });
         expect(view().queryByLabelText("Data source")).toBeNull();
-        expect(parityMocks.listAtlasSources).not.toHaveBeenCalled();
+        expect(scenarioMocks.listAtlasSources).not.toHaveBeenCalled();
       });
     });
 
@@ -187,7 +187,7 @@ export function defineStepFormScenarios(adapter: StepFormAdapter): void {
         await submit();
         await waitFor(() => expect(alerts().length).toBeGreaterThan(0));
         expect(payloadSpy).not.toHaveBeenCalled();
-        expect(parityMocks.runWizardDashboardFlow).not.toHaveBeenCalled();
+        expect(scenarioMocks.runWizardDashboardFlow).not.toHaveBeenCalled();
         expect(page().queryByRole("dialog")).toBeNull();
       });
     });
@@ -290,7 +290,12 @@ export function defineStepFormScenarios(adapter: StepFormAdapter): void {
       it("loads the options up front and lists them on focus", async () => {
         await mount();
         await waitFor(() =>
-          expect(parityMocks.fetchAttributeValues).toHaveBeenCalledWith(GENDER_PATH, expect.anything(), DATASET_ID, ""),
+          expect(scenarioMocks.fetchAttributeValues).toHaveBeenCalledWith(
+            GENDER_PATH,
+            expect.anything(),
+            DATASET_ID,
+            "",
+          ),
         );
         await user.click(field("Gender"));
         const listbox = await page().findByRole("listbox");
@@ -306,14 +311,14 @@ export function defineStepFormScenarios(adapter: StepFormAdapter): void {
         await waitFor(() => expect(field("Gender").placeholder).toBe("Search Gender"));
         await user.type(field("Gender"), "Fe");
         await waitFor(() =>
-          expect(parityMocks.fetchAttributeValues).toHaveBeenCalledWith(
+          expect(scenarioMocks.fetchAttributeValues).toHaveBeenCalledWith(
             GENDER_PATH,
             expect.anything(),
             DATASET_ID,
             "Fe",
           ),
         );
-        const queries = parityMocks.fetchAttributeValues.mock.calls
+        const queries = scenarioMocks.fetchAttributeValues.mock.calls
           .filter((c) => c[0] === GENDER_PATH)
           .map((c) => c[3]);
         expect(queries).not.toContain("F");
@@ -360,7 +365,7 @@ export function defineStepFormScenarios(adapter: StepFormAdapter): void {
       it("searches the configured attribute for each field", async () => {
         await mount();
         await waitFor(() =>
-          expect(parityMocks.fetchAttributeValues).toHaveBeenCalledWith(
+          expect(scenarioMocks.fetchAttributeValues).toHaveBeenCalledWith(
             CONDITION_PATH,
             expect.anything(),
             DATASET_ID,

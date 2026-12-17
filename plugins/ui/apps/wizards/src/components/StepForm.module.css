@@ -468,20 +468,45 @@
   z-index: 10;
 }
 
+/* Menu list rows, as in the #131 design: 40px, 16px text, grey hover, and a
+   darker grey with a check for the picked option. */
 .typeaheadOption {
-  padding: 8px 12px;
-  font-size: 14px;
+  position: relative;
+  padding: 8px 16px;
+  font-size: 16px;
+  line-height: 24px;
   cursor: pointer;
 }
 
 .typeaheadOption:hover,
 .typeaheadOptionHighlighted {
-  background: #e8eaf6;
+  background: #f6f6f6;
+}
+
+.typeaheadOptionPicked,
+.typeaheadOptionPicked:hover {
+  padding-right: 48px;
+  background: #e0e0e0;
+}
+
+.typeaheadOptionPicked::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  width: 24px;
+  height: 24px;
+  background: var(--d2e-color-primary, #000080);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }
 
 .typeaheadMessage {
-  padding: 8px 12px;
-  font-size: 14px;
+  padding: 8px 16px;
+  font-size: 16px;
+  line-height: 24px;
   color: #999;
 }
 
@@ -522,6 +547,7 @@
 /* The field itself fades; a tooltip explaining why it is disabled does not. */
 .outlinedFieldDisabled > .input,
 .outlinedFieldDisabled > .floatingLabel,
+.outlinedFieldDisabled > .labelRow,
 .outlinedFieldDisabled > .trailing {
   opacity: 0.38;
 }
@@ -606,6 +632,56 @@
 
 .inputError + .floatingLabel,
 .inputError:focus + .floatingLabel {
+  color: var(--d2e-color-alarm, #d53939);
+}
+
+/*
+ * A number field's label and its "i" button, side by side (project#131 design). The row takes the
+ * label's place and moves with it; the label inside it is laid out normally.
+ */
+/* Centred by its 16px height, not by a transform: a transform would trap the tooltip's z-index. */
+.labelRow {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  height: 16px;
+  max-width: calc(100% - 24px);
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  transition: top 0.15s ease;
+}
+
+.labelRow .floatingLabel {
+  position: static;
+  min-width: 0;
+  max-width: none;
+  transform: none;
+}
+
+.labelRow .infoTooltip {
+  padding-right: 4px;
+  background: #fff;
+  pointer-events: auto;
+}
+
+.input:focus + .labelRow,
+.input:not(:placeholder-shown) + .labelRow {
+  top: -8px;
+}
+
+.input:focus + .labelRow .floatingLabel,
+.input:not(:placeholder-shown) + .labelRow .floatingLabel {
+  font-size: var(--d2e-font-caption1-size, 12px);
+}
+
+.input:focus + .labelRow .floatingLabel {
+  color: var(--d2e-color-primary, #000080);
+}
+
+.inputError + .labelRow .floatingLabel,
+.inputError:focus + .labelRow .floatingLabel {
   color: var(--d2e-color-alarm, #d53939);
 }
 

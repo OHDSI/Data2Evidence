@@ -6,7 +6,7 @@ import {
   initialWizardDashboardState,
   type WizardDashboardResult,
   type WizardDashboardState,
-} from "../services/wizardDashboardState";
+} from "../../services/wizardDashboardState";
 
 /**
  * Behaviour and markup of WizardDashboardModal and ShinyDashboardIframe.
@@ -64,7 +64,7 @@ const stateWith = (patch: Partial<WizardDashboardState>): WizardDashboardState =
 const IFRAME_URL = "/gateway/api/dataset/shiny-live/ds-1_cohort_incidence_python/";
 
 export function defineDashboardModalScenarios(adapter: DashboardModalAdapter): void {
-  describe(`dashboard modal parity (${adapter.name})`, () => {
+  describe(`dashboard modal (${adapter.name})`, () => {
     let mounted: MountedComponent<never> | undefined;
     const user = userEvent.setup();
 
@@ -170,7 +170,7 @@ export function defineDashboardModalScenarios(adapter: DashboardModalAdapter): v
     });
   });
 
-  describe(`dashboard iframe parity (${adapter.name})`, () => {
+  describe(`dashboard iframe (${adapter.name})`, () => {
     let mounted: MountedComponent<IframeProps> | undefined;
     const user = userEvent.setup();
 

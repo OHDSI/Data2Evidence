@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { OpenWizardDashboardInput } from "../composables/useWizardDashboardFlow";
-import type { WizardDashboardFlowDependencies, PendingWizardBookmark } from "../services/wizardDashboardFlow";
-import type { WizardDashboardResult, WizardDashboardState } from "../services/wizardDashboardState";
-import { parityMocks } from "./stepForm.mocks";
+import type { OpenWizardDashboardInput } from "../../composables/useWizardDashboardFlow";
+import type { WizardDashboardFlowDependencies, PendingWizardBookmark } from "../../services/wizardDashboardFlow";
+import type { WizardDashboardResult, WizardDashboardState } from "../../services/wizardDashboardState";
+import { scenarioMocks } from "./stepForm.mocks";
 
 /**
  * Behaviour of the dashboard flow (composables/useWizardDashboardFlow.ts),
@@ -65,7 +65,7 @@ interface FlowCall {
 }
 
 export function defineDashboardFlowScenarios(adapter: DashboardFlowAdapter): void {
-  describe(`dashboard flow parity (${adapter.name})`, () => {
+  describe(`dashboard flow (${adapter.name})`, () => {
     let harness: DashboardFlowHarness | undefined;
     let calls: FlowCall[];
     const ensureCache = vi.fn(async () => []);
@@ -78,7 +78,7 @@ export function defineDashboardFlowScenarios(adapter: DashboardFlowAdapter): voi
 
     beforeEach(() => {
       calls = [];
-      parityMocks.runWizardDashboardFlow
+      scenarioMocks.runWizardDashboardFlow
         .mockReset()
         .mockImplementation(
           (input: FlowCall["input"], deps: FlowCall["deps"]) =>

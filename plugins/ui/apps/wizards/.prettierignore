@@ -8,4 +8,4 @@ coverage
 pnpm-lock.yaml
 
 # Written by the tests; formatting them would break the comparison.
-src/__parity__/__snapshots__/
+src/__tests__/scenarios/__snapshots__/

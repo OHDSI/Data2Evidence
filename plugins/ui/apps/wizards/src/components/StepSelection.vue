@@ -142,9 +142,11 @@ async function handleWizardSelect(wizardId: string) {
     </div>
 
     <div :class="$style.toolbar">
+      <!-- type="search" makes it a search box for screen readers, as in the React wizard. -->
       <D2eSearchField
         v-model="searchQuery"
         :class="$style.search"
+        type="search"
         aria-label="Search wizards"
         :prepend-inner-icon="ICON_MAGNIFY"
       />
@@ -298,7 +300,28 @@ async function handleWizardSelect(wizardId: string) {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 208px;
+  /* Wide enough for "No data sources available"; at 208px it was cut off. */
+  min-width: 272px;
+}
+
+/* The label in the form fields' grey (D2eSelect's own is lighter); focus and error keep theirs. */
+.sourceField :global(.d2e-select.v-input .v-field:not(.v-field--focused):not(.v-field--error) .v-field-label) {
+  color: var(--d2e-color-text-secondary, rgba(0, 0, 0, 0.6));
+  opacity: 1;
+}
+
+/*
+ * With no data sources the picker is disabled, but "No data sources available" stays readable, as in
+ * the React wizard: upright grey text in a normal border, not the faded 38% disabled field.
+ */
+.sourceField :global(.d2e-select.v-input--disabled .v-field) {
+  opacity: 1;
+}
+
+.sourceField :global(.d2e-select.v-input--disabled .v-field input::placeholder) {
+  color: var(--d2e-color-text-secondary, rgba(0, 0, 0, 0.6));
+  font-style: normal;
+  opacity: 1;
 }
 
 /*

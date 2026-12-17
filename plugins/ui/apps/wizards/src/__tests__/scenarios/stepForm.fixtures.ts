@@ -1,10 +1,10 @@
-import wizardsConfig from "../../wizards-config.json";
-import type { CdwConfig, ConfigMeta } from "../config/cdwConfig";
-import type { AtlasSource } from "../api/atlasSourceApi";
-import type { WizardConfig, WizardDefinition, WizardStepConfig } from "../types/wizard";
+import wizardsConfig from "../../../wizards-config.json";
+import type { CdwConfig, ConfigMeta } from "../../config/cdwConfig";
+import type { AtlasSource } from "../../api/atlasSourceApi";
+import type { WizardConfig, WizardDefinition, WizardStepConfig } from "../../types/wizard";
 
 /**
- * Fixtures for the StepForm parity scenarios.
+ * Fixtures for the StepForm scenarios.
  *
  * The wizard is the real "Calculate Incidence" entry from wizards-config.json,
  * so the scenarios exercise the shipped layout: sections, a max-answered group,

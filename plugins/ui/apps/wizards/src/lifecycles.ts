@@ -12,6 +12,7 @@ import "@ohdsi/atlas-ui/style.css";
 import "@d2e/ui/tokens.css";
 import "./global.css";
 import App from "./App.vue";
+import WizardsErrorBoundary from "./components/WizardsErrorBoundary.vue";
 
 type MountProps = PortalProps & {
   name: string;
@@ -49,8 +50,9 @@ const vueLifecycles = singleSpaVue({
   createApp,
   appOptions: async (props: MountProps) => ({
     el: resolveContainer(props),
+    // The boundary shows the "Wizards Error" panel for an error outside a step, as React's did.
     render() {
-      return h(App);
+      return h(WizardsErrorBoundary, null, { default: () => h(App) });
     },
   }),
   handleInstance: (app: VueApp, props: object) => {

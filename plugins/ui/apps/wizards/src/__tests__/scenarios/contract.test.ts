@@ -8,10 +8,10 @@
  * needs its own commit and an entry in VUE_PORT_PLAN.md §6.
  */
 import { describe, expect, it } from "vitest";
-import defaultConfig from "../../wizards-config.json";
-import hanaLeanConfig from "../../wizards-config-hana-lean.json";
-import { buildWizardSubmitPayload, generateFormSubmitDeepLink } from "../utils/deepLinks";
-import type { FieldDefinition, WizardConfig } from "../types/wizard";
+import defaultConfig from "../../../wizards-config.json";
+import hanaLeanConfig from "../../../wizards-config-hana-lean.json";
+import { buildWizardSubmitPayload, generateFormSubmitDeepLink } from "../../utils/deepLinks";
+import type { FieldDefinition, WizardConfig } from "../../types/wizard";
 import { DATASET_ID, configMeta } from "./stepForm.fixtures";
 
 const sampleValue: Record<FieldDefinition["type"], string> = {
