@@ -189,3 +189,30 @@ Deno.test(
         );
     }
 );
+
+Deno.test("rejects a dataset without a CDM with 400", async () => {
+    const req = makeReq({ query: { datasetId: "no-cdm" } });
+    req.studiesDbMetadata.studies.push({
+        id: "no-cdm",
+        schemaOption: "no_cdm",
+        databaseName: null,
+        schemaName: null,
+    });
+    const err = (await run(req)) as { statusCode?: number };
+
+    assertEquals(err.statusCode, 400);
+});
+
+Deno.test("keeps a broken CDM dataset apart from one without a CDM", async () => {
+    const req = makeReq({ query: { datasetId: "broken" } });
+    req.studiesDbMetadata.studies.push({
+        id: "broken",
+        schemaOption: "existing_cdm",
+        databaseName: "db",
+        schemaName: null,
+    });
+    const err = (await run(req)) as { statusCode?: number; message: string };
+
+    assertEquals(err.statusCode, undefined);
+    assertStringIncludes(err.message, "schemaName is empty");
+});

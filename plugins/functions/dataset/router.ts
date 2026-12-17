@@ -67,7 +67,11 @@ export class DatasetRouter {
           const metadata =
             await analyticsSvcAPI.getCdmSchemaSnapshotMetadata(datasetId);
           return res.status(200).json(metadata);
-        } catch (error) {
+        } catch (error: any) {
+          // Pass on a client error from analytics-svc, such as a dataset without a CDM.
+          if (error.status >= 400 && error.status < 500) {
+            return res.status(error.status).send(error.response?.data);
+          }
           this.logger.error(
             `Error when getting CDM schema snapshot metadata: ${JSON.stringify(
               error,
@@ -417,12 +421,16 @@ export class DatasetRouter {
         vocabSchemaName,
         resultsSchemaName,
         tokenStudyCode,
+        schemaOption,
       } = await portalAPI.getDataset(sourceStudyId);
 
       if (sourceDatasetType === SourceDatasetType.SOURCE) {
         return res
           .status(400)
           .send("Creating new versions of source datasets is no longer supported");
+      }
+      if (schemaOption === CDMSchemaTypes.NoCDM) {
+        return res.status(400).send("This dataset has no CDM.");
       }
 
       const sourceHasSchema = schemaName.trim() !== "";

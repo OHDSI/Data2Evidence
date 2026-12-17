@@ -8,6 +8,7 @@ import {
 } from "../types";
 import PortalServerAPI from "../api/PortalServerAPI";
 import { env } from "../env";
+import { assertHasCdm } from "../../../_shared/no-cdm.ts";
 const log = Logger.CreateLogger("analytics-log");
 
 export default async (req: IMRIRequest, res, next) => {
@@ -198,6 +199,7 @@ export default async (req: IMRIRequest, res, next) => {
             getDefaultDbConnection();
             return;
         }
+        assertHasCdm(studyMetadata);
         // Throw error if studyMetadata.databaseName or studyMetadata.schemaName is undefined
         if (studyMetadata.databaseName == null) {
             throw new Error("studyMetadata.databaseName is empty");

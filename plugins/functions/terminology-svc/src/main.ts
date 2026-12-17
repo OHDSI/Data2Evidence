@@ -10,9 +10,13 @@ const main = () => {
 
   app.use(router);
 
-  app.use((e: Error, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((e: Error & { statusCode?: number }, _req: Request, res: Response, _next: NextFunction) => {
     if (e instanceof z.ZodError) {
       res.status(400).json(e.issues);
+      return;
+    }
+    if (e.statusCode && e.statusCode < 500) {
+      res.status(e.statusCode).json({ error: e.message });
       return;
     }
     console.error(e.stack);

@@ -111,6 +111,26 @@ Deno.test("metadata endpoint returns 500 when the analytics call fails", async (
   }
 });
 
+Deno.test("metadata endpoint passes on a client error from analytics-svc", async () => {
+  const apiStub = stub(
+    AnalyticsSvcAPI.prototype,
+    "getCdmSchemaSnapshotMetadata",
+    () => Promise.reject({ status: 400, response: { data: "This dataset has no CDM." } }),
+  );
+
+  try {
+    const req = createMockRequest({ query: { datasetId: "no-cdm" }, headers: AUTH });
+    const { res, captured } = createMockResponse();
+
+    await handlerFor("get", METADATA_PATH)(req, res);
+
+    assertEquals(captured.statusCode, 400);
+    assertEquals(captured.body, "This dataset has no CDM.");
+  } finally {
+    apiStub.restore();
+  }
+});
+
 // The auth case. Documents a real gap: AnalyticsSvcAPI's constructor throws on
 // a missing token, and in the metadata handler it is constructed OUTSIDE the
 // try block (router.ts:64, try opens at :66), so the rejection escapes the
@@ -316,4 +336,23 @@ Deno.test("schema preparation skips a No CDM request that still carries a dialec
   assertEquals(nextCalls, 1);
   assertEquals(captured.statusCode, null);
   assertEquals((req as { body: { schemaName?: string } }).body.schemaName, undefined);
+});
+
+Deno.test("snapshot answers 400 and copies nothing for a dataset without a CDM", async () => {
+  const getDatasetStub = stub(PortalAPI.prototype, "getDataset", () =>
+    Promise.resolve({ schemaOption: "no_cdm", schemaName: null } as never));
+  const copyStub = stub(PortalAPI.prototype, "copyDataset", () => Promise.resolve({ id: "copy" }));
+  try {
+    const req = createMockRequest({ body: { sourceStudyId: "no-cdm" }, headers: AUTH });
+    const { res, captured } = createMockResponse();
+
+    await handlerFor("post", SNAPSHOT_PATH)(req, res);
+
+    assertEquals(captured.statusCode, 400);
+    assertEquals(captured.body, "This dataset has no CDM.");
+    assertEquals(copyStub.calls.length, 0);
+  } finally {
+    getDatasetStub.restore();
+    copyStub.restore();
+  }
 });
