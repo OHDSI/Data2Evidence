@@ -5,6 +5,8 @@ design system. The Atlas apps (the data-quality plugin today) take this
 library as a `file:` dev dependency and import its built `dist/`. The vue-mri
 application still reads the source through aliases in
 `apps/vue-mri-ui-lib/vite.config*.ts`.
+The datasource application also reads the source, through aliases in its own
+vite and vitest configs.
 
 ## Consuming the built package
 
