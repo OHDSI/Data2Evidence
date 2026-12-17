@@ -7,14 +7,13 @@ export interface Target {
   datasetName: string
   /** Database code of the demo dataset. */
   databaseCode: string
-  /** Label of the demo database in database dropdowns: `<code>-<dialect>`. */
-  databaseOptionLabel: string
   /** CDW (data model) config used by the demo dataset. */
   dataModelConfigName: string
   /** Patient Analytics config used by the demo dataset. */
   paConfigName: string
   /** Flow plugin that loads or describes the demo CDM. */
   cdmPlugin: string
+  /** OMOP CDM version of the demo dataset. */
   cdmVersion: string
   /** "Data source type" shown on the dataset card. */
   dataSourceType: string
@@ -25,7 +24,6 @@ const TARGETS: Record<TargetName, Target> = {
     name: 'postgres',
     datasetName: 'Demo dataset',
     databaseCode: 'demo_database',
-    databaseOptionLabel: 'demo_database-postgres',
     dataModelConfigName: 'OMOP_DM',
     paConfigName: 'OMOP',
     cdmPlugin: 'omop_cdm_plugin',
@@ -36,7 +34,6 @@ const TARGETS: Record<TargetName, Target> = {
     name: 'hana',
     datasetName: 'Demo dataset',
     databaseCode: 'demo_database_hana',
-    databaseOptionLabel: 'demo_database_hana-hana',
     dataModelConfigName: 'OMOP_HANA_DM',
     paConfigName: 'OMOP_HANA',
     cdmPlugin: 'hana_load_plugin',
