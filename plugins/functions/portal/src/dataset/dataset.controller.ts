@@ -69,6 +69,11 @@ export class DatasetController {
     });
   }
 
+  @Get("list/accessible")
+  async getAccessibleDatasets() {
+    return await this.datasetQueryService.getAccessibleDatasets();
+  }
+
   @Get("list")
   async getResearcherDatasets(@Query() queryParams: DatasetQueryDto) {
     return await this.datasetQueryService.getDatasets({
