@@ -700,8 +700,10 @@ export const cdwConfig = {
                 "defaultFilter": "1=1",
                 "defaultPlaceholder": "@COND",
                 "order": 12,
-                "parentInteraction": [],
-                "parentInteractionLabel": "parent",
+                "parentInteraction": [
+                    "patient.interactions.visit"
+                ],
+                "parentInteractionLabel": "Visit Occurrence Parent",
                 "cohortDefinitionKey": "ConditionOccurrence",
                 "conceptIdentifierType": "",
                 "attributes": {
@@ -803,7 +805,7 @@ export const cdwConfig = {
                         "name": [
                             {
                                 "lang": "",
-                                "value": "Start Date"
+                                "value": "Condition Start Date"
                             }
                         ],
                         "disabledLangName": [
@@ -992,7 +994,7 @@ export const cdwConfig = {
                         "name": [
                             {
                                 "lang": "",
-                                "value": "Condition concept name"
+                                "value": "Condition concept Name"
                             }
                         ],
                         "disabledLangName": [
@@ -1476,6 +1478,59 @@ export const cdwConfig = {
                         "conceptIdentifierType": "id",
                         "useRefValue": true,
                         "useRefText": true
+                    },
+                    "condition_source_concept_code": {
+                        "name": [
+                            {
+                                "lang": "",
+                                "value": "Condition Source Concept Code"
+                            }
+                        ],
+                        "disabledLangName": [
+                            {
+                                "lang": "en",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "de",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "fr",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "es",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "pt",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "zh",
+                                "value": "",
+                                "visible": true
+                            }
+                        ],
+                        "type": "text",
+                        "expression": "@REF.CONCEPT_CODE",
+                        "defaultFilter": "@REF.CONCEPT_ID = @REF.CONCEPT_ID",
+                        "referenceFilter": "@REF.DOMAIN_ID = 'Condition' AND @REF.STANDARD_CONCEPT = 'S' AND (@REF.CONCEPT_NAME) LIKE_REGEXPR '@SEARCH_QUERY' FLAG 'i'",
+                        "referenceExpression": "@REF.CONCEPT_CODE",
+                        "order": 16,
+                        "domainFilter": "",
+                        "includeDescendants": true,
+                        "includeDescendantsExpression": "@COND.\"CONDITION_SOURCE_CONCEPT_ID\"",
+                        "optionalFiltering": false,
+                        "standardConceptCodeFilter": "",
+                        "cohortDefinitionKey": "CodesetId",
+                        "conceptIdentifierType": "name"
                     }
                 }
             },
@@ -1809,8 +1864,10 @@ export const cdwConfig = {
                 "defaultFilter": "1=1",
                 "defaultPlaceholder": "@DEVEXP",
                 "order": 10,
-                "parentInteraction": [],
-                "parentInteractionLabel": "parent",
+                "parentInteraction": [
+                    "patient.interactions.visit"
+                ],
+                "parentInteractionLabel": "Visit Occurrence Parent",
                 "cohortDefinitionKey": "DeviceExposure",
                 "conceptIdentifierType": "",
                 "attributes": {
@@ -3313,8 +3370,10 @@ export const cdwConfig = {
                 "defaultFilter": "1=1",
                 "defaultPlaceholder": "@DRUGEXP",
                 "order": 7,
-                "parentInteraction": [],
-                "parentInteractionLabel": "parent",
+                "parentInteraction": [
+                    "patient.interactions.visit"
+                ],
+                "parentInteractionLabel": "Visit Occurrence Parent",
                 "cohortDefinitionKey": "DrugExposure",
                 "conceptIdentifierType": "",
                 "attributes": {
@@ -4278,8 +4337,10 @@ export const cdwConfig = {
                 "defaultFilter": "1=1",
                 "defaultPlaceholder": "@MEAS",
                 "order": 6,
-                "parentInteraction": [],
-                "parentInteractionLabel": "parent",
+                "parentInteraction": [
+                    "patient.interactions.visit"
+                ],
+                "parentInteractionLabel": "Visit Occurrence Parent",
                 "cohortDefinitionKey": "Measurement",
                 "conceptIdentifierType": "",
                 "attributes": {
@@ -4952,8 +5013,10 @@ export const cdwConfig = {
                 "defaultFilter": "1=1",
                 "defaultPlaceholder": "@OBS",
                 "order": 5,
-                "parentInteraction": [],
-                "parentInteractionLabel": "parent",
+                "parentInteraction": [
+                    "patient.interactions.visit"
+                ],
+                "parentInteractionLabel": "Visit Occurrence Parent",
                 "cohortDefinitionKey": "Observation",
                 "conceptIdentifierType": "",
                 "attributes": {
@@ -6506,8 +6569,25 @@ export const cdwConfig = {
                 "defaultFilter": "1=1",
                 "defaultPlaceholder": "@PROC",
                 "order": 2,
-                "parentInteraction": [],
-                "parentInteractionLabel": "parent",
+                "parentInteraction": [
+                    "patient.interactions.episode",
+                    "patient.interactions.visit"
+                ],
+                "parentInteractionsMapping": [
+                    {
+                        "currentMappingInteractionId": "@EPISODEEVENT.\"EPISODE_ID\"",
+                        "parentInteraction": "patient.interactions.episode",
+                        "parentMappingInteraction": "@EPISODE",
+                        "parentMappingInteractionLabel": "Episode parent"
+                    },
+                    {
+                        "currentMappingInteractionId": "@PROC.\"VISIT_OCCURRENCE_ID\"",
+                        "parentInteraction": "patient.interactions.visit",
+                        "parentMappingInteraction": "@VISIT",
+                        "parentMappingInteractionLabel": "Visit parent"
+                    }
+                ],
+                "parentInteractionLabel": "Episode/Visit parent",
                 "cohortDefinitionKey": "ProcedureOccurrence",
                 "conceptIdentifierType": "",
                 "attributes": {
@@ -8757,6 +8837,102 @@ export const cdwConfig = {
                         "conceptIdentifierType": ""
                     }
                 }
+            },
+            "episode": {
+                "name": [
+                    {
+                        "lang": "",
+                        "value": "Episode"
+                    }
+                ],
+                "disabledLangName": [
+                    {
+                        "lang": "en",
+                        "value": "",
+                        "visible": true
+                    },
+                    {
+                        "lang": "de",
+                        "value": "",
+                        "visible": true
+                    },
+                    {
+                        "lang": "fr",
+                        "value": "",
+                        "visible": true
+                    },
+                    {
+                        "lang": "es",
+                        "value": "",
+                        "visible": true
+                    },
+                    {
+                        "lang": "pt",
+                        "value": "",
+                        "visible": true
+                    },
+                    {
+                        "lang": "zh",
+                        "value": "",
+                        "visible": true
+                    }
+                ],
+                "defaultFilter": "1=1",
+                "defaultPlaceholder": "@EPISODE",
+                "order": 15,
+                "parentInteraction": [],
+                "parentInteractionLabel": "parent",
+                "cohortDefinitionKey": "Episode",
+                "conceptIdentifierType": "",
+                "attributes": {
+                    "episode_id": {
+                        "name": [
+                            {
+                                "lang": "",
+                                "value": "Episode ID"
+                            }
+                        ],
+                        "disabledLangName": [
+                            {
+                                "lang": "en",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "de",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "fr",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "es",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "pt",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "zh",
+                                "value": "",
+                                "visible": true
+                            }
+                        ],
+                        "type": "num",
+                        "expression": "@EPISODE.\"EPISODE_ID\"",
+                        "order": 0,
+                        "domainFilter": "",
+                        "standardConceptCodeFilter": "",
+                        "cohortDefinitionKey": "Episode",
+                        "conceptIdentifierType": "name"
+                    }
+                }
             }
         },
         "attributes": {
@@ -8764,7 +8940,7 @@ export const cdwConfig = {
                 "name": [
                     {
                         "lang": "",
-                        "value": "Patient ID"
+                        "value": "Person id"
                     }
                 ],
                 "disabledLangName": [
@@ -9027,7 +9203,7 @@ export const cdwConfig = {
                 "name": [
                     {
                         "lang": "",
-                        "value": "Ethnicity concept Id"
+                        "value": "Ethnicity concept id"
                     }
                 ],
                 "disabledLangName": [
@@ -9267,7 +9443,7 @@ export const cdwConfig = {
                         "visible": true
                     }
                 ],
-                "type": "num",
+                "type": "text",
                 "expression": "@PATIENT.\"GENDER_CONCEPT_ID\"",
                 "referenceFilter": "@REF.DOMAIN_ID = 'Gender' AND @REF.STANDARD_CONCEPT = 'S' AND CAST (@REF.CONCEPT_ID AS VARCHAR) LIKE_REGEXPR '@SEARCH_QUERY' FLAG 'i'",
                 "referenceExpression": "@REF.CONCEPT_ID",
@@ -9367,7 +9543,7 @@ export const cdwConfig = {
                         "visible": true
                     }
                 ],
-                "type": "num",
+                "type": "text",
                 "expression": "@PATIENT.\"RACE_CONCEPT_ID\"",
                 "referenceFilter": "@REF.DOMAIN_ID = 'Race' AND @REF.STANDARD_CONCEPT = 'S' AND CAST (@REF.CONCEPT_ID AS VARCHAR) LIKE_REGEXPR '@SEARCH_QUERY' FLAG 'i'",
                 "referenceExpression": "@REF.CONCEPT_ID",
@@ -9594,7 +9770,12 @@ export const cdwConfig = {
                 },
                 {
                     "placeholder": "@PROC",
-                    "attributeTables": [],
+                    "attributeTables": [
+                        {
+                            "placeholder": "@EPISODEEVENT",
+                            "oneToN": true
+                        }
+                    ],
                     "hierarchy": true,
                     "time": true,
                     "oneToN": false,
@@ -9605,6 +9786,14 @@ export const cdwConfig = {
                     "attributeTables": [],
                     "hierarchy": false,
                     "time": true,
+                    "oneToN": false,
+                    "condition": false
+                },
+                {
+                    "placeholder": "@EPISODE",
+                    "attributeTables": [],
+                    "hierarchy": true,
+                    "time": false,
                     "oneToN": false,
                     "condition": false
                 }
@@ -9723,6 +9912,18 @@ export const cdwConfig = {
             "@PROC.START": "\"PROCEDURE_DATE\"",
             "@PROC.END": "\"PROCEDURE_DATE\"",
             "@PROC.INTERACTION_TYPE": "\"PROCEDURE_TYPE_CONCEPT_ID\"",
+            "@EPISODEEVENT": "$$SCHEMA$$.\"EPISODE_EVENT\"",
+            "@EPISODEEVENT.INTERACTION_ID": "\"EVENT_ID\"",
+            "@EPISODEEVENT.ATTRIBUTE": "\"EPISODE_ID\"",
+            "@EPISODEEVENT.VALUE": "\"EPISODE_ID\"",
+            "@EPISODE": "$$SCHEMA$$.\"EPISODE\"",
+            "@EPISODE.PATIENT_ID": "\"PERSON_ID\"",
+            "@EPISODE.INTERACTION_ID": "\"EPISODE_ID\"",
+            "@EPISODE.CONDITION_ID": "\"EPISODE_CONCEPT_ID\"",
+            "@EPISODE.PARENT_INTERACT_ID": "\"EPISODE_PARENT_ID\"",
+            "@EPISODE.START": "\"EPISODE_START_DATE\"",
+            "@EPISODE.END": "\"EPISODE_END_DATE\"",
+            "@EPISODE.INTERACTION_TYPE": "\"EPISODE_TYPE_CONCEPT_ID\"",
             "@COHORT": "$$RESULT_SCHEMA$$.\"COHORT\"",
             "@COHORT.PATIENT_ID": "\"SUBJECT_ID\"",
             "@COHORT.INTERACTION_ID": "\"COHORT_DEFINITION_ID\"",
@@ -9806,7 +10007,7 @@ const paConfig = {
                         "visible": true,
                         "linkColumn": false
                     },
-                    "modelName": "Patient ID"
+                    "modelName": "Person id"
                 },
                 {
                     "source": "patient.attributes.pcount",
@@ -9899,7 +10100,7 @@ const paConfig = {
                     "filtercard": {
                         "initial": true,
                         "visible": true,
-                        "order": 6
+                        "order": 15
                     },
                     "patientlist": {
                         "initial": false,
@@ -9919,14 +10120,14 @@ const paConfig = {
                     "filtercard": {
                         "initial": false,
                         "visible": true,
-                        "order": 7
+                        "order": 6
                     },
                     "patientlist": {
                         "initial": false,
                         "visible": true,
                         "linkColumn": false
                     },
-                    "modelName": "Ethnicity concept Id"
+                    "modelName": "Ethnicity concept id"
                 },
                 {
                     "source": "patient.attributes.ethnicityconceptset",
@@ -9939,7 +10140,7 @@ const paConfig = {
                     "filtercard": {
                         "initial": false,
                         "visible": true,
-                        "order": 8
+                        "order": 7
                     },
                     "patientlist": {
                         "initial": false,
@@ -9959,7 +10160,7 @@ const paConfig = {
                     "filtercard": {
                         "initial": false,
                         "visible": true,
-                        "order": 9
+                        "order": 8
                     },
                     "patientlist": {
                         "initial": false,
@@ -9979,7 +10180,7 @@ const paConfig = {
                     "filtercard": {
                         "initial": false,
                         "visible": true,
-                        "order": 10
+                        "order": 9
                     },
                     "patientlist": {
                         "initial": false,
@@ -9999,7 +10200,7 @@ const paConfig = {
                     "filtercard": {
                         "initial": false,
                         "visible": true,
-                        "order": 11
+                        "order": 13
                     },
                     "patientlist": {
                         "initial": false,
@@ -10019,7 +10220,7 @@ const paConfig = {
                     "filtercard": {
                         "initial": false,
                         "visible": true,
-                        "order": 12
+                        "order": 14
                     },
                     "patientlist": {
                         "initial": false,
@@ -10040,7 +10241,7 @@ const paConfig = {
                     "filtercard": {
                         "initial": true,
                         "visible": true,
-                        "order": 13
+                        "order": 10
                     },
                     "patientlist": {
                         "initial": false,
@@ -10060,7 +10261,7 @@ const paConfig = {
                     "filtercard": {
                         "initial": false,
                         "visible": true,
-                        "order": 14
+                        "order": 11
                     },
                     "patientlist": {
                         "initial": false,
@@ -10080,7 +10281,7 @@ const paConfig = {
                     "filtercard": {
                         "initial": false,
                         "visible": true,
-                        "order": 15
+                        "order": 12
                     },
                     "patientlist": {
                         "initial": false,
@@ -10108,7 +10309,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 1
                     },
@@ -10117,7 +10318,7 @@ const paConfig = {
                         "visible": true,
                         "linkColumn": false
                     },
-                    "modelName": "Condition concept name"
+                    "modelName": "Condition concept Name"
                 },
                 {
                     "source": "patient.interactions.conditionoccurrence.attributes.conditionconceptid",
@@ -10128,7 +10329,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 2
                     },
@@ -10197,7 +10398,7 @@ const paConfig = {
                         "visible": true,
                         "linkColumn": false
                     },
-                    "modelName": "Start Date"
+                    "modelName": "Condition Start Date"
                 },
                 {
                     "source": "patient.interactions.conditionoccurrence.attributes.pid",
@@ -10418,6 +10619,26 @@ const paConfig = {
                         "linkColumn": false
                     },
                     "modelName": "Condition status source"
+                },
+                {
+                    "source": "patient.interactions.conditionoccurrence.attributes.condition_source_concept_code",
+                    "ordered": false,
+                    "cached": true,
+                    "useRefText": true,
+                    "useRefValue": true,
+                    "category": true,
+                    "measure": false,
+                    "filtercard": {
+                        "initial": false,
+                        "visible": true,
+                        "order": 17
+                    },
+                    "patientlist": {
+                        "initial": false,
+                        "visible": true,
+                        "linkColumn": false
+                    },
+                    "modelName": "Condition Source concept code"
                 }
             ],
             "initialPatientlistColumn": false,
@@ -10438,7 +10659,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 1
                     },
@@ -10458,7 +10679,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 2
                     },
@@ -10828,7 +11049,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 1
                     },
@@ -10848,7 +11069,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 2
                     },
@@ -11128,7 +11349,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 1
                     },
@@ -11148,7 +11369,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 2
                     },
@@ -11308,7 +11529,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 10
                     },
@@ -11398,7 +11619,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 1
                     },
@@ -11418,7 +11639,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 2
                     },
@@ -11498,7 +11719,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 6
                     },
@@ -11648,7 +11869,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 1
                     },
@@ -11668,7 +11889,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 2
                     },
@@ -11878,7 +12099,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 1
                     },
@@ -11898,7 +12119,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 2
                     },
@@ -12228,7 +12449,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 1
                     },
@@ -12248,7 +12469,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 2
                     },
@@ -12398,7 +12619,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 1
                     },
@@ -12418,7 +12639,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 2
                     },
@@ -12728,7 +12949,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 1
                     },
@@ -12748,7 +12969,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 2
                     },
@@ -12918,7 +13139,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 1
                     },
@@ -12938,7 +13159,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 2
                     },
@@ -13018,7 +13239,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 6
                     },
@@ -13268,7 +13489,7 @@ const paConfig = {
                     "category": true,
                     "measure": false,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 8
                     },
@@ -13388,7 +13609,7 @@ const paConfig = {
                     "category": true,
                     "measure": true,
                     "filtercard": {
-                        "initial": true,
+                        "initial": false,
                         "visible": true,
                         "order": 1
                     },
@@ -13462,6 +13683,36 @@ const paConfig = {
             ],
             "initialPatientlistColumn": false,
             "modelName": "Cohort"
+        },
+        {
+            "source": "patient.interactions.episode",
+            "visible": false,
+            "order": 17,
+            "initial": false,
+            "attributes": [
+                {
+                    "source": "patient.interactions.episode.attributes.episode_id",
+                    "ordered": false,
+                    "cached": true,
+                    "useRefText": false,
+                    "useRefValue": false,
+                    "category": true,
+                    "measure": false,
+                    "filtercard": {
+                        "initial": false,
+                        "visible": true,
+                        "order": 1
+                    },
+                    "patientlist": {
+                        "initial": false,
+                        "visible": true,
+                        "linkColumn": false
+                    },
+                    "modelName": "Episode ID"
+                }
+            ],
+            "initialPatientlistColumn": false,
+            "modelName": "Episode"
         }
     ],
     "chartOptions": {
@@ -13548,7 +13799,7 @@ const paConfig = {
         "externalAccessPoints": true,
         "cohortEntryExit": false,
         "atlasCohortDefinition": false,
-        "inclusionReport": false,
+        "inclusionReport": true,
         "intersectViewInclusionReport": false,
     }
 };

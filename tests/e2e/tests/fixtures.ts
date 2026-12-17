@@ -216,7 +216,7 @@ export async function openAtlasDataset(page: Page, datasetName = 'Demo dataset')
 
   const escapedName = datasetName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const dataset = page.getByRole('button', {
-    name: new RegExp(`^${escapedName}\\s+Have access.*Data source type:\\s+omop5-4`, 'i')
+    name: new RegExp(`^${escapedName}\\s+Have access.*Data source type:\\s+${defaultTarget.dataSourceType}`, 'i')
   })
 
   await dataset.waitFor({ state: 'visible' })

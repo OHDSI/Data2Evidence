@@ -16,6 +16,8 @@ export interface Target {
   /** Flow plugin that loads or describes the demo CDM. */
   cdmPlugin: string
   cdmVersion: string
+  /** "Data source type" shown on the dataset card. */
+  dataSourceType: string
 }
 
 const TARGETS: Record<TargetName, Target> = {
@@ -27,17 +29,19 @@ const TARGETS: Record<TargetName, Target> = {
     dataModelConfigName: 'OMOP_DM',
     paConfigName: 'OMOP',
     cdmPlugin: 'omop_cdm_plugin',
-    cdmVersion: '5.4'
+    cdmVersion: '5.4',
+    dataSourceType: 'omop5-4'
   },
   hana: {
     name: 'hana',
-    datasetName: 'Demo dataset HANA',
+    datasetName: 'Demo dataset',
     databaseCode: 'demo_database_hana',
     databaseOptionLabel: 'demo_database_hana-hana',
     dataModelConfigName: 'OMOP_HANA_DM',
     paConfigName: 'OMOP_HANA',
     cdmPlugin: 'hana_load_plugin',
-    cdmVersion: '5.3'
+    cdmVersion: '5.3',
+    dataSourceType: 'omop5-3'
   }
 }
 

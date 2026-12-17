@@ -5,7 +5,7 @@ const TEST_NAME = 'update-dataset-metadata'
 const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
 
-test(TEST_NAME, async ({ page }) => {
+test(TEST_NAME, async ({ page, target }) => {
   test.setTimeout(MINUTE_10)
   await page.goto('/d2e/portal')
   await page.locator('input[name="identifier"]').click()
@@ -21,13 +21,13 @@ test(TEST_NAME, async ({ page }) => {
 
     // Update dataset metadata only triggers get_version_info runs, one per source dataset plugin
     // (cache runs are only for snapshot datasets, which the demo setup doesn't create).
-    // Match on the run name, as earlier specs also run omop_cdm_plugin.
+    // Match on the run name, as earlier specs also run the demo dataset plugin.
     await page.getByRole('link', { name: 'Jobs' }).click()
     await expect(page.locator('a:has-text("Job Runs")')).toBeVisible()
     const omop_entry = page
       .locator('.flow-run-list-item')
-      .filter({ has: page.locator('a:text("omop_cdm_plugin")') })
-      .filter({ hasText: 'omop_cdm_plugin-get_version_info' })
+      .filter({ has: page.locator(`a:text("${target.cdmPlugin}")`) })
+      .filter({ hasText: `${target.cdmPlugin}-get_version_info` })
       .first()
     const omop_state = omop_entry.locator('.state-badge')
     await expect(omop_state).toHaveText('Completed', { timeout: MINUTE_5 })
