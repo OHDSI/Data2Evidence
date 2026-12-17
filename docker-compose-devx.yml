@@ -124,7 +124,7 @@ services:
   # admin's D2E roles onto it, proves the new password signs in, and publishes
   # username + password as root-only files trex mounts read-only. The password
   # is generated here, rotates every start, and is never logged or committed.
-  # See scripts/devx/ui-test-account.ts.
+  # See services/trex/devx-ui-test-account.ts.
   devx-ui-test-account:
     container_name: ${PROJECT_NAME:-d2e}-devx-ui-test-account
     # The trex image already carries deno and the cached pg client.
@@ -145,7 +145,7 @@ services:
     networks:
       - alp
     volumes:
-      - ./scripts/devx/ui-test-account.ts:/devx/ui-test-account.ts:ro
+      - ./services/trex/devx-ui-test-account.ts:/devx/ui-test-account.ts:ro
       - devx-ui-test:/out
 
   # Jaeger UI for local trace inspection, on http://localhost:16686. trex
