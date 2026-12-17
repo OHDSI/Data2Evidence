@@ -5,6 +5,7 @@ import 'vuetify/styles'
 import '@mdi/font/css/materialdesignicons.css'
 import { buildD2eVuetifyOptions } from '@d2e/ui'
 import '@d2e/ui/tokens.css'
+import '@d2e/ui/style.css'
 
 /**
  * True only in the native Atlas3 plugin build, which sets it in its own

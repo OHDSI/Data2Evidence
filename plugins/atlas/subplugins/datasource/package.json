@@ -18,6 +18,7 @@
     "markdown-it": "^14.1.0"
   },
   "devDependencies": {
+    "@d2e/ui": "file:../../libs/d2e-ui",
     "@vitejs/plugin-vue": "^6.0.8",
     "single-spa-vue": "^3.0.0",
     "typescript": "^5.9.0",

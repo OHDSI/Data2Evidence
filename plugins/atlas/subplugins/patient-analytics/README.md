@@ -72,6 +72,10 @@ Colours come from two places:
 - `src/plugins/vuetify.ts` builds the Vuetify `d2e` theme from the design
   tokens in `@d2e/ui` (`buildD2eVuetifyOptions()` plus `@d2e/ui/tokens.css`).
 
+`@d2e/ui` is a `file:` dev dependency. The app imports the built `dist/` of
+`plugins/atlas/libs/d2e-ui`. Run `npm run build` in that folder first (or
+`npm run build` in `plugins/atlas`).
+
 New styles should use the `@d2e/ui` tokens. The `--color-*` palette is a
 legacy layer that is being retired; see
 `docs/projects/vue-mri-ui/design-system/TOKEN-AUDIT-2026-09-01.md` in the

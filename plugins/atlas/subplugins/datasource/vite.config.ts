@@ -14,22 +14,9 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [vue(), vuetify({ autoImport: true }), cssInjectedByJsPlugin()],
     resolve: {
+      dedupe: ["vue", "vuetify"],
       alias: [
-        {
-          find: "@d2e/ui/tokens.css",
-          replacement: path.resolve(
-            __dirname,
-            "../../libs/d2e-ui/src/tokens/tokens.css",
-          ),
-        },
-        {
-          find: "@d2e/ui",
-          replacement: path.resolve(
-            __dirname,
-            "../../libs/d2e-ui/src/index.ts",
-          ),
-        },
-        // The bundled @d2e/ui source imports `vuetify/components` with a bare
+        // The bundled @d2e/ui dist imports `vuetify/components` with a bare
         // specifier; resolve it to the installed copy so the isolated atlas
         // build (npm install --legacy-peer-deps) can find it. Mirrors
         // patient-analytics.

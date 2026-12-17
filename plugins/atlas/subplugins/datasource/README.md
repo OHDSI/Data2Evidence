@@ -66,11 +66,16 @@ npm run build -- --mode development
 
 ## Wiring into the real build
 
-This plugin is built by `scripts/build-atlas.sh` and the `ATLAS` matrix job in
-`.github/workflows/docker-build-push.yaml`. Both run
-`npm install --legacy-peer-deps` + `npm run build` in this folder before the
-`plugins/atlas` install, whose `scripts/postinstall.js` copies `dist-atlas/`
+This plugin is built by `npm run build` in `plugins/atlas` (the list is
+`plugins/atlas/scripts/builds.js`). `scripts/build-atlas.sh` and the `ATLAS`
+matrix job in `.github/workflows/docker-build-push.yaml` call it. The build
+runs `npm install --legacy-peer-deps` + `npm run build` in this folder, then
+the `plugins/atlas` install, whose `scripts/postinstall.js` copies `dist-atlas/`
 into `plugins/atlas/resources/atlas/plugins/datasource/`.
+
+`@d2e/ui` is a `file:` dev dependency. The app imports the built `dist/` of
+`plugins/atlas/libs/d2e-ui`. Run `npm run build` in that folder first (or
+`npm run build` in `plugins/atlas`).
 
 For local dev without a full image rebuild, `docker-compose-local.yml`
 bind-mounts this app's build output straight into the running `alp-trex`

@@ -93,6 +93,7 @@ export default defineConfig({
   // finds. Order matters: the more specific patterns come before bare
   // `vuetify`.
   resolve: {
+    dedupe: ['vue', 'vuetify'],
     alias: [
       // Load the d4l loader from the un-bundled Stencil esm files staged next
       // to index.system.js (see copyD4lStencilChunks above)
@@ -100,26 +101,6 @@ export default defineConfig({
         find: '@d4l/web-components-library/dist/loader',
         replacement: path.resolve(__dirname, 'src/bootstrap/d4lLoaderNativeImport.ts'),
       },
-      // @d2e/ui is private and unpublished, so neither the registry nor
-      // node_modules resolves it — this alias is the only path to the library.
-      // The portal config carries the same two entries. This build config
-      // predated the component library, and rebasing onto the redesign is what
-      // surfaced the gap.
-      {
-        find: '@d2e/ui/tokens.css',
-        replacement: path.resolve(__dirname, '../../libs/d2e-ui/src/tokens/tokens.css'),
-      },
-      { find: '@d2e/ui', replacement: path.resolve(__dirname, '../../libs/d2e-ui/src/index.ts') },
-      // Aliasing @d2e/ui to its SOURCE means its own bare imports are resolved
-      // from here, not from the library's folder -- and under the isolated
-      // install this build uses (npm install --legacy-peer-deps) there is no
-      // vuetify to find, so the build died on:
-      //
-      //   [vite]: Rollup failed to resolve import "vuetify/components"
-      //     from libs/d2e-ui/src/components/D2eTextField.vue
-      //
-      // vite.config.ts carries exactly these three; this config was given
-      // the @d2e/ui aliases without them.
       { find: 'vuetify/styles', replacement: path.join(vuetifyDir, 'lib/styles/main.css') },
       {
         find: /^vuetify\/(components|directives)(\/(.+))?$/,

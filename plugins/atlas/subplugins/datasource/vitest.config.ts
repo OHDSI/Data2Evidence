@@ -8,21 +8,8 @@ export default defineConfig({
   plugins: [vue()],
   define: d2eVersionDefine,
   resolve: {
+    dedupe: ["vue", "vuetify"],
     alias: [
-      {
-        find: "@d2e/ui/tokens.css",
-        replacement: path.resolve(
-          __dirname,
-          "../../libs/d2e-ui/src/tokens/tokens.css",
-        ),
-      },
-      {
-        find: "@d2e/ui",
-        replacement: path.resolve(
-          __dirname,
-          "../../libs/d2e-ui/src/index.ts",
-        ),
-      },
       // Match vite.config: resolve @d2e/ui's bare `vuetify/components` imports
       // to the installed copy (hoisted or app-local).
       {

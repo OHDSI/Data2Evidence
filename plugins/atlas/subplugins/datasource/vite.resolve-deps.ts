@@ -8,7 +8,7 @@ const require = createRequire(path.join(__dirname, 'vite.resolve-deps.ts'))
  * Resolve a package's directory wherever it actually installed.
  *
  * vuetify installs in this folder (`npm install --legacy-peer-deps`). The
- * @d2e/ui components are bundled from source (see the vite alias) and import
+ * @d2e/ui components are bundled from its dist and import
  * `vuetify/components` with a bare specifier; resolving that from libs/d2e-ui
  * finds the library's own copy unless we point it at this app's copy. Mirrors
  * vue-mri-ui-lib.

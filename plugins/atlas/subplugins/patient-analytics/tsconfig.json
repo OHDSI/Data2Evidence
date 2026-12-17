@@ -12,9 +12,7 @@
     "baseUrl": ".",
     "types": ["node", "vitest/globals"],
     "paths": {
-      "@/*": ["src/*"],
-      "@d2e/ui": ["../../libs/d2e-ui/src/index.ts"],
-      "@d2e/ui/tokens.css": ["../../libs/d2e-ui/src/tokens/tokens.css"]
+      "@/*": ["src/*"]
     },
     "lib": ["esnext", "dom", "dom.iterable", "scripthost"],
     "skipLibCheck": true,
