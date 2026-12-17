@@ -73,7 +73,7 @@ jest.mock(
 );
 
 jest.mock("./AddUserDialog/AddUserDialog", () => () => null);
-jest.mock("./ConfirmActionDialog", () => {
+jest.mock("../../../components/ConfirmActionDialog/ConfirmActionDialog", () => {
   const MockReact = require("react");
   return {
     ConfirmActionDialog: ({ open, title, children, onConfirm }: any) =>
