@@ -1,5 +1,5 @@
 // Loads the WebAssembly module (Deno or Node) and wraps the raw exports: failures are thrown as
-// SqlRenderError, and an instance that overflowed the host's call stack is replaced.
+// SqlRenderError, and an instance that overflowed the host's call stack or trapped is replaced.
 import * as first from "./sqlrender_wasm.js";
 
 // D2E: the module is embedded gzip-compressed and base64-encoded in a JS module, so it is part
@@ -24,9 +24,10 @@ const compiled = await compile();
 first.initSync({ module: compiled });
 
 let glue = first;
-// A host stack overflow in the middle of a call leaves the instance's own stack pointer and
-// allocator state inconsistent, so it is never used again: the next instance is prepared at once
-// (a fresh copy of the glue module, which holds the instance's state) and replaces it.
+// A host stack overflow or a trap (a Rust panic aborts on WebAssembly) in the middle of a call
+// leaves the instance's stack pointer, allocator and thread-local state inconsistent, so it is
+// never used again: the next instance is prepared at once (a fresh copy of the glue module, which
+// holds the instance's state) and replaces it.
 let poisoned = false;
 let generation = 0;
 let spare = null;
@@ -81,7 +82,7 @@ function call(fn, args) {
       throw new SqlRenderError({
         kind: "InstanceUnusable",
         message:
-          "the WebAssembly instance overflowed the call stack and is being replaced; retry, or await reinitialize()",
+          "the WebAssembly instance failed (call stack overflow or trap) and is being replaced; retry, or await reinitialize()",
       });
     }
     swapIn();
@@ -96,6 +97,14 @@ function call(fn, args) {
       poisoned = true;
       prepareSpare();
       throw new SqlRenderError({ kind: "TooDeep", message: String(e.message) });
+    }
+    if (e instanceof WebAssembly.RuntimeError) {
+      poisoned = true;
+      prepareSpare();
+      throw new SqlRenderError({
+        kind: "Engine",
+        message: `the WebAssembly module trapped (${e.message}); the instance is being replaced`,
+      });
     }
     throw e;
   }
@@ -118,7 +127,12 @@ export function translateUncheckedForTests(sql, target, options) {
   return call("translateUncheckedForTests", [sql, target, options]);
 }
 
-/** For tests: whether the current instance overflowed and has not been replaced yet. */
+/** For tests: traps the module (a Rust panic). */
+export function panicForTests() {
+  return call("panicForTests", []);
+}
+
+/** For tests: whether the current instance failed and has not been replaced yet. */
 export function isPoisonedForTests() {
   return poisoned;
 }
