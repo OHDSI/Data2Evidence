@@ -75,8 +75,6 @@ export class FeatureService {
       nameI18nKey: 'FEATURE__DATA_EXPLORATION',
       defaultEnabled: true
     },
-    // Patient Analytics in Atlas reads this flag for its wizard actions.
-    // It was a portal plugin entry until #3674 removed the portal Wizards page.
     {
       featureFlag: 'wizards',
       name: 'Wizards',
