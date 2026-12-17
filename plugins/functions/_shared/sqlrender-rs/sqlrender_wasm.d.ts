@@ -2,6 +2,12 @@
 /* eslint-disable */
 
 /**
+ * Panics, which traps the module (`panic = abort`), so a test can check how the wrapper
+ * handles a trap. Not part of the API.
+ */
+export function panicForTests(): void;
+
+/**
  * The supported target dialect names.
  */
 export function supportedDialects(): string[];
@@ -26,6 +32,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly panicForTests: () => void;
     readonly supportedDialects: () => [number, number];
     readonly translateFromRaw: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => [number, number, number, number];
     readonly translateRaw: (a: number, b: number, c: number, d: number, e: any) => [number, number, number, number];

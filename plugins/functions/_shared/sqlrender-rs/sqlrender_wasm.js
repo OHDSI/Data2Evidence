@@ -1,6 +1,14 @@
 /* @ts-self-types="./sqlrender_wasm.d.ts" */
 
 /**
+ * Panics, which traps the module (`panic = abort`), so a test can check how the wrapper
+ * handles a trap. Not part of the API.
+ */
+export function panicForTests() {
+    wasm.panicForTests();
+}
+
+/**
  * The supported target dialect names.
  * @returns {string[]}
  */
@@ -173,8 +181,22 @@ function __wbg_get_imports() {
             const ret = arg0[arg1 >>> 0];
             return ret;
         },
+        __wbg_instanceof_Map_0b4fc8b62e73f163: function(arg0) {
+            let result;
+            try {
+                result = arg0 instanceof Map;
+            } catch (_) {
+                result = false;
+            }
+            const ret = result;
+            return ret;
+        },
         __wbg_isArray_bcf1376d0d732d08: function(arg0) {
             const ret = Array.isArray(arg0);
+            return ret;
+        },
+        __wbg_keys_105f5c0857898f84: function(arg0) {
+            const ret = Object.keys(arg0);
             return ret;
         },
         __wbg_length_b03a0fabb109b1e9: function(arg0) {
