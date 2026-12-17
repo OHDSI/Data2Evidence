@@ -70,7 +70,7 @@ services:
   # the server before it sends a credential, and the local stack uses two CAs:
   # Caddy's own internal CA for the gateway (generated at Caddy's first start,
   # so it exists only in the caddy volume) and the D2E Internal CA for the
-  # internal services such as Logto (TLS__INTERNAL__CA_CRT). trex already trusts
+  # internal services such as Prefect (TLS__INTERNAL__CA_CRT). trex already trusts
   # the second; nothing gave the tooling the first.
   #
   # Only PUBLIC certificates leave here. Caddy's volume holds root.key beside
@@ -78,6 +78,11 @@ services:
   # trex; the job copies root.crt alone and refuses to publish anything that
   # contains a private key. trex mounts the result read-only. Nothing is
   # committed: both roots are generated per installation.
+  #
+  # trex waits for this job, so the only thing that fails it is key material.
+  # Anything else (Caddy not on its internal CA, no certificate yet) is a warning
+  # and an empty bundle: the stack starts, and the tooling reports the missing
+  # trust when it needs it.
   devx-ca-bundle:
     container_name: ${PROJECT_NAME:-d2e}-devx-ca-bundle
     image: caddy:2.8-alpine
@@ -86,9 +91,12 @@ services:
       - |
         set -eu
         root=/caddy-data/caddy/pki/authorities/local/root.crt
-        # Caddy creates its CA when it starts; give a first boot time to do it.
+        # Caddy creates its CA at its first start when it serves `tls internal`;
+        # give that first boot time. With any other directive there is nothing
+        # to wait for.
+        case "$$TLS__CADDY_DIRECTIVE" in *"tls internal"*) tries=30 ;; *) tries=0 ;; esac
         i=0
-        while [ ! -s "$$root" ] && [ $$i -lt 60 ]; do i=$$((i + 1)); sleep 2; done
+        while [ ! -s "$$root" ] && [ $$i -lt $$tries ]; do i=$$((i + 1)); sleep 2; done
         tmp=/out/.d2e-local-roots.pem.tmp
         # Never leave a partial file behind, whichever way this exits.
         trap 'rm -f "$$tmp" /out/.caddy.tmp' EXIT
@@ -104,30 +112,32 @@ services:
         fi
         printf '%s\n' "$$TLS__INTERNAL__CA_CRT" >> "$$tmp"
         if grep -q 'PRIVATE KEY' "$$tmp"; then echo "FATAL: private key material in the CA bundle; refusing to publish it" >&2; rm -f "$$tmp"; exit 1; fi
-        if ! grep -q -- '-----BEGIN CERTIFICATE-----' "$$tmp"; then echo "FATAL: no certificate to publish" >&2; rm -f "$$tmp"; exit 1; fi
+        if ! grep -q -- '-----BEGIN CERTIFICATE-----' "$$tmp"; then echo "warning: no local CA certificate to publish; signed-in UI tests will report missing trust" >&2; fi
         chmod 0444 "$$tmp"
         mv -f "$$tmp" /out/d2e-local-roots.pem
-        echo "published $$(grep -c -- '-----BEGIN CERTIFICATE-----' /out/d2e-local-roots.pem) public root(s)"
+        echo "published $$(grep -c -- '-----BEGIN CERTIFICATE-----' /out/d2e-local-roots.pem || true) public root(s)"
     restart: "no"
     depends_on:
       alp-caddy:
         condition: service_started
     environment:
-      TLS__INTERNAL__CA_CRT: ${TLS__INTERNAL__CA_CRT}
+      TLS__INTERNAL__CA_CRT: ${TLS__INTERNAL__CA_CRT:-}
+      TLS__CADDY_DIRECTIVE: ${TLS__CADDY_DIRECTIVE:-tls internal}
     volumes:
       - caddy:/caddy-data:ro
       - devx-ca:/out
 
   # The login the devx tooling uses for signed-in UI tests, provisioned so a
   # test never needs a credential typed into or pasted through a chat. After
-  # trex is healthy it creates (or re-passwords) one account, mirrors the
-  # admin's D2E roles onto it, proves the new password signs in, and publishes
+  # trex is healthy it creates (or re-passwords) one account, gives it
+  # researcher-level D2E access (D2E_UI_TEST_ACCESS=admin mirrors the admin's
+  # full access instead), proves the new password signs in, and publishes
   # username + password as root-only files trex mounts read-only. The password
   # is generated here, rotates every start, and is never logged or committed.
   # See services/trex/devx-ui-test-account.ts.
   devx-ui-test-account:
     container_name: ${PROJECT_NAME:-d2e}-devx-ui-test-account
-    # The trex image already carries deno and the cached pg client.
+    # The trex image already carries deno; the job's one npm dependency is pinned.
     image: ${TREX_IMAGE:-${DOCKER_IMAGE_PREFIX:-ghcr.io/ohdsi/}d2e-trex:${DOCKER_TAG_NAME:-develop}-devx}
     entrypoint: ["deno", "run", "--no-check", "--no-config", "--allow-env", "--allow-net", "--allow-read=/out", "--allow-write=/out", "/devx/ui-test-account.ts"]
     command: []
@@ -141,6 +151,10 @@ services:
       DATABASE_URL: postgres://postgres:${PG_SUPER_PASSWORD}@${PG_HOST:-${PROJECT_NAME:-d2e}-minerva-postgres-1}:${PG_PORT:-5432}/alp
       D2E_UI_TEST_EMAIL: ${D2E_UI_TEST_EMAIL:-ui-test@d2e.local}
       D2E_UI_TEST_ROLES_FROM: ${D2E_UI_TEST_ROLES_FROM:-admin@d2e.local}
+      # researcher (default): tenant viewer, researcher on the admin's datasets,
+      # dashboards and study results — no system or user administration.
+      # admin: everything the admin holds, for testing admin pages.
+      D2E_UI_TEST_ACCESS: ${D2E_UI_TEST_ACCESS:-researcher}
     # trex and Postgres are only reachable on alp.
     networks:
       - alp
