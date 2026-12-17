@@ -41,6 +41,7 @@ export class AstFactory {
         DurationBetween: (x, y, z, w) =>
             new Operator(x, y, z, w, " DAYS_BETWEEN "),
         Or: (x, y, z, w) => new Operator(x, y, z, w, " OR "),
+        In: (x, y, z, w) => new Operator(x, y, z, w, " IN "),
         IsNotNull: (x, y, z, w) => new Operator(x, y, z, w, " IS NOT NULL "),
         IsNull: (x, y, z, w) => new Operator(x, y, z, w, " IS NULL "),
         And: (x, y, z, w) => new Operator(x, y, z, w, " AND "),

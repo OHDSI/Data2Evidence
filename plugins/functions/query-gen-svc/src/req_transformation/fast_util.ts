@@ -99,6 +99,8 @@ export class FastUtil {
                 return Keys.SQLTERM_INEQUALITY_GREATEROREQUAL;
             case Keys.SQLTERM_INEQUALITY_SYMBOL_NOTEQUAL:
                 return Keys.SQLTERM_INEQUALITY_NOTEQUAL;
+            case Keys.SQLTERM_INEQUALITY_SYMBOL_IN:
+                return Keys.SQLTERM_INEQUALITY_IN;
             default:
                 return op;
         }
