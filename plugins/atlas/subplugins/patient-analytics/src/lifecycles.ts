@@ -1,3 +1,4 @@
+import 'vuetify/components'
 import '@d2e/ui/style.css'
 import singleSpaVue from 'single-spa-vue'
 import { createApp, h } from 'vue'

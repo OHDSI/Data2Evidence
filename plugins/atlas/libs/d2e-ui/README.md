@@ -16,7 +16,9 @@ import "@d2e/ui/style.css";   // component styles — required for the built pac
 ```
 
 `style.css` holds the scoped SFC styles of the components. The app must import
-it next to `tokens.css`.
+it next to `tokens.css`, after Vuetify's component CSS and before its own
+component styles. An app that bundles Vuetify's CSS gets this order with
+`import "vuetify/components"` directly above it.
 
 A change to the library needs `npm run build` in `libs/d2e-ui` before an app
 build or test. `npm run build` in `plugins/atlas` does it first.
