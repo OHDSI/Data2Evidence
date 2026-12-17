@@ -148,7 +148,7 @@
       if (config["disclaimer-display"] !== "1" || !config.disclaimer?.trim()) return false;
       if (sessionStorage.getItem("disclaimer-accepted") !== "true") {
         var dialog = await import("./disclaimer.js");
-        await dialog.showDisclaimer(config.disclaimer, token);
+        await dialog.showDisclaimer(config.disclaimer);
       }
       return true;
     } catch (error) {
