@@ -21,26 +21,12 @@ This takes effect immediately (no restart needed) and resets on reboot.
 
 ## Database targets (Postgres and HANA)
 
-The suite runs against the Postgres demo dataset by default. Set `E2E_DB_DIALECT=hana` to run
-it against the HANA demo dataset (on `demo_database_hana`); any other value fails at config load.
-The HANA job runs `setupdemohana` with `D2E__HANA_DEMO_DATASET_NAME="Demo dataset"` (the default
-name is "Demo dataset HANA"), so the specs use the name "Demo dataset" on both targets.
-The same specs run on both targets. The HANA demo stack is set up to look like the Postgres one
-(dataset name, data model and Patient Analytics config). The Postgres demo is OMOP 5.4 and the
-HANA demo is OMOP 5.3; specs read the values that differ, such as the data source type, from
-`tests/target.ts` through the `target` fixture.
+The suite runs against the Postgres demo dataset by default. Set `E2E_DB_DIALECT=hana` to run it
+against the HANA demo dataset. Both targets run the same specs and screenshot baselines; specs read
+the values that differ per target from `tests/target.ts` through the `target` fixture.
 
-HANA runs the same specs as Postgres except the ones listed in `tests/hana-selection.json`:
-
-- `pending`: specs not yet migrated to HANA. This list shrinks to empty as specs are migrated.
-- `excluded`: specs that cannot run on HANA, each with its reason.
-
-A **new spec runs on HANA too**. If it cannot pass there yet, add it to `pending` (or to
-`excluded` with a reason). Listing a spec file that does not exist fails at config load.
-`node tests/check-hana-selection.mjs` (run from `tests/e2e`, CI runs it in the HANA job)
-checks that the HANA test list equals the Postgres list minus these specs.
-
-Screenshots use the same baseline on both targets.
+HANA skips the specs listed under `excluded` in `tests/hana-selection.json`, each with its reason.
+A new spec runs on HANA too; if it cannot, add it there.
 
 ## IDP auth-provider harness (`tests/02-users/idp/`)
 

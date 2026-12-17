@@ -1,5 +1,4 @@
 {
-  "pending": {},
   "excluded": {
     "05-datasets/postgres-data-model-options.spec.ts": "Postgres-only feature: Postgres data model options.",
     "05-datasets/new-schema-omop-cdm-plugin-omop53.spec.ts": "Creates a CDM schema on the Postgres demo database; the HANA demo database is attached read-only and has no Postgres option.",

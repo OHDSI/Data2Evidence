@@ -1,34 +1,8 @@
 import './tests/load-env'
 import { defineConfig } from '@playwright/test'
-import * as fs from 'fs'
-import * as path from 'path'
 import { MINUTE_1, MINUTE_3, SECOND_20, SECOND_30 } from './tests/const'
 import { target } from './tests/target'
-
-const TEST_DIR = 'tests'
-
-// HANA runs the same specs as Postgres except the ones in tests/hana-selection.json:
-// "pending" specs are not migrated to HANA yet (this list must end empty), "excluded"
-// specs cannot run on HANA (each with its reason).
-type SpecReasons = Record<string, string>
-const parsedSelection = JSON.parse(fs.readFileSync(path.join(__dirname, TEST_DIR, 'hana-selection.json'), 'utf-8'))
-const hanaSelection: { pending: SpecReasons; excluded: SpecReasons } = {
-  pending: parsedSelection.pending ?? {},
-  excluded: parsedSelection.excluded ?? {}
-}
-const hanaSkippedSpecs = [...Object.keys(hanaSelection.pending), ...Object.keys(hanaSelection.excluded)]
-for (const spec of hanaSkippedSpecs) {
-  if (!fs.statSync(path.join(__dirname, TEST_DIR, spec), { throwIfNoEntry: false })?.isFile()) {
-    throw new Error(`tests/hana-selection.json lists "${spec}", which matches no spec file`)
-  }
-}
-for (const spec of Object.keys(hanaSelection.pending)) {
-  if (spec in hanaSelection.excluded) {
-    throw new Error(`tests/hana-selection.json lists "${spec}" as both pending and excluded`)
-  }
-}
-
-const isHana = target.name === 'hana'
+import { targetTestIgnore } from './tests/target-selection'
 
 const idpSpecs = [
   '**/idp/logto-federated.spec.ts',
@@ -38,10 +12,10 @@ const idpSpecs = [
 ]
 
 export default defineConfig({
-  testDir: TEST_DIR,
+  testDir: 'tests',
   testIgnore: [
     ...(process.env.SKIP_IDP_SPECS ? idpSpecs : []),
-    ...(isHana ? hanaSkippedSpecs.map((spec) => `**/${spec}`) : [])
+    ...targetTestIgnore(target)
   ],
   timeout: MINUTE_3, // 3 minutes per test
   expect: {
