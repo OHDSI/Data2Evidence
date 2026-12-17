@@ -49,7 +49,7 @@ export const BUILDS = [
   {
     name: 'wizards',
     dir: 'subplugins/wizards',
-    install: ['install', '--legacy-peer-deps'],
+    install: ['ci', '--legacy-peer-deps'],
     scripts: ['build'],
     out: 'dist',
     entry: 'index.system.js',
