@@ -34,6 +34,21 @@
   overflow-y: visible;
 }
 
+.atlasPageShell {
+  min-height: 100%;
+  padding: var(--atlas-spacing-lg, 24px);
+  box-sizing: border-box;
+  background: var(--atlas-color-surface-variant, #f2f0f1);
+}
+
+.atlasPageShell > .content {
+  padding: var(--atlas-spacing-xl, 32px);
+  border-radius: var(--atlas-radius-lg, 16px);
+  background: var(--atlas-color-surface, #fff);
+  box-shadow:
+    var(--atlas-elevation-ambient, 0 0 transparent), var(--atlas-elevation-diffuse, 0 1px 4px rgba(0, 0, 0, 0.15));
+}
+
 :global(.page-card:has(.v-window-item--active [data-atlas-wizard-step]) .page-header),
 :global(.page-card:has(.v-window-item--active [data-atlas-wizard-step]) .analysis-hub__tabs-rail) {
   display: none;
