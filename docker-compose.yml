@@ -573,6 +573,7 @@ services:
       isHttpTestRun: ${isHttpTestRun:-false}
       isTestEnv: ${isTestEnv:-false}
       HTTPTEST_DB_DIALECT: ${HTTPTEST_DB_DIALECT:-duckdb}
+      SQL_TRANSLATOR: ${SQL_TRANSLATOR:-sqlrender-rs}
       local: ${local}
       TESTSCHEMA: ${TESTSCHEMA}
       REFRESH_TOKEN__ENDPOINT: ${REFRESH_TOKEN__ENDPOINT}

@@ -1,3 +1,7 @@
+import { nativeSql, sqlRenderRsExecutes, translateHana } from "./sqlRenderRs.ts";
+
+export { nativeSql, sqlRenderRsExecutes };
+
 interface ParameterInterface {
   value: string | number;
   type?: string;
@@ -30,7 +34,7 @@ const hanaCommonTranslation = (
 
   // const regex2 = /SELECT DISTINCT\(TABLE_NAME\) FROM TABLES WHERE SCHEMA_NAME=\? AND IS_USER_DEFINED_TYPE='FALSE'/
   const regex2 =
-    /SELECT DISTINCT\(TABLE_NAME\) FROM TABLES WHERE SCHEMA_NAME='(.*?)' AND IS_USER_DEFINED_TYPE='FALSE'/;
+    /SELECT DISTINCT\(TABLE_NAME\) FROM TABLES WHERE SCHEMA_NAME='([^']*)' AND IS_USER_DEFINED_TYPE='FALSE'/;
   if (temp.match(regex2)) {
     const schemaName = regex2.exec(temp)[1];
     return `
@@ -41,7 +45,7 @@ const hanaCommonTranslation = (
   }
 
   const regex3 =
-    /SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE_NAME, POSITION FROM TABLE_COLUMNS WHERE SCHEMA_NAME='(.*?)' AND TABLE_NAME='(.*?)' GROUP BY TABLE_NAME, COLUMN_NAME, DATA_TYPE_NAME, POSITION ORDER BY POSITION/;
+    /SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE_NAME, POSITION FROM TABLE_COLUMNS WHERE SCHEMA_NAME='([^']*)' AND TABLE_NAME='([^']*)' GROUP BY TABLE_NAME, COLUMN_NAME, DATA_TYPE_NAME, POSITION ORDER BY POSITION/;
   if (temp.match(regex3)) {
     const [, schemaName, tableName] = regex3.exec(temp);
     return `
@@ -238,7 +242,7 @@ const hanaCommonTranslation = (
   return temp;
 };
 
-export const translateHanaToPostgres = (
+const legacyTranslateHanaToPostgres = (
   temp: string,
   schemaName: string,
   vocabSchemaName: string,
@@ -265,7 +269,7 @@ export const translateHanaToPostgres = (
   return temp;
 };
 
-export const translateHanaToDuckdb = (
+const legacyTranslateHanaToDuckdb = (
   temp: string,
   schemaName: string,
   vocabSchemaName: string,
@@ -314,3 +318,46 @@ export const translateHanaToDuckdb = (
   }
   return temp;
 };
+
+export const translateHanaToPostgres = (
+  temp: string,
+  schemaName: string,
+  vocabSchemaName: string,
+  resultsSchemaName: string,
+  parameters?: ParameterInterface[],
+): string =>
+  translateHana(
+    temp,
+    "postgresql",
+    { schemaName, vocabSchemaName, resultsSchemaName },
+    parameters,
+    () =>
+      legacyTranslateHanaToPostgres(
+        temp,
+        schemaName,
+        vocabSchemaName,
+        resultsSchemaName,
+      ),
+  );
+
+export const translateHanaToDuckdb = (
+  temp: string,
+  schemaName: string,
+  vocabSchemaName: string,
+  resultsSchemaName: string,
+  parameters?: ParameterInterface[],
+): string =>
+  translateHana(
+    temp,
+    "duckdb",
+    { schemaName, vocabSchemaName, resultsSchemaName },
+    parameters,
+    () =>
+      legacyTranslateHanaToDuckdb(
+        temp,
+        schemaName,
+        vocabSchemaName,
+        resultsSchemaName,
+        parameters,
+      ),
+  );

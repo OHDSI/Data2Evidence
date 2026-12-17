@@ -21,6 +21,25 @@ on:
       prepull_flow_images:
         required: true
         type: string
+      # sqlrender-rs (the default) | legacy | shadow, passed to the functions as
+      # SQL_TRANSLATOR; sqlrender-rs-analytics: legacy, except sqlrender-rs for
+      # analytics-svc.
+      sql_translator:
+        required: false
+        type: string
+        default: sqlrender-rs
+      # Record test outcomes, responses and translator events as the
+      # sql-translator-<mode> artifact, and let the test step fail without
+      # failing the job (sql-translator-shadow.yml judges the results).
+      capture_results:
+        required: false
+        type: boolean
+        default: false
+      # Runs without this run's build (develop images) have no ui-tgz artifact.
+      ui_from_artifact:
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -55,6 +74,10 @@ jobs:
       isTestEnv: "true"
       isHttpTestRun: "true"
       HTTPTEST_DB_DIALECT: "duckdb"
+      # sqlrender-rs-analytics: everything (dataset setup and config included)
+      # stays on legacy except analytics-svc, which is switched to sqlrender-rs
+      # in the restart before the tests.
+      SQL_TRANSLATOR: ${{ inputs.sql_translator == 'sqlrender-rs-analytics' && 'legacy' || inputs.sql_translator }}
     steps:
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@main
@@ -92,17 +115,23 @@ jobs:
         run: npm install
 
       - name: Download UI package tarball
+        if: inputs.ui_from_artifact
         uses: actions/download-artifact@v4
         with:
           name: ui-tgz
           path: ./plugins/ui
 
       - name: Extract UI package
+        if: inputs.ui_from_artifact
         run: |
           TGZ=$(ls ./plugins/ui/data2evidence-d2e-ui-*.tgz | head -1)
           rm -rf ./plugins/ui-built
           mkdir -p ./plugins/ui-built
           tar -xzf "$TGZ" -C ./plugins/ui-built --strip-components=1
+
+      - name: Empty UI package mount
+        if: ${{ !inputs.ui_from_artifact }}
+        run: mkdir -p ./plugins/ui-built
 
       - name: Initialise d2e
         if: success() || failure()
@@ -215,6 +244,10 @@ jobs:
       - name: Restart d2e services
         if: success() || failure()
         run: |
+          if [ "${{ inputs.sql_translator }}" = "sqlrender-rs-analytics" ]; then
+            jq '.trex.functions.env["analytics-svc"] += {SQL_TRANSLATOR: "sqlrender-rs"}' plugins/functions/package.json > "$RUNNER_TEMP/package.json"
+            cp "$RUNNER_TEMP/package.json" plugins/functions/package.json
+          fi
           ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions -c ./docker-compose-ci.yml stop
           ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions -c ./docker-compose-ci.yml -p 41100 start
 
@@ -336,6 +369,7 @@ jobs:
 
       - name: Run HTTP tests
         working-directory: ./tests/backend_integration_tests/pg
+        continue-on-error: ${{ inputs.capture_results }}
         run: |
           echo "HDIPORT: ${HDIPORT}"
           echo "HDIPW: ${HDIPW}"
@@ -346,7 +380,14 @@ jobs:
           echo "isTestEnv: ${isTestEnv:-false}"
           echo "TESTSCHEMA: ${TESTSCHEMA}"
           echo "HTTPTEST_DB_DIALECT: ${HTTPTEST_DB_DIALECT}"
-          yarn test-specs --test_schema_name=$TESTSCHEMA '--file_pattern=^(?!strategus_analysis_test).*_test\.js$'
+          echo "SQL_TRANSLATOR: ${SQL_TRANSLATOR}"
+          CAPTURE_ARGS=()
+          if [ "${{ inputs.capture_results }}" = "true" ]; then
+            export HTTPTEST_CAPTURE_DIR="$GITHUB_WORKSPACE/_sql_translator"
+            mkdir -p "$HTTPTEST_CAPTURE_DIR"
+            CAPTURE_ARGS=("--mocha-reporter=$PWD/lib/run_capture.js")
+          fi
+          yarn test-specs --test_schema_name=$TESTSCHEMA '--file_pattern=^(?!strategus_analysis_test).*_test\.js$' "${CAPTURE_ARGS[@]}"
 
       - name: Mark HTTP duckdb attempt success
         if: success()
@@ -358,8 +399,28 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: http-duckdb-attempt-${{ inputs.attempt }}
+          name: http-duckdb-attempt-${{ inputs.attempt }}${{ inputs.capture_results && format('-{0}', inputs.sql_translator) || '' }}
           path: ./_attempt/
+          overwrite: true
+
+      # Only the translator's own events (statement shapes with literals
+      # redacted, parameter types, constructs) leave the trex log.
+      - name: Collect SQL translator results
+        if: always() && inputs.capture_results
+        run: |
+          mkdir -p ./_sql_translator
+          docker logs "${PROJECT_NAME:-d2e}-trex" > "$RUNNER_TEMP/trex.log" 2>&1 || true
+          node ./.github/sql-translator/extract-events.mjs "$RUNNER_TEMP/trex.log" ./_sql_translator
+          # Size of trex's compiled copy of the functions (sizes and paths only).
+          docker exec "${PROJECT_NAME:-d2e}-trex" sh -c 'du -sk /var/tmp/sb-compile-trex /var/tmp/sb-compile-trex/*/ /var/tmp/sb-compile-trex/d2e-functions/*/ 2>/dev/null; find /var/tmp/sb-compile-trex -name "sqlrender_wasm_bg*" -exec du -k {} +' > ./_sql_translator/compile-size.txt 2>&1 || true
+          rm -f "$RUNNER_TEMP/trex.log"
+
+      - name: Upload SQL translator results
+        if: always() && inputs.capture_results
+        uses: actions/upload-artifact@v4
+        with:
+          name: sql-translator-${{ inputs.sql_translator }}
+          path: ./_sql_translator/
           overwrite: true
 
       - name: Logs

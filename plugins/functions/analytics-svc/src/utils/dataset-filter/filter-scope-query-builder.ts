@@ -1,4 +1,5 @@
 import { formatString } from 'typescript-string-operations'
+import { sqlRenderRsExecutes } from '@alp/alp-base-utils'
 export type DatabaseDialects = 'postgresql' | 'hana'
 
 export class FilterScopeQueryBuilder {
@@ -34,10 +35,13 @@ export class FilterScopeQueryBuilder {
     )
   }
 
+  // The regex translator turns the HANA form into date_part(), so legacy and
+  // shadow keep the PostgreSQL expression.
   private getCurrentYear() {
+    if (this.dialect === 'hana' || sqlRenderRsExecutes()) {
+      return 'YEAR(CURRENT_DATE)'
+    }
     switch (this.dialect) {
-      case 'hana':
-        return 'YEAR(CURRENT_DATE)'
       case 'postgresql':
         return "CAST(to_char(now(),'YYYY') AS INT)"
       default:
