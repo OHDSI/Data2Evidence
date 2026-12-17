@@ -8,6 +8,7 @@ interface Config {
     logout: string;
     noAccess: string;
     atlasAccount: string;
+    notFound: string;
   };
 }
 
@@ -27,6 +28,7 @@ export const config: Config = {
     logout: "/logout",
     noAccess: "/no-access",
     atlasAccount: ATLAS_ACCOUNT_PATH,
+    notFound: "/not-found",
   },
 };
 

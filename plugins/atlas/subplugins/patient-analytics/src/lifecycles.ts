@@ -1,3 +1,5 @@
+import 'vuetify/components'
+import '@d2e/ui/style.css'
 import singleSpaVue from 'single-spa-vue'
 import { createApp, h } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
@@ -43,7 +45,7 @@ const lifecycles = singleSpaVue({
   },
   async handleInstance(app: any, props: PortalContextState) {
     await initGlobalsOnce()
-  
+
     const pinia = createPinia()
     app.use(pinia)
     setActivePinia(pinia)

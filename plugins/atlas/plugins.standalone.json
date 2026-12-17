@@ -180,15 +180,15 @@
       "landingLogoUrl": "/atlas/config/landing-page-illustration.svg",
       "chartColors": [
         "#000080",
-        "#ff5e59",
-        "#4e79a7",
-        "#76b7b2",
-        "#59a14f",
-        "#edc949",
-        "#af7aa1",
-        "#9c755f",
-        "#bab0ab",
-        "#e15759"
+        "#f79409",
+        "#3e92e0",
+        "#FB9F9D",
+        "#fcd34b",
+        "#8080BF",
+        "#FBCA84",
+        "#9FC9F0",
+        "#FDCFCE",
+        "#FEE9A5"
       ],
       "treemapGradient": [
         "#c3cce8",

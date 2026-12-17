@@ -8,6 +8,7 @@
 import { cpSync, mkdirSync, rmSync, existsSync, copyFileSync, readFileSync, writeFileSync, readdirSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { BUILDS } from './builds.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -196,11 +197,7 @@ const PLUGINS = [
   { pkg: '@data2evidence/atlas-data-quality', id: 'data-quality', repoints: [] },
 ];
 
-const LOCAL_PLUGINS = [
-  { dir: 'subplugins/patient-analytics/dist-atlas-native', id: 'patient-analytics' },
-  { dir: 'subplugins/datasource/dist-atlas', id: 'datasource' },
-  { dir: 'subplugins/wizards/dist', id: 'wizards' },
-];
+const LOCAL_PLUGINS = BUILDS.filter((b) => b.stage).map((b) => ({ dir: join(b.dir, b.out), id: b.stage }));
 
 function stagePlugin(src, id, repoints, label) {
   const dest = join(resourcesDir, 'plugins', id);

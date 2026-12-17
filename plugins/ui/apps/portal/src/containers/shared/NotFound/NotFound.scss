@@ -1,0 +1,28 @@
+.not-found {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background-color: var(--d2e-color-neutral-lightest);
+
+  &__header {
+    display: flex;
+    align-items: center;
+    flex: none;
+    min-height: 64px;
+    padding: 0 var(--d2e-spacing-m);
+    background-color: var(--d2e-color-white);
+    border-bottom: var(--d2e-border-width-sm) solid var(--d2e-color-neutral-light);
+  }
+
+  &__logo {
+    display: block;
+  }
+
+  &__content {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding: var(--d2e-spacing-m) var(--d2e-spacing-s);
+  }
+}
