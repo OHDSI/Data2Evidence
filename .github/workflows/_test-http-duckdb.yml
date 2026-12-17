@@ -21,12 +21,13 @@ on:
       prepull_flow_images:
         required: true
         type: string
-      # legacy | shadow | sqlrender-rs, passed to the functions as SQL_TRANSLATOR;
-      # sqlrender-rs-analytics: legacy, except sqlrender-rs for analytics-svc.
+      # sqlrender-rs (the default) | legacy | shadow, passed to the functions as
+      # SQL_TRANSLATOR; sqlrender-rs-analytics: legacy, except sqlrender-rs for
+      # analytics-svc.
       sql_translator:
         required: false
         type: string
-        default: legacy
+        default: sqlrender-rs
       # Record test outcomes, responses and translator events as the
       # sql-translator-<mode> artifact, and let the test step fail without
       # failing the job (sql-translator-shadow.yml judges the results).
