@@ -59,6 +59,7 @@ export interface Study {
   id: string;
   tenant: Tenant;
   tokenStudyCode: string;
+  schemaOption: string;
   schemaName: string;
   vocabSchemaName?: string;
   resultsSchemaName?: string;
@@ -80,19 +81,19 @@ export interface Study {
 }
 
 export interface NewStudyInput {
-  type: string;
+  type?: string;
   tokenStudyCode: string;
   tenantId: string;
   schemaOption: string;
-  cdmSchemaValue: string;
+  cdmSchemaValue?: string;
   vocabSchemaValue?: string;
-  resultsSchemaValue: string;
+  resultsSchemaValue?: string;
   tenantName?: string;
   dataModel?: string;
-  plugin: string;
-  databaseCode: string;
-  dialect: string;
-  paConfigId: string;
+  plugin?: string;
+  databaseCode?: string;
+  dialect?: string;
+  paConfigId?: string;
   visibilityStatus: string;
   detail: DatasetDetail;
   dashboards: DatasetDashboard[];
@@ -228,9 +229,9 @@ export interface UpdateStudyMetadataInput {
   id: string;
   detail: DatasetDetail;
   tokenDatasetCode: string;
-  type: string;
+  type?: string;
   visibilityStatus: string;
-  paConfigId: string;
+  paConfigId?: string;
   attributes: NewStudyMetadataInput[];
   tags: string[];
   dashboards?: DatasetDashboard[];

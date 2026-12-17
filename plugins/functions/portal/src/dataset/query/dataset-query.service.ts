@@ -189,7 +189,7 @@ export class DatasetQueryService {
         const datasetDto = await this.buildDatasetResponseDto(dataset, tenant);
 
         const { databaseCode, schemaName, dataModel, ...rest } = datasetDto;
-        const formattedDataModel = dataModel.replace(/\s*\[.*?\]/, "").trim();
+        const formattedDataModel = dataModel?.replace(/\s*\[.*?\]/, "").trim();
         if (!isResearcher) {
           acc.push(datasetDto);
         } else if (!hasFilterParams) {
@@ -228,6 +228,7 @@ export class DatasetQueryService {
   private getDatasetBaseColumns() {
     return [
       "dataset.id",
+      "dataset.schemaOption",
       "dataset.dialect",
       "dataset.databaseCode",
       "dataset.cacheId",

@@ -574,6 +574,23 @@ describe('WebApiSourceService trexsql cache sources', () => {
     assertEquals(methods().includes('createCacheFlowRun'), true)
   })
 
+  it('does not start the cache build on a rejected source when creation will roll back', async () => {
+    const { api, jobPlugins, methods } = createApiStub()
+    api.createSource = () => Promise.reject(new Error('500 boom'))
+    const service = new WebApiSourceService(api as never, jobPlugins as never)
+    await withToken('quack-token', async () => {
+      await assertRejects(
+        () =>
+          service.syncSourceForDataset(cachedDataset(), detail, credentials, undefined, {
+            startCacheOnSourceError: false,
+          }),
+        Error,
+        '500 boom',
+      )
+    })
+    assertEquals(methods().includes('createCacheFlowRun'), false)
+  })
+
   it('keeps the direct JDBC request when cacheId is the live source connection', async () => {
     const request = (await createdRequest(cachedDataset({ cacheId: 'pg_db', databaseCode: 'pg_db' })))!
     assertEquals(request.dialect, 'postgresql')

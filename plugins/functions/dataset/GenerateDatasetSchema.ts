@@ -7,6 +7,9 @@ const logger = console
 export const generateDatasetSchema = async (req: Request, res: Response, next: NextFunction) => {
   const { tokenStudyCode, dialect, databaseCode, schemaOption, cdmSchemaValue } = req.body
 
+  // No CDM datasets have no schema to prepare; a leftover dialect must not reach getSchemaCase.
+  if (schemaOption === CDMSchemaTypes.NoCDM) return next()
+
   const token = req.headers.authorization!
   const portalAPI = new PortalAPI(token)
   const analyticsSvcApi = new AnalyticsSvcAPI(token)
