@@ -9,8 +9,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 
 // `@d2e/ui` is a `file:` dev dependency, and this build imports its `dist/`.
-// The library's `vuetify` imports resolve to this plugin's copy through the aliases below, and `dedupe` keeps one `vue` and one
-// `vuetify` (the linked library has its own copies in its `node_modules`). Two
+// The library's `vuetify` imports resolve to this plugin's copy through the
+// aliases below, and `dedupe` keeps one `vue` and one `vuetify` (the linked
+// library has its own copies in its `node_modules`). Two
 // Vuetify copies in one bundle break provide/inject. `vue` is external wherever
 // it is imported from, and the host supplies it through the SystemJS import map.
 // Aliasing it to a path would defeat the external and bundle a second Vue.
