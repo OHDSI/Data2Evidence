@@ -60,18 +60,13 @@ mkdirSync(resourcesDir, { recursive: true });
 console.log('[postinstall] Copying @ohdsi/atlas3 dist to resources/atlas...');
 cpSync(atlasDistDir, resourcesDir, { recursive: true });
 
-// @ohdsi/atlas3 dist omits the single-spa + React UMD files its index.html loads
-// to register the plugin runtime; supply them from node_modules.
+// @ohdsi/atlas3 dist omits the single-spa-vue file its plugin runtime
+// (plugin-runtime.js) loads; supply it from node_modules. No Atlas plugin uses
+// React any more (the wizards plugin moved to Vue in #3678), so the React UMD
+// and single-spa-react files are no longer copied.
 const vendorDir = join(resourcesDir, 'vendor');
 mkdirSync(vendorDir, { recursive: true });
-const vendorFiles = [
-  ['single-spa-vue/dist/system/single-spa-vue.js', 'single-spa-vue.js'],
-  ['single-spa-react/lib/system/single-spa-react.js', 'single-spa-react.js'],
-  ['react/umd/react.production.min.js', 'react.production.min.js'],
-  ['react/umd/react.development.js', 'react.development.js'],
-  ['react-dom/umd/react-dom.production.min.js', 'react-dom.production.min.js'],
-  ['react-dom/umd/react-dom.development.js', 'react-dom.development.js'],
-];
+const vendorFiles = [['single-spa-vue/dist/system/single-spa-vue.js', 'single-spa-vue.js']];
 for (const [from, to] of vendorFiles) {
   const src = join(rootDir, 'node_modules', from);
   if (existsSync(src)) {
@@ -80,7 +75,7 @@ for (const [from, to] of vendorFiles) {
     console.warn('[postinstall] WARN: vendor file missing in node_modules:', from);
   }
 }
-console.log('[postinstall] Supplied single-spa/react vendor files for the Atlas3 plugin runtime');
+console.log('[postinstall] Supplied the single-spa-vue vendor file for the Atlas3 plugin runtime');
 
 // Atlas3's built assets are served as published. Branding comes from
 // settings.theme in plugins.standalone.json (OHDSI/Atlas3#184), and the WebAPI

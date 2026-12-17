@@ -301,7 +301,8 @@ export async function finishConceptSetCreate(page: Page, card: Locator, conceptS
   await expect(chip).toBeVisible()
 }
 
-export async function cleanupTestDataflows(page: Page, namePatterns: RegExp[]) {
+/** The signed-in user's bearer token, from the cookie or the web storage the portal and Atlas use. */
+export async function getBearerToken(page: Page): Promise<string | undefined> {
   const cookieToken = (await page.context().cookies()).find(cookie => cookie.name === 'bearerToken')?.value
   const storageToken = await page.evaluate(() => {
     const oidcKey = Object.keys(sessionStorage).find(key => key.startsWith('oidc.default:'))
@@ -315,7 +316,11 @@ export async function cleanupTestDataflows(page: Page, namePatterns: RegExp[]) {
     }
     return localStorage.getItem('bearerToken') || sessionStorage.getItem('bearerToken')
   })
-  const bearerToken = cookieToken || storageToken
+  return cookieToken || storageToken || undefined
+}
+
+export async function cleanupTestDataflows(page: Page, namePatterns: RegExp[]) {
+  const bearerToken = await getBearerToken(page)
   if (!bearerToken) {
     throw new Error('Cannot clean up dataflows: bearer token is missing from cookies and web storage')
   }
