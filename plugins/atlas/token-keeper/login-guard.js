@@ -60,10 +60,11 @@
   // One flag request feeds both gates. Wrapping fetch has to happen synchronously,
   // before Atlas3's module script runs, so the manifest gate is installed here
   // rather than inside the logged-in branch below.
-  var flags = fetchFlags(tokenValid(token) ? token : null);
-  gatePluginManifest(flags);
+  var activeToken = !onBrokenWelcome && tokenValid(token) ? token : null;
+  var flags = fetchFlags(activeToken);
+  gatePluginManifest(flags, usePortalDisclaimer(activeToken));
 
-  if (onBrokenWelcome || !tokenValid(token)) {
+  if (!activeToken) {
     var last = parseInt(sessionStorage.getItem(GUARD_TS) || "0", 10);
     if (Date.now() - last > LOOP_GUARD_MS) {
       sessionStorage.setItem(GUARD_TS, String(Date.now()));
@@ -103,6 +104,30 @@
       .catch(function () { return null; });
   }
 
+  // Decide before Atlas reads the manifest, including on direct links into a plugin.
+  // A previous portal acceptance suppresses both prompts for this session.
+  async function usePortalDisclaimer(token) {
+    if (!token) return false;
+    try {
+      var types = encodeURIComponent(JSON.stringify(["disclaimer-display", "disclaimer"]));
+      var response = await fetch("/d2e/system-portal/config/types?types=" + types, {
+        headers: { Authorization: "Bearer " + token },
+        signal: AbortSignal.timeout(5000)
+      });
+      if (!response.ok) return false;
+      var config = await response.json();
+      if (config["disclaimer-display"] !== "1" || !config.disclaimer?.trim()) return false;
+      if (sessionStorage.getItem("disclaimer-accepted") !== "true") {
+        var dialog = await import("./disclaimer.js");
+        await dialog.showDisclaimer(config.disclaimer, token);
+      }
+      return true;
+    } catch (error) {
+      console.warn("Could not load D2E disclaimer, retaining Atlas license agreement", error);
+      return false;
+    }
+  }
+
   function enforceFeatures(flags) {
     flags.then(function (list) {
       // Fail open: an unreadable flag list must not bounce users out of Atlas.
@@ -126,14 +151,13 @@
   // Atlas3 reads config/plugins.json at boot to decide which plugins to mount and
   // which menu items to render. Drop the gated entries from that response so a
   // disabled plugin is neither loaded nor listed.
-  function gatePluginManifest(flags) {
+  function gatePluginManifest(flags, portalDisclaimer) {
     var origFetch = window.fetch;
     window.fetch = function (input) {
       var url = String(typeof input === "string" ? input : (input && input.url) || "");
       var res = origFetch.apply(this, arguments);
       if (!/config\/plugins\.json(\?|$)/.test(url)) return res;
-      return Promise.all([res, flags]).then(function (out) {
-        var r = out[0], list = out[1];
+      return Promise.all([res, flags, portalDisclaimer]).then(function ([r, list, usingPortalDisclaimer]) {
         if (!r.ok) return r;
         return r
           .clone()
@@ -150,6 +174,9 @@
               return true;
             });
             var body = Array.isArray(manifest) ? kept : Object.assign({}, manifest, { plugins: kept });
+            if (usingPortalDisclaimer && !Array.isArray(body)) {
+              body.settings = Object.assign({}, body.settings, { showLicenseAgreement: false });
+            }
             return new Response(JSON.stringify(body), {
               status: r.status,
               statusText: r.statusText,
