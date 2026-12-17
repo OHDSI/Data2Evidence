@@ -245,7 +245,20 @@ export class DatasetCommandService {
     const result = await this.transactionRunner.run(deleteDatasetFn, id);
 
     const authToken = this.requestContextService.getOriginalToken();
-    if (authToken && dataset && ownsWebApiSource(dataset, parent)) {
+    // An omop row whose parent row is gone cannot be told apart from a data mart,
+    // so its WebAPI source is removed too. Removing a source that was never
+    // registered is a no-op.
+    const orphanedChild =
+      !!dataset &&
+      dataset.type === "omop" &&
+      !dataset.fhirDatasetId &&
+      !!dataset.sourceDatasetId &&
+      !parent;
+    if (
+      authToken &&
+      dataset &&
+      (ownsWebApiSource(dataset, parent) || orphanedChild)
+    ) {
       this.webApiSourceService
         .deleteSourceForDataset(id, authToken)
         .catch((err) =>

@@ -185,6 +185,40 @@ describe('offboardDataset — data marts', () => {
     assertEquals(sourceDeletes, [])
   })
 
+  it('deletes an orphaned data mart (parent row gone) and removes its WebAPI source', async () => {
+    const orphan = DATAMART_CASES.find((c) => c.name.startsWith('orphan'))!
+    const { svc, rowDeletes, sourceDeletes } = buildService(rowsFor(orphan))
+
+    await svc.offboardDataset(orphan.dataset.id)
+
+    assertEquals(rowDeletes, [orphan.dataset.id])
+    assertEquals(sourceDeletes, [orphan.dataset.id])
+  })
+
+  it('removes the dataset role of a mart whose parent is gone', async () => {
+    const orphan = DATAMART_CASES.find((c) => c.name.startsWith('orphan'))!
+    const { svc } = buildService(rowsFor(orphan))
+    const roleDeletes: unknown[][] = []
+    ;(svc as any).userMgmtService = {
+      removeDatasetRole: (...a: unknown[]) => {
+        roleDeletes.push(a)
+        return Promise.resolve()
+      },
+    }
+
+    await svc.offboardDataset(orphan.dataset.id)
+
+    assertEquals(roleDeletes, [[orphan.dataset.id, `tok_${orphan.dataset.id}`]])
+  })
+
+  it('deletes a plain dataset without touching WebAPI', async () => {
+    const { svc, sourceDeletes } = buildService([{ id: 'plain', type: 'omop', sourceDatasetId: null }])
+
+    await svc.offboardDataset('plain')
+
+    assertEquals(sourceDeletes, [])
+  })
+
   it('still deletes a source dataset that has children', async () => {
     const { svc, rowDeletes } = buildService(rowsFor(legacyCase))
 
