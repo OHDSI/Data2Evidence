@@ -43,6 +43,7 @@ const public_key = process.env.DB_CREDENTIALS__INTERNAL__PUBLIC_KEY;
 let public_fqdn = process.env.CADDY__D2E__PUBLIC_FQDN || process.env.CADDY__ALP__PUBLIC_FQDN || "localhost";
 let port = process.env.PORT ? `:${process.env.PORT}` : ":443";
 let CADDY__D2E__PUBLIC_FQDN = `${public_fqdn}${port}`;
+const demoDatasetName = process.env.D2E__HANA_DEMO_DATASET_NAME || "Demo dataset HANA";
 const insecureAgent = new Agent({ connect: { rejectUnauthorized: false } });
 const HANA_SYSTEM_PASSWORD = process.env.HANA_SYSTEM_PASSWORD;
 
@@ -307,7 +308,7 @@ console.log(`Adding hana dataset...`);
 let encryptionKeysObjDataset = {
     tenantId: "e0348e4d-2e17-43f2-a3c6-efd752d17c23",
     detail: {
-        "name": "Demo dataset HANA",
+        "name": demoDatasetName,
         "summary": "",
         "description": "",
         "showRequestAccess": false
@@ -345,6 +346,8 @@ var response = await fetch(url, {
 var resp = await response.json();
 if (resp.id !== undefined) {
     console.log(`HANA demo dataset added successfully.`);
+    var demoDatasetId = resp.id;
+    var datamodelFlowRunId = resp.flowRunId;
     var url = `https://${CADDY__D2E__PUBLIC_FQDN}/d2e/system-portal/dataset/list/systemadmin`;
     var response = await fetch(url, {
         method: "GET",
@@ -359,9 +362,10 @@ if (resp.id !== undefined) {
         var data = resp[i];
         var databaseName = data['databaseName'];
         var studyName = data['studyDetail']['name'];
-        if (databaseName == "demo_database_hana" && studyName == "Demo dataset HANA") {
+        if (databaseName == "demo_database_hana" && studyName == demoDatasetName) {
             var studyId = data['id'];
             var tenantId = data['tenant']['id'];
+            var demoVocabSchemaName = data['vocabSchemaName'] || data['schemaName'];
         }
     }
     var url = `https://${CADDY__D2E__PUBLIC_FQDN}/d2e/usermgmt/api/user-group/register-study-roles`;
@@ -383,6 +387,67 @@ if (resp.id !== undefined) {
         dispatcher: insecureAgent
     });
     console.log('Completed adding admin user access permissions to demo dataset.');
+
+    // As the Postgres demo setup does: once the data is loaded, run DQD (and wait for its
+    // result) and DC on the demo dataset.
+    var gateway = `https://${CADDY__D2E__PUBLIC_FQDN}`;
+    var authHeaders = { "content-type": "application/json", "Authorization": `Bearer ${BEARER_TOKEN}` };
+    if (datamodelFlowRunId) {
+        console.log(`Waiting for the datamodel flow run ${datamodelFlowRunId}...`);
+        var flowState = "";
+        var waitUntil = Date.now() + 15 * 60 * 1000;
+        while (Date.now() < waitUntil) {
+            var flowRun = await (await fetch(`${gateway}/d2e/prefect/d2e/api/flow_runs/${datamodelFlowRunId}`, { headers: authHeaders, dispatcher: insecureAgent })).json();
+            flowState = flowRun?.state_type ?? "";
+            if (["COMPLETED", "FAILED", "CRASHED", "CANCELLED"].includes(flowState)) break;
+            await new Promise(resolve => setTimeout(resolve, 10000));
+        }
+        if (flowState !== "COMPLETED") {
+            console.log(`Datamodel flow run ended in state '${flowState}'.`);
+            process.exit(1);
+        }
+    }
+
+    console.log(`Running DQD on the HANA demo dataset...`);
+    var dqdResponse = await fetch(`${gateway}/d2e/jobplugins/dqd/data-quality/flow-run`, {
+        method: "POST",
+        headers: authHeaders,
+        body: JSON.stringify({ datasetId: demoDatasetId, releaseId: "", vocabSchemaName: demoVocabSchemaName, comment: "Demo setup" }),
+        dispatcher: insecureAgent
+    });
+    var dqdRun = await dqdResponse.json();
+    var dqdFlowRunId = dqdRun?.flowRunId ?? dqdRun?.data?.flowRunId;
+    if (!dqdResponse.ok || !dqdFlowRunId) {
+        console.log(`Failed to start DQD: ${dqdResponse.status} ${JSON.stringify(dqdRun)}`);
+        process.exit(1);
+    }
+    // jobplugins holds this request open until the DQD flow run finishes.
+    var longRequestAgent = new Agent({ connect: { rejectUnauthorized: false }, headersTimeout: 15 * 60 * 1000, bodyTimeout: 15 * 60 * 1000 });
+    var dqdOverviewResponse = await fetch(`${gateway}/d2e/jobplugins/dqd/data-quality/flow-run/${dqdFlowRunId}/overview?datasetId=${demoDatasetId}`, {
+        headers: authHeaders,
+        dispatcher: longRequestAgent
+    });
+    var dqdOverview = await dqdOverviewResponse.json();
+    if (!dqdOverviewResponse.ok) {
+        console.log(`DQD did not finish: ${dqdOverviewResponse.status} ${JSON.stringify(dqdOverview)}`);
+        process.exit(1);
+    }
+    var dqdTotal = dqdOverview?.total?.total ?? dqdOverview?.data?.total?.total;
+    console.log(`DQD finished. Corrected pass percentage: ${dqdTotal?.correctedPassPercentage}`);
+
+    console.log(`Running DC on the HANA demo dataset...`);
+    var dcResponse = await fetch(`${gateway}/d2e/jobplugins/dqd/data-characterization/flow-run`, {
+        method: "POST",
+        headers: authHeaders,
+        body: JSON.stringify({ datasetId: demoDatasetId, releaseId: "", comment: "Demo setup" }),
+        dispatcher: insecureAgent
+    });
+    var dcRun = await dcResponse.json();
+    if (!dcResponse.ok) {
+        console.log(`Failed to start DC: ${dcResponse.status} ${JSON.stringify(dcRun)}`);
+        process.exit(1);
+    }
+    console.log(`DC flow run started: ${JSON.stringify(dcRun?.flowRunId ?? dcRun?.data?.flowRunId ?? dcRun)}`);
 } else {
     console.log(`Failed to add HANA demo dataset.`);
     process.exit(1);

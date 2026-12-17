@@ -20,7 +20,7 @@ test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
  * - 'Compare' moved into the bulk-actions bar, which only appears once a card
  *   is selected, so it is not part of a page-load assertion any more.
  */
-test(TEST_NAME, async ({ page }) => {
+test(TEST_NAME, async ({ page, target }) => {
   await page.goto('/d2e/portal')
   await page.locator('input[name="identifier"]').click()
   await page.locator('input[name="identifier"]').fill('admin')
@@ -32,7 +32,7 @@ test(TEST_NAME, async ({ page }) => {
   const demoDataset = page
     .getByRole('button')
     .filter({ has: page.getByRole('heading', { name: 'Demo dataset', exact: true }) })
-    .filter({ hasText: 'Data source type: omop5-4' })
+    .filter({ hasText: `Data source type: ${target.dataSourceType}` })
   await expect(demoDataset).toHaveCount(1)
   await demoDataset.click()
   await page.getByRole('link', { name: 'Data Exploration' }).click()

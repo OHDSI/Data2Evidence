@@ -22,9 +22,13 @@ This takes effect immediately (no restart needed) and resets on reboot.
 ## Database targets (Postgres and HANA)
 
 The suite runs against the Postgres demo dataset by default. Set `E2E_DB_DIALECT=hana` to run
-it against the HANA demo dataset ("Demo dataset HANA"); any other value fails at config load.
-`tests/target.ts` holds the values that differ per target (dataset name, database code and
-option label, data model and PA config names); specs get them from the `target` fixture.
+it against the HANA demo dataset (on `demo_database_hana`); any other value fails at config load.
+The HANA job runs `setupdemohana` with `D2E__HANA_DEMO_DATASET_NAME="Demo dataset"` (the default
+name is "Demo dataset HANA"), so the specs use the name "Demo dataset" on both targets.
+The same specs run on both targets. The HANA demo stack is set up to look like the Postgres one
+(dataset name, data model and Patient Analytics config). The Postgres demo is OMOP 5.4 and the
+HANA demo is OMOP 5.3; specs read the values that differ, such as the data source type, from
+`tests/target.ts` through the `target` fixture.
 
 HANA runs the same specs as Postgres except the ones listed in `tests/hana-selection.json`:
 
@@ -36,9 +40,7 @@ A **new spec runs on HANA too**. If it cannot pass there yet, add it to `pending
 `node tests/check-hana-selection.mjs` (run from `tests/e2e`, CI runs it in the HANA job)
 checks that the HANA test list equals the Postgres list minus these specs.
 
-Screenshots use the same baseline on both targets. A spec whose page looks different on HANA
-gives `toHaveScreenshot` a name that depends on `target.name`, so that HANA gets its own
-baseline file next to the Postgres one.
+Screenshots use the same baseline on both targets.
 
 ## IDP auth-provider harness (`tests/02-users/idp/`)
 
