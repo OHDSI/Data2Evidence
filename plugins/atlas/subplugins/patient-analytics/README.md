@@ -29,18 +29,8 @@ Vite optimized production build:
 npm run build:atlas-native # Atlas plugin bundle -> dist-atlas-native/index.system.js
 npm run build           # Standard production build -> dist/
 npm run build:local     # Build with localhost host
-npm run build:watch     # Build in watch mode (for local single-spa dev)
+npm run build:watch     # Build in watch mode
 ```
-
-### Serve lifecycles for local single-spa development
-
-To develop with import map overrides (loading the app inside the portal instead of standalone):
-
-```
-npm run dev
-```
-
-This starts a watch build + preview server on `http://localhost:8085`, serving `lifecycles.js` for the portal's import map to consume.
 
 ### Lints and fixes files
 
