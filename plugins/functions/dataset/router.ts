@@ -3,7 +3,6 @@ import { Buffer } from "node:buffer";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { v4 as uuidv4 } from "npm:uuid";
-import { assertHasCdm } from "../_shared/no-cdm.ts";
 import { AnalyticsSvcAPI } from "./api/AnalyticsSvcAPI.ts";
 import { DbCredentialsAPI } from "./api/DbCredentialsAPI.ts";
 import { FhirGatewayAPI } from "./api/FhirGatewayAPI.ts";
@@ -69,8 +68,9 @@ export class DatasetRouter {
             await analyticsSvcAPI.getCdmSchemaSnapshotMetadata(datasetId);
           return res.status(200).json(metadata);
         } catch (error: any) {
-          if (error.status === 400) {
-            return res.status(400).json(error.response?.data);
+          // Pass on a client error from analytics-svc, such as a dataset without a CDM.
+          if (error.status >= 400 && error.status < 500) {
+            return res.status(error.status).send(error.response?.data);
           }
           this.logger.error(
             `Error when getting CDM schema snapshot metadata: ${JSON.stringify(
@@ -413,8 +413,6 @@ export class DatasetRouter {
         vocabSchemaValue,
         resultsSchemaValue,
       } = req.body;
-      const sourceDataset = await portalAPI.getDataset(sourceStudyId);
-      assertHasCdm(sourceDataset);
       const {
         type: sourceDatasetType,
         dialect,
@@ -423,12 +421,16 @@ export class DatasetRouter {
         vocabSchemaName,
         resultsSchemaName,
         tokenStudyCode,
-      } = sourceDataset;
+        schemaOption,
+      } = await portalAPI.getDataset(sourceStudyId);
 
       if (sourceDatasetType === SourceDatasetType.SOURCE) {
         return res
           .status(400)
           .send("Creating new versions of source datasets is no longer supported");
+      }
+      if (schemaOption === CDMSchemaTypes.NoCDM) {
+        return res.status(400).send("This dataset has no CDM.");
       }
 
       const sourceHasSchema = schemaName.trim() !== "";

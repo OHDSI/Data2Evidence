@@ -190,7 +190,7 @@ Deno.test(
     }
 );
 
-Deno.test("rejects a dataset without a CDM with 400 and a code", async () => {
+Deno.test("rejects a dataset without a CDM with 400", async () => {
     const req = makeReq({ query: { datasetId: "no-cdm" } });
     req.studiesDbMetadata.studies.push({
         id: "no-cdm",
@@ -198,10 +198,9 @@ Deno.test("rejects a dataset without a CDM with 400 and a code", async () => {
         databaseName: null,
         schemaName: null,
     });
-    const err = (await run(req)) as { statusCode?: number; code?: string };
+    const err = (await run(req)) as { statusCode?: number };
 
     assertEquals(err.statusCode, 400);
-    assertEquals(err.code, "DATASET_HAS_NO_CDM");
 });
 
 Deno.test("keeps a broken CDM dataset apart from one without a CDM", async () => {
@@ -212,8 +211,8 @@ Deno.test("keeps a broken CDM dataset apart from one without a CDM", async () =>
         databaseName: "db",
         schemaName: null,
     });
-    const err = (await run(req)) as { code?: string; message: string };
+    const err = (await run(req)) as { statusCode?: number; message: string };
 
-    assertEquals(err.code, undefined);
+    assertEquals(err.statusCode, undefined);
     assertStringIncludes(err.message, "schemaName is empty");
 });

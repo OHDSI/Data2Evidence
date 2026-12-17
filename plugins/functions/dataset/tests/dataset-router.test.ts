@@ -6,7 +6,6 @@ import {
   createMockResponse,
 } from "../../_shared/testing/http-doubles.ts";
 import { findHandler } from "../../_shared/testing/router-helpers.ts";
-import { noCdmErrorHandler } from "../../_shared/no-cdm.ts";
 import { DatasetRouter } from "../router.ts";
 import { AnalyticsSvcAPI } from "../api/AnalyticsSvcAPI.ts";
 import { DbCredentialsAPI } from "../api/DbCredentialsAPI.ts";
@@ -107,6 +106,26 @@ Deno.test("metadata endpoint returns 500 when the analytics call fails", async (
     assertEquals(apiStub.calls.length, 1);
     assertEquals(captured.statusCode, 500);
     assertEquals(captured.body, "Error when getting CDM schema snapshot metadata");
+  } finally {
+    apiStub.restore();
+  }
+});
+
+Deno.test("metadata endpoint passes on a client error from analytics-svc", async () => {
+  const apiStub = stub(
+    AnalyticsSvcAPI.prototype,
+    "getCdmSchemaSnapshotMetadata",
+    () => Promise.reject({ status: 400, response: { data: "This dataset has no CDM." } }),
+  );
+
+  try {
+    const req = createMockRequest({ query: { datasetId: "no-cdm" }, headers: AUTH });
+    const { res, captured } = createMockResponse();
+
+    await handlerFor("get", METADATA_PATH)(req, res);
+
+    assertEquals(captured.statusCode, 400);
+    assertEquals(captured.body, "This dataset has no CDM.");
   } finally {
     apiStub.restore();
   }
@@ -327,11 +346,10 @@ Deno.test("snapshot answers 400 and copies nothing for a dataset without a CDM",
     const req = createMockRequest({ body: { sourceStudyId: "no-cdm" }, headers: AUTH });
     const { res, captured } = createMockResponse();
 
-    const error = await assertRejects(() => Promise.resolve(handlerFor("post", SNAPSHOT_PATH)(req, res)));
-    noCdmErrorHandler(error, req, res, () => {});
+    await handlerFor("post", SNAPSHOT_PATH)(req, res);
 
     assertEquals(captured.statusCode, 400);
-    assertEquals((captured.body as { code: string }).code, "DATASET_HAS_NO_CDM");
+    assertEquals(captured.body, "This dataset has no CDM.");
     assertEquals(copyStub.calls.length, 0);
   } finally {
     getDatasetStub.restore();

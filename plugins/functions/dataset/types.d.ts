@@ -92,6 +92,7 @@ export interface DatasetDashboard {
 
 export interface Dataset {
   type?: string
+  schemaOption?: string
   dialect: string
   databaseCode: string
   // Portal-assigned cache catalog id (sanitized dataset id; databaseCode for
