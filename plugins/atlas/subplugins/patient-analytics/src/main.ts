@@ -1,3 +1,4 @@
+import '@d2e/ui/style.css'
 import { createApp, Component } from 'vue'
 import vuetify from './plugins/vuetify'
 
