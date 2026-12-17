@@ -49,7 +49,11 @@ export type { DateFieldProps } from "./components/DateField";
 export { FileUpload } from "./components/FileUpload";
 export type { FileUploadProps, FileUploadDensity } from "./components/FileUpload";
 export { FileUploadItem } from "./components/FileUploadItem";
-export type { FileUploadItemProps, FileUploadStatus } from "./components/FileUploadItem";
+export type {
+  FileUploadItemProps,
+  FileUploadStatus,
+  FileUploadItemVariant,
+} from "./components/FileUploadItem";
 export { Tabs, Tab } from "./components/Tab";
 export type { TabsProps, TabProps } from "./components/Tab";
 export { TAB_SIZE_MAP } from "./components/tabSizes";
