@@ -45,7 +45,7 @@ const lifecycles = singleSpaVue({
   },
   async handleInstance(app: any, props: PortalContextState) {
     await initGlobalsOnce()
-  
+
     const pinia = createPinia()
     app.use(pinia)
     setActivePinia(pinia)
