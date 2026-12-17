@@ -56,6 +56,8 @@ jobs:
             - 'plugins/atlas/subplugins/patient-analytics/**'
             - 'plugins/atlas/subplugins/datasource/**'
             - 'plugins/atlas/libs/d2e-ui/**'
+            - 'plugins/atlas/subplugins/data-quality/**'
+            - 'plugins/atlas/plugins.standalone.json'
             - '.github/workflows/ui-test-vue.yml'
 
     - name: Setup Node
@@ -64,6 +66,26 @@ jobs:
       with:
         node-version: "22.x"
 
+    - name: Run @d2e/ui library checks
+      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
+      working-directory: ./plugins/atlas/libs/d2e-ui
+      run: |
+        npm ci
+        # fails if tokens.css has drifted from tokens.ts
+        npm run tokens:check
+        npm test
+        # build the distributable and check its contract
+        npm run build
+        npm run verify:dist
+
+    - name: Run data-quality unit tests
+      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
+      working-directory: ./plugins/atlas/subplugins/data-quality
+      env:
+        NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        npm install
+        npm test
     - name: Run patient-analytics unit tests
       if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
       working-directory: ./plugins/atlas/subplugins/patient-analytics
@@ -80,14 +102,3 @@ jobs:
         npm install --legacy-peer-deps
         npm run test:unit
 
-    - name: Run @d2e/ui library checks
-      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
-      working-directory: ./plugins/atlas/libs/d2e-ui
-      run: |
-        npm ci
-        # fails if tokens.css has drifted from tokens.ts
-        npm run tokens:check
-        npm test
-        # build the distributable and check its contract
-        npm run build
-        npm run verify:dist

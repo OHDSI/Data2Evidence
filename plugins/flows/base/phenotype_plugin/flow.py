@@ -2,7 +2,7 @@ import os, logging
 from rpy2.rinterface_lib.callbacks import logger as rpy2_logger
 from rpy2 import robjects
 
-from prefect import flow, task
+from prefect import flow, task, runtime
 from prefect.logging import get_run_logger
 
 from .types import PhenotypeOptionsType
@@ -10,6 +10,7 @@ from _shared_flow_utils.types import UserType
 from _shared_flow_utils.dao.DBDao import DBDao
 from _shared_flow_utils.api.PhenotypeAPI import PhenotypeAPI
 from _shared_flow_utils.api.PhenotypeTagAPI import PhenotypeTagAPI
+from _shared_flow_utils.api.PrefectAPI import preload_auth_tokens
 
 os.environ["plugin_name"] = "phenotype_plugin"
 
@@ -229,6 +230,10 @@ def phenotype_plugin(options: PhenotypeOptionsType):
     logger = get_run_logger()
     logger.info(f"Flow parameters received: {options.json()}")
     logger.info("******************* Running Phenotype Plugin *******************")
+    # The first API calls (PhenotypeAPI, PhenotypeTagAPI) come after fetching and
+    # possibly materialising cohorts, which can outlast the 5 minutes the token
+    # input is kept (#3815).
+    preload_auth_tokens(runtime.flow_run.id)
 
     database_code = options.database_code
     cache_id = options.cache_id

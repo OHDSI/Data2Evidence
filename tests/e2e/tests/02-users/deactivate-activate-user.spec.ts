@@ -36,6 +36,7 @@ test(TEST_NAME, async ({ page }) => {
 
   await page.getByRole('row', { name: USERNAME }).getByRole('button', { name: 'Actions' }).click()
   await page.getByRole('menuitem', { name: 'Deactivate' }).click()
+  await page.getByRole('button', { name: 'Yes, deactivate', exact: true }).click()
   await page.waitForTimeout(2000)
   await page.reload()
   await expect(page.getByRole('row', { name: USERNAME })).toContainText('Inactive')
@@ -59,10 +60,11 @@ test(TEST_NAME, async ({ page }) => {
   await openAdminPortalFromAtlas(page)
 
   await page.getByRole('row', { name: USERNAME }).getByRole('button', { name: 'Actions' }).click()
-  await page.getByRole('menuitem', { name: 'Activate' }).click()
+  await page.getByRole('menuitem', { name: 'Reactivate user' }).click()
+  await page.getByRole('button', { name: 'Reactivate', exact: true }).click()
   await page.waitForTimeout(2000)
   await page.reload()
-  await expect(page.getByRole('row', { name: USERNAME })).toContainText('Viewer')
+  await expect(page.getByRole('row', { name: USERNAME })).not.toContainText('Inactive')
 
   await page.getByRole('link', { name: 'Account' }).click()
   await page.getByRole('button', { name: 'Logout' }).click()
@@ -87,5 +89,5 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('row', { name: USERNAME }).getByRole('button', { name: 'Actions' }).click()
   await page.getByRole('menuitem', { name: 'Delete user' }).click()
   await page.getByRole('button', { name: 'Yes, delete' }).click()
-  await expect(page.getByText('Delete userAre you sure you')).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Delete user?' })).toBeHidden()
 })

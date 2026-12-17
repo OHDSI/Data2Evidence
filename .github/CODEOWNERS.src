@@ -47,6 +47,7 @@
 /services/trex                                       @data2evidence/trex
 /tests                                               @data2evidence/analyze
 /plugins/ui                                                  @data2evidence/integrate
+/plugins/atlas/libs/d2e-ui                                   @data2evidence/integrate
 /plugins/ui/alp-libs                                         @data2evidence/analyze
 /plugins/ui/apps/mri-pa-ui                                   @data2evidence/analyze
 /plugins/atlas/subplugins/patient-analytics                  @data2evidence/analyze

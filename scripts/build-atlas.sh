@@ -5,7 +5,8 @@
 #
 # The sub-plugins (network, notebook-plugin, strategus, studies) live in the
 # trex-notebook submodule (plugins/atlas/trex-notebook) and are not published, so
-# they are built from source here; plugins/atlas references them via file: deps.
+# they are built from source; plugins/atlas references them via file: deps.
+# The build list is plugins/atlas/scripts/builds.js.
 # results-viewer is consumed prebuilt from GitHub Packages (@ohdsi/results-viewer)
 # with its WebR/shinylive runtime included, so no R toolchain is needed here.
 #
@@ -23,12 +24,8 @@ cd "$REPO_ROOT"
 # tracks the restructured monorepo. Keeping it out of plugins/ui also keeps its deps
 # out of that bun workspace.
 SUBMODULE="plugins/atlas/trex-notebook"
-PLUGIN_DIR="$SUBMODULE/plugins"
 ATLAS_DIR="plugins/atlas"
 ARTIFACTS_DIR="services/trex/plugin-artifacts"
-
-# Atlas3 sub-plugins built from the submodule (dir name under $PLUGIN_DIR).
-SUBPLUGINS=(network notebook-plugin strategus studies)
 
 : "${GITHUB_TOKEN:=$(gh auth token 2>/dev/null || true)}"
 if [ -z "${GITHUB_TOKEN}" ]; then
@@ -42,46 +39,8 @@ export NODE_AUTH_TOKEN="$GITHUB_TOKEN"
 echo "[build-atlas] Ensuring trex-notebook submodule is checked out..."
 git submodule update --init --recursive "$SUBMODULE"
 
-# notebook-plugin bundles source from the sibling notebook app, which imports `webr`;
-# install the app's deps so that import resolves during the wrapper build.
-if printf '%s\n' "${SUBPLUGINS[@]}" | grep -qx notebook-plugin; then
-  echo "[build-atlas] Installing notebook app deps (provides webr for notebook-plugin)..."
-  ( cd "$PLUGIN_DIR/notebook" && npm install )
-fi
-
-for p in "${SUBPLUGINS[@]}"; do
-  echo "[build-atlas] Building sub-plugin: $p"
-  # Prefer build:pkg (targets dist/); the plain build targets the sibyl dev host.
-  ( cd "$PLUGIN_DIR/$p" && npm install \
-    && npm run "$(node -e "process.stdout.write(require('./package.json').scripts['build:pkg'] ? 'build:pkg' : 'build')")" )
-  if [ ! -f "$PLUGIN_DIR/$p/dist/index.system.js" ]; then
-    echo "[build-atlas] ERROR: $p did not produce dist/index.system.js" >&2
-    exit 1
-  fi
-done
-
-DQ_DIR="$ATLAS_DIR/subplugins/data-quality"
-echo "[build-atlas] Building sub-plugin: data-quality ($DQ_DIR)"
-( cd "$DQ_DIR" && npm install && npm run build )
-if [ ! -f "$DQ_DIR/dist/index.system.js" ]; then
-  echo "[build-atlas] ERROR: data-quality did not produce dist/index.system.js" >&2
-  exit 1
-fi
-
-build_local_plugin() {
-  local dir="$1" out="$2" script="$3"
-  echo "[build-atlas] Building sub-plugin: $dir"
-  ( cd "$dir" && npm install --legacy-peer-deps && npm run "$script" )
-  if [ ! -f "$dir/$out/index.system.js" ]; then
-    echo "[build-atlas] ERROR: $dir did not produce $out/index.system.js" >&2
-    exit 1
-  fi
-}
-build_local_plugin "$ATLAS_DIR/subplugins/patient-analytics" dist-atlas-native build:atlas-native
-build_local_plugin "$ATLAS_DIR/subplugins/datasource" dist-atlas build
-
-echo "[build-atlas] Building the Atlas plugin (assembles Atlas3 + sub-plugin dists)..."
-( cd "$ATLAS_DIR" && npm install && npm run build )
+echo "[build-atlas] Building the Atlas plugin (npm run build in $ATLAS_DIR)..."
+( cd "$ATLAS_DIR" && npm run build )
 
 echo "[build-atlas] Packing Atlas plugin into $ARTIFACTS_DIR ..."
 mkdir -p "$ARTIFACTS_DIR"

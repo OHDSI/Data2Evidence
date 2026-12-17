@@ -47,6 +47,7 @@
 /services/trex                                       @p-hoffmann
 /tests                                               @brandantck @jerome-ng @LSriragavan @khairul-syazwan @p-hoffmann @maggie-li-yd
 /plugins/ui                                                  @hengxian-jiang @SantanM @suwarnoong @p-hoffmann
+/plugins/atlas/libs/d2e-ui                                   @hengxian-jiang @SantanM @suwarnoong @p-hoffmann
 /plugins/ui/alp-libs                                         @brandantck @jerome-ng @LSriragavan @khairul-syazwan @p-hoffmann @maggie-li-yd
 /plugins/ui/apps/mri-pa-ui                                   @brandantck @jerome-ng @LSriragavan @khairul-syazwan @p-hoffmann @maggie-li-yd
 /plugins/atlas/subplugins/patient-analytics                  @brandantck @jerome-ng @LSriragavan @khairul-syazwan @p-hoffmann @maggie-li-yd

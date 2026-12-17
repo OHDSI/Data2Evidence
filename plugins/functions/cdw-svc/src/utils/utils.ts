@@ -472,6 +472,18 @@ const filterVcapByTag = (
   return dbs;
 };
 
+// The trex alias is the DuckDB catalog of the dataset: its cache_id, or its databaseCode for rows without one.
+const resolveTrexAlias = (dataset: {
+  cacheId?: string | null;
+  databaseCode?: string | null;
+}): string => {
+  const alias = dataset.cacheId || dataset.databaseCode;
+  if (!alias) {
+    throw new Error("Dataset has no cacheId or databaseCode");
+  }
+  return alias;
+};
+
 export async function getAnalyticsConnection(
   userObj,
   token?: string,
@@ -481,6 +493,7 @@ export async function getAnalyticsConnection(
   let analyticsConnection;
 
   let databaseCode;
+  let trexAlias;
   let schemaName;
   let vocabSchemaName;
   let resultsSchemaName;
@@ -489,6 +502,7 @@ export async function getAnalyticsConnection(
   // Use built in duckdb file
   if (datasetId === "DEFAULT") {
     databaseCode = DUCKDB_FILE_DATABASE_CODE;
+    trexAlias = DUCKDB_FILE_DATABASE_CODE;
     schemaName = DUCKDB_FILE_SCHEMA_NAME;
     vocabSchemaName = DUCKDB_FILE_SCHEMA_NAME;
     resultsSchemaName = DUCKDB_FILE_SCHEMA_NAME;
@@ -497,6 +511,7 @@ export async function getAnalyticsConnection(
       // Resolve datasetId into database code, schema name and vocab schema name
       const dataset = await new PortalServerAPI().getDataset(token, datasetId);
       databaseCode = dataset.databaseCode;
+      trexAlias = resolveTrexAlias(dataset);
       schemaName = dataset.schemaName;
       vocabSchemaName = dataset.vocabSchemaName;
       resultsSchemaName = dataset.resultsSchemaName;
@@ -555,8 +570,11 @@ export async function getAnalyticsConnection(
         userObj,
       });
   } else {
+    logger.info(
+      `datasetId:${datasetId}, databaseCode:${databaseCode}, trexAlias:${trexAlias}`
+    );
     analyticsConnection = await getTrexConnection(
-      databaseCode,
+      trexAlias,
       schemaName,
       vocabSchemaName,
       resultsSchemaName
