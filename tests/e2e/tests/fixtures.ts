@@ -211,6 +211,18 @@ export async function openAtlasPortalFromAdmin(page: Page) {
   await page.getByRole('link', { name: 'Data Exploration' }).waitFor({ state: 'visible' })
 }
 
+/** In the Add data source dialog, selects the target's demo database; a HANA database also needs Type OMOP. */
+export async function selectDemoDatabase(page: Page) {
+  await page.getByRole('combobox', { name: 'Databases' }).click()
+  await page
+    .getByRole('option', { name: `${defaultTarget.databaseCode}-${defaultTarget.name}`, exact: true })
+    .click()
+  if (defaultTarget.name === 'hana') {
+    await page.getByRole('combobox', { name: 'Type', exact: true }).click()
+    await page.getByRole('option', { name: 'OMOP', exact: true }).click()
+  }
+}
+
 export async function openAtlasDataset(page: Page, datasetName = 'Demo dataset') {
   await acceptAtlasLicense(page)
 
