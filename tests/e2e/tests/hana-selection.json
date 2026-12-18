@@ -1,13 +1,11 @@
 {
   "excluded": {
-    "05-datasets/postgres-data-model-options.spec.ts": "Postgres-only feature: Postgres data model options.",
-    "05-datasets/new-schema-omop-cdm-plugin-omop53.spec.ts": "Creates a CDM schema on the Postgres demo database; the HANA demo database is attached read-only and has no Postgres option.",
-    "05-datasets/new-schema-omop-cdm-plugin-omop54.spec.ts": "Creates a CDM schema on the Postgres demo database; the HANA demo database is attached read-only and has no Postgres option.",
-    "05-datasets/new-schema-data-management-plugin-omop.spec.ts": "Creates a CDM schema on the Postgres demo database; the HANA demo database is attached read-only and has no Postgres option.",
-    "05-datasets/add-dataset-with-existing-schema.spec.ts": "Uses the Postgres demo database option and the demo_cdm schema.",
-    "05-datasets/hybrid-search-embedding-plugin.spec.ts": "WebAPI concept record counts need achilles_result_concept_count; the HANA results schema has no WebAPI/Achilles results tables.",
-    "09-patient-analytics/cohort-generation.spec.ts": "Atlas/WebAPI cohort generation fails on HANA: no WebAPI results tables in the HANA results schema, and the HANA source is attached read-only.",
-    "18-flows/data/export-import-nodestest.spec.ts": "The Nodes Test template's db_writer writes to the Postgres demo database.",
+    "05-datasets/postgres-data-model-options.spec.ts": "Uses the Postgres database option (demo_database-postgres) and expects omop_cdm_plugin data models; it does not set the Type select that HANA databases need.",
+    "05-datasets/new-schema-omop-cdm-plugin-omop53.spec.ts": "Creates a CDM schema with omop_cdm_plugin, which creates CDM tables on Postgres only, on the Postgres database option.",
+    "05-datasets/new-schema-omop-cdm-plugin-omop54.spec.ts": "Creates a CDM schema with omop_cdm_plugin, which creates CDM tables on Postgres only, on the Postgres database option.",
+    "05-datasets/new-schema-data-management-plugin-omop.spec.ts": "Creates a CDM schema on the Postgres database option (demo_database-postgres), which is not registered on the HANA stack.",
+    "05-datasets/add-dataset-with-existing-schema.spec.ts": "Creates a schema with omop_cdm_plugin (Postgres only) and reuses the Postgres demo schema demo_cdm.",
+    "18-flows/data/export-import-nodestest.spec.ts": "The Nodes Test template's db_writer writes to demo_database (demo_cdm_results.nodetest), which is not registered on the HANA stack.",
     "09-patient-analytics/wizard.spec.ts": "Creates its own dataset on the Postgres demo database (demo_cdm) and uses OMOP_DM attribute keys and Postgres SQL; it does not use the demo dataset.",
     "09-patient-analytics/filtering-barchart.spec.ts": "OMOP_DM concept-name value search is fuzzy (JARO_SIMILARITY, DuckDB); OMOP_HANA_DM uses LIKE_REGEXPR. The HANA search returns one value, so the dropdown closes after the selection and screenshot 4 differs."
   }
