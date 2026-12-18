@@ -1,0 +1,117 @@
+import React from "react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { SessionIdleGuard, LAST_ACTIVITY_KEY, parseIdleTimeoutMs } from "./SessionIdleGuard";
+import { AppProvider } from "../../../contexts";
+import { config } from "../../../config";
+
+const mockNavigate = jest.fn();
+jest.mock("react-router-dom", () => ({
+  ...jest.requireActual("react-router-dom"),
+  useNavigate: () => mockNavigate,
+}));
+
+const MIN = 60 * 1000;
+
+const renderGuard = (idleTimeoutMs = 10 * MIN) =>
+  render(
+    <AppProvider>
+      <SessionIdleGuard idleTimeoutMs={idleTimeoutMs} />
+    </AppProvider>
+  );
+
+const advance = (ms: number) =>
+  act(() => {
+    jest.advanceTimersByTime(ms);
+  });
+
+describe("SessionIdleGuard", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockNavigate.mockReset();
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("parses the configured minutes and ignores invalid values", () => {
+    expect(parseIdleTimeoutMs("30")).toBe(30 * MIN);
+    expect(parseIdleTimeoutMs("")).toBeNull();
+    expect(parseIdleTimeoutMs(undefined)).toBeNull();
+    expect(parseIdleTimeoutMs("-5")).toBeNull();
+    expect(parseIdleTimeoutMs("abc")).toBeNull();
+  });
+
+  it("warns two minutes before the idle timeout, then logs out", () => {
+    renderGuard();
+    advance(7 * MIN);
+    expect(screen.queryByText("Your session is about to expire")).toBeNull();
+
+    advance(1 * MIN + 1000);
+    expect(screen.getByText("Your session is about to expire")).toBeInTheDocument();
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    advance(2 * MIN);
+    expect(mockNavigate).toHaveBeenCalledWith(config.ROUTES.logout);
+  });
+
+  it("moving the mouse resets the timer", () => {
+    renderGuard();
+    advance(7 * MIN);
+    fireEvent.mouseMove(window, { clientX: 10, clientY: 10 });
+    fireEvent.mouseMove(window, { clientX: 20, clientY: 10 });
+    advance(7 * MIN);
+    expect(screen.queryByText("Your session is about to expire")).toBeNull();
+  });
+
+  it("user activity resets the timer", () => {
+    renderGuard();
+    advance(7 * MIN);
+    fireEvent.keyDown(window);
+    advance(7 * MIN);
+    expect(screen.queryByText("Your session is about to expire")).toBeNull();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("activity alone does not dismiss the warning, Stay logged in does", () => {
+    renderGuard();
+    advance(8 * MIN + 1000);
+    fireEvent.mouseMove(window, { clientX: 1, clientY: 1 });
+    fireEvent.mouseMove(window, { clientX: 5, clientY: 5 });
+    advance(1000);
+    expect(screen.getByText("Your session is about to expire")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Stay logged in"));
+    advance(1000);
+    expect(screen.queryByText("Your session is about to expire")).toBeNull();
+    advance(5 * MIN);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("a mousemove at the same position, as Chrome fires after a layout change, is not activity", () => {
+    renderGuard();
+    advance(7 * MIN);
+    fireEvent.mouseMove(window, { clientX: 10, clientY: 10 });
+    fireEvent.mouseMove(window, { clientX: 10, clientY: 10 });
+    advance(1 * MIN + 1000);
+    expect(screen.getByText("Your session is about to expire")).toBeInTheDocument();
+  });
+
+  it("activity in another tab keeps this tab signed in", () => {
+    renderGuard();
+    advance(8 * MIN + 1000);
+    expect(screen.getByText("Your session is about to expire")).toBeInTheDocument();
+
+    localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
+    advance(1000);
+    expect(screen.queryByText("Your session is about to expire")).toBeNull();
+  });
+
+  it("Log out navigates to the logout route", () => {
+    renderGuard();
+    advance(8 * MIN + 1000);
+    fireEvent.click(screen.getByText("Log out"));
+    expect(mockNavigate).toHaveBeenCalledWith(config.ROUTES.logout);
+  });
+});

@@ -13,10 +13,12 @@ import { OidcAuthenticating } from "./OidcAuthenticating";
 import { OidcError } from "./OidcError";
 import { OidcCallbackSuccess } from "./OidcCallbackSuccess";
 import { OidcSessionLost } from "./OidcSessionLost";
+import { SessionIdleGuard, parseIdleTimeoutMs } from "./SessionIdleGuard";
 import { getOidcTokenPayload } from "./oidc";
 import { normalizeEndSessionEndpoint } from "./endSessionEndpoint";
-import { getOidcToken } from "./oidc";
+import { getOidcToken, logoutWithoutTokens } from "./oidc";
 import env from "../../../env";
+import { config } from "../../../config";
 
 let oidcConfig: any;
 try {
@@ -26,6 +28,8 @@ try {
 } catch (err) {
   console.error(`Error when reading ${env.REACT_APP_IDP_OIDC_CONFIG}`);
 }
+
+const idleTimeoutMs = parseIdleTimeoutMs(env.REACT_APP_SESSION_IDLE_TIMEOUT_MINUTES);
 
 const OidcAppInternal: FC = () => {
   const { changeLocale, locale } = useTranslation();
@@ -47,16 +51,35 @@ const OidcAppInternal: FC = () => {
     }
   }, []);
 
+  const loggingOutWithoutTokens = !isAuthenticated && location.pathname === config.ROUTES.logout;
+
+  useEffect(() => {
+    if (loggingOutWithoutTokens) {
+      logoutWithoutTokens(oidcConfig?.authority_configuration?.end_session_endpoint, oidcConfig?.client_id);
+    }
+  }, [loggingOutWithoutTokens]);
+
+  if (loggingOutWithoutTokens) {
+    return null;
+  }
+
   if (!isAuthenticated) {
     return <PublicApp />;
   }
 
-  return <PrivateApp />;
+  return (
+    <>
+      <PrivateApp />
+      {idleTimeoutMs && <SessionIdleGuard idleTimeoutMs={idleTimeoutMs} />}
+    </>
+  );
 };
 
 const idpRelyingParty = env.REACT_APP_IDP_RELYING_PARTY;
 const idpRequiredClaim = env.REACT_APP_IDP_REQUIRED_CLAIM;
 const TOKEN_EVENTS = ["token_aquired", "token_renewed"];
+
+const handleSessionLost = () => window.location.reload();
 
 export const OidcApp: FC = () => {
   const { getText } = useTranslation();
@@ -99,6 +122,7 @@ export const OidcApp: FC = () => {
       authenticatingErrorComponent={OidcError}
       callbackSuccessComponent={OidcCallbackSuccess}
       sessionLostComponent={OidcSessionLost}
+      onSessionLost={handleSessionLost}
       onEvent={handleOidcEvent}
     >
       <LocalizationProvider dateAdapter={AdapterDayjs}>

@@ -259,6 +259,8 @@
     // Persist the refresh token + the bits the token-keeper needs to renew it,
     // so the session survives the (~1h) access-token TTL without re-prompting.
     if (data.refresh_token) localStorage.setItem("atlas_refresh_token", data.refresh_token);
+    // The portal's logout passes it as id_token_hint so trex ends the session without a confirmation page.
+    if (data.id_token) localStorage.setItem("atlas_id_token", data.id_token);
     localStorage.setItem("atlas_oidc_cfg", JSON.stringify({
       tokenEndpoint: cfg.token,
       clientId: cfg.clientId,
