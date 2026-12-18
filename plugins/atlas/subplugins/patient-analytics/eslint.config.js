@@ -4,7 +4,7 @@ import tsparser from '@typescript-eslint/parser'
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended'
 
 export default [
-  { ignores: ['coverage/**', 'dist/**', 'dist-*/**'] },
+  { ignores: ['coverage/**', 'dist/**', 'dist-*/**', 'public/system.min.js'] },
   js.configs.recommended,
   {
     files: ['**/*.ts', '**/*.tsx'],
