@@ -186,7 +186,10 @@ export async function openPortalUserMenu(page: Page) {
 
 export async function openAtlasAccount(page: Page, username: string | RegExp = /admin/i) {
   const portalUser = page.locator('.d2e-nav-user').last()
-  await portalUser.or(page.getByRole('button', { name: username })).first().waitFor({ state: 'visible' })
+  await portalUser
+    .or(page.getByRole('button', { name: username }))
+    .first()
+    .waitFor({ state: 'visible' })
   if (await portalUser.isVisible()) {
     // Admin users may land directly in the portal shell after login.
     await portalUser.click()
@@ -230,6 +233,16 @@ export async function openAtlasPortalFromAdmin(page: Page) {
 // Atlas's own Sign Out does not end the D2E session, so sign out through the portal.
 export async function signOut(page: Page) {
   await page.goto('/d2e/portal/logout')
+}
+
+/** In the Add data source dialog, selects the target's demo database; a HANA database also needs Type OMOP. */
+export async function selectDemoDatabase(page: Page) {
+  await page.getByRole('combobox', { name: 'Databases' }).click()
+  await page.getByRole('option', { name: `${defaultTarget.databaseCode}-${defaultTarget.name}`, exact: true }).click()
+  if (defaultTarget.name === 'hana') {
+    await page.getByRole('combobox', { name: 'Type', exact: true }).click()
+    await page.getByRole('option', { name: 'OMOP', exact: true }).click()
+  }
 }
 
 export async function openAtlasDataset(page: Page, datasetName = 'Demo dataset') {
