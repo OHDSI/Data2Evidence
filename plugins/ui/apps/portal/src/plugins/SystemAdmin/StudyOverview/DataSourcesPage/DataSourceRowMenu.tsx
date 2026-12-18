@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { IconButton, Menu, type MenuItem } from "ui-react";
-import { Study, ActionValue } from "../../../../types";
-import { getAllowedActions } from "../../../../constant";
+import { Study, DatasetType, ActionValue } from "../../../../types";
+import { ActionSelectorMap } from "../../../../constant";
 import { useTranslation, useUser } from "../../../../contexts";
 import { useDataSourceController } from "../useDataSourceController";
 
@@ -23,6 +23,7 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
     if (dataset.dialect === "postgres" && actionVal === "release") return true;
     if (actionVal === "create-cache" && dataset.dialect === "hana") return true;
     if (actionVal === "version" && !dataset.schemaName) return true;
+    if (actionVal === "version" && dataset.type === "webapi" && dataset.dialect === "hana") return true;
     if (actionVal === "refresh-cache" && (!dataset.schemaName || dataset.dialect === "hana")) return true;
     return false;
   };
@@ -58,7 +59,7 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
   );
 
   const items: MenuItem[] = useMemo(() => {
-    const allowed = getAllowedActions(dataset.type, dataset.dialect);
+    const allowed = ActionSelectorMap[dataset.type as DatasetType] ?? [];
     const toItems = (group: { value: ActionValue; label: string }[]): MenuItem[] =>
       group
         .filter((action) => allowed.includes(action.value))

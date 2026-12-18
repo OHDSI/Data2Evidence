@@ -1,7 +1,6 @@
 import {
   ActionSelectorMap,
   DatasetMap,
-  getAllowedActions,
   InformationPageMap,
   ResearcherFeatureMap,
   I2B2_PLUGIN,
@@ -39,11 +38,5 @@ describe("webapi dataset type maps", () => {
 
   it("only lists omop as the data mart type of a webapi parent", () => {
     expect(DatasetMap["webapi"]).toEqual(["omop"]);
-  });
-
-  it("drops create data mart for HANA webapi datasets only", () => {
-    expect(getAllowedActions("webapi", "postgres")).toContain("version");
-    expect(getAllowedActions("webapi", "hana")).not.toContain("version");
-    expect(getAllowedActions("omop", "hana")).toEqual(ActionSelectorMap["omop"]);
   });
 });

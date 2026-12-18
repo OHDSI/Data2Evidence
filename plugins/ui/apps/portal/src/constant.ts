@@ -94,13 +94,6 @@ export const ActionSelectorMap: Record<DatasetType, ActionValue[]> = {
   i2b2: ["metadata", "manage-metadata", "permissions", "resources", "delete"],
 };
 
-// Actions offered for a dataset. A HANA WebAPI dataset cannot have data marts,
-// so "version" is dropped there rather than shown disabled.
-export const getAllowedActions = (type?: string, dialect?: string): ActionValue[] =>
-  (ActionSelectorMap[type as DatasetType] ?? []).filter(
-    (action) => !(action === "version" && type === "webapi" && dialect === "hana")
-  );
-
 export const InformationPageMap: Record<DatasetType, DatasetInfoTab[]> = {
   source: [],
   fhir: [],
