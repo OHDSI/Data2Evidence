@@ -315,15 +315,7 @@ def create_schema_tables(write_conn: Any, read_conn: Any, copy_params: CopyParam
         source_columns = copy_params.table_filter.get(table) if copy_params.table_filter else None
         columns_to_copy = source_columns if source_columns else ["*"]
 
-        patient_col = CDM_COLUMN_FILTER_MAP.get(table, {}).get("person_id_column")
-        timestamp_col = CDM_COLUMN_FILTER_MAP.get(table, {}).get("timestamp_column")
-
-        query_columns = QueryColumns(
-            table=table,
-            columns_to_copy=columns_to_copy,
-            patient_filter_col=patient_col if patient_col in columns_to_copy else None,
-            timestamp_filter_col=timestamp_col if timestamp_col in columns_to_copy else None
-        )
+        query_columns = build_query_columns(table, columns_to_copy)
 
         if copy_params.structure_only:
             create_table_shell(write_conn, read_conn, copy_params, query_columns, source_schema_for_table, logger)
@@ -406,6 +398,26 @@ def _completed_tables(write_conn: Any, copy_params: CopyParameters, logger) -> l
             "treating every table as not yet copied."
         )
         return []
+
+
+def build_query_columns(table: str, columns_to_copy: list[str]) -> QueryColumns:
+    """Query columns for a table, with the filter columns matched in any letter case.
+
+    A ``["*"]`` list leaves them unset: ``copy_table`` resolves them against the
+    source catalog once it expands the star.
+    """
+    cdm_columns = CDM_COLUMN_FILTER_MAP.get(table, {})
+    if columns_to_copy == ["*"]:
+        patient_col = timestamp_col = None
+    else:
+        patient_col = find_column_case_insensitive(columns_to_copy, cdm_columns.get("person_id_column"))
+        timestamp_col = find_column_case_insensitive(columns_to_copy, cdm_columns.get("timestamp_column"))
+    return QueryColumns(
+        table=table,
+        columns_to_copy=columns_to_copy,
+        patient_filter_col=patient_col,
+        timestamp_filter_col=timestamp_col,
+    )
 
 
 def create_table_shell(write_conn: Any, read_conn: Any, copy_params: CopyParameters, query_columns: QueryColumns, source_schema: str, logger):
@@ -674,16 +686,6 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
         )
         return stats.row_count
 
-    if plan.strategy is ChunkStrategy.SINGLE_STATEMENT:
-        target = f'"{database}"."{schema}"."{table}"'
-        select_sql = create_select_query(copy_params, query_columns, source_schema)
-        mark_in_progress(write_conn, database, schema, table, plan.plan_id, 1, stats.row_count)
-        with stage(logger, StageName.COPY_SINGLE, rows=stats.row_count, table=table):
-            execute_statement(write_conn, f"DROP TABLE IF EXISTS {target};")
-            execute_statement(write_conn, f"CREATE TABLE {target} AS {select_sql}")
-        record_chunk_progress(write_conn, database, schema, table, 1)
-        return stats.row_count
-
     # Expand "*" so the chunk SELECT lists real columns, and recompute the
     # filter columns against them: the CDM map's casing does not always match
     # the source catalog's.
@@ -718,6 +720,16 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
             ) if query_columns.timestamp_filter_col else None,
             utc_timestamp_columns=utc_columns,
         )
+
+    if plan.strategy is ChunkStrategy.SINGLE_STATEMENT:
+        target = f'"{database}"."{schema}"."{table}"'
+        select_sql = create_select_query(copy_params, query_columns, source_schema)
+        mark_in_progress(write_conn, database, schema, table, plan.plan_id, 1, stats.row_count)
+        with stage(logger, StageName.COPY_SINGLE, rows=stats.row_count, table=table):
+            execute_statement(write_conn, f"DROP TABLE IF EXISTS {target};")
+            execute_statement(write_conn, f"CREATE TABLE {target} AS {select_sql}")
+        record_chunk_progress(write_conn, database, schema, table, 1)
+        return stats.row_count
 
     checkpoint = read_checkpoint(write_conn, database, schema, table)
     start_at = 0
