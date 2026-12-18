@@ -1,6 +1,6 @@
 # Dockerfile for building UI in a consistent bun environment
 # Usage: docker build -f Dockerfile.build -t d2e-ui-builder .
-#        docker run --rm -v "$(pwd):/app" d2e-ui-builder
+#        docker run --rm -v "$(pwd)/..:/plugins" -w /plugins/ui d2e-ui-builder
 
 # Using bookworm (not slim) because we need Python 3.11 for pyodidepyqe build
 FROM node:24.13.0-bookworm

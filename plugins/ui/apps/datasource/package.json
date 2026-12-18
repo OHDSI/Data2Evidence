@@ -30,5 +30,12 @@
     "vitest": "^3.2.6",
     "@vue/test-utils": "^2.4.0",
     "jsdom": "^27.1.0"
+  },
+  "nx": {
+    "targets": {
+      "build": {
+        "cache": false
+      }
+    }
   }
 }

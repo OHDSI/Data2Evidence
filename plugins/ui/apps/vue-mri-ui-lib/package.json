@@ -88,5 +88,12 @@
     "last 2 versions",
     "not ie <= 8",
     "not op_mob >= 1"
-  ]
+  ],
+  "nx": {
+    "targets": {
+      "build": {
+        "cache": false
+      }
+    }
+  }
 }
