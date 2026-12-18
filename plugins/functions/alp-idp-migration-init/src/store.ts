@@ -58,13 +58,15 @@ export class KnexMigrationStore implements MigrationStore {
 
   async groups(): Promise<GroupRow[]> {
     const hasPortal = (await this.knex.raw(`select to_regclass('portal.dataset') as t`)).rows[0]?.t != null
+    // A data mart (an omop row whose parent is webapi) gets the role of a webapi
+    // dataset, which carries the scope for its own WebAPI source.
     const { rows } = await this.knex.raw(`
       select ug.user_id as "userId", bg.role as role, bg.study_id as "studyId",
              ${hasPortal ? 'd.token_dataset_code' : 'null'} as "tokenDatasetCode",
-             ${hasPortal ? 'd.type' : 'null'} as "datasetType"
+             ${hasPortal ? "case when d.type = 'omop' and p.type = 'webapi' then 'webapi' else d.type end" : 'null'} as "datasetType"
       from usermgmt.user_group ug
       join usermgmt.b2c_group bg on bg.id = ug.b2c_group_id
-      ${hasPortal ? 'left join portal.dataset d on d.id = bg.study_id' : ''}
+      ${hasPortal ? 'left join portal.dataset d on d.id = bg.study_id left join portal.dataset p on p.id = d.source_dataset_id' : ''}
       where bg.role is not null
       order by ug.user_id, bg.role`)
     return rows

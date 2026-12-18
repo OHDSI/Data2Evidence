@@ -2,6 +2,7 @@
 import { assertEquals } from 'jsr:@std/assert'
 import knex from 'knex'
 import { KnexMigrationStore } from './store.ts'
+import { DATAMART_CASES, type DatamartCaseRow } from '../../_shared/testing/webapi-datamart-cases.ts'
 
 const url = Deno.env.get('TEST_PG_URL')
 
@@ -24,7 +25,7 @@ Deno.test({
       await k.raw(`create table usermgmt."user" (id uuid primary key, username text, idp_user_id text)`)
       await k.raw(`create table usermgmt.b2c_group (id text primary key, role text, study_id text)`)
       await k.raw(`create table usermgmt.user_group (user_id uuid, b2c_group_id text)`)
-      await k.raw(`create table portal.dataset (id text primary key, token_dataset_code text, type text)`)
+      await k.raw(`create table portal.dataset (id text primary key, token_dataset_code text, type text, source_dataset_id text)`)
       await k.raw(`create table logto.users (tenant_id text, id text, username text, primary_email text, name text, is_suspended boolean)`)
       const { up } = await import('../../alp-usermgmt-init/src/db/migrations/20260916120000_idp_migration_tables.ts')
       assertEquals(await new KnexMigrationStore(k).migrationTablesExist(), false)
@@ -34,7 +35,7 @@ Deno.test({
       await k.raw(`insert into usermgmt."user" values (?, 'admin', 'l1')`, [USER_ID])
       await k.raw(`insert into usermgmt.b2c_group values ('g1','RESEARCHER','ds1')`)
       await k.raw(`insert into usermgmt.user_group values (?, 'g1')`, [USER_ID])
-      await k.raw(`insert into portal.dataset values ('ds1','DEMO','webapi')`)
+      await k.raw(`insert into portal.dataset (id, token_dataset_code, type) values ('ds1','DEMO','webapi')`)
       await k.raw(`insert into logto.users values ('default','l1','admin',null,'Admin',false), ('admin','x1','console',null,null,false)`)
 
       const store = new KnexMigrationStore(k)
@@ -87,6 +88,42 @@ Deno.test({
       await store.recordStep('link', 'partial', { linked: 0 }, { skipped: [] })
       const steps = (await k.raw(`select step, status, counts from usermgmt.idp_migration`)).rows
       assertEquals(steps, [{ step: 'link', status: 'partial', counts: { linked: 0 } }])
+    } finally {
+      await k.destroy()
+    }
+  }
+})
+
+Deno.test({
+  name: 'groups() reports a data mart with the role type of a webapi dataset, and nothing else changes type',
+  ignore: !url,
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: async () => {
+    const k = knex({ client: 'pg', connection: url })
+    try {
+      await k.raw(`drop schema if exists usermgmt cascade; drop schema if exists portal cascade`)
+      await k.raw(`create schema usermgmt; create schema portal`)
+      await k.raw(`create table usermgmt.b2c_group (id text primary key, role text, study_id text)`)
+      await k.raw(`create table usermgmt.user_group (user_id uuid, b2c_group_id text)`)
+      await k.raw(`create table portal.dataset (id text primary key, token_dataset_code text, type text, source_dataset_id text)`)
+
+      const rows = new Map<string, DatamartCaseRow>()
+      for (const c of DATAMART_CASES) {
+        for (const r of [c.dataset, ...(c.parent ? [c.parent] : [])]) rows.set(r.id, r)
+      }
+      for (const r of rows.values()) {
+        await k.raw(`insert into portal.dataset values (?, ?, ?, ?)`, [r.id, `TOK_${r.id}`, r.type, r.sourceDatasetId])
+      }
+      for (const c of DATAMART_CASES) {
+        await k.raw(`insert into usermgmt.b2c_group values (?, 'RESEARCHER', ?)`, [`g-${c.dataset.id}`, c.dataset.id])
+        await k.raw(`insert into usermgmt.user_group values (?, ?)`, [USER_ID, `g-${c.dataset.id}`])
+      }
+
+      const groups = await new KnexMigrationStore(k).groups()
+      for (const c of DATAMART_CASES) {
+        assertEquals(groups.find(g => g.studyId === c.dataset.id)?.datasetType, c.roleType, c.name)
+      }
     } finally {
       await k.destroy()
     }

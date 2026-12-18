@@ -6,6 +6,7 @@ export interface PortalDataset {
   id: string;
   type?: string;
   fhirDatasetId?: string | null;
+  ownsWebApiSource?: boolean;
 }
 
 export class Portal {

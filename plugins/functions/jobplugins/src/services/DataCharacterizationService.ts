@@ -160,8 +160,8 @@ export class DataCharacterizationService {
 
     let resultsSchema: string;
     if (dcTarget.resultsSchema !== null) {
-      // webapi dataset: fixed schema, verbatim (must match the WebAPI
-      // Results daimon tableQualifier), overwritten on every run.
+      // webapi dataset or data mart: fixed schema, verbatim (must match the
+      // WebAPI Results daimon tableQualifier), overwritten on every run.
       resultsSchema = dcTarget.resultsSchema;
     } else {
       resultsSchema = overrideResultsSchema || `${schemaName}_DC_${Date.now()}`;
@@ -220,6 +220,9 @@ export class DataCharacterizationService {
         // Set for every webapi dataset, so the flow clears the reports WebAPI
         // cached for it even when the run did not use the source connection.
         webapiSourceKey: webapiCacheSourceKey(dataset),
+        // A fixed results schema also holds Atlas's own tables, so the flow
+        // must clear only what DC writes and never drop the schema.
+        preserveResultsSchema: dcTarget.resultsSchema !== null,
       },
     };
 

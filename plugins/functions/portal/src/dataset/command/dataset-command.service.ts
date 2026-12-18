@@ -18,7 +18,12 @@ import {
 } from "../../types.d.ts";
 import { UserMgmtService } from "../../user-mgmt/user-mgmt.service.ts";
 import { WebApiSourceService } from "../../webapi/webapi-source.service.ts";
-import { ownsWebApiSource, resolveCacheId, sanitizeIdForCacheId } from "../entity/dataset.entity.ts";
+import {
+  isWebApiDatamart,
+  ownsWebApiSource,
+  resolveCacheId,
+  sanitizeIdForCacheId,
+} from "../entity/dataset.entity.ts";
 import {
   Dataset,
   DatasetAttribute,
@@ -225,6 +230,7 @@ export class DatasetCommandService {
   async offboardDataset(id: string) {
     const dataset = await this.datasetRepo.getDataset(id);
     const tokenDatasetCode = dataset?.tokenDatasetCode;
+    const parent = await this.getParentDataset(dataset);
 
     const deleteDatasetFn = async (entityMgr: EntityManager, id: string) => {
       const result = await entityMgr.getRepository(Dataset).delete(id);
@@ -239,7 +245,20 @@ export class DatasetCommandService {
     const result = await this.transactionRunner.run(deleteDatasetFn, id);
 
     const authToken = this.requestContextService.getOriginalToken();
-    if (authToken && dataset && ownsWebApiSource(dataset)) {
+    // An omop row whose parent row is gone cannot be told apart from a data mart,
+    // so its WebAPI source is removed too. Removing a source that was never
+    // registered is a no-op.
+    const orphanedChild =
+      !!dataset &&
+      dataset.type === "omop" &&
+      !dataset.fhirDatasetId &&
+      !!dataset.sourceDatasetId &&
+      !parent;
+    if (
+      authToken &&
+      dataset &&
+      (ownsWebApiSource(dataset, parent) || orphanedChild)
+    ) {
       this.webApiSourceService
         .deleteSourceForDataset(id, authToken)
         .catch((err) =>
@@ -311,7 +330,9 @@ export class DatasetCommandService {
       const snapshots = await entityMgr.find(Dataset, {
         where: { sourceDatasetId: sourceId },
       });
-      if (snapshots.length === 0) {
+      // A webapi dataset's children are its data marts, not a cache snapshot
+      // to merge into it, so it takes the same no-op path as one without any.
+      if (snapshots.length === 0 || source.type === "webapi") {
         if (source.type === "webapi" && source.cacheId !== webApiCacheId) {
           await this.datasetRepo.updateRowShape(entityMgr, sourceId, {
             cacheId: webApiCacheId,
@@ -486,8 +507,9 @@ export class DatasetCommandService {
   }
 
   async createDatasetSnapshot(snapshotDto: IDatasetSnapshotDto) {
-    // Cache/snapshot datasets do NOT create WebAPI sources - they use the source dataset's WebAPI source
-    // The TrexSQL cache is created for the source dataset, not for snapshots
+    // No WebAPI source is created here. A data mart of a webapi dataset is
+    // registered afterwards through syncWebApiSource, once its cache build has
+    // started; other snapshots get no WebAPI source.
 
     // Captured inside the transaction so the attach after it uses exactly the
     // value persisted to cache_id, and the source connection the cache reads from.
@@ -795,7 +817,8 @@ export class DatasetCommandService {
 
     // syncDatasetToWebApi skips anything that owns no WebAPI source; report
     // that back rather than letting a no-op look like a repair.
-    const synced = ownsWebApiSource(dataset);
+    const parent = await this.getParentDataset(dataset);
+    const synced = ownsWebApiSource(dataset, parent);
 
     await this.syncDatasetToWebApi(
       {
@@ -808,9 +831,27 @@ export class DatasetCommandService {
         cacheId: dataset.cacheId ?? null,
         type: dataset.type,
         fhirDatasetId: dataset.fhirDatasetId ?? null,
+        sourceDatasetId: dataset.sourceDatasetId ?? null,
       },
       detail,
     );
+
+    // A data mart is created without a researcher role that grants its WebAPI
+    // source; ensure it here, as with the role of a webapi dataset. A role
+    // failure does not undo the registered source.
+    if (isWebApiDatamart(dataset, parent) && dataset.tokenDatasetCode) {
+      try {
+        await this.userMgmtService.ensureDatasetRole(
+          dataset.id,
+          dataset.tokenDatasetCode,
+          "webapi",
+        );
+      } catch (err) {
+        this.logger.error(
+          `Logto dataset-role sync failed for ${dataset.id}: ${err}`,
+        );
+      }
+    }
 
     return { id: datasetId, synced };
   }
@@ -1321,10 +1362,12 @@ export class DatasetCommandService {
       cacheId: string | null;
       type?: string;
       fhirDatasetId: string | null;
+      sourceDatasetId?: string | null;
     },
     detail: DatasetDetail | { name: string },
   ): Promise<void> {
-    if (!ownsWebApiSource(datasetInfo)) {
+    const parent = await this.getParentDataset(datasetInfo);
+    if (!ownsWebApiSource(datasetInfo, parent)) {
       this.logger.info(
         `Skipping WebAPI sync for dataset ${datasetInfo.id} (type=${datasetInfo.type})`,
       );
@@ -1365,10 +1408,18 @@ export class DatasetCommandService {
         detailEntity,
         dbCredentials,
         authToken,
+        !isWebApiDatamart(datasetInfo, parent),
       );
     } catch (err) {
       this.logger.error(`WebAPI sync failed for ${datasetInfo.id}: ${err}`);
       throw new HttpException(502, `Failed to create WebAPI source: ${err}`);
     }
+  }
+
+  private async getParentDataset(
+    dataset?: { sourceDatasetId?: string | null } | null,
+  ): Promise<Dataset | null> {
+    if (!dataset?.sourceDatasetId) return null;
+    return (await this.datasetRepo.getDataset(dataset.sourceDatasetId)) ?? null;
   }
 }

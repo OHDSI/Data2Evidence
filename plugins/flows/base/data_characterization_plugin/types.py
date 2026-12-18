@@ -18,6 +18,10 @@ class DCOptionsType(BaseModel):
     # The WebAPI source registered for this dataset (its id), set by jobplugins for
     # webapi datasets. Its cached CDM results reports are cleared after the run.
     webapiSourceKey: Optional[str] = None
+    # Set by jobplugins when the results schema is a fixed one that Atlas also
+    # writes to (a webapi dataset's or a WebAPI data mart's). The run then clears
+    # only the tables DC produces, never drops the schema, and assigns no roles.
+    preserveResultsSchema: Optional[bool] = False
 
     @property
     def use_trex_connection(self) -> bool:
@@ -25,6 +29,31 @@ class DCOptionsType(BaseModel):
         Whether to use the TREX sql connection or direct database connection.
         """
         return not self.useSourceConnection
+
+    @property
+    def owns_results_schema(self) -> bool:
+        """
+        Whether the results schema belongs to this run alone, so the run may clear
+        every results table, drop the schema on failure and assign roles on it.
+        Source-connection runs never own it: it is the customer's live schema.
+        """
+        return self.use_trex_connection and not self.preserveResultsSchema
+
+    @property
+    def checks_cache_catalog(self) -> bool:
+        """
+        Whether the run must confirm it landed in the cache catalog before writing.
+        A failed `USE <cacheId>` is tolerated by the connection, which then writes
+        into trex's default catalog instead; for a fixed results schema that must
+        fail the run. Only trex connections whose cacheId differs from the
+        databaseCode issue a `USE` at all.
+        """
+        return bool(
+            self.preserveResultsSchema
+            and self.use_trex_connection
+            and self.cacheId
+            and self.cacheId != self.databaseCode
+        )
 
 
 class AchillesParams(DCOptionsType):

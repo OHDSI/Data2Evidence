@@ -1,6 +1,7 @@
 import * as assert from "@std/assert";
 import { QueryObject as qo } from "@alp/alp-base-utils";
-import { CohortEndpoint } from "./CohortEndpoint.ts";
+import { CohortEndpoint, isWebApiDatamart } from "./CohortEndpoint.ts";
+import { DATAMART_CASES } from "../../../../_shared/testing/webapi-datamart-cases.ts";
 import type { CohortDefinitionTableType } from "../../types.ts";
 
 type FormattedQuery = {
@@ -151,4 +152,124 @@ Deno.test("updateCohortDefinitionToDb with updateInitiationDate sets COHORT_INIT
         { value: date, type: "text" },
         { value: cohortDefinition.id, type: "text" },
     ]);
+});
+
+// The endpoint only routes writes for a trex connection, which it detects by
+// the connection's class name.
+class TrexConnection {}
+
+// A query whose execution records the SQL it would run.
+const createRecordingQuery = (queryString: string, ran: string[]) => {
+    class RecordingQuery {
+        queryString = queryString;
+        // deno-lint-ignore require-await
+        async executeQueryOnWriteConnection() {
+            ran.push(this.queryString);
+            return {};
+        }
+    }
+    return new RecordingQuery();
+};
+
+const createTrexEndpoint = (isDatamart: boolean) =>
+    // deno-lint-ignore no-explicit-any
+    new (CohortEndpoint as any)(
+        new TrexConnection(),
+        SCHEMA,
+        "postgresql",
+        "db-code",
+        "omop",
+        "PARENT_RESULTS",
+        isDatamart
+    );
+
+for (const c of DATAMART_CASES) {
+    Deno.test(`isWebApiDatamart: ${c.name} -> ${c.isDatamart}`, () => {
+        assert.assertEquals(
+            isWebApiDatamart(c.dataset.type, c.parent?.type),
+            c.isDatamart
+        );
+    });
+}
+
+Deno.test("isWebApiDatamart: a non-omop child of a webapi parent is not a data mart", () => {
+    assert.assertEquals(isWebApiDatamart("source", "webapi"), false);
+    assert.assertEquals(isWebApiDatamart("webapi", "webapi"), false);
+});
+
+Deno.test("a write on a data mart runs only against its own cache, never the parent's database", async () => {
+    const ran: string[] = [];
+    const endpoint = createTrexEndpoint(true);
+
+    await endpoint.executeCohortQuery(
+        createRecordingQuery(`INSERT INTO ${SCHEMA}.COHORT VALUES (1)`, ran),
+        true
+    );
+
+    assert.assertEquals(ran, [`INSERT INTO ${SCHEMA}.COHORT VALUES (1)`]);
+    assert.assertFalse(ran.some((sql) => sql.includes("__srcdb")));
+});
+
+Deno.test("a write on a non-data-mart dataset is also cloned to the source database", async () => {
+    const ran: string[] = [];
+    const endpoint = createTrexEndpoint(false);
+
+    await endpoint.executeCohortQuery(
+        createRecordingQuery(`INSERT INTO ${SCHEMA}.COHORT VALUES (1)`, ran),
+        true
+    );
+
+    assert.assertEquals(ran, [
+        "INSERT INTO db-code__srcdb.PARENT_RESULTS.COHORT VALUES (1)",
+        `INSERT INTO ${SCHEMA}.COHORT VALUES (1)`,
+    ]);
+});
+
+Deno.test("a write on a webapi dataset still goes only to the source database", async () => {
+    const ran: string[] = [];
+    // deno-lint-ignore no-explicit-any
+    const endpoint = new (CohortEndpoint as any)(
+        new TrexConnection(),
+        SCHEMA,
+        "postgresql",
+        "db-code",
+        "webapi",
+        ""
+    );
+
+    await endpoint.executeCohortQuery(
+        createRecordingQuery(`INSERT INTO ${SCHEMA}.COHORT VALUES (1)`, ran),
+        true
+    );
+
+    assert.assertEquals(ran, [
+        `INSERT INTO db-code__srcdb.${SCHEMA}.COHORT VALUES (1)`,
+    ]);
+});
+
+const saveDefinitionSql = async (isDatamart: boolean) => {
+    const ran: string[] = [];
+    const endpoint = createTrexEndpoint(isDatamart);
+    endpoint.executeCohortQuery = (query: FormattedQuery) => {
+        ran.push(query.queryString ?? "");
+        return {};
+    };
+    await endpoint.saveCohortDefinitionToDb(cohortDefinition);
+    return ran[0];
+};
+
+Deno.test("a new cohort definition on a data mart gets an id of at least 1,000,000,000", async () => {
+    const sql = await saveDefinitionSql(true);
+    assert.assertStringIncludes(
+        sql,
+        `(SELECT GREATEST(MAX(COHORT_DEFINITION_ID), 999999999)+1 FROM ${SCHEMA}.COHORT_DEFINITION)`
+    );
+});
+
+Deno.test("a new cohort definition on other datasets keeps the MAX+1 id", async () => {
+    const sql = await saveDefinitionSql(false);
+    assert.assertStringIncludes(
+        sql,
+        `(SELECT COALESCE(MAX(COHORT_DEFINITION_ID),0)+1 FROM ${SCHEMA}.COHORT_DEFINITION)`
+    );
 });

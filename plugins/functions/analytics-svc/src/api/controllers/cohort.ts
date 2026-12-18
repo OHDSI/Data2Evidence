@@ -11,7 +11,10 @@ import MRIEndpointErrorHandler from "../../utils/MRIEndpointErrorHandler";
 import { Logger, getUser, User } from "@alp/alp-base-utils";
 import CreateLogger = Logger.CreateLogger;
 let logger = CreateLogger("analytics-log");
-import { CohortEndpoint } from "../../mri/endpoint/CohortEndpoint";
+import {
+    CohortEndpoint,
+    isWebApiDatamart,
+} from "../../mri/endpoint/CohortEndpoint";
 import { generateQuery } from "../../utils/QueryGenSvcProxy";
 import { createEndpointFromRequest } from "../../mri/endpoint/CreatePluginEndpoint";
 import PortalServerAPI from "../PortalServerAPI";
@@ -34,32 +37,39 @@ const mriConfigConnection = new MriConfigConnection(
 );
 
 /*
-Returns cache results schema name and source results schema name
+Returns cache results schema name, source results schema name, and whether the
+dataset is a WebAPI data mart
 */
 const _getResultsSchemaNames = async (
     studyDbMetadata: StudyDbMetadata
-): Promise<[string, string]> => {
+): Promise<[string, string, boolean]> => {
     if (studyDbMetadata.type === "webapi") {
-        return [studyDbMetadata.resultsSchemaName, ""];
+        return [studyDbMetadata.resultsSchemaName, "", false];
     } else {
-        const sourceDatasetResultsSchema =
-            await _getSourceDatasetResultsSchemaName(
-                studyDbMetadata.sourceStudyId
-            );
-        return [studyDbMetadata.resultsSchemaName, sourceDatasetResultsSchema];
+        const sourceDataset = await _getSourceDatasetResultsSchemaName(
+            studyDbMetadata.sourceStudyId
+        );
+        return [
+            studyDbMetadata.resultsSchemaName,
+            sourceDataset.resultsSchemaName,
+            isWebApiDatamart(studyDbMetadata.type, sourceDataset.type),
+        ];
     }
 };
 
 const _getSourceDatasetResultsSchemaName = async (
     sourceDatasetId: string | null
-): Promise<string> => {
+): Promise<{ resultsSchemaName: string; type: string | null }> => {
     if (!sourceDatasetId) {
-        return "";
+        return { resultsSchemaName: "", type: null };
     }
     const portalServerAPI = new PortalServerAPI();
     const sourceDataset = await portalServerAPI.getStudy(sourceDatasetId);
 
-    return sourceDataset.resultsSchemaName;
+    return {
+        resultsSchemaName: sourceDataset.resultsSchemaName,
+        type: sourceDataset.type,
+    };
 };
 
 export function getCohortAnalyticsConnection(req: IMRIRequest) {
@@ -70,7 +80,7 @@ export function getCohortAnalyticsConnection(req: IMRIRequest) {
 export async function getAllCohorts(req: IMRIRequest, res: Response) {
     try {
         const analyticsConnection = getCohortAnalyticsConnection(req);
-        const [cacheResultsSchemaName, sourceResultsSchemaName] =
+        const [cacheResultsSchemaName, sourceResultsSchemaName, isDatamart] =
             await _getResultsSchemaNames(req.selectedstudyDbMetadata);
         const cohortEndpoint = await CohortEndpoint.createCohortEndpoint(
             analyticsConnection,
@@ -79,7 +89,8 @@ export async function getAllCohorts(req: IMRIRequest, res: Response) {
             req.dbCredentials.studyAnalyticsCredential.authentication_mode,
             req.dbCredentials.studyAnalyticsCredential.code,
             req.selectedstudyDbMetadata.type,
-            sourceResultsSchemaName
+            sourceResultsSchemaName,
+            isDatamart
         );
 
         const offset = req.query.offset;
@@ -112,7 +123,7 @@ export async function getFilteredCohorts(req: IMRIRequest, res: Response) {
         const offset = req.query.offset;
         const limit = req.query.limit;
         const excludePatientIds = req.query.excludePatientIds === "true";
-        const [cacheResultsSchemaName, sourceResultsSchemaName] =
+        const [cacheResultsSchemaName, sourceResultsSchemaName, isDatamart] =
             await _getResultsSchemaNames(req.selectedstudyDbMetadata);
         let cohortEndpoint = await CohortEndpoint.createCohortEndpoint(
             analyticsConnection,
@@ -121,7 +132,8 @@ export async function getFilteredCohorts(req: IMRIRequest, res: Response) {
             req.dbCredentials.studyAnalyticsCredential.authentication_mode,
             req.dbCredentials.studyAnalyticsCredential.code,
             req.selectedstudyDbMetadata.type,
-            sourceResultsSchemaName
+            sourceResultsSchemaName,
+            isDatamart
         );
 
         let result = await cohortEndpoint.queryCohorts(
@@ -281,7 +293,7 @@ export async function createCohort(req: IMRIRequest, res: Response) {
                 { pending: true }
             ),
         };
-        const [cacheResultsSchemaName, sourceResultsSchemaName] =
+        const [cacheResultsSchemaName, sourceResultsSchemaName, isDatamart] =
             await _getResultsSchemaNames(req.selectedstudyDbMetadata);
         const cohortEndpoint = await CohortEndpoint.createCohortEndpoint(
             analyticsConnection,
@@ -290,7 +302,8 @@ export async function createCohort(req: IMRIRequest, res: Response) {
             req.dbCredentials.studyAnalyticsCredential.authentication_mode,
             req.dbCredentials.studyAnalyticsCredential.code,
             req.selectedstudyDbMetadata.type,
-            sourceResultsSchemaName
+            sourceResultsSchemaName,
+            isDatamart
         );
 
         // Check if materialized cohort exists for current bookmark
@@ -409,7 +422,7 @@ export async function getCohortDefinition(req: IMRIRequest, res: Response) {
     try {
         const analyticsConnection = getCohortAnalyticsConnection(req);
 
-        const [cacheResultsSchemaName, sourceResultsSchemaName] =
+        const [cacheResultsSchemaName, sourceResultsSchemaName, isDatamart] =
             await _getResultsSchemaNames(req.selectedstudyDbMetadata);
         const cohortEndpoint = await CohortEndpoint.createCohortEndpoint(
             analyticsConnection,
@@ -418,7 +431,8 @@ export async function getCohortDefinition(req: IMRIRequest, res: Response) {
             req.dbCredentials.studyAnalyticsCredential.authentication_mode,
             req.dbCredentials.studyAnalyticsCredential.code,
             req.selectedstudyDbMetadata.type,
-            sourceResultsSchemaName
+            sourceResultsSchemaName,
+            isDatamart
         );
 
         const result = await cohortEndpoint.getCohortDefinition(
@@ -436,7 +450,7 @@ export async function createCohortDefinition(req: IMRIRequest, res: Response) {
     try {
         const analyticsConnection = getCohortAnalyticsConnection(req);
 
-        const [cacheResultsSchemaName, sourceResultsSchemaName] =
+        const [cacheResultsSchemaName, sourceResultsSchemaName, isDatamart] =
             await _getResultsSchemaNames(req.selectedstudyDbMetadata);
         let cohortEndpoint = await CohortEndpoint.createCohortEndpoint(
             analyticsConnection,
@@ -445,7 +459,8 @@ export async function createCohortDefinition(req: IMRIRequest, res: Response) {
             req.dbCredentials.studyAnalyticsCredential.authentication_mode,
             req.dbCredentials.studyAnalyticsCredential.code,
             req.selectedstudyDbMetadata.type,
-            sourceResultsSchemaName
+            sourceResultsSchemaName,
+            isDatamart
         );
 
         const cohortDefiniton = <CohortDefinitionTableType>{
@@ -483,7 +498,7 @@ export async function updateCohortDefinition(req: IMRIRequest, res: Response) {
 
         const analyticsConnection = getCohortAnalyticsConnection(req);
 
-        const [cacheResultsSchemaName, sourceResultsSchemaName] =
+        const [cacheResultsSchemaName, sourceResultsSchemaName, isDatamart] =
             await _getResultsSchemaNames(req.selectedstudyDbMetadata);
         const cohortEndpoint = await CohortEndpoint.createCohortEndpoint(
             analyticsConnection,
@@ -492,7 +507,8 @@ export async function updateCohortDefinition(req: IMRIRequest, res: Response) {
             req.dbCredentials.studyAnalyticsCredential.authentication_mode,
             req.dbCredentials.studyAnalyticsCredential.code,
             req.selectedstudyDbMetadata.type,
-            sourceResultsSchemaName
+            sourceResultsSchemaName,
+            isDatamart
         );
 
         // Get existing cohort definition via cohort definition id
@@ -545,7 +561,7 @@ export async function deleteCohort(req: IMRIRequest, res: Response) {
         const cohortId = req.query.cohortId;
         const analyticsConnection = getCohortAnalyticsConnection(req);
 
-        const [cacheResultsSchemaName, sourceResultsSchemaName] =
+        const [cacheResultsSchemaName, sourceResultsSchemaName, isDatamart] =
             await _getResultsSchemaNames(req.selectedstudyDbMetadata);
         let cohortEndpoint = await CohortEndpoint.createCohortEndpoint(
             analyticsConnection,
@@ -554,7 +570,8 @@ export async function deleteCohort(req: IMRIRequest, res: Response) {
             req.dbCredentials.studyAnalyticsCredential.authentication_mode,
             req.dbCredentials.studyAnalyticsCredential.code,
             req.selectedstudyDbMetadata.type,
-            sourceResultsSchemaName
+            sourceResultsSchemaName,
+            isDatamart
         );
         const cohortDefinitionSyntax = await readCohortDefinitionSyntax(
             cohortEndpoint,
@@ -643,7 +660,7 @@ export async function checkIfSchemaCanMaterializeCohort(
     try {
         const analyticsConnection = await getCohortAnalyticsConnection(req);
 
-        const [cacheResultsSchemaName, sourceResultsSchemaName] =
+        const [cacheResultsSchemaName, sourceResultsSchemaName, isDatamart] =
             await _getResultsSchemaNames(req.selectedstudyDbMetadata);
         const cohortEndpoint = await CohortEndpoint.createCohortEndpoint(
             analyticsConnection,
@@ -652,7 +669,8 @@ export async function checkIfSchemaCanMaterializeCohort(
             req.dbCredentials.studyAnalyticsCredential.authentication_mode,
             req.dbCredentials.studyAnalyticsCredential.code,
             req.selectedstudyDbMetadata.type,
-            sourceResultsSchemaName
+            sourceResultsSchemaName,
+            isDatamart
         );
 
         const result = await cohortEndpoint.checkIfSchemaCanMaterializeCohort();
