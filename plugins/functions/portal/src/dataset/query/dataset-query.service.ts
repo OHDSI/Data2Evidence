@@ -275,12 +275,12 @@ export class DatasetQueryService {
     const baseColumns = [
       ...this.getDatasetBaseColumns(),
       "dataset.tokenDatasetCode",
+      "dataset.fhirDatasetId", // ownsWebApiSource is computed from it
     ];
     if (role === "systemAdmin") {
       return baseColumns.concat([
         "dataset.type",
         "dataset.visibilityStatus",
-        "dataset.fhirDatasetId",
       ]);
     }
     return baseColumns;

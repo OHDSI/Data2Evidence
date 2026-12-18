@@ -9,7 +9,7 @@ import { DATAMART_CASES } from '../../../../_shared/testing/webapi-datamart-case
 
 type Row = Record<string, unknown>
 
-function serviceOver(rows: Row[]) {
+function serviceOver(rows: Row[], selected: string[][] = []) {
   const asEntity = (r: Row): Row => ({ dataModel: 'omop5-4', datasetDetail: { name: String(r.id) }, ...r })
   let lookup: string | undefined
   const builder: Record<string, unknown> = new Proxy({}, {
@@ -19,6 +19,12 @@ function serviceOver(rows: Row[]) {
       if (prop === 'where') {
         return (_sql: string, params: { lookupValue: string }) => {
           lookup = params.lookupValue
+          return builder
+        }
+      }
+      if (prop === 'select') {
+        return (cols: string[]) => {
+          selected.push(cols)
           return builder
         }
       }
@@ -38,7 +44,7 @@ function serviceOver(rows: Row[]) {
     {} as never,
     {} as never,
     {} as never,
-    {} as never,
+    { getResearcherDatasetIds: () => Promise.resolve([]) } as never,
     { getAuthToken: () => ({ sub: 'u' }) } as never,
   )
 }
@@ -64,5 +70,17 @@ describe('dataset responses carry ownsWebApiSource', () => {
   it('does not count a FHIR-backed webapi row as owning a source', async () => {
     const dto = await serviceOver([{ id: 'w', type: 'webapi', fhirDatasetId: 'f' }]).getDataset({ id: 'w' })
     assertEquals(dto.ownsWebApiSource, false)
+  })
+
+  it('selects fhirDatasetId on the researcher list and reports a FHIR-backed webapi row as not owning a source', async () => {
+    const selected: string[][] = []
+    const row = { id: 'w', type: 'webapi', fhirDatasetId: 'f' }
+    const dtos = await serviceOver([row], selected).getDatasets({ role: 'researcher' } as never)
+    assertEquals(selected.length, 1)
+    assertEquals(selected[0].includes('dataset.fhirDatasetId'), true)
+    assertEquals((dtos[0] as Row).ownsWebApiSource, false)
+    // The single-dataset response already returns this field to every role (renamed by the
+    // dataset-to-study key swap), so the list does too.
+    assertEquals((dtos[0] as Row).fhirStudyId, 'f')
   })
 })
