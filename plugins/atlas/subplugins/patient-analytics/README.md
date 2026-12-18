@@ -1,4 +1,4 @@
-# mri-vue
+# Patient Analytics
 
 > A Vue 3 project built with Vite
 
@@ -29,18 +29,8 @@ Vite optimized production build:
 npm run build:atlas-native # Atlas plugin bundle -> dist-atlas-native/index.system.js
 npm run build           # Standard production build -> dist/
 npm run build:local     # Build with localhost host
-npm run build:watch     # Build in watch mode (for local single-spa dev)
+npm run build:watch     # Build in watch mode
 ```
-
-### Serve lifecycles for local single-spa development
-
-To develop with import map overrides (loading the app inside the portal instead of standalone):
-
-```
-npm run dev
-```
-
-This starts a watch build + preview server on `http://localhost:8085`, serving `lifecycles.js` for the portal's import map to consume.
 
 ### Lints and fixes files
 
@@ -104,61 +94,13 @@ To avoid SSL warnings and enable shinylive dashboards to work properly in local 
 
 **Why this is needed:** Shinylive and modern browser features require valid HTTPS. D2E uses Caddy with self-signed certificates locally, which browsers don't trust by default.
 
-### Single-Spa Development with Import Map Overrides
+### Develop in Atlas
 
-To develop the vue-mri app loaded inside the portal (as a single-spa microfrontend) instead of standalone on port 8081:
+Atlas loads this app. The portal does not load it.
 
-**1. Start the lifecycles server:**
-
-```bash
-npm run dev
-```
-
-This serves `lifecycles.js` on `http://localhost:8085/lifecycles.js` with watch mode (auto-rebuilds on changes).
-
-**2. Start the portal:**
-
-```bash
-cd plugins/ui/apps/portal
-yarn start
-```
-
-**3. Enable import map overrides UI:**
-
-In the portal browser tab, open DevTools console and run:
-
-```javascript
-localStorage.setItem('devtools', 'true');
-location.reload();
-```
-
-This shows the "Import Map Overrides" panel (bottom-right corner of the portal).
-
-**4. Override the plugin URL:**
-
-In the import map overrides panel:
-- Find the vue-mri plugin entry (e.g., `/mri/lifecycles.js`)
-- Override it to point to: `http://localhost:8085/lifecycles.js`
-
-**Note:** The local Vue MRI override is served over HTTP for parity with the working `concept-sets` import-override flow. The portal still runs on HTTPS at `https://localhost:41100`.
-
-**5. Navigate to the plugin route:**
-
-Go to `/d2e/portal/researcher/cohort` (or wherever the plugin is registered) to see your local changes.
-
-**How it works:**
-
-- The portal uses `systemjs` to load plugin modules
-- `import-map-overrides` intercepts module resolution and redirects to your local server
-- `ResearcherStudyPluginRenderer` registers the app with `registerSingleSpaApp()` which calls `System.import()`
-- The override makes `System.import()` fetch from `http://localhost:8085` instead of the built-in path
-
-**Troubleshooting:**
-
-- **Certificate warnings on portal:** Trust the portal certificate at `https://localhost:41100`
-- **Override still not loading:** Open `http://localhost:8085/lifecycles.js` directly and confirm it loads without TLS errors
-- **Module not loading:** Check the browser console for `[singleSpaRegistry]` debug logs showing the resolved URL
-- **Props not passing:** The portal passes `customProps` (datasetId, getToken, etc.) — verify they appear in the vue-mri app's `handleInstance()` callback
+1. Build the library: `cd plugins/atlas/libs/d2e-ui && npm ci && npm run build`.
+2. Build this app: `npm install --legacy-peer-deps && npm run build:atlas-native`.
+3. Serve it: run `npm run build` in `plugins/atlas`, or use the workspace hot deploy.
 
 ## Tech Stack
 

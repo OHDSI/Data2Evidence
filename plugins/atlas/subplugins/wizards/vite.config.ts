@@ -31,12 +31,12 @@ export default defineConfig(({ command, mode }) => {
       commonjsOptions: {
         include: [/node_modules/],
       },
-      outDir: isProduction ? path.resolve(__dirname, "../../resources/wizards") : path.resolve(__dirname, "dist"),
+      outDir: path.resolve(__dirname, "dist"),
       emptyOutDir: true,
       minify: isProduction,
       lib: {
         entry: path.resolve(__dirname, "src/lifecycles.tsx"),
-        fileName: () => "lifecycles.js",
+        fileName: () => "index.system.js",
         formats: ["system"],
       },
       rollupOptions: {
@@ -45,7 +45,7 @@ export default defineConfig(({ command, mode }) => {
           ? {
               external: [],
               output: {
-                entryFileNames: "lifecycles.js",
+                entryFileNames: "index.system.js",
                 format: "system",
               },
             }
