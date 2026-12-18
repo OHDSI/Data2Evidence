@@ -1454,5 +1454,9 @@
   "USER_OVERVIEW__CLEAR_FILTERS": "Alle Auswahlen löschen",
   "USER_OVERVIEW__FILTERS": "Filter",
   "USER_OVERVIEW__FILTER_ROLES": "Benutzerrollen",
-  "USER_OVERVIEW__FILTER_STATUS": "Benutzerstatus"
+  "USER_OVERVIEW__FILTER_STATUS": "Benutzerstatus",
+  "SESSION_IDLE__LOGOUT": "Ausloggen",
+  "SESSION_IDLE__MESSAGE": "Sie waren eine Weile inaktiv. Zu Ihrer Sicherheit werden Sie in {0} abgemeldet.",
+  "SESSION_IDLE__STAY": "Angemeldet bleiben",
+  "SESSION_IDLE__TITLE": "Ihre Sitzung läuft bald ab"
 }

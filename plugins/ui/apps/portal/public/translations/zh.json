@@ -1453,5 +1453,9 @@
   "USER_OVERVIEW__CLEAR_FILTERS": "清除所有选择",
   "USER_OVERVIEW__FILTERS": "筛选",
   "USER_OVERVIEW__FILTER_ROLES": "用户角色",
-  "USER_OVERVIEW__FILTER_STATUS": "用户状态"
+  "USER_OVERVIEW__FILTER_STATUS": "用户状态",
+  "SESSION_IDLE__LOGOUT": "登出",
+  "SESSION_IDLE__MESSAGE": "您已有一段时间未操作。为了您的安全，您将在 {0} 后被登出。",
+  "SESSION_IDLE__STAY": "保持登录",
+  "SESSION_IDLE__TITLE": "您的会话即将过期"
 }
