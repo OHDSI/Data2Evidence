@@ -1875,32 +1875,19 @@ jobs:
           DOTENV_FILE=.env ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -c ./docker-compose-ci.yml stop
           DOTENV_FILE=.env ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -c ./docker-compose-ci.yml start
 
-      - name: Wait for trex to finish the atlas-db-init seeding
+      - name: Wait for trex healthy
         run: |
-          # trex applies atlas-db-init in d2eBoot() before it starts listening, so a
-          # healthy trex means the seeding (including the logto admin user) has run.
-          echo "Waiting for trex to become healthy..."
-          healthy=0
+          status=missing
           for i in $(seq 1 60); do
-            status=$(docker ps -a --filter "name=${PROJECT_NAME:-d2e}-trex" --format '{{.Status}}')
-            if echo "$status" | grep -q "(healthy)"; then
-              echo "trex is healthy; atlas-db-init has run"
-              healthy=1
-              break
-            fi
-            if echo "$status" | grep -qE "Exited \("; then
-              echo "trex failed to start!"
-              docker logs ${PROJECT_NAME:-d2e}-trex || true
-              exit 1
-            fi
-            echo "Waiting for trex... ($i/60)"
+            name=$(docker ps -a --filter 'name=-trex$' --format '{{.Names}}' | head -1)
+            status=$(docker inspect -f '{{.State.Health.Status}}' "$name" 2>/dev/null || echo missing)
+            echo "[$i] ${name:-trex}: $status"
+            [ "$status" = "healthy" ] && exit 0
             sleep 5
           done
-          if [ "$healthy" != "1" ]; then
-            echo "trex never reported healthy; atlas-db-init cannot be assumed to have run"
-            docker logs ${PROJECT_NAME:-d2e}-trex || true
-            exit 1
-          fi
+          echo "::error::trex did not become healthy (last status: $status)"
+          [ -n "$name" ] && docker logs "$name" || true
+          exit 1
 
       - name: Pull e2e Docker image
         run: |
