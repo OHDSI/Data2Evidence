@@ -4,7 +4,7 @@
 
 ## Requirements
 
-- Node v14+
+- Node v20+
 - npm
 
 ## Project setup
