@@ -242,15 +242,7 @@ RUN --mount=type=cache,target=/opt/pixi/cache,sharing=locked \
 COPY services/alp-dataflow-gen-worker/run-flow.sh /app/
 COPY services/alp-dataflow-gen-worker/entrypoint.sh /entrypoint.sh
 COPY plugins/flows/drivers /app/inst/drivers/
-
-# Databricks JDBC driver for direct-source Achilles runs. The open-source 3.x driver is Apache 2.0
-# DatabaseConnector (dbms 'spark') only loads a jar named exactly
-# DatabricksJDBC42.jar; bump the version and checksum together.
-ARG DATABRICKS_JDBC_VERSION=3.4.6
-ADD --checksum=sha256:e9a4c0735804d7d5440232198659ddd7a177f898634d128d9cbdac694a9f8de7 \
-    https://repo1.maven.org/maven2/com/databricks/databricks-jdbc/${DATABRICKS_JDBC_VERSION}/databricks-jdbc-${DATABRICKS_JDBC_VERSION}.jar \
-    /app/inst/drivers/DatabricksJDBC42.jar
-RUN chmod 755 /app/run-flow.sh /entrypoint.sh && chmod 644 /app/inst/drivers/DatabricksJDBC42.jar
+RUN chmod 755 /app/run-flow.sh /entrypoint.sh
 COPY --from=staging /staged/d2e-flows /var/lib/d2e-flows/d2e-flows
 COPY --from=staging /staged/data-management-flow /var/lib/d2e-flows/data-management-flow
 COPY --from=staging /staged/search-embedding-flow /var/lib/d2e-flows/search-embedding-flow
