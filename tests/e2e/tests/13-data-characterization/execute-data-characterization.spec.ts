@@ -36,7 +36,7 @@ test(TEST_NAME, async ({ page }) => {
     timeout: 300000
   })
 
-  // Switch through Account → Switch to ATLAS, then use visible Atlas navigation.
+  // Switch to ATLAS from the user menu, then use visible Atlas navigation.
   await openAtlasPortalFromAdmin(page)
   await page.getByRole('link', { name: 'Data Sources' }).click()
   await openAtlasDataset(page)

@@ -130,15 +130,16 @@ if (existsSync(landingImageSrc)) {
 //  - landing-redirect.js: sends Atlas3's welcome route to Data Sources. First,
 //    because it publishes the landing route login-guard.js returns users to.
 //  - login-guard.js: silent-SSO guard; blocks the WebAPI HS256 fallback.
-//  - user-link.js: routes the navbar user menu to the d2e portal account page.
 //  - token-keeper.js: refreshes the Logto bearerToken before expiry.
 //  - stale-token-guard.js: reactively refreshes when usermgmt reports the token
 //    predates a role change (AUTHZ_STALE_TOKEN); must follow token-keeper.js,
 //    whose window.__atlasTokenKeeper.refresh it calls.
 //  - branding.js: keeps the browser tab title on the d2e portal's title.
+//  - account-menu.js: replaces Atlas3's own Sign Out, which leaves the D2E
+//    session signed in, with the account plugin's "Sign out" in its position.
 // Injected in this order: each is appended before </head>, so the array order is
 // the execution order, and login-guard.js reads a global the first one sets.
-const headScripts = ['landing-redirect.js', 'login-guard.js', 'user-link.js', 'token-keeper.js', 'stale-token-guard.js', 'datasource-picker.js', 'branding.js'];
+const headScripts = ['landing-redirect.js', 'login-guard.js', 'token-keeper.js', 'stale-token-guard.js', 'datasource-picker.js', 'branding.js', 'account-menu.js'];
 let indexHtml = readFileSync(join(resourcesDir, 'index.html'), 'utf8');
 let indexChanged = false;
 
@@ -194,6 +195,7 @@ const PLUGINS = [
   { pkg: '@ohdsi/network-plugin', id: 'network-plugin', repoints: [] },
   { pkg: '@ohdsi/studies-plugin', id: 'studies-plugin', repoints: [] },
   { pkg: '@data2evidence/atlas-data-quality', id: 'data-quality', repoints: [] },
+  { pkg: '@data2evidence/atlas-account', id: 'account', repoints: [] },
 ];
 
 for (const { pkg, id, repoints } of PLUGINS) {

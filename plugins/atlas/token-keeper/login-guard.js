@@ -5,7 +5,8 @@
  * Logto bridge (/atlas-login/) for silent SSO. Also enforces the admin feature
  * flags: hides the Pythia FAB when "pythia" is off, and drops flag-gated plugins
  * from the Atlas3 plugin manifest. Users without a researcher role (dataset
- * researcher / tenant viewer) are sent to the portal.
+ * researcher / tenant viewer) are sent to the portal, except from their account
+ * page, which the portal's "My account" opens for every user.
  */
 (function () {
   "use strict";
@@ -76,6 +77,8 @@
       location.replace("/atlas-login/?redirectUrl=" + encodeURIComponent(ret));
     }
   } else {
+    // The bounce worked, so the next sign-in (another user, seconds later) may bounce again.
+    sessionStorage.removeItem(GUARD_TS);
     // Logged in: enforce the admin feature flags (Setup -> Feature flags).
     enforceFeatures(flags);
     // Atlas is the researcher portal: same roles as the retired one.
@@ -84,7 +87,9 @@
 
   // Only dataset researchers and tenant viewers may use Atlas (the portal's
   // canAccessResearcherPortal). Everyone else goes to the portal, which routes
-  // them to the admin/ETL portal or "no access" and never back to /atlas.
+  // them to the admin/ETL portal or "no access" and never back to /atlas. The
+  // account page is the exception; Atlas routes without reloading, so they are
+  // sent to the portal as soon as they leave it.
   function enforceResearcherRole(token) {
     var sub;
     try {
@@ -103,9 +108,22 @@
         if (!g) return;
         var isResearcher = (g.alp_role_study_researcher || []).length > 0;
         var isTenantViewer = (g.alp_role_tenant_viewer || []).length > 0;
-        if (!isResearcher && !isTenantViewer) location.replace("/d2e/portal");
+        if (isResearcher || isTenantViewer) return;
+        if (!onAccountPage()) {
+          location.replace("/d2e/portal");
+          return;
+        }
+        ["hashchange", "popstate", "single-spa:routing-event"].forEach(function (event) {
+          window.addEventListener(event, function () {
+            if (!onAccountPage()) location.replace("/d2e/portal");
+          });
+        });
       })
       .catch(function () { /* no answer: leave the user where they are */ });
+  }
+
+  function onAccountPage() {
+    return /^#\/plugins\/account(\/|$)/.test(location.hash);
   }
 
   function isDisabled(list, name) {
