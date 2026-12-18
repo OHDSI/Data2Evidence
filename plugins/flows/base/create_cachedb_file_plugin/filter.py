@@ -16,7 +16,6 @@ CDM_COLUMN_FILTER_MAP = {
         "timestamp_column": "condition_start_datetime",
         "person_id_column": "person_id",
     },
-    "cost": {"person_id_column": "paid_by_patient"},
     "death": {"timestamp_column": "death_date", "person_id_column": "person_id"},
     "device_exposure": {
         "timestamp_column": "device_exposure_start_datetime",
@@ -35,6 +34,14 @@ CDM_COLUMN_FILTER_MAP = {
         "person_id_column": "person_id",
     },
     "drug_strength": {"timestamp_column": "valid_start_date"},
+    "episode": {
+        "timestamp_column": "episode_start_date",
+        "person_id_column": "person_id",
+    },
+    "measurement": {
+        "timestamp_column": "measurement_date",
+        "person_id_column": "person_id",
+    },
     "note": {"timestamp_column": "note_date", "person_id_column": "person_id"},
     "observation": {
         "timestamp_column": "observation_date",
@@ -54,6 +61,10 @@ CDM_COLUMN_FILTER_MAP = {
         "person_id_column": "person_id",
     },
     "specimen": {"timestamp_column": "specimen_date", "person_id_column": "person_id"},
+    "visit_detail": {
+        "timestamp_column": "visit_detail_start_date",
+        "person_id_column": "person_id",
+    },
     "visit_occurrence": {
         "timestamp_column": "visit_start_date",
         "person_id_column": "person_id",
