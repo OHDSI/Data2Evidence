@@ -68,6 +68,14 @@ if [ ! -f "$DQ_DIR/dist/index.system.js" ]; then
   exit 1
 fi
 
+AC_DIR="$ATLAS_DIR/subplugins/account"
+echo "[build-atlas] Building sub-plugin: account ($AC_DIR)"
+( cd "$AC_DIR" && npm install --legacy-peer-deps && npm run build )
+if [ ! -f "$AC_DIR/dist/index.system.js" ]; then
+  echo "[build-atlas] ERROR: account did not produce dist/index.system.js" >&2
+  exit 1
+fi
+
 echo "[build-atlas] Building the Atlas plugin (assembles Atlas3 + sub-plugin dists)..."
 ( cd "$ATLAS_DIR" && npm install && npm run build )
 
@@ -108,21 +116,6 @@ rm -rf "$DS_DEST"
 mkdir -p "$DS_DEST"
 cp -r "$DS_OUT/." "$DS_DEST/"
 echo "[build-atlas] Staged datasource at /atlas/plugins/datasource"
-
-# Account page, the fourth UI-monorepo Atlas3 sub-plugin.
-AC_DIR="plugins/ui/apps/account"
-AC_OUT="$AC_DIR/dist-atlas"
-echo "[build-atlas] Building sub-plugin: account ($AC_DIR)"
-( cd "$AC_DIR" && npm install --workspaces=false --legacy-peer-deps && npm run build )
-if [ ! -f "$AC_OUT/index.system.js" ]; then
-  echo "[build-atlas] ERROR: account did not produce $AC_OUT/index.system.js" >&2
-  exit 1
-fi
-AC_DEST="$ATLAS_DIR/resources/atlas/plugins/account"
-rm -rf "$AC_DEST"
-mkdir -p "$AC_DEST"
-cp -r "$AC_OUT/." "$AC_DEST/"
-echo "[build-atlas] Staged account at /atlas/plugins/account"
 
 echo "[build-atlas] Packing Atlas plugin into $ARTIFACTS_DIR ..."
 mkdir -p "$ARTIFACTS_DIR"

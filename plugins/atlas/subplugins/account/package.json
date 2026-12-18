@@ -1,9 +1,12 @@
 {
-  "name": "account",
+  "name": "@data2evidence/atlas-account",
   "version": "0.0.1",
   "description": "Vue3 single-spa plugin for Atlas3 hosting the D2E account page",
   "type": "module",
   "private": true,
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "vite build",

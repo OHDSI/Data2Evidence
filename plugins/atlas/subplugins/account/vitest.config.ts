@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
 import path from "path";
-import { vuetifyDir } from "./vite.resolve-deps";
+import { d2eUiSrc, vuetifyDir } from "./vite.resolve-deps";
 
 export default defineConfig({
   plugins: [vue()],
@@ -9,22 +9,20 @@ export default defineConfig({
     alias: [
       {
         find: "@d2e/ui/tokens.css",
-        replacement: path.resolve(
-          __dirname,
-          "../../libs/d2e-ui/src/tokens/tokens.css",
-        ),
+        replacement: path.join(d2eUiSrc, "tokens/tokens.css"),
       },
       {
         find: "@d2e/ui",
-        replacement: path.resolve(__dirname, "../../libs/d2e-ui/src/index.ts"),
+        replacement: path.join(d2eUiSrc, "index.ts"),
       },
-      // Match vite.config: resolve @d2e/ui's bare `vuetify/components` imports
-      // to the installed copy (hoisted or app-local).
       {
         find: /^vuetify\/(components|directives)(\/(.+))?$/,
         replacement: path.join(vuetifyDir, "lib/$1$2"),
       },
+      { find: /^vuetify$/, replacement: path.join(vuetifyDir, "lib/framework.js") },
     ],
+    // @d2e/ui's `vue` imports must hit this plugin's copy, not plugins/ui's.
+    dedupe: ["vue"],
   },
   test: {
     environment: "jsdom",

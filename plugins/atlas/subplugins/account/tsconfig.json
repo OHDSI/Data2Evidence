@@ -8,8 +8,11 @@
 
     "baseUrl": ".",
     "paths": {
-      "@d2e/ui": ["../../libs/d2e-ui/src/index.ts"],
-      "@d2e/ui/tokens.css": ["../../libs/d2e-ui/src/tokens/tokens.css"]
+      "@d2e/ui": ["../../../ui/libs/d2e-ui/src/index.ts"],
+      "@d2e/ui/tokens.css": ["../../../ui/libs/d2e-ui/src/tokens/tokens.css"],
+      "vue": ["./node_modules/vue"],
+      "vuetify": ["./node_modules/vuetify"],
+      "vuetify/*": ["./node_modules/vuetify/lib/*"]
     },
 
     "moduleResolution": "bundler",

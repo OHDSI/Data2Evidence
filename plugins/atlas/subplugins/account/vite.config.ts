@@ -3,45 +3,32 @@ import vue from "@vitejs/plugin-vue";
 import vuetify from "vite-plugin-vuetify";
 import cssInjectedByJsPlugin from "vite-plugin-css-injected-by-js";
 import path from "path";
-import { vuetifyDir } from "./vite.resolve-deps";
+import { d2eUiSrc, vuetifyDir } from "./vite.resolve-deps";
 
 // vue is externalized (Atlas3's host shims it); CSS stays JS-injected rather
 // than split into style.css, which 404s on parcel mounts when absent.
-export default defineConfig(({ mode }) => {
-  const isProduction = mode === "production";
-
+export default defineConfig(() => {
   return {
     plugins: [vue(), vuetify({ autoImport: true }), cssInjectedByJsPlugin()],
     resolve: {
       alias: [
         {
           find: "@d2e/ui/tokens.css",
-          replacement: path.resolve(
-            __dirname,
-            "../../libs/d2e-ui/src/tokens/tokens.css",
-          ),
+          replacement: path.join(d2eUiSrc, "tokens/tokens.css"),
         },
         {
           find: "@d2e/ui",
-          replacement: path.resolve(
-            __dirname,
-            "../../libs/d2e-ui/src/index.ts",
-          ),
+          replacement: path.join(d2eUiSrc, "index.ts"),
         },
-        // The bundled @d2e/ui source imports `vuetify/components` with a bare
-        // specifier; resolve it to the installed copy so the isolated atlas
-        // build (npm install --workspaces=false) can find it. Mirrors
-        // vue-mri-ui-lib.
         {
           find: /^vuetify\/(components|directives)(\/(.+))?$/,
           replacement: path.join(vuetifyDir, "lib/$1$2"),
         },
+        { find: /^vuetify$/, replacement: path.join(vuetifyDir, "lib/framework.js") },
       ],
     },
     build: {
-      outDir: isProduction
-        ? path.resolve(__dirname, "dist-atlas")
-        : path.resolve(__dirname, "dist"),
+      outDir: path.resolve(__dirname, "dist"),
       emptyOutDir: true,
       lib: {
         entry: path.resolve(__dirname, "src/main.ts"),
