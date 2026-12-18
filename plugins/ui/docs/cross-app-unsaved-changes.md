@@ -29,7 +29,7 @@ provides layer 3.
 
 The registry is exposed on `window.__d2eUnsavedChangesRegistry` (created by the
 first app that loads, shared cross-framework). Reference implementation:
-`apps/vue-mri-ui-lib/src/shared/unsavedChangesRegistry.ts`.
+`plugins/atlas/subplugins/patient-analytics/src/shared/unsavedChangesRegistry.ts`.
 
 ```ts
 interface UnsavedChangesRegistration {
@@ -90,7 +90,7 @@ function install() {
 
 > If the registry may not exist yet, guard with `?.` (as above) or create it from
 > the shared module. Importing `unsavedChangesRegistry` from
-> `apps/vue-mri-ui-lib/src/shared/unsavedChangesRegistry.ts` both creates and
+> `plugins/atlas/subplugins/patient-analytics/src/shared/unsavedChangesRegistry.ts` both creates and
 > returns the singleton.
 
 ### 2. On unmount: unregister + clean up
@@ -120,7 +120,7 @@ function guard(action: () => void) {
 ## Reference implementation (Vue / PA)
 
 The Patient Analytics app wires all of this in
-`apps/vue-mri-ui-lib/src/composables/useUnsavedChanges.ts`:
+`plugins/atlas/subplugins/patient-analytics/src/composables/useUnsavedChanges.ts`:
 
 - `install()` registers `{ hasUnsavedChanges, clearUnsavedChanges }` and the
   `beforeunload` listener (called from `App.vue` `onMounted`).

@@ -8,6 +8,7 @@
 import { cpSync, mkdirSync, rmSync, existsSync, copyFileSync, readFileSync, writeFileSync, readdirSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { BUILDS } from './builds.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -196,12 +197,13 @@ const PLUGINS = [
   { pkg: '@data2evidence/atlas-data-quality', id: 'data-quality', repoints: [] },
 ];
 
-for (const { pkg, id, repoints } of PLUGINS) {
-  const src = join(rootDir, 'node_modules', ...pkg.split('/'), 'dist');
+const LOCAL_PLUGINS = BUILDS.filter((b) => b.stage).map((b) => ({ dir: join(b.dir, b.out), id: b.stage }));
+
+function stagePlugin(src, id, repoints, label) {
   const dest = join(resourcesDir, 'plugins', id);
   if (!existsSync(src)) {
-    console.warn(`[postinstall] WARN: ${pkg} dist not found at ${src}; skipping ${id}`);
-    continue;
+    console.warn(`[postinstall] WARN: ${label} dist not found at ${src}; skipping ${id}`);
+    return;
   }
   rmSync(dest, { recursive: true, force: true });
   mkdirSync(dest, { recursive: true });
@@ -219,6 +221,13 @@ for (const { pkg, id, repoints } of PLUGINS) {
     }
   }
   console.log(`[postinstall] Served ${id} at /atlas/plugins/${id}`);
+}
+
+for (const { pkg, id, repoints } of PLUGINS) {
+  stagePlugin(join(rootDir, 'node_modules', ...pkg.split('/'), 'dist'), id, repoints, pkg);
+}
+for (const { dir, id } of LOCAL_PLUGINS) {
+  stagePlugin(join(rootDir, dir), id, [], dir);
 }
 
 console.log('[postinstall] Atlas3 plugin setup complete!');

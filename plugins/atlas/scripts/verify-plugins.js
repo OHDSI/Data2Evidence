@@ -8,9 +8,9 @@
  * each entryPoint on navigation. A registered plugin whose bundle was never staged
  * therefore ships a menu item that 404s at click time ("SystemJS Error#3"), which is
  * invisible until someone opens it. Most plugins are staged by postinstall from a
- * node_modules dist; patient-analytics is built out of the UI monorepo and staged by
- * the caller (scripts/build-atlas.sh, and the atlas job in docker-build-push.yaml),
- * so it is the one that can silently go missing.
+ * node_modules dist; patient-analytics and datasource are built by npm run build in
+ * plugins/atlas (scripts/build.js, list in scripts/builds.js) before postinstall
+ * stages them, so they are the ones that can silently go missing.
  */
 
 import { existsSync, readFileSync } from 'fs';
@@ -47,7 +47,7 @@ if (missing.length) {
       missing.map(p => p.id).join(', ')
   );
   console.error('[verify-plugins] They would appear in the Atlas menu and fail to load at runtime.');
-  console.error('[verify-plugins] Build them (scripts/build-atlas.sh) or drop them from plugins.standalone.json.');
+  console.error('[verify-plugins] Build them (npm run build in plugins/atlas) or drop them from plugins.standalone.json.');
   process.exit(1);
 }
 

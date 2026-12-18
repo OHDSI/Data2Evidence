@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildD2eVuetifyOptions } from "../tokens/theme";
 
 // Snapshot of the `d2e` colors map. It started as an exact copy of the
-// hand-written map in apps/vue-mri-ui-lib/src/plugins/vuetify.ts; the four
+// hand-written map in subplugins/patient-analytics/src/plugins/vuetify.ts; the four
 // `mri-*` keys became `brand*` on 2026-09-02, then folded into `primary` once
 // Bootstrap left the portal scope and stopped colliding on that name. The
 // shared library

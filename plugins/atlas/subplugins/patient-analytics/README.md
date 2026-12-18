@@ -4,13 +4,13 @@
 
 ## Requirements
 
-- Node v14+
-- npm v5++ / yarn 1.9.4
+- Node v20+
+- npm
 
 ## Project setup
 
 ```
-yarn
+npm install --legacy-peer-deps
 ```
 
 ### Compiles and hot-reloads for development
@@ -18,27 +18,26 @@ yarn
 Uses Vite dev server with fast HMR (Hot Module Replacement):
 
 ```
-yarn serve
+npm run serve
 ```
 
-### Compiles and minifies for production (files are copied over to MRI)
+### Compiles and minifies for production
 
 Vite optimized production build:
 
 ```
-yarn build              # Standard production build
-yarn build:local        # Build with localhost host
-yarn build:watch        # Build in watch mode (for local single-spa dev)
+npm run build:atlas-native # Atlas plugin bundle -> dist-atlas-native/index.system.js
+npm run build           # Standard production build -> dist/
+npm run build:local     # Build with localhost host
+npm run build:watch     # Build in watch mode (for local single-spa dev)
 ```
-
-**Note:** Commit built files after running build commands.
 
 ### Serve lifecycles for local single-spa development
 
 To develop with import map overrides (loading the app inside the portal instead of standalone):
 
 ```
-yarn dev
+npm run dev
 ```
 
 This starts a watch build + preview server on `http://localhost:8085`, serving `lifecycles.js` for the portal's import map to consume.
@@ -46,7 +45,7 @@ This starts a watch build + preview server on `http://localhost:8085`, serving `
 ### Lints and fixes files
 
 ```
-yarn lint
+npm run lint
 ```
 
 ### Run your unit tests
@@ -54,8 +53,8 @@ yarn lint
 Uses Vitest (Vite-native test runner):
 
 ```
-yarn test:unit          # Run unit tests
-yarn test:ci            # Run tests with coverage
+npm run test:unit       # Run unit tests
+npm run test:ci         # Run tests with coverage
 ```
 
 ## Configuration
@@ -71,6 +70,10 @@ Colours come from two places:
   Both entry points (`src/main.ts`, `src/lifecycles.ts`) import it directly.
 - `src/plugins/vuetify.ts` builds the Vuetify `d2e` theme from the design
   tokens in `@d2e/ui` (`buildD2eVuetifyOptions()` plus `@d2e/ui/tokens.css`).
+
+`@d2e/ui` is a `file:` dev dependency. The app imports the built `dist/` of
+`plugins/atlas/libs/d2e-ui`. Run `npm ci && npm run build` in that
+folder first (or `npm run build` in `plugins/atlas`).
 
 New styles should use the `@d2e/ui` tokens. The `--color-*` palette is a
 legacy layer that is being retired; see
@@ -108,7 +111,7 @@ To develop the vue-mri app loaded inside the portal (as a single-spa microfronte
 **1. Start the lifecycles server:**
 
 ```bash
-yarn dev
+npm run dev
 ```
 
 This serves `lifecycles.js` on `http://localhost:8085/lifecycles.js` with watch mode (auto-rebuilds on changes).

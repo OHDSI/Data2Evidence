@@ -250,7 +250,7 @@ These are worth knowing before you pick up tickets. None of them is fixed on `de
 ## Testing
 
 Unit tests are in `__tests__/`, with related specs under `src/utils/__tests__/`. Run from
-`plugins/ui/apps/vue-mri-ui-lib`:
+`plugins/atlas/subplugins/patient-analytics`:
 
 ```bash
 npx vitest run src/components/InclusionReport src/utils/__tests__/filterCardUtils.test.ts src/utils/__tests__/textWrap.test.ts src/utils/__tests__/plotlyResetView.test.ts
@@ -298,5 +298,5 @@ new visual baselines are linux-only, and they halt the CI suite.
 
 The folder moved here from `src/query-filter/components/InclusionReport` when the PA-Atlas
 `query-filter` builder was removed. Use
-`git log -- plugins/ui/apps/vue-mri-ui-lib/src/components/InclusionReport plugins/ui/apps/vue-mri-ui-lib/src/query-filter/components/InclusionReport`
+`git log -- plugins/atlas/subplugins/patient-analytics/src/components/InclusionReport plugins/ui/apps/vue-mri-ui-lib/src/components/InclusionReport plugins/ui/apps/vue-mri-ui-lib/src/query-filter/components/InclusionReport`
 for the full history.

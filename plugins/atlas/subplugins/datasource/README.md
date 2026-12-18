@@ -46,8 +46,8 @@ if a deployment mounts d2e somewhere else.
 ## Build
 
 ```bash
-bun install   # requires GITHUB_TOKEN with read:packages scope — see plugins/ui/.npmrc
-bun run build # SystemJS bundle -> dist-atlas/index.system.js
+npm install --legacy-peer-deps # requires NODE_AUTH_TOKEN with read:packages scope — see .npmrc
+npm run build                  # SystemJS bundle -> dist-atlas/index.system.js
 ```
 
 CSS is inlined into the JS bundle (`vite-plugin-css-injected-by-js`), not
@@ -60,20 +60,22 @@ Dev build (outputs to local `dist/` instead of `dist-atlas`; still minified —
 this config doesn't tie minification to mode):
 
 ```bash
-bun run dev   # vite dev server, or:
-bun run build -- --mode development
+npm run dev   # vite dev server, or:
+npm run build -- --mode development
 ```
 
 ## Wiring into the real build
 
-This plugin is built and staged by `scripts/build-atlas.sh` and the `ATLAS`
-matrix job in `.github/workflows/docker-build-push.yaml` — not by
-`plugins/atlas`'s own `postinstall.js` (that mechanism is for npm `file:`
-dependencies under `plugins/atlas/subplugins/`, a different pattern this app
-doesn't use). Both build a standalone `npm install --workspaces=false` +
-`npm run build`, then copy `dist-atlas/` into
-`plugins/atlas/resources/atlas/plugins/datasource/`. Keep the two staging
-steps in sync if either changes.
+This plugin is built by `npm run build` in `plugins/atlas` (the list is
+`plugins/atlas/scripts/builds.js`). `scripts/build-atlas.sh` and the `ATLAS`
+matrix job in `.github/workflows/docker-build-push.yaml` call it. The build
+runs `npm ci --legacy-peer-deps` + `npm run build` in this folder, then
+the `plugins/atlas` install, whose `scripts/postinstall.js` copies `dist-atlas/`
+into `plugins/atlas/resources/atlas/plugins/datasource/`.
+
+`@d2e/ui` is a `file:` dev dependency. The app imports the built `dist/` of
+`plugins/atlas/libs/d2e-ui`. Run `npm ci && npm run build` in that
+folder first (or `npm run build` in `plugins/atlas`).
 
 For local dev without a full image rebuild, `docker-compose-local.yml`
 bind-mounts this app's build output straight into the running `alp-trex`
@@ -82,7 +84,7 @@ container.
 ## Tests
 
 ```bash
-bun run test:unit   # vitest, 60+ tests across api/composables/views
+npm run test:unit   # vitest, 60+ tests across api/composables/views
 ```
 
 ## Reference

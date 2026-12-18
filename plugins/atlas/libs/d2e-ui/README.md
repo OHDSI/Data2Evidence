@@ -1,12 +1,8 @@
 # `@d2e/ui`
 
 Vue 3 and Vuetify components for D2E, with the design tokens from the D2E
-design system. The Atlas apps (the data-quality plugin today) take this
-library as a `file:` dev dependency and import its built `dist/`. The vue-mri
-application still reads the source through aliases in
-`apps/vue-mri-ui-lib/vite.config*.ts`.
-The datasource application also reads the source, through aliases in its own
-vite and vitest configs.
+design system. The Atlas apps (data-quality, Patient Analytics and datasource)
+take this library as a `file:` dev dependency and import its built `dist/`.
 
 ## Consuming the built package
 
@@ -20,7 +16,9 @@ import "@d2e/ui/style.css";   // component styles — required for the built pac
 ```
 
 `style.css` holds the scoped SFC styles of the components. The app must import
-it next to `tokens.css`.
+it next to `tokens.css`, after Vuetify's component CSS and before its own
+component styles. An app that bundles Vuetify's CSS gets this order with
+`import "vuetify/components"` directly above it.
 
 A change to the library needs `npm run build` in `libs/d2e-ui` before an app
 build or test. `npm run build` in `plugins/atlas` does it first.
