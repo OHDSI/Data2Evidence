@@ -26,20 +26,22 @@ def data_load_fhir_plugin(options: DataloadOptions):
         dbdao = DBDao(dialect=SupportedDatabaseDialects.TREX, database_code=fhir_database_code)
 
         # Parse and validate every input file before touching the database
-        fhir_tables_all: list[str] = []
+        files_with_tables: list[tuple[FileType, list[str]]] = []
         for incoming_file in files:
             logger.info(f"Validating file '{incoming_file.path}'")
-            for table in get_unique_resource_types_from_file(incoming_file):
-                if table not in fhir_tables_all:
-                    fhir_tables_all.append(table)
+            files_with_tables.append((incoming_file, get_unique_resource_types_from_file(incoming_file)))
 
         if truncate_tables:
             portal_server_api = PortalServerAPI()
             fhir_dataset_schema = get_fhir_dataset_schema(dataset_token, portal_server_api, logger)
-            if fhir_tables_all:
-                truncate_fhir_tables(fhir_tables_all, fhir_dataset_schema, dbdao, logger)
 
-        for incoming_file in files:
+        truncated_tables: set[str] = set()
+        for incoming_file, file_tables in files_with_tables:
+            if truncate_tables:
+                tables_to_truncate = [table for table in file_tables if table not in truncated_tables]
+                if tables_to_truncate:
+                    truncate_fhir_tables(tables_to_truncate, fhir_dataset_schema, dbdao, logger)
+                    truncated_tables.update(tables_to_truncate)
             load_data(dataset_token, incoming_file, logger)
     except Exception as e:
         logger.error(f"Error connecting to trex fhir database: {e}")

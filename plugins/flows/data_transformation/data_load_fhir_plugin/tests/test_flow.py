@@ -174,9 +174,26 @@ def test_tables_shared_between_files_are_truncated_once(tmp_path, mocks):
 
     run_flow([f1, f2])
 
-    mocks.truncate.assert_called_once()
-    assert mocks.truncate.call_args.args[0] == ["Patient", "Observation"]
+    assert mocks.truncate.call_args_list == [
+        call(["Patient"], "fhir_schema", fhir_flow.DBDao.return_value, logging.getLogger("test")),
+        call(["Observation"], "fhir_schema", fhir_flow.DBDao.return_value, logging.getLogger("test")),
+    ]
     assert mocks.load.call_count == 2
+    names = [c[0] for c in mocks.parent.mock_calls]
+    assert names == ["truncate", "load", "truncate", "load"]
+
+
+def test_later_file_tables_are_not_truncated_if_earlier_upload_fails(tmp_path, mocks):
+    f1 = write_json(tmp_path, "a.json", [PATIENT])
+    f2 = write_json(tmp_path, "b.json", [OBSERVATION])
+    mocks.load.side_effect = RuntimeError("upload failed")
+
+    with pytest.raises(RuntimeError, match="upload failed"):
+        run_flow([f1, f2])
+
+    mocks.truncate.assert_called_once()
+    assert mocks.truncate.call_args.args[0] == ["Patient"]
+    mocks.load.assert_called_once()
 
 
 def test_no_truncate_when_flag_is_false(tmp_path, mocks):
