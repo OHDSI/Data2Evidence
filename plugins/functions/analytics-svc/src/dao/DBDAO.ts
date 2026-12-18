@@ -119,6 +119,9 @@ export class DBDAO {
                     case ANALYTICS_DB_DIALECTS.BIGQUERY:
                         sql = "CALL bigquery_clear_cache();";
                         break;
+                    case ANALYTICS_DB_DIALECTS.DATABRICKS:
+                        sql = "CALL databricks_clear_cache();";
+                        break;
                     case ANALYTICS_DB_DIALECTS.HANA:
                         // HANA has no Trex ATTACH cache to clear.
                         return resolve(true);
