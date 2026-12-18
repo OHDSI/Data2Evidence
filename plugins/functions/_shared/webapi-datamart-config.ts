@@ -9,6 +9,10 @@ const SNAPSHOT_CONFIG_KEYS = new Set([
 const isStringArray = (v: unknown): boolean =>
   Array.isArray(v) && v.every((x) => typeof x === "string");
 
+const isPatientId = (p: unknown): boolean =>
+  (typeof p === "number" && Number.isSafeInteger(p)) ||
+  (typeof p === "string" && /^\d+$/.test(p));
+
 // The shape the data mart dialog sends: a date, optionally with a time.
 const TIMESTAMP_PATTERN =
   /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2}))?$/;
@@ -44,12 +48,27 @@ export function getSnapshotConfigError(config: unknown): string | null {
   ) {
     return "snapshotCopyConfig.tableConfig must be a list of { tableName, columnsToBeCopied }";
   }
+  // The flow reads an empty list as "no table filter", which copies everything.
+  if (Array.isArray(c.tableConfig) && c.tableConfig.length === 0) {
+    return "snapshotCopyConfig.tableConfig must not be empty. Omit it to copy every table";
+  }
+  // The flow reads an empty column list as "all columns".
+  if (
+    Array.isArray(c.tableConfig) &&
+    c.tableConfig.some((t) => t.columnsToBeCopied.length === 0)
+  ) {
+    return "snapshotCopyConfig.tableConfig columnsToBeCopied must not be empty. Omit the table to skip it, or list its columns";
+  }
   if (
     c.patientsToBeCopied != null &&
     !(Array.isArray(c.patientsToBeCopied) &&
-      c.patientsToBeCopied.every((p) => Number.isInteger(Number(p)) && p !== ""))
+      c.patientsToBeCopied.every(isPatientId))
   ) {
     return "snapshotCopyConfig.patientsToBeCopied must be a list of integer patient ids";
+  }
+  // The flow reads an empty list as "no patient filter", which copies every patient.
+  if (Array.isArray(c.patientsToBeCopied) && c.patientsToBeCopied.length === 0) {
+    return "snapshotCopyConfig.patientsToBeCopied must not be empty. Omit it to copy every patient";
   }
   if (c.timestamp != null) {
     if (typeof c.timestamp !== "string") {

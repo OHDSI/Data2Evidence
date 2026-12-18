@@ -192,6 +192,11 @@ for (const c of DATAMART_CASES) {
     });
 }
 
+Deno.test("isWebApiDatamart: a non-omop child of a webapi parent is not a data mart", () => {
+    assert.assertEquals(isWebApiDatamart("source", "webapi"), false);
+    assert.assertEquals(isWebApiDatamart("webapi", "webapi"), false);
+});
+
 Deno.test("a write on a data mart runs only against its own cache, never the parent's database", async () => {
     const ran: string[] = [];
     const endpoint = createTrexEndpoint(true);

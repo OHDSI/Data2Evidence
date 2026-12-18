@@ -43,15 +43,15 @@ function buildHanaConnectionUrl(dbCredential: any): string {
 }
 
 /**
- * A WebAPI data mart is a non-webapi dataset (in practice `omop`) built from a
- * `webapi` parent. Its `__srcdb` is the parent's live database, so its cohorts
+ * A WebAPI data mart is an `omop` dataset built from a `webapi` parent.
+ * Its `__srcdb` is the parent's live database, so its cohorts
  * must stay in its own cache. A `webapi` row itself is never a data mart.
  */
 export function isWebApiDatamart(
     datasetType: string,
     parentType: string | null | undefined
 ): boolean {
-    return datasetType !== "webapi" && parentType === "webapi";
+    return datasetType === "omop" && parentType === "webapi";
 }
 
 // Data-mart cohort definition ids start above this, so they cannot clash with

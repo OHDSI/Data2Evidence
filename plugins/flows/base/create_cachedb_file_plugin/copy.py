@@ -403,6 +403,11 @@ def create_table_shell(write_conn: Any, read_conn: Any, copy_params: CopyParamet
     """Create the target table empty, with its indexes, and copy no rows.
 
     Nothing is dropped or emptied: a table that already exists keeps its rows.
+
+    An existing results table is kept as-is, rows and columns, so
+    Atlas/DC/PA output survives a rebuild. A parent schema that later gains
+    columns therefore makes the data mart drift from it, and nothing warns
+    about it.
     """
     table = query_columns.table
     if copy_params.dry_run:
