@@ -8,6 +8,7 @@ export default defineConfig({
   plugins: [vue()],
   define: d2eVersionDefine,
   resolve: {
+    dedupe: ["vue", "vuetify"],
     alias: [
       {
         find: "@d2e/ui/tokens.css",

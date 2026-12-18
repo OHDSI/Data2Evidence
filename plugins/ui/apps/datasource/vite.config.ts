@@ -14,6 +14,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [vue(), vuetify({ autoImport: true }), cssInjectedByJsPlugin()],
     resolve: {
+      dedupe: ["vue", "vuetify"],
       alias: [
         {
           find: "@d2e/ui/tokens.css",
