@@ -22,7 +22,7 @@
       "isUseCredentialsForm": true
     }
   ],
-  "refreshTokenThreshold": 360000,
+  "refreshTokenThreshold": 86400000,
   "enableIAPSession": false,
   "enableTermsAndConditions": false,
   "enablePythia": true,

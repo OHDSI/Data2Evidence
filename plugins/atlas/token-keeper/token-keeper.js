@@ -10,7 +10,7 @@
   var RT_KEY = "atlas_refresh_token";
   var CFG_KEY = "atlas_oidc_cfg";
   var CHECK_MS = 60000;        // check once a minute
-  var REFRESH_BEFORE_S = 300;  // refresh when <5 min of validity remain
+  var REFRESH_BEFORE_S = 420;  // refresh when <7 min remain, ahead of Atlas3's 5-min expiry warning
 
   function decodeExp(jwt) {
     try {
