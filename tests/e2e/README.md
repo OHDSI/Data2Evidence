@@ -19,6 +19,15 @@ This takes effect immediately (no restart needed) and resets on reboot.
 7. Run / Generate screenshot for a specific test - `npm test tests/e2e/tests/01-example.spec.ts`
 8. Rerun last failed tests only - `npm run test-last-failed`
 
+## Database targets (Postgres and HANA)
+
+The suite runs against the Postgres demo dataset by default. Set `E2E_DB_DIALECT=hana` to run it
+against the HANA demo dataset. Both targets run the same specs and screenshot baselines; specs read
+the values that differ per target from `tests/target.ts` through the `target` fixture.
+
+HANA skips the specs listed under `excluded` in `tests/hana-selection.json`, each with its reason.
+A new spec runs on HANA too; if it cannot, add it there.
+
 ## IDP auth-provider harness (`tests/02-users/idp/`)
 
 An e2e spec per authentication path, each asserting the JWT claim contract that WebAPI,

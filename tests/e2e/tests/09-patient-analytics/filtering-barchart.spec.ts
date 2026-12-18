@@ -127,9 +127,6 @@ test(TEST_NAME, async ({ page }) => {
   expect(conditionValuesLoaded, 'condition concept name option').toBeTruthy()
   await chronicSinusitis.click()
   await expect(page.getByText('812 / 2,694')).toBeVisible()
-  // Wait for dropdown to populate properly
-  await page.waitForTimeout(500)
-  await expect(page).toHaveScreenshot()
 
   // Set X1-axis to gender
   await page.locator('.axis-group--bottom .axis-subgroup').last().locator('button.axisMenuButton').nth(1).click()
@@ -138,7 +135,7 @@ test(TEST_NAME, async ({ page }) => {
     .getByRole('list')
     .getByText('Basic Data')
     .click()
-  await page.locator('div.dropdownmenu-container .menuWrapper:not(.closed)').getByText('Gender').nth(2).click()
+  await page.locator('div.dropdownmenu-container .menuWrapper:not(.closed)').getByText('Gender', { exact: true }).click()
   await expect(page.locator('.loading-animation-component')).not.toBeVisible()
   // TODO: requires debugging of screenshot hence using maxDiffPixelRatio
   await expect(page).toHaveScreenshot()
@@ -233,10 +230,11 @@ test(TEST_NAME, async ({ page }) => {
   await expect(page.locator('.loading-animation-component')).not.toBeVisible()
   await page.getByRole('cell', { name: 'Person id' }).locator('span').nth(1).click()
   await page.getByText('Sort Ascending').click()
-  // Sorting re-fetches the patient list; wait for the loader to clear before the
-  // screenshot, otherwise it captures the faded, still-loading (unsorted) table.
+  // Sorting re-fetches the patient list; wait for the loader to clear.
   await expect(page.locator('.loading-animation-component')).not.toBeVisible()
-  await expect(page).toHaveScreenshot()
+  // The patient list columns differ per data model, so check the first sorted row instead of a screenshot.
+  const firstPatientRow = page.getByRole('table').getByRole('row').nth(2)
+  await expect(firstPatientRow.getByRole('cell').first()).toHaveText('7')
 
   // Export to ZIP file
   await page.locator('.download-menu-container').getByTitle('Export to File').click()

@@ -1,6 +1,7 @@
 import { test as base, expect, Page, BrowserContext, Locator } from '@playwright/test'
 import * as fs from 'fs'
 import * as path from 'path'
+import { target as defaultTarget, type Target } from './target'
 
 function passedFirstTry(testInfo: { status?: string; retry: number }) {
   return testInfo.status === 'passed' && testInfo.retry === 0
@@ -8,9 +9,11 @@ function passedFirstTry(testInfo: { status?: string; retry: number }) {
 
 // Extend the base test to capture console logs, errors, and HAR
 export const test = base.extend<{
+  target: Target
   context: BrowserContext
   page: Page
 }>({
+  target: [defaultTarget, { option: true }],
   context: async ({ browser }, use, testInfo) => {
     const isGitHubActions = process.env.GITHUB_ACTIONS === 'true'
     const harPath = path.join(testInfo.outputDir, 'network.har')
@@ -208,12 +211,24 @@ export async function openAtlasPortalFromAdmin(page: Page) {
   await page.getByRole('link', { name: 'Data Exploration' }).waitFor({ state: 'visible' })
 }
 
+/** In the Add data source dialog, selects the target's demo database; a HANA database also needs Type OMOP. */
+export async function selectDemoDatabase(page: Page) {
+  await page.getByRole('combobox', { name: 'Databases' }).click()
+  await page
+    .getByRole('option', { name: `${defaultTarget.databaseCode}-${defaultTarget.name}`, exact: true })
+    .click()
+  if (defaultTarget.name === 'hana') {
+    await page.getByRole('combobox', { name: 'Type', exact: true }).click()
+    await page.getByRole('option', { name: 'OMOP', exact: true }).click()
+  }
+}
+
 export async function openAtlasDataset(page: Page, datasetName = 'Demo dataset') {
   await acceptAtlasLicense(page)
 
   const escapedName = datasetName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const dataset = page.getByRole('button', {
-    name: new RegExp(`^${escapedName}\\s+Have access.*Data source type:\\s+omop5-4`, 'i')
+    name: new RegExp(`^${escapedName}\\s+Have access.*Data source type:\\s+${defaultTarget.dataSourceType}`, 'i')
   })
 
   await dataset.waitFor({ state: 'visible' })
