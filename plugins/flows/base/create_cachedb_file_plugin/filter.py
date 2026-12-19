@@ -1,15 +1,18 @@
 from typing import Set, List
 from re import match as regex_match
 
-# Base tables in CDM Schema and the timestamp and person_id columns to filter on
+# Base tables in CDM Schema and the timestamp and person_id columns to filter on.
+# Vocabulary tables are deliberately absent: they are not patient data.
+# A table with a "timestamp_end_column" is a period table (observation or payer
+# period, era): the date filter keeps the periods that cover the day, not only
+# those that start on it. Visits and episodes are events that start on a day.
 CDM_COLUMN_FILTER_MAP = {
     "cohort": {"timestamp_column": "cohort_start_date"},
     "cohort_attribute": {"timestamp_column": "cohort_start_date"},
     "cohort_definition": {"timestamp_column": "cohort_initiation_date"},
-    "concept": {"timestamp_column": "valid_start_date"},
-    "concept_relationship": {"timestamp_column": "valid_start_date"},
     "condition_era": {
         "timestamp_column": "condition_era_start_date",
+        "timestamp_end_column": "condition_era_end_date",
         "person_id_column": "person_id",
     },
     "condition_occurrence": {
@@ -23,17 +26,18 @@ CDM_COLUMN_FILTER_MAP = {
     },
     "dose_era": {
         "timestamp_column": "dose_era_start_date",
+        "timestamp_end_column": "dose_era_end_date",
         "person_id_column": "person_id",
     },
     "drug_era": {
         "timestamp_column": "drug_era_start_date",
+        "timestamp_end_column": "drug_era_end_date",
         "person_id_column": "person_id",
     },
     "drug_exposure": {
         "timestamp_column": "drug_exposure_start_datetime",
         "person_id_column": "person_id",
     },
-    "drug_strength": {"timestamp_column": "valid_start_date"},
     "episode": {
         "timestamp_column": "episode_start_date",
         "person_id_column": "person_id",
@@ -49,10 +53,12 @@ CDM_COLUMN_FILTER_MAP = {
     },
     "observation_period": {
         "timestamp_column": "observation_period_start_date",
+        "timestamp_end_column": "observation_period_end_date",
         "person_id_column": "person_id",
     },
     "payer_plan_period": {
         "timestamp_column": "payer_plan_period_start_date",
+        "timestamp_end_column": "payer_plan_period_end_date",
         "person_id_column": "person_id",
     },
     "person": {"person_id_column": "person_id"},

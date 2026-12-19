@@ -63,8 +63,63 @@ def test_every_mapped_column_exists_in_the_ddl():
         if table not in tables:
             problems.append(f"{table}: table not in the DDL")
             continue
-        for key in ("person_id_column", "timestamp_column"):
+        for key in ("person_id_column", "timestamp_column", "timestamp_end_column"):
             column = entry.get(key)
             if column and column.lower() not in tables[table]:
                 problems.append(f"{table}.{column} ({key}) not in the DDL")
     assert not problems, "; ".join(problems)
+
+
+def test_no_vocabulary_table_is_filtered():
+    # Vocabulary is not patient data, so neither a cohort nor a date filter may touch it.
+    vocabulary = [
+        "concept", "vocabulary", "domain", "concept_class", "concept_relationship",
+        "relationship", "concept_synonym", "concept_ancestor", "source_to_concept_map",
+        "drug_strength",
+    ]
+    filtered = {
+        t: CDM_COLUMN_FILTER_MAP[t]
+        for t in vocabulary
+        if CDM_COLUMN_FILTER_MAP.get(t, {}).keys() & {"timestamp_column", "person_id_column"}
+    }
+    assert not filtered, f"vocabulary tables with a filter column: {filtered}"
+
+
+def test_a_period_end_column_always_comes_with_a_start_column():
+    problems = [
+        table
+        for table, entry in CDM_COLUMN_FILTER_MAP.items()
+        if "timestamp_end_column" in entry and "timestamp_column" not in entry
+    ]
+    assert not problems, f"end column without a start column: {problems}"
+
+
+def test_the_period_tables_are_the_observation_and_payer_periods_and_the_eras():
+    periods = {t for t, e in CDM_COLUMN_FILTER_MAP.items() if "timestamp_end_column" in e}
+    assert periods == {
+        "observation_period", "payer_plan_period", "condition_era", "drug_era", "dose_era",
+    }
+
+
+def test_every_period_end_column_is_not_null_in_the_ddl():
+    ddl = CDM_DDL.read_text()
+    nullable = []
+    for table, entry in CDM_COLUMN_FILTER_MAP.items():
+        end = entry.get("timestamp_end_column")
+        if not end:
+            continue
+        create = re.search(
+            rf"CREATE\s+TABLE\s+\S*\b{table}\s*\((.*?)\);", ddl, re.S | re.I
+        )
+        assert create, f"{table}: table not in the DDL"
+        line = next(
+            (l for l in create.group(1).split("\n") if l.strip().lower().startswith(end.lower() + " ")),
+            None,
+        )
+        assert line, f"{table}.{end} not in the DDL"
+        if "NOT NULL" not in line.upper():
+            nullable.append(f"{table}.{end}")
+    assert not nullable, (
+        f"nullable period end columns: {nullable}. The date filter drops rows whose end is NULL "
+        "unless end_nullable is wired through period_overlap_predicate; wire it before mapping one."
+    )
