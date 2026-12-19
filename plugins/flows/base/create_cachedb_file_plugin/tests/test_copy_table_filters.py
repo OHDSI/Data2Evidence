@@ -11,8 +11,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from create_cachedb_file_plugin.chunk_utils import find_column_case_insensitive
+from create_cachedb_file_plugin.chunk_utils import find_column_case_insensitive, period_overlap_predicate
 from create_cachedb_file_plugin.filter import CDM_COLUMN_FILTER_MAP
+from create_cachedb_file_plugin.page_chunks import build_page_chunk_select
 from create_cachedb_file_plugin.planner_types import ChunkStrategy
 from create_cachedb_file_plugin.types import CopyParameters, QueryColumns
 
@@ -48,6 +49,7 @@ def _namespace(statements):
         "CDM_COLUMN_FILTER_MAP": CDM_COLUMN_FILTER_MAP,
         "ChunkStrategy": ChunkStrategy,
         "find_column_case_insensitive": find_column_case_insensitive,
+        "period_overlap_predicate": period_overlap_predicate,
         "build_source_adapter": lambda conn: None,
         "build_chunk_config": lambda dialect, params: SimpleNamespace(dry_run=False),
         "SupportedDatabaseDialects": SimpleNamespace(POSTGRES=SimpleNamespace(value="postgres")),
@@ -107,7 +109,47 @@ def test_whole_table_copy_in_one_statement_keeps_only_the_filtered_date():
         ["condition_era_id", "person_id", "condition_era_start_date"],
         timestamp_filter="2020-01-01",
     )
-    assert "condition_era_start_date = '2020-01-01'" in sql
+    assert (
+        "condition_era_start_date >= '2020-01-01' AND condition_era_start_date < '2020-01-02'" in sql
+    )
+
+
+def test_a_date_filter_with_a_time_still_means_that_whole_day_in_one_statement():
+    sql = _single_statement_sql(
+        "condition_occurrence", ["*"],
+        ["condition_occurrence_id", "person_id", "condition_start_datetime"],
+        timestamp_filter="2008-12-31 23:59:59",
+    )
+    assert (
+        "condition_start_datetime >= '2008-12-31' AND condition_start_datetime < '2009-01-01'" in sql
+    )
+    assert "23:59:59" not in sql
+
+
+def test_chunked_copy_matches_the_whole_day_of_the_date_filter():
+    namespace = _namespace([])
+    query_columns = namespace["build_query_columns"](
+        "drug_exposure", ["drug_exposure_id", "person_id", "drug_exposure_start_datetime"]
+    )
+    chunk_select = namespace["create_select_query"](
+        _params(timestamp_filter="2020-02-28T23:59:59"), query_columns, "cdm", "drug_exposure_id < 100"
+    )
+    assert (
+        "drug_exposure_start_datetime >= '2020-02-28' AND drug_exposure_start_datetime < '2020-02-29'"
+        in chunk_select
+    )
+
+
+def test_a_date_filter_never_filters_the_vocabulary_in_one_statement():
+    for table, columns in {
+        "concept": ["concept_id", "valid_start_date"],
+        "concept_relationship": ["concept_id_1", "valid_start_date"],
+        "drug_strength": ["drug_concept_id", "valid_start_date"],
+    }.items():
+        sql = _single_statement_sql(
+            table, ["*"], columns, patient_filter=[1], timestamp_filter="2020-01-01"
+        )
+        assert "WHERE" not in sql
 
 
 def test_whole_table_copy_matches_filter_columns_in_any_case():
@@ -132,3 +174,116 @@ def test_chunked_copy_with_an_upper_case_column_list_still_applies_the_cohort_fi
         _params(patient_filter=[7]), query_columns, "cdm", "person_id < 100"
     )
     assert "PERSON_ID IN (7)" in chunk_select
+
+
+_PERIOD_DAY_SQL = (
+    "observation_period_start_date < '2020-01-02' AND observation_period_end_date >= '2020-01-01'"
+)
+_PERIOD_COLUMNS = [
+    "observation_period_id", "person_id", "observation_period_start_date", "observation_period_end_date",
+]
+
+
+def test_whole_table_copy_keeps_the_observation_periods_that_cover_the_day():
+    sql = _single_statement_sql(
+        "observation_period", ["*"], _PERIOD_COLUMNS, timestamp_filter="2020-01-01"
+    )
+    assert _PERIOD_DAY_SQL in sql
+
+
+def test_chunked_copy_keeps_the_observation_periods_that_cover_the_day():
+    namespace = _namespace([])
+    query_columns = namespace["build_query_columns"]("observation_period", _PERIOD_COLUMNS)
+    chunk_select = namespace["create_select_query"](
+        _params(timestamp_filter="2020-01-01T10:00:00"), query_columns, "cdm", "observation_period_id < 100"
+    )
+    assert _PERIOD_DAY_SQL in chunk_select
+
+
+def test_whole_table_copy_matches_the_period_end_column_in_any_case():
+    sql = _single_statement_sql(
+        "observation_period", ["*"], [c.upper() for c in _PERIOD_COLUMNS], timestamp_filter="2020-01-01"
+    )
+    assert "OBSERVATION_PERIOD_START_DATE < '2020-01-02'" in sql
+    assert "OBSERVATION_PERIOD_END_DATE >= '2020-01-01'" in sql
+
+
+def test_a_period_table_without_its_end_column_falls_back_to_the_start_day_and_warns(caplog):
+    with caplog.at_level(logging.WARNING, logger="test"):
+        sql = _single_statement_sql(
+            "observation_period", ["person_id", "observation_period_start_date"], [],
+            timestamp_filter="2020-01-01",
+        )
+    assert (
+        "observation_period_start_date >= '2020-01-01' AND observation_period_start_date < '2020-01-02'"
+        in sql
+    )
+    assert "end_date" not in sql
+    warning = next(r for r in caplog.records if r.levelno == logging.WARNING)
+    assert "observation_period" in warning.getMessage()
+    assert "2020-01-01" not in warning.getMessage()
+
+
+def test_an_event_table_still_keeps_only_the_events_of_the_day():
+    sql = _single_statement_sql(
+        "visit_occurrence", ["*"],
+        ["visit_occurrence_id", "person_id", "visit_start_date", "visit_end_date"],
+        timestamp_filter="2020-01-01",
+    )
+    assert "visit_start_date >= '2020-01-01' AND visit_start_date < '2020-01-02'" in sql
+    assert "visit_end_date" not in sql.split("WHERE")[1]
+
+
+def test_page_range_copy_of_a_period_table_hands_the_end_column_to_each_chunk_in_catalog_case():
+    captured = []
+    plan = SimpleNamespace(
+        strategy=ChunkStrategy.PAGE_RANGE, plan_id="plan", predicates=("p0",), page_bounds=[(0, None)]
+    )
+    namespace = _namespace([])
+    namespace.update(
+        plan_table=lambda *args, **kwargs: (SimpleNamespace(row_count=3), plan),
+        read_checkpoint=lambda *args: None,
+        reset_table=lambda *args: None,
+        create_empty_target_table_if_absent=lambda *args: None,
+        StageName=SimpleNamespace(COPY_SINGLE="copy_single", COPY_CHUNKS="copy_chunks"),
+        copy_page_chunk=lambda write_conn, params, query_columns, *rest: captured.append(query_columns),
+    )
+    query_columns = namespace["build_query_columns"](
+        "drug_era", ["drug_era_id", "person_id", "drug_era_start_date", "drug_era_end_date"]
+    )
+    catalog = ["DRUG_ERA_ID", "PERSON_ID", "DRUG_ERA_START_DATE", "DRUG_ERA_END_DATE"]
+    namespace["copy_table"](
+        None, _ReadConn(catalog), _params(timestamp_filter="2020-01-01"), query_columns, "cdm",
+        logging.getLogger("test"),
+    )
+    [chunk_columns] = captured
+    assert chunk_columns.timestamp_end_col == "DRUG_ERA_END_DATE"
+    assert chunk_columns.timestamp_filter_col == "DRUG_ERA_START_DATE"
+
+
+def test_a_page_chunk_selects_with_the_end_column_of_a_period_table():
+    inserts = []
+    namespace = {
+        "Any": object,
+        "CopyParameters": CopyParameters,
+        "QueryColumns": QueryColumns,
+        "ChunkPlan": object,
+        "time": SimpleNamespace(perf_counter=lambda: 0.0),
+        "get_run_logger": lambda: logging.getLogger("test"),
+        "build_page_chunk_select": build_page_chunk_select,
+        "build_page_chunk_insert": lambda *args: inserts.append(args[3]) or "INSERT",
+        "run_page_chunk": lambda *args: 3,
+    }
+    module = ast.Module(body=[function_node(COPY_SOURCE_PATH, "copy_page_chunk")], type_ignores=[])
+    module.body[0].decorator_list = []
+    exec(compile(ast.fix_missing_locations(module), str(COPY_SOURCE_PATH), "exec"), namespace)
+    query_columns = QueryColumns(
+        table="drug_era",
+        columns_to_copy=["DRUG_ERA_ID", "DRUG_ERA_START_DATE", "DRUG_ERA_END_DATE"],
+        patient_filter_col=None,
+        timestamp_filter_col="DRUG_ERA_START_DATE",
+        timestamp_end_col="DRUG_ERA_END_DATE",
+    )
+    plan = SimpleNamespace(page_bounds=[(0, None)], estimated_rows_per_chunk=3)
+    namespace["copy_page_chunk"](None, _params(timestamp_filter="2020-01-01"), query_columns, "cdm", plan, 0)
+    assert "\"DRUG_ERA_END_DATE\" >= '2020-01-01'" in inserts[0]

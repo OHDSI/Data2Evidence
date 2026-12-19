@@ -19,9 +19,11 @@ from .utils import execute_statement, set_bigquery_global_settings, VOCAB_TABLES
 from .chunk_utils import (
     describe_chunk_progress,
     describe_dry_run_summary,
+    period_overlap_predicate,
     describe_plan,
     find_column_case_insensitive,
     page_plan_keys,
+    parse_filter_day,
     resolve_target_chunk_rows,
 )
 from .checkpoint import (
@@ -191,6 +193,10 @@ def create_schema_tables_task(use_trex_conn: bool, read_conn: Any, copy_params: 
 
 def create_schema_tables(write_conn: Any, read_conn: Any, copy_params: CopyParameters, logger):
     source_schema = copy_params.source_schema
+
+    # Fail once, before any table is planned or copied and also under dry run.
+    if copy_params.timestamp_filter:
+        parse_filter_day(copy_params.timestamp_filter)
 
     # Create both bookkeeping tables if they don't exist, migrating a
     # pre-chunking status table first. Under dryRun this only reports what it
@@ -408,15 +414,17 @@ def build_query_columns(table: str, columns_to_copy: list[str]) -> QueryColumns:
     """
     cdm_columns = CDM_COLUMN_FILTER_MAP.get(table, {})
     if columns_to_copy == ["*"]:
-        patient_col = timestamp_col = None
+        patient_col = timestamp_col = end_col = None
     else:
         patient_col = find_column_case_insensitive(columns_to_copy, cdm_columns.get("person_id_column"))
         timestamp_col = find_column_case_insensitive(columns_to_copy, cdm_columns.get("timestamp_column"))
+        end_col = find_column_case_insensitive(columns_to_copy, cdm_columns.get("timestamp_end_column"))
     return QueryColumns(
         table=table,
         columns_to_copy=columns_to_copy,
         patient_filter_col=patient_col,
         timestamp_filter_col=timestamp_col,
+        timestamp_end_col=end_col if timestamp_col else None,
     )
 
 
@@ -701,6 +709,9 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
                 actual_columns, CDM_COLUMN_FILTER_MAP.get(table, {}).get("timestamp_column")
             ),
             utc_timestamp_columns=utc_columns,
+            timestamp_end_col=find_column_case_insensitive(
+                actual_columns, CDM_COLUMN_FILTER_MAP.get(table, {}).get("timestamp_end_column")
+            ),
         )
 
     elif plan.strategy is ChunkStrategy.PAGE_RANGE:
@@ -719,6 +730,21 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
                 catalog_columns, query_columns.timestamp_filter_col
             ) if query_columns.timestamp_filter_col else None,
             utc_timestamp_columns=utc_columns,
+            timestamp_end_col=find_column_case_insensitive(
+                catalog_columns, query_columns.timestamp_end_col
+            ) if query_columns.timestamp_end_col else None,
+        )
+
+    if (
+        copy_params.timestamp_filter
+        and query_columns.timestamp_filter_col
+        and not query_columns.timestamp_end_col
+        and CDM_COLUMN_FILTER_MAP.get(table, {}).get("timestamp_end_column")
+        and logger
+    ):
+        logger.warning(
+            f"'{table}' is a period table but its end column is not among the columns "
+            "copied; the date filter keeps only periods that start on that day."
         )
 
     if plan.strategy is ChunkStrategy.SINGLE_STATEMENT:
@@ -848,6 +874,7 @@ def copy_page_chunk(write_conn: Any, copy_params: CopyParameters, query_columns:
         query_columns.patient_filter_col, copy_params.patient_filter,
         query_columns.timestamp_filter_col,
         None if copy_params.timestamp_filter is None else str(copy_params.timestamp_filter),
+        timestamp_end_col=query_columns.timestamp_end_col,
     )
     insert_sql = build_page_chunk_insert(
         copy_params.target_database, copy_params.target_schema, copy_params.source_database,
@@ -931,8 +958,13 @@ def create_select_query(copy_params: CopyParameters, query_columns: QueryColumns
         ids = ", ".join(str(int(pid)) for pid in copy_params.patient_filter)
         filters.append(f"{query_columns.patient_filter_col} IN ({ids})")
     if query_columns.timestamp_filter_col and copy_params.timestamp_filter:
-        ts_value = str(copy_params.timestamp_filter).replace("'", "''")
-        filters.append(f"{query_columns.timestamp_filter_col} = '{ts_value}'")
+        filters.append(
+            period_overlap_predicate(
+                query_columns.timestamp_filter_col,
+                query_columns.timestamp_end_col,
+                copy_params.timestamp_filter,
+            )
+        )
 
     if filters:
         base_query += (" AND " if has_where else " WHERE ") + " AND ".join(filters)

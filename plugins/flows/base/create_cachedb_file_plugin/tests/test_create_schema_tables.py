@@ -262,3 +262,18 @@ def test_a_normal_build_copies_only_the_tables_in_the_table_filter(copy_module):
     copied = _run_cdm_pass(copy_module, conn)
 
     assert sorted(copied) == ["observation_period", "person"]
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_a_bad_timestamp_fails_before_any_table_is_copied_and_is_not_echoed(copy_module, dry_run):
+    bad = "2020-01-01T00:00:00Z"
+    copied = []
+    with mock.patch.object(copy_module, "copy_table_task", lambda w, r, p, q, s: copied.append(q.table)), \
+         mock.patch.object(copy_module, "ensure_status_tables") as ensure:
+        with pytest.raises(ValueError) as excinfo:
+            copy_module.create_schema_tables(
+                mock.MagicMock(), mock.MagicMock(), _params(timestamp_filter=bad, dry_run=dry_run), logging.getLogger("t")
+            )
+    assert bad not in str(excinfo.value)
+    assert copied == []
+    ensure.assert_not_called()

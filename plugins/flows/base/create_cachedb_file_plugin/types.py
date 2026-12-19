@@ -18,6 +18,8 @@ class QueryColumns:
     patient_filter_col: str | None
     timestamp_filter_col: str | None
     utc_timestamp_columns: tuple[str, ...] = ()
+    # End of a period table's period; set only together with timestamp_filter_col.
+    timestamp_end_col: str | None = None
 
 
 @dataclass

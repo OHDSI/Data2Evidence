@@ -14,6 +14,9 @@ const isPatientId = (p: unknown): boolean =>
   (typeof p === "string" && /^\d+$/.test(p));
 
 // The shape the data mart dialog sends: a date, optionally with a time.
+// Keep in step with _TIMESTAMP_FILTER in
+// plugins/flows/base/create_cachedb_file_plugin/chunk_utils.py, which parses
+// the same value in the flow (and is the looser of the two).
 const TIMESTAMP_PATTERN =
   /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2}))?$/;
 

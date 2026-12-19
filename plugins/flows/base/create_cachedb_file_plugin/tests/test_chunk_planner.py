@@ -952,3 +952,60 @@ def test_column_range_plan_ids_are_unchanged_by_page_ranges():
     )
     assert chunked == "77aec8ba75b676ca2f4fd109461740e72a88ebbb9d034b65c3229bfc21de8cf6"
     assert single == "d7c586c309111760ba133849591801b9f1e1771eb56159867504b52db529edfd"
+
+
+@pytest.mark.parametrize(
+    "value, lower, upper",
+    [
+        ("2020-01-01", "2020-01-01", "2020-01-02"),
+        ("2020-01-01 23:59:59", "2020-01-01", "2020-01-02"),
+        ("2020-01-01T00:00:00", "2020-01-01", "2020-01-02"),
+        ("2008-12-31", "2008-12-31", "2009-01-01"),
+        ("2020-02-28", "2020-02-28", "2020-02-29"),
+        ("2021-02-28", "2021-02-28", "2021-03-01"),
+    ],
+)
+def test_day_range_predicate_spans_the_calendar_day(value, lower, upper):
+    from create_cachedb_file_plugin.chunk_utils import day_range_predicate
+
+    assert day_range_predicate("c", value) == f"c >= '{lower}' AND c < '{upper}'"
+
+
+@pytest.mark.parametrize("value", ["2020-13-01", "2020-02-30", "yesterday", "2020-01-01'; --", ""])
+def test_day_range_predicate_refuses_a_value_that_is_not_a_date(value):
+    from create_cachedb_file_plugin.chunk_utils import day_range_predicate
+
+    with pytest.raises(ValueError):
+        day_range_predicate("c", value)
+
+
+def test_the_filters_key_depends_on_the_day_not_on_the_timestamp_text():
+    same_day = [
+        page_plan_keys(["a"], [1], ts)[1] for ts in ("2009-08-03", "2009-08-03 23:59:59", "2009-08-03T00:00:00")
+    ]
+    assert len(set(same_day)) == 1
+    other_day = page_plan_keys(["a"], [1], "2009-08-04")[1]
+    assert other_day != same_day[0]
+
+
+def test_the_filters_key_differs_from_the_one_made_from_the_raw_timestamp():
+    import hashlib
+
+    old_key = hashlib.sha256("1|2009-08-03 23:59:59".encode("utf-8")).hexdigest()
+    assert page_plan_keys(["a"], [1], "2009-08-03 23:59:59")[1] != old_key
+
+
+def test_an_unfiltered_page_plan_key_is_unchanged():
+    import hashlib
+
+    assert page_plan_keys(["a"], [1], None)[1] == hashlib.sha256("1|".encode("utf-8")).hexdigest()
+
+
+@pytest.mark.parametrize("value", ["2020-13-01", "2020-02-30", "2020-01-01T00:00:00Z", "SECRET-VALUE"])
+def test_a_bad_timestamp_filter_error_does_not_repeat_the_value(value):
+    from create_cachedb_file_plugin.chunk_utils import parse_filter_day
+
+    with pytest.raises(ValueError) as excinfo:
+        parse_filter_day(value)
+    assert value not in str(excinfo.value)
+    assert repr(value) not in str(excinfo.value)

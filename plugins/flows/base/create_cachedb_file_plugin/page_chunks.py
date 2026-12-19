@@ -12,7 +12,7 @@ either fully copied and recorded, or not at all; no DELETE is needed on retry.
 from collections.abc import Sequence
 
 from .checkpoint import read_checkpoint, record_chunk_progress
-from .chunk_utils import page_predicate, quote_identifier
+from .chunk_utils import page_predicate, period_overlap_predicate, quote_identifier
 from .errors import ChunkCopyError
 
 NO_ACTIVE_TRANSACTION = "no transaction is active"
@@ -32,13 +32,20 @@ def build_page_chunk_select(
     patient_ids: Sequence[int] | None = None,
     timestamp_filter_col: str | None = None,
     timestamp: str | None = None,
+    timestamp_end_col: str | None = None,
 ) -> str:
     conditions = [page_predicate(lower, upper)]
     if patient_filter_col and patient_ids:
         ids = ", ".join(str(int(pid)) for pid in patient_ids)
         conditions.append(f"{quote_identifier(patient_filter_col)} IN ({ids})")
     if timestamp_filter_col and timestamp:
-        conditions.append(f"{quote_identifier(timestamp_filter_col)} = {_literal(timestamp)}")
+        conditions.append(
+            period_overlap_predicate(
+                quote_identifier(timestamp_filter_col),
+                quote_identifier(timestamp_end_col) if timestamp_end_col else None,
+                timestamp,
+            )
+        )
     column_list = ", ".join(quote_identifier(c) for c in columns)
     return (
         f"SELECT {column_list} FROM {quote_identifier(source_schema)}.{quote_identifier(table)} "
