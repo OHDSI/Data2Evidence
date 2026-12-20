@@ -261,7 +261,7 @@ export class DBDAO {
 
             // Return early
             if (tables.length === 0) {
-                resolve(snapshotSchemaMetadata);
+                return resolve(snapshotSchemaMetadata);
             }
 
             const { sql, params: sqlParams } = tableColumnMetadataQuery(

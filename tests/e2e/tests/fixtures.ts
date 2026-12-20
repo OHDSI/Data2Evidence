@@ -137,12 +137,15 @@ export async function resetPortalSession(page: Page) {
     })
     .catch(() => {})
 
+  // The portal redirects to the login page straight away; depending on timing
+  // that surfaces as ERR_ABORTED or as an interrupted navigation.
   try {
     await page.goto('/d2e/portal', { waitUntil: 'commit' })
   } catch (error) {
-    if (!(error instanceof Error) || !error.message.includes('ERR_ABORTED')) {
-      throw error
-    }
+    const redirected =
+      error instanceof Error &&
+      (error.message.includes('ERR_ABORTED') || error.message.includes('interrupted by another navigation'))
+    if (!redirected) throw error
   }
 
   const identifier = page.locator('input[name="identifier"]')

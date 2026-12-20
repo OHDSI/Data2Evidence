@@ -3,6 +3,7 @@ import { param, validationResult } from "express-validator";
 import { validateWhiteRabbitFlowRunDto } from "../middlewares/WhiteRabbitValidatorMiddlewares.ts";
 import { WhiteRabbitService } from "../services/WhiteRabbitService.ts";
 import { Buffer } from "buffer";
+import { WorkerUnavailableError } from "../api/WorkerUnavailableError.ts";
 export class WhiteRabbitController {
   private whiteRabbitService: WhiteRabbitService;
   public router = Router();
@@ -79,6 +80,9 @@ export class WhiteRabbitController {
       );
       res.send(result);
     } catch (error) {
+      if (error instanceof WorkerUnavailableError) {
+        return res.status(error.status).send({ message: error.message });
+      }
       console.error(`Error creating white rabbit flow run: ${error}`);
       res.status(500).send("Error creating white rabbit flow run");
     }

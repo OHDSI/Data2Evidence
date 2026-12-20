@@ -34,6 +34,8 @@ All of the following environment varialbles are required to operate the system.
 | `D2E_SWAP_LIMIT`                                | string         | Dynamically calculated limit                                                         |
 | `RESOURCE_UPLOAD_MAX_FILE_SIZE_MB`              | number         | Optional. Max size per resource file in MB (default `25`)                            |
 | `RESOURCE_UPLOAD_ALLOWED_EXTENSIONS`            | string         | Optional. Accepted resource file types (default `pdf,csv,json,xlsx,docx,sql,md,txt`) |
+| `D2E_STUDIES_WORKER`                            | boolean        | Optional. `false` leaves out the studies flow worker (default `true`, CLI only)      |
+| `D2E_ETL_WORKER`                                | boolean        | Optional. `false` leaves out the ETL flow worker (default `true`, CLI only)          |
 
 ## Resource upload rules
 
