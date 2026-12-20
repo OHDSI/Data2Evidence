@@ -145,7 +145,7 @@ function getDistinctValuesFromData(
         jsonWalk
     );
 
-    const searchQueryWhereCondition = ` ${aliasedExpr} LIKE_REGEXPR '${searchQuery}' FLAG 'i'`;
+    const searchQueryWhereCondition = ` ${aliasedExpr} LIKE_REGEXPR '${escapeStringLiteral(searchQuery)}' FLAG 'i'`;
     let whereConditions = "";
     if (aliasedDefAttrFilter) {
         if (aliasedDefInterFilter) {
@@ -471,7 +471,9 @@ function getDistinctValuesFromReference(
 
     let placeholderAliasMap = <PholderTableMapType>{
         "@REF": "R",
-        "@SEARCH_QUERY": searchQuery || EMPTY_SEARCH_PLACEHOLDER,
+        "@SEARCH_QUERY": searchQuery
+            ? escapeStringLiteral(searchQuery)
+            : EMPTY_SEARCH_PLACEHOLDER,
         "@RESULT_COHORT_DEF": "RCD",
         "@CDM_COHORT_DEF": "CCD"
     };
@@ -513,6 +515,10 @@ function getDistinctValuesFromReference(
     }
 
     return sQuery;
+}
+
+function escapeStringLiteral(value: string): string {
+    return String(value).replace(/'/g, "''");
 }
 
 function getDescriptionExpression(baseEntity: string, placeholderTableMap: PholderTableMapType) {

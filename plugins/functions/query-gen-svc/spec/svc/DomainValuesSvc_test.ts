@@ -230,3 +230,54 @@ describe("DomainValuesSvc query shape", () => {
         });
     }
 });
+
+describe("DomainValuesSvc search text quoting", () => {
+    const injection = "x' OR '1'='1";
+    const escaped = "x'' OR ''1''=''1";
+
+    it("doubles single quotes in the search text of a data query", async () => {
+        const config = {
+            chartOptions: { minCohortSize: 0 },
+            patient: {
+                attributes: {
+                    gender: {
+                        name: [{ lang: "", value: "Gender" }],
+                        type: "text",
+                        expression: '@PATIENT."GENDER"',
+                        order: 0,
+                    },
+                },
+            },
+        };
+        const svc = new DomainValuesSvc(config, "patient.attributes.gender", 100, injection);
+        const sql = (await svc.generateQuery()).queryString;
+
+        expect(sql).toContain(`LIKE_REGEXPR '${escaped}' FLAG 'i'`);
+        expect(sql).not.toContain(`'${injection}'`);
+    });
+
+    it("doubles single quotes in the search text of a reference query", async () => {
+        const config = {
+            chartOptions: { minCohortSize: 0 },
+            patient: {
+                attributes: {
+                    genderconceptid: {
+                        name: [{ lang: "", value: "Gender concept id" }],
+                        type: "text",
+                        expression: '@PATIENT."GENDER_CONCEPT_ID"',
+                        referenceFilter: "@REF.DOMAIN_ID = 'Gender' AND @REF.CONCEPT_NAME LIKE_REGEXPR '@SEARCH_QUERY' FLAG 'i'",
+                        referenceExpression: "@REF.CONCEPT_ID",
+                        order: 0,
+                        useRefValue: true,
+                        useRefText: true,
+                    },
+                },
+            },
+        };
+        const svc = new DomainValuesSvc(config, "patient.attributes.genderconceptid", 100, injection);
+        const sql = (await svc.generateQuery()).queryString;
+
+        expect(sql).toContain(`LIKE_REGEXPR '${escaped}' FLAG 'i'`);
+        expect(sql).not.toContain(`'${injection}'`);
+    });
+});

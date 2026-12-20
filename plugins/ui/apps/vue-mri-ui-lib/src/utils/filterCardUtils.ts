@@ -49,8 +49,14 @@ export function getTargetSelectionOption(afterBefore: string, other: string, get
     { key: 'before_end', text: getText('MRI_PA_TEMPORAL_FILTER_BEFORE_END') || 'before end' },
     { key: 'after_end', text: getText('MRI_PA_TEMPORAL_FILTER_AFTER_END') || 'after end' },
   ]
-  const o = targetSelectionOptions.find(option => option.key === afterBefore + '_' + other)
+  const shortOther = other?.replace(/date$/, '')
+  const o = targetSelectionOptions.find(option => option.key === afterBefore + '_' + shortOther)
   return o ? o.text : afterBefore + '_' + other
+}
+
+export function toConceptSetNames(values: string[], conceptSets?: { value: string; text?: string }[]): string[] {
+  const names = new Map((conceptSets ?? []).filter(set => set.text).map(set => [set.value, set.text as string]))
+  return values.map(value => names.get(value) ?? value)
 }
 
 /** Formats an advance time filter into an HTML string for display */
