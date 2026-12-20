@@ -6,7 +6,7 @@ import * as Keys from "../keys";
 import { PholderTableMapType } from "../../qe/settings/Settings";
 
 export class Patient implements Request {
-    censoringThreshold: string = null;
+    censoringThreshold: number = null;
     private __request: any;
     parsedRequest: any[] = [];
     parserContainers: ParserContainer[] = [];
