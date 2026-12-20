@@ -87,3 +87,14 @@ jobs:
         # string so each test runs them fresh; Deno only lets a computed
         # import through with read access. Scoped to this directory.
         run: deno test --no-check --allow-read=.
+
+  deno-test-cdw-svc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: cdw-svc tests
+        working-directory: plugins/functions/cdw-svc
+        run: deno task test:ci
