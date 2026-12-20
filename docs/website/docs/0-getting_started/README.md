@@ -104,6 +104,24 @@ Start Data2Evidence services:
 ./d2e -e start
 ```
 
+### Optional flow workers
+
+Flows run in three dataflow workers, each a separate image. The default worker runs the flows that setup and dataset management need (cache creation, data quality, data characterization, data models, semantic search). The CLI also starts the two others, which can be left out to save disk and memory:
+
+| Worker | Flows | Leave out with |
+| --- | --- | --- |
+| `d2e-dataflow-gen-worker-studies` | HADES / Strategus, cohort generator, cohort discovery | `--no-studies` or `D2E_STUDIES_WORKER=false` |
+| `d2e-dataflow-gen-worker-etl` | Data transformation (data load, FHIR, WhiteRabbit, NER, waveform, DICOM), loyalty score, EQ-5D-5L | `--no-etl` or `D2E_ETL_WORKER=false` |
+
+Set the variable in the env file to make it permanent, or pass the flag to every command:
+
+```bash
+./d2e -e --no-studies --no-etl pull
+./d2e -e --no-studies --no-etl start
+```
+
+Without the worker, starting one of its flows fails with a message naming the missing worker.
+
 **Note**: If you are running behind a proxy
 
 - Add the following in the `noProxy` configuration
@@ -111,7 +129,7 @@ Start Data2Evidence services:
 - If env `TLS__INTERNAL__DOMAIN` is different from the default `d2e.local`, replace `.d2e.local` below with `.${TLS__INTERNAL__DOMAIN}` — otherwise internal calls start traversing the proxy
 
 ```bash
-.d2e.local,registry-1.docker.io,localhost,::1,d2e-demodb,d2e-caddy,d2e-enterprise-gateway,d2e-minerva-redis-1,d2e-minerva-postgres-1,d2e-minerva-pg-mgmt-init-1,d2e-logto-1,d2e-logto-post-init-1,d2e-trex,d2e-minerva-fhir-server-1,d2e-dataflow-gen-1,d2e-dataflow-gen-worker
+.d2e.local,registry-1.docker.io,localhost,::1,d2e-demodb,d2e-caddy,d2e-enterprise-gateway,d2e-minerva-redis-1,d2e-minerva-postgres-1,d2e-minerva-pg-mgmt-init-1,d2e-logto-1,d2e-logto-post-init-1,d2e-trex,d2e-minerva-fhir-server-1,d2e-dataflow-gen-1,d2e-dataflow-gen-worker,d2e-dataflow-gen-worker-studies,d2e-dataflow-gen-worker-etl
 ```
 
 ## Data2Evidence guide

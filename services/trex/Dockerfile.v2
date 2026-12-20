@@ -10,7 +10,7 @@
 #   default (below)      trexsql's lean `prod` target -> d2e-trex:<tag>, what
 #                        docker-compose.yml runs
 #   the full base's ref  trexsql's `full` target      -> d2e-trex:<tag>-devx,
-#                        what docker-compose-local.yml runs (it passes the ref
+#                        what docker-compose-devx.yml runs (it passes the ref
 #                        as a build arg; CI does the same for the -devx tag)
 # The full base adds ~1.2GB compressed of dev tooling (playwright + chromium,
 # the Claude Code CLI, gh, bun/uv/prefect and the devx payload) that a deployed
@@ -19,9 +19,9 @@
 # one arg carries both.
 #
 # Bumping this pin is how trex code reaches a d2e stack — this file vendors no
-# core. There is a SECOND pin, for the devx base, in docker-compose-local.yml;
+# core. There is a SECOND pin, for the devx base, in docker-compose-devx.yml;
 # both move together. See docs/trex-oidc-provider-cutover.md.
-ARG TREXSQL_REF=prod-sha-ae22db979dae5c6e04a073cfa3db382799a6f0dd@sha256:6f5278ff8c76ef718788fd88f5fc15a8a8237db388b50c37fc1e4945f005c285
+ARG TREXSQL_REF=prod-sha-54f536f2a0258d9398b7842213bc0a68ef6b7fa1@sha256:c718ec860a5d17e72ae1a11b609225df733d0e2319cd7c3c0f58437f34994cb2
 FROM ghcr.io/ohdsi/trexsql:${TREXSQL_REF} AS base
 
 USER root
@@ -56,7 +56,9 @@ RUN mkdir -p /usr/src/data/cache /usr/src/data/plugins /usr/src/data/flow_stagin
 
 # Bundle CI-built plugins from plugin-artifacts/*.tgz. Two-pass extract handles
 # cross-directory hardlinks in Deno-packed tarballs that GNU tar -x rejects.
-COPY scripts/extract-plugin-tarball.py /scripts/
+# Functions run from their eszip, which embeds their npm packages, so each
+# plugin-adding RUN drops the node_modules beside them in that same layer.
+COPY scripts/extract-plugin-tarball.py scripts/prune-function-node-modules.py /scripts/
 RUN mkdir -p /usr/src/bundled-plugins
 # Bind-mounted, not COPY'd: the tarballs are a build input consumed by this RUN
 # and the `rm -rf` that used to follow ran a layer too late to reclaim them, so
@@ -74,7 +76,8 @@ RUN --mount=type=bind,source=plugin-artifacts,target=/tmp/plugin-artifacts \
         mkdir -p "$DEST"; \
         python3 /scripts/extract-plugin-tarball.py "$TGZ" "$DEST" 1; \
       done; \
-    fi
+    fi; \
+    python3 /scripts/prune-function-node-modules.py /usr/src/bundled-plugins
 
 # PLUGINS_REGISTRY (BuildKit secret) overrides the feed when present.
 COPY scripts/fetch-external-plugins.sh /scripts/
@@ -106,7 +109,8 @@ RUN --mount=type=secret,id=PLUGINS_REGISTRY --mount=type=secret,id=github_token 
       printf '%s' "$PLUGINS_FROM_REGISTRY" | tr ', ' '\n\n' > /tmp/registry-plugins.txt; \
       sh /scripts/fetch-external-plugins.sh /tmp/registry-plugins.txt /usr/src/bundled-plugins; \
       rm -f /tmp/registry-plugins.txt; \
-    fi
+    fi; \
+    python3 /scripts/prune-function-node-modules.py /usr/src/bundled-plugins
 # d2e's boot-time database provisioning, run by trex's `trex.provision` plugin
 # kind before any other plugin loads. Baked rather than bind-mounted because
 # trex aborts boot when POSTGRES_MANAGE_CONFIG is set and no provision plugin is

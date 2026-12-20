@@ -60,7 +60,7 @@ def calculate_eq5d5l_index(config: Eq5d5lCalculateConfig):
     # would silently miss fresh questionnaire responses on read, and any measurement
     # rows written would never reach the tenant's real OMOP schema. Matches every other
     # flow that reads/writes live CDM tables directly (phenotype_plugin,
-    # cohort_generator_plugin, loyalty_score_plugin, i2b2_plugin) - none of them route
+    # cohort_generator_plugin, loyalty_score_plugin) - none of them route
     # by cache_id either; see README's Parameters section for why omop_dataset_id
     # isn't used for connection routing here.
     dbdao = DBDao(database_code=config.database_code)
