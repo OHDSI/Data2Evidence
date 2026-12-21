@@ -211,34 +211,12 @@
   gap: 6px;
 }
 
-.fieldGrid .label {
-  width: auto;
-  min-width: 0;
-  color: #374151;
-  font-size: 12px;
-  font-weight: 500;
-  text-align: left;
-}
-
-.fieldGrid .fieldLabelRow {
-  width: auto;
-  min-width: 0;
-  justify-content: flex-start;
-}
-
-.fieldGrid .input,
-.fieldGrid .numericInputAnchor,
-.fieldGrid .groupInputs,
-.fieldGrid .typeaheadWrapper {
-  width: 100%;
-}
-
 .fieldGrid .inputWithToggle {
   width: 100%;
   flex-wrap: wrap;
 }
 
-.fieldGrid .inputWithToggle .typeaheadWrapper {
+.fieldGrid .inputWithToggle .outlinedField {
   flex: 1 1 320px;
 }
 
@@ -264,37 +242,10 @@
   box-sizing: border-box;
 }
 
-.groupInputs .input {
-  flex: 1;
-  width: auto;
-}
-
 .groupSeparator {
   color: #333;
   font-size: 14px;
   padding: 0 4px;
-}
-
-.label {
-  width: 220px;
-  min-width: 220px;
-  font-size: 14px;
-  color: #1a237e;
-  text-align: right;
-}
-
-.fieldLabelRow {
-  display: flex;
-  width: 220px;
-  min-width: 220px;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 5px;
-}
-
-.fieldLabelRow .label {
-  width: auto;
-  min-width: 0;
 }
 
 .infoTooltip {
@@ -357,17 +308,6 @@
   transform: rotate(45deg);
 }
 
-.threeColumns .fieldGroup:nth-child(3n) .infoTooltipContent {
-  right: 0;
-  left: auto;
-  transform: none;
-}
-
-.threeColumns .fieldGroup:nth-child(3n) .infoTooltipContent::before {
-  right: 12px;
-  left: auto;
-}
-
 .infoTooltipContent ul {
   margin: 4px 0 10px;
   padding-left: 20px;
@@ -384,20 +324,20 @@
   display: block;
 }
 
-.numericInputAnchor {
-  position: relative;
-  width: 600px;
-  flex: none;
-  box-sizing: border-box;
-}
-
-.numericInputAnchor .input {
-  width: 100%;
-}
-
 .numericInputAnchor:focus-visible {
   outline: 2px solid var(--color-mri-brand, #000080);
   outline-offset: 2px;
+}
+
+.threeColumns .fieldGroup:nth-child(3n) .limitTooltipContent {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.threeColumns .fieldGroup:nth-child(3n) .limitTooltipContent::before {
+  right: 12px;
+  left: auto;
 }
 
 .numericInputAnchor:hover .limitTooltipContent,
@@ -406,57 +346,12 @@
 }
 
 .requiredAsterisk {
-  color: #c00;
-  font-weight: bold;
+  color: var(--d2e-color-alarm, #d53939);
 }
 
 .required {
   color: #c00;
   font-weight: bold;
-}
-
-.input {
-  padding: 10px 12px;
-  font-size: 14px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  background: #fff;
-  color: #333;
-  transition: border-color 0.2s ease;
-  width: 600px;
-  flex: none;
-  box-sizing: border-box;
-}
-
-.input:focus {
-  outline: none;
-  border-color: #0066cc;
-  box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
-}
-
-.input:hover:not(:focus):not(:disabled) {
-  border-color: #bbb;
-}
-
-.input:disabled {
-  border-color: #e1e3e6;
-  background: #f6f6f6;
-  color: #a0a4aa;
-  cursor: not-allowed;
-}
-
-.inputError {
-  border-color: #c00;
-}
-
-.inputError:focus {
-  border-color: #c00;
-  box-shadow: 0 0 0 3px rgba(204, 0, 0, 0.1);
-}
-
-.errorMessage {
-  font-size: 13px;
-  color: #c00;
 }
 
 .unsupported {
@@ -549,17 +444,6 @@
   color: #c00;
 }
 
-.typeaheadWrapper {
-  position: relative;
-  width: 600px;
-  flex-shrink: 0;
-}
-
-.typeaheadWrapper .input {
-  width: 100%;
-  box-sizing: border-box;
-}
-
 .inputWithToggle {
   display: flex;
   align-items: center;
@@ -584,19 +468,42 @@
 }
 
 .typeaheadOption {
-  padding: 8px 12px;
-  font-size: 14px;
+  position: relative;
+  padding: 8px 16px;
+  font-size: 16px;
+  line-height: 24px;
   cursor: pointer;
 }
 
 .typeaheadOption:hover,
 .typeaheadOptionHighlighted {
-  background: #e8eaf6;
+  background: #f6f6f6;
+}
+
+.typeaheadOptionPicked,
+.typeaheadOptionPicked:hover {
+  padding-right: 48px;
+  background: #e0e0e0;
+}
+
+.typeaheadOptionPicked::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  width: 24px;
+  height: 24px;
+  background: var(--d2e-color-primary, #000080);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }
 
 .typeaheadMessage {
-  padding: 8px 12px;
-  font-size: 14px;
+  padding: 8px 16px;
+  font-size: 16px;
+  line-height: 24px;
   color: #999;
 }
 
@@ -619,6 +526,261 @@
   font-size: 13px;
   color: #666;
   cursor: pointer;
+}
+
+.outlinedField {
+  position: relative;
+  width: 600px;
+  flex: none;
+  box-sizing: border-box;
+  font-family: var(--d2e-font-family);
+}
+
+.outlinedFieldDisabled > .input,
+.outlinedFieldDisabled > .floatingLabel,
+.outlinedFieldDisabled > .labelRow,
+.outlinedFieldDisabled > .trailing {
+  opacity: 0.38;
+}
+
+.input {
+  width: 100%;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  border: 1px solid rgba(0, 0, 0, 0.38);
+  border-radius: var(--d2e-radius-sm, 4px);
+  background: #fff;
+  color: var(--d2e-color-neutral-black, #000);
+  font-family: inherit;
+  font-size: var(--d2e-font-body1-size, 16px);
+}
+
+.input:hover:not(:focus):not(:disabled) {
+  border-color: rgba(0, 0, 0, 0.87);
+}
+
+.input:focus {
+  outline: none;
+  border: 2px solid var(--d2e-color-primary, #000080);
+  padding: 0 15px;
+}
+
+.input:disabled {
+  cursor: not-allowed;
+}
+
+.inputError,
+.inputError:hover:not(:focus):not(:disabled) {
+  border-color: var(--d2e-color-alarm, #d53939);
+}
+
+.inputError:focus {
+  border-color: var(--d2e-color-alarm, #d53939);
+}
+
+.input::placeholder {
+  color: rgba(0, 0, 0, 0.38);
+  opacity: 0;
+}
+
+.input:focus::placeholder {
+  opacity: 1;
+}
+
+.floatingLabel {
+  position: absolute;
+  top: 20px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  padding: 0 4px;
+  background: #fff;
+  color: rgba(0, 0, 0, 0.6);
+  font-size: var(--d2e-font-body1-size, 16px);
+  line-height: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition:
+    top 0.15s ease,
+    font-size 0.15s ease;
+}
+
+.input:focus + .floatingLabel,
+.input:not(:placeholder-shown) + .floatingLabel,
+.input[type="date"] + .floatingLabel {
+  top: 0;
+  font-size: var(--d2e-font-caption1-size, 12px);
+}
+
+.input:focus + .floatingLabel {
+  color: var(--d2e-color-primary, #000080);
+}
+
+.inputError + .floatingLabel,
+.inputError:focus + .floatingLabel {
+  color: var(--d2e-color-alarm, #d53939);
+}
+
+.labelRow {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  height: 16px;
+  max-width: calc(100% - 24px);
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  transition: top 0.15s ease;
+}
+
+.labelRow .floatingLabel {
+  position: static;
+  min-width: 0;
+  max-width: none;
+  transform: none;
+}
+
+.labelRow .infoTooltip {
+  padding-right: 4px;
+  background: #fff;
+  pointer-events: auto;
+}
+
+.input:focus + .labelRow,
+.input:not(:placeholder-shown) + .labelRow {
+  top: -8px;
+}
+
+.input:focus + .labelRow .floatingLabel,
+.input:not(:placeholder-shown) + .labelRow .floatingLabel {
+  font-size: var(--d2e-font-caption1-size, 12px);
+}
+
+.input:focus + .labelRow .floatingLabel {
+  color: var(--d2e-color-primary, #000080);
+}
+
+.inputError + .labelRow .floatingLabel,
+.inputError:focus + .labelRow .floatingLabel {
+  color: var(--d2e-color-alarm, #d53939);
+}
+
+.hasTrailing .input {
+  padding-right: 44px;
+}
+
+.hasTrailing .input:focus {
+  padding-right: 43px;
+}
+
+.trailing {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+.chevron {
+  width: 0;
+  height: 0;
+  border-top: 5px solid rgba(0, 0, 0, 0.54);
+  border-right: 5px solid transparent;
+  border-left: 5px solid transparent;
+  pointer-events: none;
+  transition: transform 0.15s ease;
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.trailing .infoTooltipContent {
+  right: -12px;
+  left: auto;
+  transform: none;
+}
+
+.trailing .infoTooltipContent::before {
+  right: 14px;
+  left: auto;
+}
+
+.dataSource {
+  flex: 0 1 auto;
+  min-width: 208px;
+}
+
+.errorMessage {
+  padding-left: 16px;
+  color: var(--d2e-color-alarm, #d53939);
+  font-size: var(--d2e-font-caption1-size, 12px);
+}
+
+.fieldCaption {
+  color: var(--d2e-color-text-secondary, rgba(0, 0, 0, 0.6));
+  font-size: var(--d2e-font-caption1-size, 12px);
+  font-weight: 500;
+}
+
+.groupInputs > :not(.groupSeparator) {
+  flex: 1;
+  min-width: 0;
+}
+
+.groupInputs :global(.d2e-select.v-input .v-field) {
+  border-radius: var(--d2e-radius-sm, 4px);
+  padding-inline: 16px;
+}
+
+.groupInputs :global(.d2e-select.v-input .v-field-label:not(.v-field-label--floating)) {
+  margin-inline-start: 0;
+  font-size: var(--d2e-font-body1-size, 16px);
+  line-height: 1;
+}
+
+.groupInputs :global(.d2e-select.v-input .v-field .v-field-label) {
+  color: var(--d2e-color-text-secondary, rgba(0, 0, 0, 0.6));
+  opacity: 1;
+}
+
+.groupInputs :global(.d2e-select.v-input .v-field--focused .v-field-label) {
+  color: var(--d2e-color-primary, #000080);
+}
+
+.groupInputs :global(.d2e-select.v-input .v-field--error .v-field-label) {
+  color: var(--d2e-color-alarm, #d53939);
+}
+
+.groupInputs .requiredSelect :global(.v-field-label)::after {
+  content: " *";
+  color: var(--d2e-color-alarm, #d53939);
+}
+
+.groupInputs :global(.d2e-select.v-input .v-field .v-field__outline) {
+  color: rgba(0, 0, 0, 0.38);
+}
+
+.groupInputs :global(.d2e-select.v-input .v-field:hover:not(.v-field--focused):not(.v-field--error) .v-field__outline) {
+  color: rgba(0, 0, 0, 0.87);
+}
+
+.groupInputs :global(.d2e-select.v-input .v-field--focused .v-field__outline) {
+  color: var(--d2e-color-primary, #000080);
+}
+
+.groupInputs :global(.d2e-select.v-input .v-field--error .v-field__outline) {
+  color: var(--d2e-color-alarm, #d53939);
+}
+
+.fieldGrid .outlinedField,
+.fieldGrid .groupInputs {
+  width: 100%;
 }
 
 @media (max-width: 768px) {
@@ -646,32 +808,7 @@
     align-items: flex-start;
   }
 
-  .label {
-    width: 100%;
-    text-align: left;
-    margin-bottom: 6px;
-  }
-
-  .fieldLabelRow {
-    width: 100%;
-    min-width: 0;
-    justify-content: flex-start;
-    margin-bottom: 6px;
-  }
-
-  .fieldLabelRow .label {
-    width: auto;
-    margin-bottom: 0;
-  }
-
-  .input {
-    width: 100%;
-  }
-
-  .numericInputAnchor {
-    width: 100%;
-  }
-
+  .outlinedField,
   .groupInputs {
     width: 100%;
   }
