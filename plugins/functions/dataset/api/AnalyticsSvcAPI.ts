@@ -50,6 +50,37 @@ export class AnalyticsSvcAPI {
     return result.data;
   }
 
+  // The cohort's patient ids, or null when the dataset has no such cohort.
+  // Throws on a non-2xx answer or a body that is not the expected shape, so a
+  // service fault is never mistaken for a missing or empty cohort.
+  async getCohortPatientIds(
+    datasetId: string,
+    cohortDefinitionId: string | number,
+  ): Promise<(number | string)[] | null> {
+    const options = await this.getRequestConfig();
+    const url = `${this.baseURL}cohort/ID/${
+      encodeURIComponent(String(cohortDefinitionId))
+    }?datasetId=${encodeURIComponent(datasetId)}`;
+    const result = await this.channel.get(url, options);
+    const status = Number(result?.status);
+    const rows = result?.data?.data;
+    if (!(status >= 200 && status < 300) || !Array.isArray(rows)) {
+      throw new Error(
+        `Unexpected analytics-svc answer for cohort ${cohortDefinitionId} (status ${result?.status})`,
+      );
+    }
+    if (rows.length === 0) {
+      return null;
+    }
+    const patientIds = rows[0]?.patientIds;
+    if (!Array.isArray(patientIds) || patientIds.some((id) => id == null)) {
+      throw new Error(
+        `Analytics-svc returned no usable patient ids for cohort ${cohortDefinitionId}`,
+      );
+    }
+    return patientIds;
+  }
+
   // alpdb endpoints
   async checkIfSchemaExists(
     dialect: string,

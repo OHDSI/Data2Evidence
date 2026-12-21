@@ -34,5 +34,7 @@ export function getDatamartCreationError(
   if (requestedType != null && requestedType !== WEBAPI_DATAMART_DATASET_TYPE) {
     return `A data mart of a WebAPI dataset must have the type ${WEBAPI_DATAMART_DATASET_TYPE}`;
   }
-  return getSnapshotConfigError(snapshotCopyConfig);
+  return getSnapshotConfigError(snapshotCopyConfig, {
+    allowCohortDefinitionId: true,
+  });
 }
