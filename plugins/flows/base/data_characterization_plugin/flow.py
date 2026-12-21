@@ -101,7 +101,10 @@ def data_characterization_plugin(options: DCOptionsType):
     prune_failed_output(achilles_params.outputFolder, logger)
     # Direct-BigQuery runs need SqlRender temp-table emulation (BQ has no temp
     # tables); emulate into the results schema.
-    if not use_trex_connection and dbdao.dialect == SupportedDatabaseDialects.BIGQUERY:
+    if not use_trex_connection and dbdao.dialect in (
+        SupportedDatabaseDialects.BIGQUERY,
+        SupportedDatabaseDialects.DATABRICKS,
+    ):
         achilles_params.tempEmulationSchema = achilles_params.resultsSchema
     # For TREX connections, set vocabSchemaName to schemaName
     if not is_hana and use_trex_connection:
@@ -239,11 +242,10 @@ def invalidate_trex_source_cache(options: DCOptionsType, dialect: str, logger):
     this run dropped. A stale cache only costs the reader correct results, never the
     run itself — so a failure here is logged, not raised.
     """
-    clear_sql = (
-        "CALL bigquery_clear_cache()"
-        if dialect == SupportedDatabaseDialects.BIGQUERY
-        else "CALL postgres_clear_cache()"
-    )
+    clear_sql = {
+        SupportedDatabaseDialects.BIGQUERY: "CALL bigquery_clear_cache()",
+        SupportedDatabaseDialects.DATABRICKS: "CALL databricks_clear_cache()",
+    }.get(dialect, "CALL postgres_clear_cache()")
     try:
         TrexDao(
             database_code=options.databaseCode, cache_id=options.cacheId

@@ -12,9 +12,15 @@
 // it runs through trex and writes into its registered resultsSchemaName verbatim.
 // Its type is omop; the effective webapi type must never reach the source branch,
 // which would compute on the parent's database.
+// webapi Databricks datasets run on the cache (Achilles on the warehouse takes
+// tens of minutes), writing the registered resultsSchemaName in the cache
+// catalog. Move "databricks" to SOURCE_DIALECTS to run them on the source.
 // Any other dataset runs through trex unless the caller explicitly asks for the
 // source connection.
 const SOURCE_DIALECTS = new Set(["postgres", "bigquery"]);
+
+/** webapi dialects whose DC runs on the cache, writing the registered results schema. */
+const CACHE_DIALECTS = new Set(["databricks"]);
 
 /** Dialects that cannot be reached through the trex pgwire passthrough. */
 const DIRECT_ONLY_DIALECTS = new Set(["hana"]);
@@ -68,8 +74,9 @@ export function resolveDcTarget(
   // A dialect trex cannot reach still runs on the source -- unless the Prefect
   // switch has been set, which puts it back on the passthrough everywhere.
   const directOnly = DIRECT_ONLY_DIALECTS.has(dialect) && !directDialectsUseTrex;
+  const onCache = CACHE_DIALECTS.has(dialect);
   const gated = dataset.type === "webapi" &&
-    (SOURCE_DIALECTS.has(dialect) || directOnly);
+    (SOURCE_DIALECTS.has(dialect) || onCache || directOnly);
   if (!gated && isWebApiDatamart(dataset)) {
     // The caller's connection choice is ignored: only trex holds the data mart's cache.
     return {
@@ -89,7 +96,7 @@ export function resolveDcTarget(
   }
   // The DTO override is deliberately ignored for webapi datasets.
   return {
-    useSourceConnection: true,
+    useSourceConnection: !onCache,
     resultsSchema: requireResultsSchema(dataset, "webapi dataset"),
   };
 }

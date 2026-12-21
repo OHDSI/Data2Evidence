@@ -1,4 +1,5 @@
 import time
+import dataclasses
 import duckdb
 from typing import Any
 from psycopg2 import connect
@@ -105,7 +106,7 @@ class TrexWriter:
       log_prints=True, 
       task_run_name="create_schema_if_not_exists_{copy_params.target_schema}",
       timeout_seconds=int(Variable.get("cache_task_timeout", default="10800")))
-def create_schema_if_not_exists_task(use_trex_conn: bool, copy_params: CopyParameters, duckdb_file_path: str):
+def create_schema_if_not_exists_task(use_trex_conn: bool, copy_params: CopyParameters, duckdb_file_path: str, source_dialect: str | None = None):
     logger = get_run_logger()
 
     task_run_ctx = TaskRunContext.get()
@@ -119,6 +120,14 @@ def create_schema_if_not_exists_task(use_trex_conn: bool, copy_params: CopyParam
             trex_conn = get_trex_connection(copy_params.target_database)
             pg_cursor = trex_conn.cursor()
             pg_cursor.execute("CALL postgres_clear_cache();")
+            # Trex keeps the source catalog it read at attach; refresh it so tables
+            # or columns changed on the source since then resolve.
+            source_clear = {
+                SupportedDatabaseDialects.BIGQUERY.value: "CALL bigquery_clear_cache();",
+                SupportedDatabaseDialects.DATABRICKS.value: "CALL databricks_clear_cache();",
+            }.get(source_dialect)
+            if source_clear:
+                pg_cursor.execute(source_clear)
 
             create_schema_if_not_exists(pg_cursor, copy_params, logger)
 
@@ -629,6 +638,8 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
 
     adapter = build_source_adapter(read_conn)
     config = build_chunk_config(dialect, copy_params)
+    utc_columns = adapter.timezone_columns(source_schema, table)
+    query_columns = dataclasses.replace(query_columns, utc_timestamp_columns=utc_columns)
 
     # A snapshot table_filter can narrow the copy to a subset of columns. The
     # chunk column has to come from that subset: every chunk runs
@@ -687,6 +698,7 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
             timestamp_filter_col=find_column_case_insensitive(
                 actual_columns, CDM_COLUMN_FILTER_MAP.get(table, {}).get("timestamp_column")
             ),
+            utc_timestamp_columns=utc_columns,
         )
 
     elif plan.strategy is ChunkStrategy.PAGE_RANGE:
@@ -704,6 +716,7 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
             timestamp_filter_col=find_column_case_insensitive(
                 catalog_columns, query_columns.timestamp_filter_col
             ) if query_columns.timestamp_filter_col else None,
+            utc_timestamp_columns=utc_columns,
         )
 
     checkpoint = read_checkpoint(write_conn, database, schema, table)
@@ -873,10 +886,25 @@ def create_select_query(copy_params: CopyParameters, query_columns: QueryColumns
     database = copy_params.source_database
     schema = source_schema
 
+    # TODO(#3142): the cache stores datetimes without a time zone, as OMOP defines them
+    # Databricks' default TIMESTAMP carries one (the official OMOP Spark DDL uses it)
+    utc = {col.lower() for col in query_columns.utc_timestamp_columns}
+
+    def utc_column(col: str) -> str:
+        return f'timezone(\'UTC\', "{col}") AS "{col}"'
+
     if not columns_to_copy or columns_to_copy == ["*"]:
         columns_sql = "*"
+        if utc:
+            columns_sql += (
+                " REPLACE ("
+                + ", ".join(utc_column(col) for col in query_columns.utc_timestamp_columns)
+                + ")"
+            )
     else:
-        columns_sql = ", ".join(f'"{col}"' for col in columns_to_copy)
+        columns_sql = ", ".join(
+            utc_column(col) if col.lower() in utc else f'"{col}"' for col in columns_to_copy
+        )
 
     base_query = f'SELECT {columns_sql} FROM "{database}"."{schema}"."{table}"'
 

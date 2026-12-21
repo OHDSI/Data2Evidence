@@ -185,7 +185,7 @@ def create_cache_flow(options: CreateCacheOptions, protect_webapi_results: bool 
                     logger,
                 )
             with stage(logger, StageName.SCHEMA_SETUP, schema=copy_params.target_schema):
-                create_schema_if_not_exists_task(options.use_trex_connection, copy_params, duckdb_file_path)
+                create_schema_if_not_exists_task(options.use_trex_connection, copy_params, duckdb_file_path, dbdao.dialect)
             create_schema_tables_task(options.use_trex_connection, dbdao, copy_params, duckdb_file_path)
             create_fts_index_task(options.use_trex_connection, copy_params, duckdb_file_path)
 
@@ -272,7 +272,7 @@ def create_cdw_validation_config_plugin(options: CreateCDWValidationConfig):
         f"Creating cdw cache for '{schema_to_copy}' schema in '{database_code}'"
     )
 
-    create_schema_if_not_exists_task(options.use_trex_connection, copy_params, duckdb_file_path)
+    create_schema_if_not_exists_task(options.use_trex_connection, copy_params, duckdb_file_path, dbdao.dialect)
 
     create_schema_tables_task(options.use_trex_connection, dbdao, copy_params, duckdb_file_path)
 
