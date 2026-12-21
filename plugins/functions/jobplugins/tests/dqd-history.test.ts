@@ -136,8 +136,9 @@ const aresArtifact = (runId: string, cdmReleaseDate: string, records: [string, n
   }),
 });
 
-Deno.test("domain continuity reads DC runs by the DC tag and old DC name", async () => {
+Deno.test("domain continuity reads DC runs by the DC tag and old DC name, and is empty without DC runs", async () => {
   let lookup: unknown[] = [];
+  let continuity: unknown;
   const original = PrefectAPI.prototype.getFlowRunsByDataset;
   const originalGetDataset = PortalServerAPI.prototype.getDataset;
   PortalServerAPI.prototype.getDataset = () =>
@@ -147,12 +148,13 @@ Deno.test("domain continuity reads DC runs by the DC tag and old DC name", async
     return Promise.resolve([]);
   };
   try {
-    await new DqdService().getDatasetDomainContinuity("ds-a", TOKEN);
+    continuity = await new DqdService().getDatasetDomainContinuity("ds-a", TOKEN);
   } finally {
     PrefectAPI.prototype.getFlowRunsByDataset = original;
     PortalServerAPI.prototype.getDataset = originalGetDataset;
   }
   assertEquals(lookup, ["ds-a", ["data_characterization"], "DC_db.cdm"]);
+  assertEquals(continuity, []);
 });
 
 Deno.test("domain continuity merges record counts per domain across runs", async () => {
