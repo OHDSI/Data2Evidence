@@ -1,6 +1,6 @@
 import { AnalyticsSvcAPI } from "../api/AnalyticsAPI.ts";
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
-import { PrefectAPI } from "../api/PrefectAPI.ts";
+import { datasetIdTag, PrefectAPI } from "../api/PrefectAPI.ts";
 import {
   DATA_QUALITY_DOMAINS,
   FLOW_RUN_STATE_TYPES,
@@ -114,14 +114,11 @@ export class DqdService {
   public async getLatestFlowRunWithoutCohort(datasetId: string, token: string) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
-    const { schemaName, databaseCode } = await portalServerApi.getDataset(
-      datasetId
-    );
-    const flowRuns = await prefectApi.getFlowRunsByDataset(
-      databaseCode,
-      schemaName,
+    const flowRuns = await this.getDatasetFlowRuns(
+      datasetId,
       PrefectTagNames.DQD,
-      this.flowRunNamePrefix
+      portalServerApi,
+      prefectApi
     );
 
     return flowRuns.find(
@@ -136,14 +133,11 @@ export class DqdService {
   ) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
-    const { schemaName, databaseCode } = await portalServerApi.getDataset(
-      datasetId
-    );
-    const flowRuns = await prefectApi.getFlowRunsByDataset(
-      databaseCode,
-      schemaName,
+    const flowRuns = await this.getDatasetFlowRuns(
+      datasetId,
       PrefectTagNames.DQD,
-      this.flowRunNamePrefix
+      portalServerApi,
+      prefectApi
     );
 
     const cohortflowRuns = flowRuns.filter((flowRun) => {
@@ -166,14 +160,11 @@ export class DqdService {
   ) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
-    const { schemaName, databaseCode } = await portalServerApi.getDataset(
-      datasetId
-    );
-    const flowRuns = await prefectApi.getFlowRunsByDataset(
-      databaseCode,
-      schemaName,
+    const flowRuns = await this.getDatasetFlowRuns(
+      datasetId,
       PrefectTagNames.DQD,
-      this.flowRunNamePrefix
+      portalServerApi,
+      prefectApi
     );
 
     return flowRuns.find(
@@ -250,7 +241,9 @@ export class DqdService {
       name,
       PrefectDeploymentName.DQD,
       PrefectFlowName.DQD,
-      parameters
+      parameters,
+      null,
+      [datasetIdTag(datasetId)]
     );
 
     await prefectApi.createInputAuthToken(flowRunId);
@@ -368,16 +361,13 @@ export class DqdService {
   public async getDatasetDomainContinuity(datasetId: string, token: string) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
-    const { schemaName, databaseCode } = await portalServerApi.getDataset(
-      datasetId
-    );
     const flowRuns = (
-      await prefectApi.getFlowRunsByDataset(
-        databaseCode,
-        schemaName,
-        PrefectTagNames.DQD,
-        this.flowRunNamePrefix
-      )
+      await this.getDatasetFlowRuns(
+      datasetId,
+      PrefectTagNames.DQD,
+      portalServerApi,
+      prefectApi
+    )
     ).filter(
       // filter for completed flowRuns
       (flowRun) => flowRun.state_type === FLOW_RUN_STATE_TYPES.COMPLETED
@@ -417,16 +407,13 @@ export class DqdService {
     portalServerApi: PortalServerAPI,
     prefectApi: PrefectAPI
   ) {
-    const { schemaName, databaseCode } = await portalServerApi.getDataset(
-      datasetId
-    );
     const flowRuns = (
-      await prefectApi.getFlowRunsByDataset(
-        databaseCode,
-        schemaName,
-        PrefectTagNames.DQD,
-        this.flowRunNamePrefix
-      )
+      await this.getDatasetFlowRuns(
+      datasetId,
+      PrefectTagNames.DQD,
+      portalServerApi,
+      prefectApi
+    )
     ).filter(
       // filter for completed flowRuns
       (flowRun) => flowRun.state_type === FLOW_RUN_STATE_TYPES.COMPLETED
@@ -469,6 +456,22 @@ export class DqdService {
     }
     return false;
   };
+
+  private async getDatasetFlowRuns(
+    datasetId: string,
+    tags: string[],
+    portalServerApi: PortalServerAPI,
+    prefectApi: PrefectAPI
+  ) {
+    const { databaseCode, schemaName } = await portalServerApi.getDataset(
+      datasetId
+    );
+    return await prefectApi.getFlowRunsByDataset(
+      datasetId,
+      tags,
+      `${this.flowRunNamePrefix}_${databaseCode}.${schemaName}`
+    );
+  }
 
   private async getReleaseDate(
     releaseId: string,
