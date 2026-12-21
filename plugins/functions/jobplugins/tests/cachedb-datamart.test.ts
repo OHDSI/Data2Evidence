@@ -139,6 +139,7 @@ for (const [config, message] of [
   [{ tableConfig: [{ tableName: "person", columnsToBeCopied: [] }] }, "snapshotCopyConfig.tableConfig columnsToBeCopied must not be empty. Omit the table to skip it, or list its columns"],
   [{ timestamp: "not-a-date" }, "snapshotCopyConfig.timestamp must be a date such as 2010-01-01 23:59:59"],
   [{ timestamp: 20200101 }, "snapshotCopyConfig.timestamp must be a string"],
+  [{ tableConfig: [{ tableName: "condition_occurrence", columnsToBeCopied: ["person_id"] }], timestamp: "2020-01-01" }, "snapshotCopyConfig.tableConfig: condition_occurrence must include condition_start_datetime when a date filter is set"],
 ] as const) {
   Deno.test(`create-file refuses a snapshot config of a WebAPI data mart that the flow would drop or fail on: ${JSON.stringify(config)}`, async () => {
     const { captured, flowStarted } = await postCreateFile({
@@ -160,6 +161,7 @@ for (const config of [
   { patientsToBeCopied: [-1, "5"] },
   { timestamp: "2020-01-01 23:59:59" },
   { patientsToBeCopied: [1, 2], timestamp: "2020-01-01 23:59:59" },
+  { tableConfig: [{ tableName: "condition_occurrence", columnsToBeCopied: ["*"] }], patientsToBeCopied: [1], timestamp: "2020-01-01" },
   { tableConfig: TABLE_CONFIG, patientsToBeCopied: [1, 2], timestamp: "2020-01-01 23:59:59" },
 ]) {
   Deno.test(`create-file accepts the table, patient and date filters for a WebAPI data mart, alone or combined: ${JSON.stringify(config)}`, async () => {

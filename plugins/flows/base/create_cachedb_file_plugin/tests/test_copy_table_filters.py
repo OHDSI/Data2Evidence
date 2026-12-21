@@ -76,12 +76,15 @@ def _params(patient_filter=None, timestamp_filter=None):
     )
 
 
-def _run_copy_table(strategy, query_columns, catalog_columns, patient_filter=None, timestamp_filter=None):
+def _run_copy_table(
+    strategy, query_columns, catalog_columns, patient_filter=None, timestamp_filter=None, **extra_names
+):
     """Run the real copy_table and return the statements it executed."""
     statements = []
     plan = SimpleNamespace(strategy=strategy, plan_id="plan", predicates=("1=1",))
     namespace = _namespace(statements)
     namespace["plan_table"] = lambda *args, **kwargs: (SimpleNamespace(row_count=3), plan)
+    namespace.update(extra_names)
     params = _params(patient_filter, timestamp_filter)
     namespace["copy_table"](
         None, _ReadConn(catalog_columns), params, query_columns, "cdm", logging.getLogger("test")
@@ -105,12 +108,12 @@ def test_whole_table_copy_in_one_statement_keeps_only_the_cohort_patients():
 
 def test_whole_table_copy_in_one_statement_keeps_only_the_filtered_date():
     sql = _single_statement_sql(
-        "condition_era", ["*"],
-        ["condition_era_id", "person_id", "condition_era_start_date"],
+        "measurement", ["*"],
+        ["measurement_id", "person_id", "measurement_date"],
         timestamp_filter="2020-01-01",
     )
     assert (
-        "condition_era_start_date >= '2020-01-01' AND condition_era_start_date < '2020-01-02'" in sql
+        "measurement_date >= '2020-01-01' AND measurement_date < '2020-01-02'" in sql
     )
 
 
@@ -208,22 +211,6 @@ def test_whole_table_copy_matches_the_period_end_column_in_any_case():
     assert "OBSERVATION_PERIOD_END_DATE >= '2020-01-01'" in sql
 
 
-def test_a_period_table_without_its_end_column_falls_back_to_the_start_day_and_warns(caplog):
-    with caplog.at_level(logging.WARNING, logger="test"):
-        sql = _single_statement_sql(
-            "observation_period", ["person_id", "observation_period_start_date"], [],
-            timestamp_filter="2020-01-01",
-        )
-    assert (
-        "observation_period_start_date >= '2020-01-01' AND observation_period_start_date < '2020-01-02'"
-        in sql
-    )
-    assert "end_date" not in sql
-    warning = next(r for r in caplog.records if r.levelno == logging.WARNING)
-    assert "observation_period" in warning.getMessage()
-    assert "2020-01-01" not in warning.getMessage()
-
-
 def test_an_event_table_still_keeps_only_the_events_of_the_day():
     sql = _single_statement_sql(
         "visit_occurrence", ["*"],
@@ -287,3 +274,80 @@ def test_a_page_chunk_selects_with_the_end_column_of_a_period_table():
     plan = SimpleNamespace(page_bounds=[(0, None)], estimated_rows_per_chunk=3)
     namespace["copy_page_chunk"](None, _params(timestamp_filter="2020-01-01"), query_columns, "cdm", plan, 0)
     assert "\"DRUG_ERA_END_DATE\" >= '2020-01-01'" in inserts[0]
+
+
+def _star_run(table, catalog_columns, strategy=ChunkStrategy.SINGLE_STATEMENT, **filters):
+    query_columns = _namespace([])["build_query_columns"](table, ["*"])
+    return _run_copy_table(strategy, query_columns, catalog_columns, **filters)
+
+
+def test_a_whole_table_copy_with_a_date_filter_raises_when_the_catalog_lacks_the_date_column():
+    with pytest.raises(ValueError, match="condition_occurrence.*condition_start_datetime") as info:
+        _star_run(
+            "condition_occurrence", ["condition_occurrence_id", "person_id"],
+            timestamp_filter="2020-01-01",
+        )
+    assert "2020" not in str(info.value)
+
+
+def test_a_whole_table_copy_with_a_cohort_raises_when_the_catalog_lacks_person_id():
+    with pytest.raises(ValueError, match="measurement.*person_id"):
+        _star_run("measurement", ["measurement_id"], patient_filter=[1])
+
+
+def test_a_period_table_whose_catalog_lacks_the_end_column_raises_under_a_date_filter():
+    with pytest.raises(ValueError, match="observation_period_end_date"):
+        _star_run(
+            "observation_period",
+            ["observation_period_id", "person_id", "observation_period_start_date"],
+            timestamp_filter="2020-01-01",
+        )
+
+
+def test_a_chunked_copy_raises_when_the_catalog_lacks_the_date_column():
+    query_columns = _namespace([])["build_query_columns"](
+        "condition_occurrence", ["condition_occurrence_id", "condition_start_datetime"]
+    )
+    with pytest.raises(ValueError, match="condition_start_datetime"):
+        _run_copy_table(
+            ChunkStrategy.PAGE_RANGE, query_columns, ["condition_occurrence_id"],
+            timestamp_filter="2020-01-01",
+        )
+
+
+class _ReachedChunkCopy(Exception):
+    pass
+
+
+def _reach_chunk_copy(*args):
+    raise _ReachedChunkCopy
+
+
+def test_a_chunked_copy_matches_the_catalog_columns_in_any_letter_case():
+    query_columns = _namespace([])["build_query_columns"](
+        "condition_occurrence", ["condition_occurrence_id", "condition_start_datetime"]
+    )
+    # Passing the column check means the copy goes on to read its checkpoint.
+    with pytest.raises(_ReachedChunkCopy):
+        _run_copy_table(
+            ChunkStrategy.PAGE_RANGE, query_columns,
+            ["CONDITION_OCCURRENCE_ID", "PERSON_ID", "CONDITION_START_DATETIME"],
+            timestamp_filter="2020-01-01", read_checkpoint=_reach_chunk_copy,
+        )
+
+
+def test_a_whole_table_copy_without_a_filter_does_not_raise_when_the_catalog_lacks_columns():
+    statements = _star_run("condition_occurrence", ["condition_occurrence_id"])
+    assert any(s.startswith("CREATE TABLE") for s in statements)
+
+
+def test_a_whole_table_copy_matches_an_upper_case_catalog_under_every_filter():
+    _star_run(
+        "observation_period",
+        [c.upper() for c in _PERIOD_COLUMNS],
+        patient_filter=[1], timestamp_filter="2020-01-01",
+    )
+
+
+def test_a_table_with_no_filter_columns_is_copied_under_a_filter_with_any_catalog():
+    _star_run("care_site", ["care_site_id"], patient_filter=[1], timestamp_filter="2020-01-01")

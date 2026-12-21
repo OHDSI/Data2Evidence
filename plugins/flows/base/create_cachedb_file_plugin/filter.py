@@ -6,6 +6,8 @@ from re import match as regex_match
 # A table with a "timestamp_end_column" is a period table (observation or payer
 # period, era): the date filter keeps the periods that cover the day, not only
 # those that start on it. Visits and episodes are events that start on a day.
+# The same columns are listed in plugins/functions/_shared/webapi-datamart-config.ts
+# (SNAPSHOT_FILTER_COLUMNS); tests/test_filter_columns_required.py keeps the two equal.
 CDM_COLUMN_FILTER_MAP = {
     "cohort": {"timestamp_column": "cohort_start_date"},
     "cohort_attribute": {"timestamp_column": "cohort_start_date"},
@@ -76,6 +78,39 @@ CDM_COLUMN_FILTER_MAP = {
         "person_id_column": "person_id",
     },
 }
+
+def check_filter_columns_listed(
+    table_filter: dict | None, has_patient_filter: bool, has_timestamp_filter: bool
+) -> None:
+    """Raise ValueError when a listed table leaves out a column a filter needs.
+
+    The table filter must include the columns the cohort and date filters use:
+    the person id when a cohort is set, and the start (and, for period tables,
+    end) date column when a date is set. Tables with no column list, or with no
+    mapped filter column, are not checked. The message never repeats the date.
+    """
+    if not table_filter or not (has_patient_filter or has_timestamp_filter):
+        return
+    problems = []
+    for table, columns in table_filter.items():
+        if not columns or columns == ["*"]:
+            continue
+        mapped = CDM_COLUMN_FILTER_MAP.get(table, {})
+        listed = {c.lower() for c in columns}
+        needed = []
+        if has_patient_filter and mapped.get("person_id_column"):
+            needed.append(mapped["person_id_column"])
+        if has_timestamp_filter:
+            needed += [mapped[k] for k in ("timestamp_column", "timestamp_end_column") if mapped.get(k)]
+        missing = [c for c in needed if c.lower() not in listed]
+        if missing:
+            problems.append(f"{table}: {', '.join(missing)}")
+    if problems:
+        raise ValueError(
+            "The table filter must include the columns the cohort and date filters use. Missing: "
+            + "; ".join(problems)
+        )
+
 
 CHUNK_COLUMN_INFO_MAP = {
     # Results schema (Achilles / Heracles). These tables have no primary key, so

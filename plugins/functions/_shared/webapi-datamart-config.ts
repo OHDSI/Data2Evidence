@@ -29,6 +29,61 @@ function isValidTimestamp(value: string): boolean {
     date.getUTCDate() === d && h < 24 && mi < 60 && sec < 60;
 }
 
+// Columns the flow filters each table on: the person id for a cohort, and the
+// start (plus, for period tables, end) date column for a date. Mirrors
+// CDM_COLUMN_FILTER_MAP in plugins/flows/base/create_cachedb_file_plugin/filter.py;
+// tests/test_filter_columns_required.py there fails when the two differ.
+// Keep one table per line in this JSON shape: that test parses it.
+// BEGIN SNAPSHOT_FILTER_COLUMNS
+// deno-fmt-ignore
+const SNAPSHOT_FILTER_COLUMNS: Record<
+  string,
+  { patient: string | null; dates: string[] }
+> = {
+  "cohort": { "patient": null, "dates": ["cohort_start_date"] },
+  "cohort_attribute": { "patient": null, "dates": ["cohort_start_date"] },
+  "cohort_definition": { "patient": null, "dates": ["cohort_initiation_date"] },
+  "condition_era": { "patient": "person_id", "dates": ["condition_era_start_date", "condition_era_end_date"] },
+  "condition_occurrence": { "patient": "person_id", "dates": ["condition_start_datetime"] },
+  "death": { "patient": "person_id", "dates": ["death_date"] },
+  "device_exposure": { "patient": "person_id", "dates": ["device_exposure_start_datetime"] },
+  "dose_era": { "patient": "person_id", "dates": ["dose_era_start_date", "dose_era_end_date"] },
+  "drug_era": { "patient": "person_id", "dates": ["drug_era_start_date", "drug_era_end_date"] },
+  "drug_exposure": { "patient": "person_id", "dates": ["drug_exposure_start_datetime"] },
+  "episode": { "patient": "person_id", "dates": ["episode_start_date"] },
+  "measurement": { "patient": "person_id", "dates": ["measurement_date"] },
+  "note": { "patient": "person_id", "dates": ["note_date"] },
+  "observation": { "patient": "person_id", "dates": ["observation_date"] },
+  "observation_period": { "patient": "person_id", "dates": ["observation_period_start_date", "observation_period_end_date"] },
+  "payer_plan_period": { "patient": "person_id", "dates": ["payer_plan_period_start_date", "payer_plan_period_end_date"] },
+  "person": { "patient": "person_id", "dates": [] },
+  "procedure_occurrence": { "patient": "person_id", "dates": ["procedure_datetime"] },
+  "specimen": { "patient": "person_id", "dates": ["specimen_date"] },
+  "visit_detail": { "patient": "person_id", "dates": ["visit_detail_start_date"] },
+  "visit_occurrence": { "patient": "person_id", "dates": ["visit_start_date"] }
+};
+// END SNAPSHOT_FILTER_COLUMNS
+
+// The columns of one listed table that a cohort or date filter needs but its
+// column list leaves out.
+function missingFilterColumns(
+  table: string,
+  columns: string[],
+  hasCohort: boolean,
+  hasDate: boolean,
+): string[] {
+  if (!Object.hasOwn(SNAPSHOT_FILTER_COLUMNS, table)) return [];
+  // The flow reads ["*"] as every column, so nothing can be missing.
+  if (columns.length === 1 && columns[0] === "*") return [];
+  const mapped = SNAPSHOT_FILTER_COLUMNS[table];
+  const needed = [
+    ...(hasCohort && mapped.patient ? [mapped.patient] : []),
+    ...(hasDate ? mapped.dates : []),
+  ];
+  const listed = new Set(columns.map((c) => c.toLowerCase()));
+  return needed.filter((c) => !listed.has(c));
+}
+
 // Why a snapshot config of a WebAPI data mart would fail the flow or lose a
 // filter, or null when it is sound. A missing config (undefined or null) is sound.
 export function getSnapshotConfigError(config: unknown): string | null {
@@ -79,6 +134,24 @@ export function getSnapshotConfigError(config: unknown): string | null {
     }
     if (!isValidTimestamp(c.timestamp)) {
       return "snapshotCopyConfig.timestamp must be a date such as 2010-01-01 23:59:59";
+    }
+  }
+  // The table filter must include the columns the cohort and date filters use.
+  if (
+    Array.isArray(c.tableConfig) &&
+    (c.patientsToBeCopied != null || c.timestamp != null)
+  ) {
+    const hasCohort = c.patientsToBeCopied != null;
+    const hasDate = c.timestamp != null;
+    const problems: string[] = [];
+    for (const t of c.tableConfig as { tableName: string; columnsToBeCopied: string[] }[]) {
+      const missing = missingFilterColumns(t.tableName, t.columnsToBeCopied, hasCohort, hasDate);
+      if (missing.length > 0) problems.push(`${t.tableName} must include ${missing.join(", ")}`);
+    }
+    if (problems.length > 0) {
+      const when = [hasCohort && "a cohort", hasDate && "a date filter"]
+        .filter(Boolean).join(" or ");
+      return `snapshotCopyConfig.tableConfig: ${problems.join("; ")} when ${when} is set`;
     }
   }
   return null;
