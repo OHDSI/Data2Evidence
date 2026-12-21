@@ -355,7 +355,11 @@ spec:
               value: /etc/ssl/certs/ca-certificates.crt
             - name: REQUESTS_CA_BUNDLE
               value: /etc/ssl/certs/ca-certificates.crt
+          # command replaces the image's ENTRYPOINT, so tini has to be listed
+          # here too: as PID 1 it reaps the processes of stopped flow runs (#3870).
           command:
+            - /usr/bin/tini
+            - --
             - /entrypoint.sh
             - pixi
             - run
