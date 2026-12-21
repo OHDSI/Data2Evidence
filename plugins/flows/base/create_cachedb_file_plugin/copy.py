@@ -14,7 +14,7 @@ from prefect.runtime import flow_run as prefect_flow_run
 from prefect.tasks import exponential_backoff
 
 from .types import CopyParameters, QueryColumns
-from .filter import filter_tables, CDM_COLUMN_FILTER_MAP
+from .filter import filter_tables, check_filter_columns_listed, CDM_COLUMN_FILTER_MAP
 from .utils import execute_statement, set_bigquery_global_settings, VOCAB_TABLES
 from .chunk_utils import (
     describe_chunk_progress,
@@ -197,6 +197,11 @@ def create_schema_tables(write_conn: Any, read_conn: Any, copy_params: CopyParam
     # Fail once, before any table is planned or copied and also under dry run.
     if copy_params.timestamp_filter:
         parse_filter_day(copy_params.timestamp_filter)
+    check_filter_columns_listed(
+        copy_params.table_filter,
+        bool(copy_params.patient_filter),
+        bool(copy_params.timestamp_filter),
+    )
 
     # Create both bookkeeping tables if they don't exist, migrating a
     # pre-chunking status table first. Under dryRun this only reports what it
@@ -697,6 +702,9 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
     # Expand "*" so the chunk SELECT lists real columns, and recompute the
     # filter columns against them: the CDM map's casing does not always match
     # the source catalog's.
+    catalog_resolved = (
+        query_columns.columns_to_copy == ["*"] or plan.strategy is ChunkStrategy.PAGE_RANGE
+    )
     if query_columns.columns_to_copy == ["*"]:
         actual_columns = read_conn.get_columns(source_schema, table)
         query_columns = QueryColumns(
@@ -735,17 +743,23 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
             ) if query_columns.timestamp_end_col else None,
         )
 
-    if (
-        copy_params.timestamp_filter
-        and query_columns.timestamp_filter_col
-        and not query_columns.timestamp_end_col
-        and CDM_COLUMN_FILTER_MAP.get(table, {}).get("timestamp_end_column")
-        and logger
-    ):
-        logger.warning(
-            f"'{table}' is a period table but its end column is not among the columns "
-            "copied; the date filter keeps only periods that start on that day."
-        )
+    # A filter column the source catalog lacks would silently drop that filter,
+    # so stop before any row of this table is written.
+    if catalog_resolved and (copy_params.patient_filter or copy_params.timestamp_filter):
+        mapped = CDM_COLUMN_FILTER_MAP.get(table, {})
+        missing = []
+        if copy_params.patient_filter and mapped.get("person_id_column") and not query_columns.patient_filter_col:
+            missing.append(mapped["person_id_column"])
+        if copy_params.timestamp_filter:
+            if mapped.get("timestamp_column") and not query_columns.timestamp_filter_col:
+                missing.append(mapped["timestamp_column"])
+            if mapped.get("timestamp_end_column") and not query_columns.timestamp_end_col:
+                missing.append(mapped["timestamp_end_column"])
+        if missing:
+            raise ValueError(
+                f"'{table}' lacks the column(s) {', '.join(missing)} that the cohort or date "
+                "filter needs, so it was not copied."
+            )
 
     if plan.strategy is ChunkStrategy.SINGLE_STATEMENT:
         target = f'"{database}"."{schema}"."{table}"'
