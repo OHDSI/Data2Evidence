@@ -9,7 +9,12 @@ const TOKEN = "Bearer test-token";
 type Run = { id: string; state_type: string; cohortDefinitionId?: string };
 
 /** Prefect returns artifacts with the payload as a JSON string in `data`. */
-const dqdArtifact = (runId: string, cdmReleaseDate: string, failed: number) => ({
+const dqdArtifact = (
+  runId: string,
+  cdmReleaseDate: string,
+  failed: number,
+  checkResults: { cdmTableName: string; failed: number }[] = [],
+) => ({
   flow_run_id: runId,
   task_run_id: "task",
   data: JSON.stringify({
@@ -20,7 +25,7 @@ const dqdArtifact = (runId: string, cdmReleaseDate: string, failed: number) => (
       countFailedConformance: [2],
       countFailedPlausibility: [3],
     },
-    CheckResults: [],
+    CheckResults: checkResults,
   }),
 });
 
@@ -79,6 +84,22 @@ Deno.test("history by category reads the failed counts per category", async () =
         cdmReleaseDate: "2026-01-01",
         failed: { completeness: 1, conformness: 2, plausibility: 3 },
       }]);
+    },
+  );
+});
+
+Deno.test("history by domain adds up the failed checks of each table", async () => {
+  await withRuns(
+    [{ id: "r1", state_type: "COMPLETED" }],
+    [dqdArtifact("r1", "2026-01-01", 3, [
+      { cdmTableName: "PERSON", failed: 1 },
+      { cdmTableName: "PERSON", failed: 1 },
+      { cdmTableName: "PERSON", failed: 0 },
+      { cdmTableName: "DEATH", failed: 1 },
+    ])],
+    async () => {
+      const history = await new DqdService().getDataQualityHistoryByDomain("ds-a", TOKEN);
+      assertEquals(history, [{ cdmReleaseDate: "2026-01-01", failed: { PERSON: 2, DEATH: 1 } }]);
     },
   );
 });

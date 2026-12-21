@@ -333,7 +333,7 @@ export class DqdService {
         const domainFailures = dataQualityResult.CheckResults.reduce(
           (acc, cr) => {
             if (DATA_QUALITY_DOMAINS.includes(cr.cdmTableName)) {
-              acc[cr.cdmTableName] = cr.failed;
+              acc[cr.cdmTableName] = (acc[cr.cdmTableName] ?? 0) + cr.failed;
             } else {
               console.warn(
                 `Data quality check results missing CDM table name: ${JSON.stringify(
