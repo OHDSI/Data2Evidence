@@ -3,7 +3,7 @@ import { expect, openAdminPortalFromAtlas, openAtlasPortalFromAdmin, openAtlasDa
 const TEST_NAME = 'execute-data-characterization'
 const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
-test.describe.configure({ retries: process.env.E2E_SINGLE_PASS === '1' ? 0 : 3 }) // Re-try up to 3 times for flaky tests
+test.describe.configure({ retries: 3 }) // Re-try up to 3 times for flaky tests
 
 test(TEST_NAME, async ({ page }) => {
   // Data characterization can take several minutes to finish.

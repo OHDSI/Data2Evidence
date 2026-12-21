@@ -1,6 +1,6 @@
 import { test, expect, openAdminPortalFromAtlas, cleanupTestDataflows } from '../fixtures'
 
-test.describe.configure({ retries: process.env.E2E_SINGLE_PASS === '1' ? 0 : 3 })
+test.describe.configure({ retries: 3 })
 test.afterEach(async ({ page }) => {
   await cleanupTestDataflows(page, [/^testflow(?:_|$)/])
 })

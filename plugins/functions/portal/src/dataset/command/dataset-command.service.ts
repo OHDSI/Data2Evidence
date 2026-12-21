@@ -639,7 +639,7 @@ export class DatasetCommandService {
         dataModel,
         plugin,
         sourceDatasetId,
-        // schema_option is NOT NULL with no default, so every insert must set it.
+        // Copy the source category; rows created before No CDM default to existing_cdm.
         schemaOption: sourceSchemaOption ?? CDM_SCHEMA_OPTION.EXISTING_CDM,
         visibilityStatus: "DEFAULT",
         flowParameters: flowParameters ?? null,

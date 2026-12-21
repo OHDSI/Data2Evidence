@@ -13,9 +13,10 @@ export class AddDatasetSchemaOption17969472000000 implements MigrationInterface 
       SET "schema_option" = 'fhir'
       WHERE "fhir_dataset_id" IS NOT NULL
     `);
+    // The 'existing_cdm' default stays: raw SQL inserts (CI and local http-test
+    // scripts) don't set schema_option, and every pre-No CDM dataset was existing_cdm.
     await queryRunner.query(`
       ALTER TABLE "portal"."dataset"
-      ALTER COLUMN "schema_option" DROP DEFAULT,
       ALTER COLUMN "dialect" DROP NOT NULL,
       ALTER COLUMN "database_code" DROP NOT NULL,
       ALTER COLUMN "result_schema_name" DROP NOT NULL

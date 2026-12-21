@@ -27,7 +27,6 @@ const HANA_SPECS = [
 ]
 
 const isHana = process.env.E2E_DB_DIALECT === 'hana'
-const singlePass = process.env.E2E_SINGLE_PASS === '1' // TEMP (PR 3920): e2e fast loop, REVERT before merge
 
 export default defineConfig({
   testDir: 'tests',
@@ -73,11 +72,11 @@ export default defineConfig({
   // compile-time macro inside trex-runtime, so nothing in this repository can
   // configure it. Retrying is the only lever here. A test that fails on all
   // three attempts is still a failure, and maxFailures still stops the run.
-  retries: singlePass ? 0 : process.env.CI ? 2 : 0, // TEMP (PR 3920): e2e fast loop, REVERT before merge
+  retries: process.env.CI ? 2 : 0,
   reporter: [
     ['list'], // You can combine multiple reporters
     ['playwright-ctrf-json-reporter', {}]
   ],
   workers: 1,
-  maxFailures: singlePass ? 0 : process.env.CI ? 1 : 0 // 0 = no cap; run all tests even if some fail // TEMP (PR 3920): e2e fast loop, REVERT before merge
+  maxFailures: process.env.CI ? 1 : 0 // 0 = no cap; run all tests even if some fail
 })

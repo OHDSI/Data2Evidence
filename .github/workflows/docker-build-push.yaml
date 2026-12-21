@@ -1184,7 +1184,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        attempt: [1]  # TEMP (PR 3920): e2e single pass, REVERT before merge: one exhaustive pass
+        attempt: [1, 2]
     env:
       VERSION: develop
       DOCKER_TAG_NAME: ${{ needs.setup.outputs.run_tag }}
@@ -1430,9 +1430,7 @@ jobs:
             -e CI=true \
             -e GITHUB_ACTIONS=true \
             -e SKIP_IDP_SPECS=1 \
-            -e E2E_SINGLE_PASS=1 \
             d2e-e2e npm test
-          # TEMP (PR 3920): e2e single pass, REVERT before merge: E2E_SINGLE_PASS=1 above
 
       - name: Mark e2e attempt success
         if: success()
