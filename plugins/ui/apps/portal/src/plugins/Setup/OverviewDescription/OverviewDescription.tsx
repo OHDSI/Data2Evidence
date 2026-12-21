@@ -8,6 +8,7 @@ import { i18nKeys } from "../../../contexts/app-context/states";
 import { isEqual } from "lodash";
 import { ConfigTypes } from "../../../constant";
 import env from "../../../env";
+import { CustomFooterLinks, DEFAULT_CUSTOM_FOOTER_LINKS, isValidFooterUrl, parseFooterLinks } from "./CustomFooterLinks";
 import "./OverviewDescription.scss";
 
 const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg"];
@@ -31,6 +32,7 @@ interface FormData {
   [ConfigTypes.DISCLAIMER]: string;
   [ConfigTypes.DISCLAIMER_DISPLAY]: string;
   [ConfigTypes.HEADER_IMAGE]: string;
+  [ConfigTypes.CUSTOM_FOOTER_LINKS]: string;
 }
 
 const EMPTY_FORM_DATA: FormData = {
@@ -46,6 +48,7 @@ const EMPTY_FORM_DATA: FormData = {
   [ConfigTypes.DISCLAIMER]: "",
   [ConfigTypes.DISCLAIMER_DISPLAY]: "0",
   [ConfigTypes.HEADER_IMAGE]: "",
+  [ConfigTypes.CUSTOM_FOOTER_LINKS]: DEFAULT_CUSTOM_FOOTER_LINKS,
 };
 
 export const OverviewDescription: FC = () => {
@@ -64,6 +67,7 @@ export const OverviewDescription: FC = () => {
       ConfigTypes.DISCLAIMER,
       ConfigTypes.DISCLAIMER_DISPLAY,
       ConfigTypes.HEADER_IMAGE,
+      ConfigTypes.CUSTOM_FOOTER_LINKS,
     ],
     refetch,
   );
@@ -79,6 +83,10 @@ export const OverviewDescription: FC = () => {
     setFormData(savedFormData);
   }, [savedFormData]);
   const hasChanges = useMemo(() => !isEqual(formData, savedFormData), [formData, savedFormData]);
+  const footerLinksValid = useMemo(
+    () => parseFooterLinks(formData[ConfigTypes.CUSTOM_FOOTER_LINKS]).every((link) => isValidFooterUrl(link.url)),
+    [formData],
+  );
 
   const handleFormDataChange = useCallback((changes: { [field: string]: string }) => {
     setFormData((formData) => ({ ...formData, ...changes }));
@@ -236,6 +244,16 @@ export const OverviewDescription: FC = () => {
       </div>
 
       <div className="overview_description__header">
+        <Title>{getText(i18nKeys.CUSTOM_FOOTER_LINKS__TITLE)}</Title>
+      </div>
+      <div className="overview_description__content">
+        <CustomFooterLinks
+          value={formData[ConfigTypes.CUSTOM_FOOTER_LINKS]}
+          onChange={(value) => handleFormDataChange({ [ConfigTypes.CUSTOM_FOOTER_LINKS]: value })}
+        />
+      </div>
+
+      <div className="overview_description__header">
         <Title>{getText(i18nKeys.TERMS_OF_USE__TITLE)}</Title>
       </div>
 
@@ -327,7 +345,12 @@ export const OverviewDescription: FC = () => {
               variant="outlined"
               onClick={handleDiscardChanges}
             />
-            <Button text={getText(i18nKeys.OVERVIEW_DESCRIPTION__SAVE)} onClick={handleSave} loading={loading} />
+            <Button
+              text={getText(i18nKeys.OVERVIEW_DESCRIPTION__SAVE)}
+              onClick={handleSave}
+              loading={loading}
+              disabled={!footerLinksValid}
+            />
           </div>
         </div>
       )}

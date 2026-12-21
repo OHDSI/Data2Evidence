@@ -6,8 +6,8 @@
     >{{ PRODUCT_NAME }} {{ version }}</span>
     <nav class="ds-footer__links">
       <template
-        v-for="(link, i) in LINKS"
-        :key="link.label"
+        v-for="(link, i) in visibleLinks"
+        :key="i"
       >
         <span
           v-if="i > 0"
@@ -15,27 +15,52 @@
           aria-hidden="true"
         >•</span>
         <a
+          v-if="isSafeUrl(link.url)"
           :href="link.url"
           target="_blank"
           rel="noopener noreferrer"
           class="text-body-1"
-          :data-testid="`footer-link-${link.label.toLowerCase()}`"
-        >{{ link.label }}</a>
+          :data-testid="`footer-link-${i}`"
+        >{{ link.text }}</a>
+        <span
+          v-else
+          class="text-body-1"
+          :data-testid="`footer-link-${i}`"
+        >{{ link.text }}</span>
       </template>
     </nav>
   </footer>
 </template>
 
 <script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { getPublicFooterLinks, type FooterLink } from '../api/systemPortal'
+
 const PRODUCT_NAME = 'Data2Evidence'
 
 const version = __D2E_VERSION__
 
-const LINKS = [
-  { label: 'Documentation', url: 'https://data2evidence.org/docs/getting_started/' },
-  { label: 'Slack', url: 'https://data2evidence.slack.com/ssb/redirect' },
-  { label: 'Github', url: 'https://github.com/OHDSI/Data2Evidence' },
+const DEFAULT_LINKS: FooterLink[] = [
+  { show: true, text: 'Documentation', url: 'https://data2evidence.org/docs/getting_started/' },
+  { show: true, text: 'Slack', url: 'https://data2evidence.slack.com/ssb/redirect' },
+  { show: true, text: 'GitHub', url: 'https://github.com/OHDSI/Data2Evidence' },
 ]
+
+const links = ref<FooterLink[]>([])
+
+const visibleLinks = computed(() => links.value.filter(link => link.show && link.text?.trim()))
+
+function isSafeUrl(url: string | undefined): boolean {
+  return !!url && /^https?:\/\/\S+$/i.test(url.trim())
+}
+
+onMounted(async () => {
+  try {
+    links.value = (await getPublicFooterLinks()) ?? DEFAULT_LINKS
+  } catch {
+    links.value = DEFAULT_LINKS
+  }
+})
 </script>
 
 <style scoped>

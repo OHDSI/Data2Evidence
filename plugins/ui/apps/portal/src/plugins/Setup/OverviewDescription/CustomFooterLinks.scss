@@ -1,0 +1,134 @@
+.custom-footer-links {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin: 11px 0 16px;
+
+  &__helper {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--d2e-color-neutral-black);
+  }
+
+  &__preview {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 20px 24px;
+    background-color: #f4f5f7;
+    border: 1px solid var(--d2e-color-neutral-lighter);
+    border-radius: 4px;
+    font-size: 14px;
+    color: var(--d2e-color-neutral);
+  }
+
+  &__preview-links {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  &__preview-sep {
+    font-size: 12px;
+    color: rgba(89, 87, 87, 0.6);
+  }
+
+  &__table.d2e-table.d2e-table {
+    table-layout: fixed;
+
+    .MuiTableRow-root,
+    .MuiTableRow-root:nth-of-type(n) {
+      background: none;
+    }
+
+    .MuiTableCell-root {
+      padding: 0 16px;
+      vertical-align: middle;
+    }
+
+    .MuiTableCell-head {
+      height: 44px;
+      background: none;
+      font-weight: 500;
+    }
+
+    .MuiTableBody-root .MuiTableRow-root {
+      height: 65px;
+    }
+
+    .MuiTableBody-root .MuiTableCell-root {
+      vertical-align: top;
+      padding-top: 12px;
+      padding-bottom: 12px;
+    }
+
+    .custom-footer-links__drag {
+      width: 12px;
+      padding: 0;
+    }
+
+    .MuiTableBody-root .custom-footer-links__drag {
+      padding: 26px 0 0;
+      background-color: var(--d2e-color-neutral-xtra-lightest);
+      color: var(--d2e-color-neutral);
+      cursor: grab;
+      touch-action: none;
+
+      svg {
+        display: block;
+        margin: 0 auto;
+        font-size: 12px;
+      }
+    }
+
+    .custom-footer-links__index {
+      width: 48px;
+      font-weight: 500;
+      line-height: 40px;
+      color: rgba(0, 0, 0, 0.87);
+    }
+
+    .MuiTableBody-root .custom-footer-links__show > * {
+      display: flex;
+      align-items: center;
+      height: 40px;
+    }
+
+    .custom-footer-links__field .MuiFormHelperText-root {
+      margin: 6px 0 0;
+    }
+
+    .custom-footer-links__row--hidden .custom-footer-links__index {
+      color: rgba(0, 0, 0, 0.38);
+    }
+
+    .custom-footer-links__row--hidden .custom-footer-links__field {
+      opacity: 0.6;
+    }
+
+    .custom-footer-links__show,
+    .custom-footer-links__position {
+      width: 120px;
+    }
+
+    .custom-footer-links__text {
+      width: 332px;
+    }
+  }
+
+  &__position-buttons {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+  }
+
+  &__note {
+    margin: 0;
+    font-size: 12px;
+    color: rgba(0, 0, 0, 0.6);
+  }
+}
