@@ -361,15 +361,16 @@ export class DqdService {
   public async getDatasetDomainContinuity(datasetId: string, token: string) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
+    // exportToAres artifacts come from data characterization runs, not DQD.
     const flowRuns = (
       await this.getDatasetFlowRuns(
-      datasetId,
-      PrefectTagNames.DQD,
-      portalServerApi,
-      prefectApi
-    )
+        datasetId,
+        PrefectTagNames.DATA_CHARACTERIZATION,
+        portalServerApi,
+        prefectApi,
+        "DC"
+      )
     ).filter(
-      // filter for completed flowRuns
       (flowRun) => flowRun.state_type === FLOW_RUN_STATE_TYPES.COMPLETED
     );
 
@@ -377,29 +378,29 @@ export class DqdService {
     if (!flowRunIds.length) {
       return [];
     }
-    const dqdResults = await this.getDqdResults(prefectApi, flowRunIds);
-    const domainIndexes: { [key: string]: number } = {};
+    const artifacts = await this.getDqdResults(prefectApi, flowRunIds);
 
-    return dqdResults
-      .filter((r) => {
-        return this.isDataCharacterizationResult(r.result);
-      })
-      .reduce((acc, r) => {
-        const result = r.result as IDataCharacterizationResult;
-        const continuityResults = this.transformToDomainContinuity(result);
-        if (acc.length > 0) {
-          continuityResults.forEach((r) => {
-            const domainIndex = domainIndexes[r.domain];
-            acc[domainIndex].records.push(...r.records);
-          });
-        } else {
-          continuityResults.forEach(
-            (r, index) => (domainIndexes[r.domain] = index)
-          );
-          acc = continuityResults;
+    // Merge per domain; a later run may add a domain the earlier ones lack.
+    const byDomain = new Map<string, IDomainContinuityResult>();
+    artifacts
+      .map((artifact) => this.parseArtifactData(artifact))
+      .filter((result) => this.isDataCharacterizationResult(result))
+      .forEach((result: IDataCharacterizationResult) => {
+        for (const r of this.transformToDomainContinuity(result)) {
+          const existing = byDomain.get(r.domain);
+          if (existing) {
+            existing.records.push(...r.records);
+          } else {
+            byDomain.set(r.domain, r);
+          }
         }
-        return acc;
-      }, []);
+      });
+    for (const domain of byDomain.values()) {
+      domain.records.sort((a, b) =>
+        a.cdmReleaseDate.localeCompare(b.cdmReleaseDate)
+      );
+    }
+    return [...byDomain.values()];
   }
 
   private async getDatasetDataQualityResults(
@@ -474,7 +475,8 @@ export class DqdService {
     datasetId: string,
     tags: string[],
     portalServerApi: PortalServerAPI,
-    prefectApi: PrefectAPI
+    prefectApi: PrefectAPI,
+    flowRunNamePrefix = this.flowRunNamePrefix
   ) {
     const { databaseCode, schemaName } = await portalServerApi.getDataset(
       datasetId
@@ -482,7 +484,7 @@ export class DqdService {
     return await prefectApi.getFlowRunsByDataset(
       datasetId,
       tags,
-      `${this.flowRunNamePrefix}_${databaseCode}.${schemaName}`
+      `${flowRunNamePrefix}_${databaseCode}.${schemaName}`
     );
   }
 

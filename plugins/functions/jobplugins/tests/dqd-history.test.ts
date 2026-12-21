@@ -123,3 +123,59 @@ Deno.test("history with no completed runs is empty and does not ask for artifact
   });
   assertEquals(artifactCalls, []);
 });
+
+/** Artifact the DC flow writes after exportToAres. */
+const aresArtifact = (runId: string, cdmReleaseDate: string, records: [string, number][]) => ({
+  flow_run_id: runId,
+  task_run_id: "task",
+  data: JSON.stringify({
+    exportToAres: {
+      cdmReleaseDate,
+      "records-by-domain": records.map(([domain, countRecords]) => ({ domain, countRecords })),
+    },
+  }),
+});
+
+Deno.test("domain continuity reads DC runs by the DC tag and old DC name", async () => {
+  let lookup: unknown[] = [];
+  const original = PrefectAPI.prototype.getFlowRunsByDataset;
+  const originalGetDataset = PortalServerAPI.prototype.getDataset;
+  PortalServerAPI.prototype.getDataset = () =>
+    Promise.resolve({ databaseCode: "db", schemaName: "cdm" }) as any;
+  PrefectAPI.prototype.getFlowRunsByDataset = (...args: unknown[]) => {
+    lookup = args;
+    return Promise.resolve([]);
+  };
+  try {
+    await new DqdService().getDatasetDomainContinuity("ds-a", TOKEN);
+  } finally {
+    PrefectAPI.prototype.getFlowRunsByDataset = original;
+    PortalServerAPI.prototype.getDataset = originalGetDataset;
+  }
+  assertEquals(lookup, ["ds-a", ["data_characterization"], "DC_db.cdm"]);
+});
+
+Deno.test("domain continuity merges record counts per domain across runs", async () => {
+  await withRuns(
+    [{ id: "r1", state_type: "COMPLETED" }, { id: "r2", state_type: "COMPLETED" }],
+    [
+      // Newest first, as Prefect may return them; the later run adds a domain.
+      aresArtifact("r2", "20260601", [["Condition", 12], ["Drug", 5]]),
+      aresArtifact("r1", "20260101", [["Condition", 10]]),
+      { flow_run_id: "r2", task_run_id: "task", data: JSON.stringify({ error: true }) },
+    ],
+    async () => {
+      const continuity = await new DqdService().getDatasetDomainContinuity("ds-a", TOKEN);
+      assertEquals(continuity, [
+        {
+          domain: "Condition",
+          records: [
+            { cdmReleaseDate: "2026-01-01", count: 10 },
+            { cdmReleaseDate: "2026-06-01", count: 12 },
+          ],
+        },
+        { domain: "Drug", records: [{ cdmReleaseDate: "2026-06-01", count: 5 }] },
+      ]);
+    },
+  );
+});
