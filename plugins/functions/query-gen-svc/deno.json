@@ -2,7 +2,8 @@
   "workspace": [],
   "nodeModulesDir": "auto",
   "tasks": {
-    "test": "deno test --allow-read --allow-env --no-check"
+    "test": "deno test --allow-read --allow-env --no-check",
+    "test:ci": "deno test --sloppy-imports --preload=spec/support/bdd_globals.ts --allow-read --allow-env --no-check spec/qe/utils_test.ts spec/svc/DomainValuesSvc_test.ts spec/mri/request_iterator_test.ts spec/qe/censoring_threshold_test.ts"
   },
   "compilerOptions": {
     "lib": [
@@ -112,6 +113,7 @@
     "./src/utils/conceptSetRef": "./src/utils/conceptSetRef.ts",
     "./src/utils/Logger": "./src/utils/Logger.ts",
     "./src/utils/formatter/BookmarkFormatter": "./src/utils/formatter/BookmarkFormatter.ts",
+    "./src/utils/censoringThreshold": "./src/utils/censoringThreshold.ts",
     "./src/utils/formatter/ConceptSetToConceptConverter": "./src/utils/formatter/ConceptSetToConceptConverter.ts",
     "./src/utils/inclusionReport": "./src/utils/inclusionReport.ts",
     "./src/svc/DomainValuesSvc": "./src/svc/DomainValuesSvc.ts",
