@@ -432,6 +432,9 @@ export class DatasetRouter {
           ...rest,
           patientsToBeCopied: [...new Set(patientIds)],
         };
+        // Config problems were already returned as 400 above, so a failure
+        // here means the resolved ids themselves are invalid: a server-side
+        // data fault, not something the caller can fix.
         const resolvedError = getSnapshotConfigError(snapshotCopyConfig);
         if (resolvedError) {
           this.logger.error(

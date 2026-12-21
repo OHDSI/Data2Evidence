@@ -168,11 +168,12 @@ export function getSnapshotConfigError(
     }
   }
   // The table filter must include the columns the cohort and date filters use.
+  // A cohort id counts as a cohort: the server turns it into a patient list.
+  const hasCohort = c.patientsToBeCopied != null || c.cohortDefinitionId != null;
   if (
     Array.isArray(c.tableConfig) &&
-    (c.patientsToBeCopied != null || c.timestamp != null)
+    (hasCohort || c.timestamp != null)
   ) {
-    const hasCohort = c.patientsToBeCopied != null;
     const hasDate = c.timestamp != null;
     const problems: string[] = [];
     for (const t of c.tableConfig as { tableName: string; columnsToBeCopied: string[] }[]) {

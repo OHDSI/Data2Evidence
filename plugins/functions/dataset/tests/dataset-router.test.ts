@@ -568,6 +568,16 @@ for (const [name, config, message] of [
     { cohortDefinitionId: 12, patientsToBeCopied: [1] },
     "snapshotCopyConfig.cohortDefinitionId and patientsToBeCopied cannot both be set. Send one of them",
   ],
+  [
+    "a cohort id and a table filter without person_id",
+    { cohortDefinitionId: 12, tableConfig: [{ tableName: "measurement", columnsToBeCopied: ["measurement_id"] }] },
+    "snapshotCopyConfig.tableConfig: measurement must include person_id when a cohort is set",
+  ],
+  [
+    "a cohort id, a date filter and a table filter without either column",
+    { cohortDefinitionId: 12, timestamp: "1990-01-03", tableConfig: [{ tableName: "measurement", columnsToBeCopied: ["measurement_id"] }] },
+    "snapshotCopyConfig.tableConfig: measurement must include person_id, measurement_date when a cohort or a date filter is set",
+  ],
 ] as const) {
   Deno.test(`snapshot refuses ${name} without a lookup or a row`, async () => {
     const run = await postSnapshot({ snapshotCopyConfig: config });
@@ -708,4 +718,25 @@ Deno.test("getSnapshotConfigError bounds the cohort id to a 32-bit integer", () 
   assertEquals(getSnapshotConfigError({ cohortDefinitionId: null }, allow), bad);
   assertEquals(getSnapshotConfigError({ cohortDefinitionId: null }), 
     "snapshotCopyConfig.cohortDefinitionId is not supported. Use tableConfig, patientsToBeCopied or timestamp");
+});
+
+Deno.test("getSnapshotConfigError requires the patient column when a cohort id is set", () => {
+  const allow = { allowCohortDefinitionId: true };
+  const measurement = (columnsToBeCopied: string[]) => [{ tableName: "measurement", columnsToBeCopied }];
+  assertEquals(
+    getSnapshotConfigError({ cohortDefinitionId: 12, tableConfig: measurement(["measurement_id"]) }, allow),
+    "snapshotCopyConfig.tableConfig: measurement must include person_id when a cohort is set",
+  );
+  assertEquals(
+    getSnapshotConfigError({ cohortDefinitionId: 12, tableConfig: measurement(["measurement_id", "person_id"]) }, allow),
+    null,
+  );
+  assertEquals(getSnapshotConfigError({ cohortDefinitionId: 12 }, allow), null);
+  assertEquals(
+    getSnapshotConfigError(
+      { cohortDefinitionId: 12, timestamp: "1990-01-03", tableConfig: measurement(["measurement_id", "person_id"]) },
+      allow,
+    ),
+    "snapshotCopyConfig.tableConfig: measurement must include measurement_date when a cohort or a date filter is set",
+  );
 });
