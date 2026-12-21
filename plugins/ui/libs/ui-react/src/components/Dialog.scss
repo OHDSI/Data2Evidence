@@ -34,6 +34,23 @@
     border-radius: 50%;
   }
 
+  .d2e-dialog__description {
+    flex-shrink: 0;
+    margin-top: -4px;
+    padding: 0 24px 12px;
+    font-size: var(--d2e-font-body2-size);
+    font-weight: var(--d2e-font-body2-weight);
+    line-height: var(--d2e-font-body2-line-height);
+    letter-spacing: var(--d2e-font-body2-letter-spacing);
+    color: var(--d2e-color-neutral-black);
+  }
+
+  .d2e-dialog__banners {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+
   .d2e-dialog__body {
     position: relative;
     flex: 1 1 auto;
@@ -58,6 +75,14 @@
     gap: 16px;
     padding: 16px 24px;
     border-top: 1px solid var(--d2e-color-neutral-lighter);
+  }
+
+  // A leading group hugs the left so the trailing actions stay on the right.
+  .d2e-dialog__actions-leading {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-right: auto;
   }
 
   // Small modals split the action buttons full-width; medium/large hug them.

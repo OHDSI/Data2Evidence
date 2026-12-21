@@ -5,7 +5,7 @@
       :header="getText('MRI_PA_EXPORT_UNAVAILABLE')"
       :message="popoverMessage"
     >
-      <bs-dropdown variant="link" size="sm" no-caret :disabled="isDownloadDisabled">
+      <bs-dropdown variant="link" size="sm" no-caret :disabled="isDownloadDisabled" @show="prefetchImageExport">
         <template v-slot:button-content>
           <button
             class="toolbarButton"
@@ -23,7 +23,7 @@
       </bs-dropdown>
     </DisabledHoverPopover>
     <downloadCSVDialog v-if="csvShow" @closeEv="onCsvClosed"></downloadCSVDialog>
-    <imageExport v-if="imageShow" @closeEv="onImageExported"></imageExport>
+    <imageExport v-if="imageShow" :format="imageFormat" @closeEv="onImageExported"></imageExport>
     <VSnackbar
       v-model="snackbarVisible"
       location="top right"
@@ -39,8 +39,8 @@
   </div>
 </template>
 <script lang="ts">
+import { defineAsyncComponent } from 'vue'
 import { mapActions, mapGetters } from 'vuex'
-import ImageExport from './ImageExport.vue'
 import DownloadCSVDialog from './DownloadCSVDialog.vue'
 import bsDropdown from '../lib/ui/bs-dropdown.vue'
 import bsDropdownItem from '../lib/ui/bs-dropdown-item.vue'
@@ -52,17 +52,22 @@ import { formatNumber } from '../utils/NumberUtils'
 import { generateDownloadFileName } from '../utils/generateDownloadFileName'
 import { clearPendingSaveTarget, pickSaveTarget, setPendingSaveTarget } from '../utils/saveFile'
 
+const loadImageExport = () => import('./ImageExport.vue')
+const ImageExport = defineAsyncComponent(loadImageExport)
+
 export default {
   name: 'downloadMenu',
   data() {
     return {
       csvShow: false,
       imageShow: false,
+      imageFormat: 'png',
       snackbar: { visible: false, type: 'success', text: '' },
       pendingDownload: null,
       fileTypeKeyMap: {
         csv: 'MRI_PA_EXPORT_FILE_CSV',
         image: 'MRI_PA_EXPORT_FILE_PNG',
+        svg: 'MRI_PA_EXPORT_FILE_SVG',
         zip: 'MRI_PA_EXPORT_FILE_ZIP',
       },
     }
@@ -153,6 +158,10 @@ export default {
           key: 'image',
           value: this.getText('MRI_PA_BUTTON_DOWNLOAD_PNG'),
         })
+        menuData.push({
+          key: 'svg',
+          value: this.getText('MRI_PA_BUTTON_DOWNLOAD_SVG'),
+        })
       }
 
       if (getConfig(activeChartConfig, 'zipDownloadEnabled')) {
@@ -186,6 +195,11 @@ export default {
   },
   methods: {
     ...mapActions(['setFireDownloadZIP']),
+    prefetchImageExport() {
+      if (this.list.some(item => item.key === 'image')) {
+        loadImageExport().catch(() => undefined)
+      }
+    },
     async handleMenuClick(arg) {
       if (arg) {
         // A second ZIP would abort the first mid-stream, and dismissing its picker would drop the
@@ -199,6 +213,16 @@ export default {
             this.csvShow = true
             break
           case 'image':
+          case 'svg':
+            this.imageFormat = arg === 'svg' ? 'svg' : 'png'
+            try {
+              await loadImageExport()
+            } catch (error) {
+              console.error('[DownloadMenu] ImageExport failed to load', error)
+              this.imageShow = false
+              this.showExportErrorToast(this.fileTypeKeyMap[arg])
+              return
+            }
             this.imageShow = true
             break
           case 'zip': {
@@ -226,14 +250,15 @@ export default {
     },
     onImageExported(payload) {
       this.imageShow = false
-      if (this.pendingDownload === 'image') {
+      if (this.pendingDownload === 'image' || this.pendingDownload === 'svg') {
+        const fileTypeKey = this.fileTypeKeyMap[this.pendingDownload]
         if (payload && payload.cancelled) {
           // Save picker dismissed: nothing was exported
           this.pendingDownload = null
         } else if (payload && payload.success) {
-          this.showExportSuccessToast('MRI_PA_EXPORT_FILE_PNG')
+          this.showExportSuccessToast(fileTypeKey)
         } else {
-          this.showExportErrorToast(this.fileTypeKeyMap['image'])
+          this.showExportErrorToast(fileTypeKey)
         }
       }
     },

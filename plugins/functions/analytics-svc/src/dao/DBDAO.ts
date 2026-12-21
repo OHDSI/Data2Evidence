@@ -7,6 +7,12 @@ import {
     SnapshotSchemaMetadata,
 } from "../utils/DBSvcTypes";
 import { ANALYTICS_DB_DIALECTS } from "../types";
+import {
+    CatalogEngine,
+    schemaExistsQuery,
+    schemaTablesQuery,
+    tableColumnMetadataQuery,
+} from "./catalogQueries.ts";
 
 const logger = CreateLogger("analytics-log");
 
@@ -109,6 +115,9 @@ export class DBDAO {
         });
     };
 
+    private catalogEngine = (): CatalogEngine =>
+        this.connection.constructor.name === "TrexConnection" ? "trex" : "hana";
+
     private _clearTrexSchemaCache = async (
         dialect: string
     ): Promise<boolean> => {
@@ -127,7 +136,7 @@ export class DBDAO {
                     default:
                         // Trex is postgres-backed by default; clear that cache even for
                         // an unknown/undefined dialect so new schemas become visible.
-                        sql = "CALL pg_clear_cache();";
+                        sql = "CALL postgres_clear_cache();";
                 }
 
                 this.connection.executeQuery(
@@ -157,25 +166,11 @@ export class DBDAO {
         // This is currently required as __srcdb connections in trex sql is not aware of schemas created after its ATTACH
         await this._clearTrexSchemaCache(dialect);
         return new Promise((resolve, reject) => {
-            let sql, sqlParams;
-            if (this.connection.constructor.name === "TrexConnection") {
-                sql = `
-                select
-                    schema_name as SCHEMA_NAME
-                from
-                    information_schema.schemata
-                where
-                    catalog_name =?
-                    and schema_name =?`;
-                // Use direct_connection_suffix instead of databaseName as checking if schema exists is only used in the context of the source database
-                sqlParams = [
-                    { value: `${databaseName}__srcdb` },
-                    { value: schemaName },
-                ];
-            } else {
-                sql = `SELECT SCHEMA_NAME FROM SCHEMAS WHERE SCHEMA_NAME=?`;
-                sqlParams = [{ value: schemaName }];
-            }
+            const { sql, params: sqlParams } = schemaExistsQuery(
+                this.catalogEngine(),
+                databaseName,
+                schemaName
+            );
             this.connection.executeQuery(
                 sql,
                 sqlParams,
@@ -226,23 +221,11 @@ export class DBDAO {
         schemaName: string
     ) => {
         return new Promise<string[]>((resolve, reject) => {
-            let sql, sqlParams;
-            if (this.connection.constructor.name === "TrexConnection") {
-                sql = `
-                SELECT table_name as TABLE_NAME from information_schema.tables 
-                WHERE
-                    table_catalog=?
-                    AND table_schema=?
-                    AND (TABLE_NAME NOT IN ('databasechangelog', 'databasechangeloglock'));`;
-                sqlParams = [{ value: databaseName }, { value: schemaName }];
-            } else {
-                sql = `
-                SELECT TABLE_NAME FROM SYS.M_TABLES
-                WHERE 
-                  SCHEMA_NAME=?
-                  AND (TABLE_NAME NOT IN ('DATABASECHANGELOG', 'DATABASECHANGELOGLOCK'));`;
-                sqlParams = [{ value: schemaName }];
-            }
+            const { sql, params: sqlParams } = schemaTablesQuery(
+                this.catalogEngine(),
+                databaseName,
+                schemaName
+            );
             this.connection.executeQuery(
                 sql,
                 sqlParams,
@@ -278,72 +261,15 @@ export class DBDAO {
 
             // Return early
             if (tables.length === 0) {
-                resolve(snapshotSchemaMetadata);
+                return resolve(snapshotSchemaMetadata);
             }
 
-            let sql, sqlParams;
-            if (this.connection.constructor.name === "TrexConnection") {
-                const placeholders = tables
-                    .map((_, index) => `$${index + 3}`)
-                    .join(", ");
-                sql = `
-                    SELECT
-                        c.table_schema as "SCHEMA_NAME",
-                        c.table_name as "TABLE_NAME",
-                        c.column_name as "COLUMN_NAME",
-                        case
-                            when c.is_nullable = 'YES' then 'TRUE'
-                            else 'FALSE'
-                        end as "IS_NULLABLE",
-                        case
-                            when tc.constraint_type = 'PRIMARY KEY' then 'TRUE'
-                            else 'NoValue'
-                        end as "IS_PRIMARY_KEY",
-                        case
-                            when tc.constraint_type = 'FOREIGN KEY' then 'TRUE'
-                            else 'NoValue'
-                        end as "IS_FOREIGN_KEY"
-                    FROM
-                        information_schema.columns as c
-                        LEFT JOIN information_schema.key_column_usage AS kcu ON (
-                            kcu.table_name = c.table_name
-                            AND kcu.table_catalog = c.table_catalog
-                            AND kcu.table_schema = c.table_schema
-                            AND kcu.column_name = c.column_name
-                        )
-                        LEFT JOIN information_schema.constraint_column_usage AS ccu ON (
-                            ccu.table_name = c.table_name
-                            AND ccu.table_catalog = c.table_catalog
-                            AND ccu.table_schema = c.table_schema
-                            AND ccu.column_name = c.column_name
-                        )
-                        left join information_schema.table_constraints AS tc ON (
-                            tc.constraint_name = kcu.constraint_name
-                            AND tc.table_catalog = kcu.table_catalog
-                            AND tc.table_schema = kcu.table_schema
-                        )
-                    where
-                        c.table_catalog = $1
-                        and c.table_schema = $2
-                        and c.table_name IN (${placeholders})
-                `;
-                // Use direct_connection_suffix instead of databaseName as snapshot metadata like NOT NULL, PKEY, FKEY is missing in cache.
-                // Therefore querying the direct database for this information is required
-                sqlParams = [
-                    { value: `${databaseName}__srcdb` },
-                    { value: schemaName },
-                    ...tables.map((table) => ({ value: table })),
-                ];
-            } else {
-                const placeholders = tables
-                    .map((_, index) => `$${index + 2}`)
-                    .join(", ");
-                sql = `SELECT tc.SCHEMA_NAME, tc.TABLE_NAME, tc.COLUMN_NAME, tc.IS_NULLABLE, c.IS_PRIMARY_KEY, rc.COLUMN_NAME AS IS_FOREIGN_KEY FROM SYS.TABLE_COLUMNS AS tc LEFT JOIN SYS."CONSTRAINTS" AS c ON (tc.TABLE_NAME=c.TABLE_NAME AND tc.SCHEMA_NAME=c.SCHEMA_NAME AND tc.COLUMN_NAME=c.COLUMN_NAME) LEFT JOIN SYS."REFERENTIAL_CONSTRAINTS" AS rc ON (tc.TABLE_NAME=rc.TABLE_NAME AND tc.SCHEMA_NAME=rc.SCHEMA_NAME AND tc.COLUMN_NAME=rc.COLUMN_NAME) WHERE tc.SCHEMA_NAME = ? AND tc.TABLE_NAME IN (${placeholders});`;
-                sqlParams = [
-                    { value: schemaName },
-                    ...tables.map((table) => ({ value: table })),
-                ];
-            }
+            const { sql, params: sqlParams } = tableColumnMetadataQuery(
+                this.catalogEngine(),
+                databaseName,
+                schemaName,
+                tables
+            );
             this.connection.executeQuery(
                 sql,
                 sqlParams,

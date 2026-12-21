@@ -20,7 +20,7 @@ import type { Locator, Page } from '@playwright/test'
 
 /** The card's accessible action names, as rendered by ExplorationsPage. */
 export type CardMenuAction = 'Rename' | 'Duplicate' | 'Delete'
-export type CardButtonAction = 'Materialize cohort' | 'Filter summary' | 'Analyze'
+export type CardButtonAction = 'Materialize cohort' | 'Re-materialize' | 'Filter summary' | 'Analyze'
 
 /**
  * One exploration card, found by the name shown on it.
@@ -64,7 +64,7 @@ export async function explorationMenuAction(
 
 /** As `explorationMenuAction`, but on a card you have already narrowed down. */
 export async function cardMenuAction(page: Page, card: Locator, action: CardMenuAction): Promise<void> {
-  await card.getByRole('button', { name: 'More actions' }).click()
+  await card.getByTestId(/^explorations-more-btn-/).click()
   await page.getByRole('menuitem', { name: action }).click()
 }
 

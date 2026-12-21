@@ -80,7 +80,6 @@
         v-if="enableAtlasCohortDefinition"
         variant="primary"
         block
-        class="filtercard-summary__action-atlas"
         :disabled="chartBusy"
         @click="onClickCreateCohortDefinition"
       >
@@ -114,15 +113,15 @@
 </template>
 
 <script lang="ts">
-import { mapGetters } from 'vuex'
+import { mapActions, mapGetters } from 'vuex'
 import { useNotificationStore } from '../stores/notifications'
 import { D2eButton, D2eIconButton } from '@d2e/ui'
 import appButton from '../lib/ui/app-button.vue'
 import appLabel from '../lib/ui/app-label.vue'
 import bsBadge from '../lib/ui/bs-badge.vue'
-import messageBox from './MessageBox.vue'
 import CreateCohortDefinitionDialog from './CreateCohortDefinitionDialog.vue'
-import { getAttributeName, getAdvanceTimeFilterFormatted } from '../utils/filterCardUtils'
+import { getAttributeName, getAdvanceTimeFilterFormatted, toConceptSetNames } from '../utils/filterCardUtils'
+import { pickSaveTarget, writeBlobToSaveTarget } from '../utils/saveFile'
 
 export default {
   name: 'filterCardSummary',
@@ -154,6 +153,7 @@ export default {
       'getFilterCard',
       'getActiveBookmark',
       'getResponse',
+      'getDomainValues',
     ]),
     currentBookmark() {
       return this.getBookmarksData
@@ -240,7 +240,9 @@ export default {
                   }
                   const attributeObj = {
                     name,
-                    visibleConstraints,
+                    visibleConstraints: this.isConceptSetAttribute(attributes.content[iii].configPath)
+                      ? toConceptSetNames(visibleConstraints, this.getDomainValues('conceptSets').values)
+                      : visibleConstraints,
                   }
                   visibleAttributes.push(attributeObj)
                 }
@@ -281,26 +283,51 @@ export default {
       return !!this.getMriFrontendConfig?._internalConfig?.panelOptions?.atlasCohortDefinition
     },
   },
+  mounted() {
+    this.loadConceptSetNames()
+  },
   methods: {
+    ...mapActions(['loadValuesForAttributePath']),
+    async loadConceptSetNames() {
+      try {
+        await this.loadValuesForAttributePath({
+          attributePathUid: 'conceptSets',
+          searchQuery: '',
+          attributeType: 'conceptSet',
+        })
+      } catch (err) {
+        console.warn(
+          '[FilterCardSummary] Concept set names could not load. The summary shows the concept set IDs.',
+          err
+        )
+      }
+    },
+    isConceptSetAttribute(configPath: string) {
+      return this.getMriFrontendConfig?.getAttributeByPath(configPath)?.getType?.() === 'conceptSet'
+    },
     unloadBookmark() {
       this.$emit('unloadFilterCardSummaryEv')
     },
-    onClickDownloadSql() {
+    async onClickDownloadSql() {
       const content = this.getResponse()?.data?.sql || ''
       // Only a chart query fills this. Writing the empty string produces a
       // 0-byte .sql file that looks like a successful export, so refuse and
       // say why instead.
       if (!content) {
-        this.notificationStore.setToastMessage({ text: this.getText('MRI_PA_FILTER_SUMMARY_SQL_UNAVAILABLE') })
+        this.notificationStore.setToastMessage({ text: this.getText('MRI_PA_FILTER_SUMMARY_SQL_DOWNLOAD_FAILED') })
         return
       }
-      const blob = new Blob([content], { type: 'text/sql' })
-      const link = document.createElement('a')
-      link.download = `${this.displayName || 'Untitled'}.sql`
-      link.href = URL.createObjectURL(blob)
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
+      try {
+        const target = await pickSaveTarget(`${this.displayName || 'Untitled'}.sql`, 'sql')
+        if (!target) {
+          return
+        }
+        await writeBlobToSaveTarget(target, new Blob([content], { type: 'application/sql' }))
+        this.notificationStore.setToastMessage({ text: this.getText('MRI_PA_FILTER_SUMMARY_SQL_DOWNLOADED') })
+      } catch (err) {
+        console.error('SQL download failed:', err)
+        this.notificationStore.setToastMessage({ text: this.getText('MRI_PA_FILTER_SUMMARY_SQL_DOWNLOAD_FAILED') })
+      }
     },
     async onClickCopySql() {
       const content = this.getResponse()?.data?.sql || ''
@@ -331,7 +358,6 @@ export default {
   components: {
     D2eButton,
     D2eIconButton,
-    messageBox,
     appButton,
     appLabel,
     bsBadge,
@@ -497,15 +523,6 @@ export default {
   gap: 8px;
   padding: 12px;
   border-top: 1px solid var(--d2e-color-neutral-lighter);
-}
-
-.filtercard-summary__action-atlas {
-  // D2eButton's label weight is --d2e-font-button-weight (500); the frame
-  // asks for 600 on this button only, so override it here rather than the
-  // shared token.
-  :deep(.v-btn__content) {
-    font-weight: 600;
-  }
 }
 
 .filtercard-summary__action-sql {

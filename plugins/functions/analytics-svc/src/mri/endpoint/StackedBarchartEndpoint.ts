@@ -172,6 +172,7 @@ export class StackedBarchartEndpoint extends BaseQueryEngineEndpoint {
                             result.messageLevel = "Warning";
                             result.noDataReason =
                                 "MRI_PA_SERVICES_ERROR_TOO_MANY_RESULTS";
+                            result.maxResultSize = this.settings.maxResultSize;
                         }
                     }
 

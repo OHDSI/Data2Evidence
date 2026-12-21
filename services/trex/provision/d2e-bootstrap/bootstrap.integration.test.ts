@@ -2,7 +2,7 @@
 import { assertEquals } from "jsr:@std/assert";
 import pg from "npm:pg@8.11.3";
 const { Pool } = pg;
-import { buildBootstrapStatements, type BootstrapConfig } from "./bootstrap.ts";
+import { buildBootstrapStatements, type BootstrapConfig, runBootstrapStatements } from "./bootstrap.ts";
 
 const url = Deno.env.get("TEST_PG_URL");
 
@@ -91,6 +91,103 @@ Deno.test({
       assertEquals(held("it_read_user"), ["SELECT"]);
     } finally {
       await pool.end();
+    }
+  },
+});
+
+// Managed Postgres (Azure Flexible Server): the bootstrap role is a
+// non-superuser CREATEROLE admin that inherits the manage roles. Once the
+// migrations have created tables owned by both manage roles, the bulk
+// `GRANT ... WITH GRANT OPTION` used to fail every later boot with 0LP01.
+Deno.test({
+  name: "bootstrap re-runs as a non-superuser admin that inherits the manage roles",
+  ignore: !url,
+  fn: async () => {
+    const su = new Pool({ connectionString: url });
+    const as = (user: string, password: string) => {
+      const u = new URL(url!);
+      u.username = user;
+      u.password = password;
+      return new Pool({ connectionString: u.toString() });
+    };
+    const manage = { it_az_manager: "m-pass", it_az_logto: "l-pass" };
+    const pools: InstanceType<typeof Pool>[] = [su];
+    try {
+      const db = (await su.query("SELECT current_database() AS db")).rows[0].db as string;
+      await su.query(`DROP SCHEMA IF EXISTS it_az_portal, it_az_logto CASCADE`);
+      // Default ACLs and grants cross-reference these roles, so their owned
+      // objects go in one statement before any role is dropped.
+      await su.query(
+        `DO $$ DECLARE roles text; BEGIN
+           SELECT string_agg(quote_ident(rolname), ', ') INTO roles FROM pg_roles
+            WHERE rolname IN ('it_az_manager', 'it_az_logto', 'it_az_read', 'it_az_write', 'it_az_admin');
+           IF roles IS NOT NULL THEN
+             EXECUTE 'DROP OWNED BY ' || roles || ' CASCADE';
+             EXECUTE 'DROP ROLE ' || roles;
+           END IF;
+         END $$`,
+      );
+      await su.query(`CREATE ROLE it_az_admin LOGIN CREATEROLE NOSUPERUSER PASSWORD 'a-pass'`);
+      await su.query(`GRANT CREATE ON DATABASE "${db}" TO it_az_admin WITH GRANT OPTION`);
+      for (const role of ["anon", "authenticated", "service_role", "supabase_admin"]) {
+        await su.query(
+          `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${role}') THEN ` +
+            `CREATE ROLE ${role} NOLOGIN; END IF; END $$`,
+        );
+        await su.query(`GRANT ${role} TO it_az_admin WITH ADMIN OPTION`);
+      }
+      for (const [role, password] of Object.entries(manage)) {
+        await su.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}'`);
+        await su.query(`GRANT ${role} TO it_az_admin WITH ADMIN OPTION`);
+      }
+
+      const cfg: BootstrapConfig = {
+        manageConfig: {
+          databases: { [`+${db}`]: { schemas: { "+it_az_portal": {}, "+it_az_logto": {} } } },
+        },
+        manageUsers: {
+          [db]: {
+            manager: "it_az_manager",
+            managerPassword: manage.it_az_manager,
+            reader: "it_az_read",
+            readerPassword: "r-pass",
+            writer: "it_az_write",
+            writerPassword: "w-pass",
+            logtoManager: "it_az_logto",
+            logtoManagerPassword: manage.it_az_logto,
+          },
+        },
+        grantRolesUsers: {},
+      };
+      const admin = as("it_az_admin", "a-pass");
+      pools.push(admin);
+      const boot = () => runBootstrapStatements((sql) => admin.query(sql), cfg);
+
+      await boot();
+      const manager = as("it_az_manager", manage.it_az_manager);
+      const logto = as("it_az_logto", manage.it_az_logto);
+      pools.push(manager, logto);
+      for (const schema of ["it_az_portal", "it_az_logto"]) {
+        await manager.query(`CREATE TABLE ${schema}.by_manager (id serial)`);
+        await logto.query(`CREATE TABLE ${schema}.by_logto (id serial)`);
+        await logto.query(`CREATE FUNCTION ${schema}.by_logto_fn() RETURNS int LANGUAGE sql AS 'SELECT 1'`);
+      }
+      await boot();
+      await boot();
+
+      const privs = await su.query(
+        `SELECT n.nspname || '.' || c.relname AS obj,
+                has_table_privilege('it_az_manager', c.oid, 'INSERT WITH GRANT OPTION') AS manager,
+                has_table_privilege('it_az_logto', c.oid, 'INSERT WITH GRANT OPTION') AS logto
+           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname IN ('it_az_portal', 'it_az_logto') AND c.relkind = 'r'`,
+      );
+      assertEquals(privs.rowCount, 4);
+      for (const row of privs.rows) {
+        assertEquals({ ...row, manager: true, logto: true }, row, `missing grant option on ${row.obj}`);
+      }
+    } finally {
+      for (const p of pools.reverse()) await p.end();
     }
   },
 });

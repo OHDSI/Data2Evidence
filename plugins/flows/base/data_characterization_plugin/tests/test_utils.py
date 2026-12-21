@@ -4,6 +4,7 @@ import sqlalchemy as sa
 from data_characterization_plugin.utils import (
     RESULTS_SCHEMA_TABLES,
     cdmresults_clear_cache_path,
+    exclude_failed_analysis_ids,
     run_sql_statements,
     tables_to_drop,
     webapi_cache_source_key,
@@ -62,6 +63,27 @@ def test_a_run_without_a_dataset_id_has_no_webapi_source_to_clear():
     assert webapi_cache_source_key(use_trex_connection=False, dataset_id="") is None
 
 
+# Regression: a webapi dataset's run that went through trex wrote into the results
+# schema its WebAPI source reads, but the cache was only cleared for
+# source-connection runs, so Atlas kept serving the empty reports cached before it.
+def test_a_named_webapi_source_is_cleared_even_for_a_trex_run():
+    assert (
+        webapi_cache_source_key(
+            use_trex_connection=True, dataset_id="ds-1", webapi_source_key="ds-1"
+        )
+        == "ds-1"
+    )
+
+
+def test_a_named_webapi_source_wins_over_the_dataset_id():
+    assert (
+        webapi_cache_source_key(
+            use_trex_connection=False, dataset_id="ds-1", webapi_source_key="src-9"
+        )
+        == "src-9"
+    )
+
+
 def test_clear_cache_path_is_the_cdmresults_endpoint_for_the_source():
     assert cdmresults_clear_cache_path("ds-1") == "cdmresults/ds-1/clearCache"
 
@@ -116,3 +138,16 @@ def test_an_ignorable_error_skips_the_statement_and_keeps_the_rest(tmp_path):
     )
 
     assert _row_count(engine, "concept_hierarchy") == 1
+
+
+@pytest.mark.parametrize(
+    "exclude_analysis_ids, failed_ids, expected",
+    [
+        ("", [1203, 1900], "1203,1900"),
+        (None, [1203], "1203"),
+        ("5, 7", [1203], "5,7,1203"),
+        ("5,1203", [1203, 1900], "5,1203,1900"),
+    ],
+)
+def test_exclude_failed_analysis_ids(exclude_analysis_ids, failed_ids, expected):
+    assert exclude_failed_analysis_ids(exclude_analysis_ids, failed_ids) == expected

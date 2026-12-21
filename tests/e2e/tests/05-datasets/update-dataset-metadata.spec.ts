@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures'
+import { test, expect, openAdminPortalFromAtlas } from '../fixtures'
 import { MINUTE_10, MINUTE_5 } from '../const'
 
 const TEST_NAME = 'update-dataset-metadata'
@@ -13,12 +13,11 @@ test(TEST_NAME, async ({ page }) => {
   await page.locator('input[name="password"]').click()
   await page.locator('input[name="password"]').fill('Updatepassword12345')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await page.getByTestId('button').nth(1).click()
-  await page.getByRole('button', { name: 'Switch to Admin portal' }).click()
+  await openAdminPortalFromAtlas(page)
 
   await test.step('Update dataset metadata', async () => {
-    await page.getByRole('link', { name: 'Datasets' }).click()
-    await page.getByRole('button', { name: 'Update dataset metadata' }).click()
+    await page.getByRole('link', { name: 'Data sources' }).click()
+    await page.getByRole('button', { name: 'Update metadata' }).click()
 
     // Update dataset metadata only triggers get_version_info runs, one per source dataset plugin
     // (cache runs are only for snapshot datasets, which the demo setup doesn't create).

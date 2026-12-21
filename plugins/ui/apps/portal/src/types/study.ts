@@ -32,6 +32,7 @@ export type DatasetType =
 export type ActionValue =
   | "info"
   | "metadata"
+  | "manage-metadata"
   | "version"
   | "delete"
   | "permissions"
@@ -100,8 +101,6 @@ export interface NewStudyInput {
     value: string;
   }[];
   tags: string[];
-  cacheDatasetName: string;
-  cacheDatasetType: string;
   webApiManaged?: boolean;
 }
 
@@ -234,7 +233,7 @@ export interface UpdateStudyMetadataInput {
   paConfigId: string;
   attributes: NewStudyMetadataInput[];
   tags: string[];
-  dashboards: DatasetDashboard[];
+  dashboards?: DatasetDashboard[];
   vocabSchemaName?: string;
   resultsSchemaName?: string;
 }
@@ -296,6 +295,13 @@ export interface DatasetResource {
   name: string;
   size: string;
   type: string;
+}
+
+// Upload rules served by the backend, which enforces the same values.
+export interface ResourceUploadConfig {
+  maxFileSizeBytes: number;
+  // Lower case, without the leading dot, e.g. "pdf".
+  allowedExtensions: string[];
 }
 
 export interface SchemasVersionInformation {

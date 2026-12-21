@@ -64,6 +64,15 @@ export const env = {
 
   DATA_TRANSFORMATION_BUCKET: _env.DATA_TRANSFORMATION_BUCKET,
 
+  RESOURCE_UPLOAD_MAX_FILE_SIZE_MB: _env.RESOURCE_UPLOAD_MAX_FILE_SIZE_MB,
+  RESOURCE_UPLOAD_ALLOWED_EXTENSIONS: _env.RESOURCE_UPLOAD_ALLOWED_EXTENSIONS,
+
+  // Optional malware scanning; off unless CLAMAV_ENABLED=true.
+  CLAMAV_ENABLED: _env.CLAMAV_ENABLED,
+  CLAMAV_HOST: _env.CLAMAV_HOST,
+  CLAMAV_PORT: _env.CLAMAV_PORT,
+  CLAMAV_TIMEOUT_MS: _env.CLAMAV_TIMEOUT_MS,
+
   SUPABASE_STORAGE_JWT_SECRET: _env.SUPABASE_STORAGE_JWT_SECRET,
   SUPABASE_STORAGE_JWT_TOKEN: _env.SUPABASE_STORAGE_JWT_TOKEN,
 
@@ -80,9 +89,41 @@ export const env = {
 
   USE_PUBLIC_WEBAPI: _env.USE_PUBLIC_WEBAPI || false,
   PUBLIC_WEBAPI_PROXY_URL: _env.PUBLIC_WEBAPI_PROXY_URL,
+
+  // Quack token WebAPI presents to trexsql for cached dataset sources.
+  TREX__SQL_TOKEN: _env.TREX__SQL_TOKEN,
+
+  AI_CONFIG_ENCRYPTION_KEY: _env.AI_CONFIG_ENCRYPTION_KEY,
 };
 
 export const services = JSON.parse(env.SERVICE_ROUTES);
+
+type ITrexDbUserCredential = ITrexDbCredential["credentials"][number];
+
+// Picks the login a dataset's WebAPI source is registered with. WebAPI runs
+// every Atlas analysis as the source user and writes into the Results schema
+// (cohort_inclusion, *_cache, cc_results, ir_*, pathway_*, ...), where it also
+// creates temp_cohort_* tables, so the read-only tenant user cannot generate
+// anything. The Admin user owns those tables (admin guide: setup-pg-permissions).
+// Read remains a fallback for databases registered without an Admin login.
+export const pickWebApiCredential = (
+  databaseCode: string,
+  credentials: ITrexDbUserCredential[] | undefined,
+): ITrexDbUserCredential | undefined => {
+  const adminCred = credentials?.find((c) => c.userScope === "Admin");
+  if (adminCred) {
+    return adminCred;
+  }
+  const fallback = credentials?.find((c) => c.userScope === "Read") ||
+    credentials?.[0];
+  if (fallback) {
+    console.warn(
+      `No Admin credential for database "${databaseCode}"; registering its WebAPI source with the ` +
+        `"${fallback.userScope}" credential, so Atlas cannot write cohort results.`,
+    );
+  }
+  return fallback;
+};
 
 export const getDbCredentialsByCode = (databaseCode: string): {
   host: string;
@@ -96,8 +137,6 @@ export const getDbCredentialsByCode = (databaseCode: string): {
 
   for (const cred of credentials) {
     if (cred.code === databaseCode) {
-      const readCred = cred.credentials?.find(c => c.userScope === 'Read')
-        || cred.credentials?.[0];
       const dialect = cred.dialect === 'postgres' ? 'postgresql' : cred.dialect;
 
       // BigQuery entries authenticate with a service account (host = GCP
@@ -106,7 +145,10 @@ export const getDbCredentialsByCode = (databaseCode: string): {
       // BigQuery dataset creation abort with a 400 "No database credentials
       // found" before the WebAPI source could be created.
       const needsUserPass = dialect?.toLowerCase() !== 'bigquery';
-      if (needsUserPass && (!readCred?.username || !readCred?.password)) {
+      const webApiCred = needsUserPass
+        ? pickWebApiCredential(databaseCode, cred.credentials)
+        : undefined;
+      if (needsUserPass && (!webApiCred?.username || !webApiCred?.password)) {
         console.warn(
           `No usable database credentials found for code "${databaseCode}".`,
         );
@@ -118,8 +160,8 @@ export const getDbCredentialsByCode = (databaseCode: string): {
         port: cred.port,
         database: cred.name,
         dialect,
-        username: readCred?.username ?? '',
-        password: readCred?.password ?? '',
+        username: webApiCred?.username ?? '',
+        password: webApiCred?.password ?? '',
       };
     }
   }

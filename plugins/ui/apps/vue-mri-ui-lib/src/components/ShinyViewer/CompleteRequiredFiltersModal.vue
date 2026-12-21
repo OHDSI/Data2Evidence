@@ -1,8 +1,14 @@
 <template>
-  <MessageBox v-if="isOpen" :busy="loading" messageType="custom" dialogWidth="700px" @close="handleCancel">
-    <template #header>{{ getText('MRI_PA_REQUIRED_FILTERS_TITLE') }}</template>
-
-    <template #body>
+  <D2eDialog
+    :model-value="isOpen"
+    size="l"
+    :busy="loading"
+    :title="getText('MRI_PA_REQUIRED_FILTERS_TITLE')"
+    :close-label="getText('MRI_PA_CLOSE_BUTTON')"
+    data-testid="pa-required-filters-dialog"
+    @close="handleCancel"
+  >
+    <template #default>
       <div class="required-filters-modal">
         <p class="description">
           {{ getText('MRI_PA_REQUIRED_FILTERS_DESC') }}
@@ -23,7 +29,7 @@
             {{ section.title }}
           </h3>
           <div class="section-content">
-            <div v-for="group in section.groups" :key="group.id" class="form-group">
+            <div v-for="group in section.groups" :id="getGroupElementId(group.id)" :key="group.id" class="form-group">
               <div v-if="group.label" class="group-header">
                 <div class="group-title-row">
                   <h4 :aria-label="isGroupRequired(group) ? `${group.label}, required group` : undefined">
@@ -46,7 +52,12 @@
                 </div>
               </div>
               <div class="field-grid" :class="getColumnsClass(group.columns)">
-                <div v-for="field in group.fields" :key="field.id" class="field-row">
+                <div
+                  v-for="field in group.fields"
+                  :key="field.id"
+                  class="field-row"
+                  :class="{ 'field-row--full': isDateFieldType(field.type) }"
+                >
                   <div class="field-label-wrapper">
                     <label class="field-label" :for="field.id">
                       {{ field.label }}
@@ -75,26 +86,44 @@
                     </span>
                   </div>
 
-                  <div class="field-input-wrapper">
+                  <div
+                    class="field-input-wrapper"
+                    :class="{ 'field-input-wrapper--fill': isDateFieldType(field.type) }"
+                  >
                     <!-- Date types -->
-                    <template v-if="isDateType(field.type)">
+                    <template v-if="isDateFieldType(field.type)">
                       <div class="date-range-group">
-                        <input
+                        <D2eDatePicker
                           :id="`${field.id}_from`"
-                          class="form-control"
-                          type="date"
-                          v-model="formValues[field.id].from"
-                          @change="markFieldDirty(field.id)"
+                          :model-value="fromIsoDate(formValues[field.id].from)"
+                          size="sm"
+                          clearable
+                          :error="isInputInvalid(`${field.id}_from`)"
+                          :aria-invalid="getAriaInvalid(`${field.id}_from`)"
+                          :aria-describedby="getDescribedBy(group, field.id)"
+                          :menu-z-index="DATE_MENU_Z_INDEX"
+                          :invalid-date-text="getText('MRI_PA_INVALID_DATE')"
+                          @update:model-value="setDateBound(field.id, 'from', $event)"
+                          @update:invalid="invalidDateBounds[`${field.id}_from`] = $event"
                         />
                         <span>to</span>
-                        <input
+                        <D2eDatePicker
                           :id="`${field.id}_to`"
-                          class="form-control"
-                          type="date"
-                          v-model="formValues[field.id].to"
-                          @change="markFieldDirty(field.id)"
+                          :model-value="fromIsoDate(formValues[field.id].to)"
+                          size="sm"
+                          clearable
+                          :error="isInputInvalid(`${field.id}_to`)"
+                          :aria-invalid="getAriaInvalid(`${field.id}_to`)"
+                          :aria-describedby="getDescribedBy(group, field.id)"
+                          :menu-z-index="DATE_MENU_Z_INDEX"
+                          :invalid-date-text="getText('MRI_PA_INVALID_DATE')"
+                          @update:model-value="setDateBound(field.id, 'to', $event)"
+                          @update:invalid="invalidDateBounds[`${field.id}_to`] = $event"
                         />
                       </div>
+                      <p v-if="fieldErrors[field.id]" :id="getErrorId(field.id)" class="field-error" role="alert">
+                        {{ fieldErrors[field.id] }}
+                      </p>
                     </template>
 
                     <!-- Year Range - matches Wizards implementation -->
@@ -104,8 +133,9 @@
                           :id="`${field.id}_from`"
                           v-model="formValues[`${field.id}_from` as string]"
                           class="form-control"
-                          :class="{ 'is-invalid': yearErrors[field.id] }"
-                          @blur="validateYearRange(field.id)"
+                          :class="{ 'is-invalid': isInputInvalid(`${field.id}_from`) }"
+                          :aria-invalid="getAriaInvalid(`${field.id}_from`)"
+                          :aria-describedby="getDescribedBy(group, field.id)"
                           @change="markFieldDirty(`${field.id}_from`)"
                         >
                           <option value="">{{ getText('MRI_PA_YEAR_FROM_PLACEHOLDER') }}</option>
@@ -118,8 +148,9 @@
                           :id="`${field.id}_to`"
                           v-model="formValues[`${field.id}_to` as string]"
                           class="form-control"
-                          :class="{ 'is-invalid': yearErrors[field.id] }"
-                          @blur="validateYearRange(field.id)"
+                          :class="{ 'is-invalid': isInputInvalid(`${field.id}_to`) }"
+                          :aria-invalid="getAriaInvalid(`${field.id}_to`)"
+                          :aria-describedby="getDescribedBy(group, field.id)"
                           @change="markFieldDirty(`${field.id}_to`)"
                         >
                           <option value="">{{ getText('MRI_PA_YEAR_TO_PLACEHOLDER') }}</option>
@@ -128,7 +159,9 @@
                           </option>
                         </select>
                       </div>
-                      <p v-if="yearErrors[field.id]" class="field-error">{{ yearErrors[field.id] }}</p>
+                      <p v-if="fieldErrors[field.id]" :id="getErrorId(field.id)" class="field-error" role="alert">
+                        {{ fieldErrors[field.id] }}
+                      </p>
                     </template>
 
                     <!-- Numeric input with operator support -->
@@ -141,14 +174,20 @@
                         <input
                           :id="field.id"
                           class="form-control"
-                          :class="{ 'is-invalid': numericErrors[field.id] }"
+                          :class="{ 'is-invalid': isInputInvalid(field.id) }"
                           type="text"
                           :placeholder="field.placeholder || getText('MRI_PA_NUMERIC_INPUT_PLACEHOLDER')"
                           :disabled="isFieldDisabled(group, field.id)"
-                          :aria-describedby="isFieldDisabled(group, field.id) ? `${field.id}-limit-help` : undefined"
+                          :aria-invalid="getAriaInvalid(field.id)"
+                          :aria-describedby="
+                            getDescribedBy(
+                              group,
+                              field.id,
+                              isFieldDisabled(group, field.id) ? `${field.id}-limit-help` : undefined
+                            )
+                          "
                           v-model="formValues[field.id]"
-                          @input="onNumericInput(field.id)"
-                          @blur="validateNumericField(field.id, formValues[field.id])"
+                          @input="markFieldDirty(field.id)"
                         />
                         <span
                           v-if="isFieldDisabled(group, field.id)"
@@ -160,7 +199,9 @@
                           <span>{{ getGroupLimitBody(group) }}</span>
                         </span>
                       </div>
-                      <p v-if="numericErrors[field.id]" class="field-error">{{ numericErrors[field.id] }}</p>
+                      <p v-if="fieldErrors[field.id]" :id="getErrorId(field.id)" class="field-error" role="alert">
+                        {{ fieldErrors[field.id] }}
+                      </p>
                     </template>
 
                     <!-- Typeahead for conceptSet or text with configPath -->
@@ -175,6 +216,8 @@
                           :placeholder="field.placeholder"
                           :model-value="formValues[field.id]"
                           :display-value="displayValues[field.id]"
+                          :invalid="isInputInvalid(field.id)"
+                          :described-by="getDescribedBy(group, field.id)"
                           @update:model-value="
                             (val: string | null) => {
                               formValues[field.id] = val
@@ -194,6 +237,9 @@
                           </label>
                         </div>
                       </div>
+                      <p v-if="fieldErrors[field.id]" :id="getErrorId(field.id)" class="field-error" role="alert">
+                        {{ fieldErrors[field.id] }}
+                      </p>
                     </template>
 
                     <!-- Plain text input -->
@@ -201,39 +247,52 @@
                       <input
                         :id="field.id"
                         class="form-control"
+                        :class="{ 'is-invalid': isInputInvalid(field.id) }"
                         type="text"
                         :placeholder="field.placeholder || getText('MRI_PA_SEARCH_PLACEHOLDER', field.label)"
+                        :aria-invalid="getAriaInvalid(field.id)"
+                        :aria-describedby="getDescribedBy(group, field.id)"
                         v-model="formValues[field.id]"
                         @input="markFieldDirty(field.id)"
                       />
+                      <p v-if="fieldErrors[field.id]" :id="getErrorId(field.id)" class="field-error" role="alert">
+                        {{ fieldErrors[field.id] }}
+                      </p>
                     </template>
                   </div>
                 </div>
               </div>
+              <p v-if="groupErrors[group.id]" :id="getGroupErrorId(group.id)" class="field-error" role="alert">
+                {{ groupErrors[group.id] }}
+              </p>
             </div>
           </div>
         </section>
       </div>
     </template>
 
-    <template #footer>
-      <div class="flex-spacer"></div>
-      <appButton
-        :click="handleSubmit"
-        :text="getText('MRI_PA_APPLY_FILTERS_BUTTON')"
-        :disabled="loading || !isFormValid"
-      />
-      <appButton :click="handleCancel" :text="getText('MRI_PA_BUTTON_CANCEL')" :disabled="loading" />
+    <template #actions>
+      <D2eButton
+        variant="secondary"
+        :disabled="loading"
+        data-testid="pa-required-filters-cancel-btn"
+        @click="handleCancel"
+      >
+        {{ getText('MRI_PA_BUTTON_CANCEL') }}
+      </D2eButton>
+      <D2eButton :disabled="loading" data-testid="pa-required-filters-apply-btn" @click="handleSubmit">
+        {{ getText('MRI_PA_APPLY_FILTERS_BUTTON') }}
+      </D2eButton>
     </template>
-  </MessageBox>
+  </D2eDialog>
 </template>
 
 <script lang="ts" setup>
-import { computed, reactive, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useStore } from 'vuex'
-import MessageBox from '../MessageBox.vue'
-import appButton from '@/lib/ui/app-button.vue'
+import { D2eButton, D2eDialog } from '@d2e/ui'
 import ConceptSetTypeaheadField from './ConceptSetTypeaheadField.vue'
+import { D2eDatePicker, fromIsoDate, toIsoDate } from '@d2e/ui'
 import type {
   ResolvedWizardFieldGroup,
   ResolvedWizardFormSection,
@@ -242,19 +301,19 @@ import type {
 } from '@/utils/dashboardFlowUtils'
 import {
   getWizardGroupCompletionHint,
-  getWizardGroupValidationMessage,
   isWizardFieldDisabledByGroupLimit,
   isConditionField,
   numericFilterContainsNegativeValue,
+  parseWizardNumericExpression,
   normalizeWizardFieldValueForComparison,
   resolveWizardFormLayout,
 } from '@/utils/dashboardFlowUtils'
-import InputParser from '@/lib/utils/InputParser'
-import RangeConstraintTokenDefinition from '@/lib/utils/RangeConstraintTokenDefinition'
-import RangeConstraintPatternDefinition from '@/lib/utils/RangeConstraintPatternDefinition'
+import { isDateFieldType, validateRequiredFilters, type NumericValidationStatus } from './requiredFiltersValidation'
 
 const store = useStore()
 const getText = (key: string, param?: string | string[]) => store.getters.getText(key, param)
+
+const DATE_MENU_Z_INDEX = 10002
 
 const props = defineProps<{
   isOpen: boolean
@@ -279,8 +338,8 @@ const emit = defineEmits<{
 
 const formValues = reactive<Record<string, any>>({})
 const displayValues = reactive<Record<string, string>>({})
-const yearErrors = reactive<Record<string, string>>({})
-const numericErrors = reactive<Record<string, string>>({})
+const submitAttempted = ref(false)
+const invalidDateBounds = reactive<Record<string, boolean>>({})
 const dirtyFields = reactive<Set<string>>(new Set())
 const initialSnapshot = reactive<Record<string, any>>({})
 
@@ -353,19 +412,55 @@ function getGroupLimitBody(group: ResolvedWizardFieldGroup): string {
   return `(${group.fields.map(field => field.label || field.id).join(', ')}) can be filled in at the same time.`
 }
 
-const hasGroupValidationErrors = computed(() =>
-  resolvedLayout.value.sections.some(section =>
-    section.groups.some(group => getWizardGroupValidationMessage(group, formValues) !== null)
-  )
+const validation = computed(() =>
+  validateRequiredFilters({
+    fields: props.allFields,
+    formValues,
+    groups: resolvedLayout.value.sections.flatMap(section => section.groups),
+    validateNumeric: validateNumericValue,
+    getText,
+  })
+)
+const isFormValid = computed(
+  () =>
+    Object.keys(validation.value.fieldErrors).length === 0 &&
+    Object.keys(validation.value.groupErrors).length === 0 &&
+    !Object.values(invalidDateBounds).some(Boolean)
+)
+const fieldErrors = computed<Record<string, string>>(() => (submitAttempted.value ? validation.value.fieldErrors : {}))
+const groupErrors = computed<Record<string, string>>(() => (submitAttempted.value ? validation.value.groupErrors : {}))
+const invalidInputIds = computed(
+  () => new Set(submitAttempted.value ? Object.values(validation.value.invalidInputIds).flat() : [])
 )
 
-// Initialize InputParser for numeric field validation
-const numericParser = new InputParser(
-  RangeConstraintTokenDefinition.tokenDefinitions,
-  RangeConstraintPatternDefinition.acceptedPatterns
-)
+function getGroupElementId(groupId: string): string {
+  return `required-filters-group-${groupId}`
+}
 
-type NumericValidationStatus = 'valid' | 'invalid-format' | 'negative-not-allowed'
+function getErrorId(fieldId: string): string {
+  return `${fieldId}-error`
+}
+
+function getGroupErrorId(groupId: string): string {
+  return `${getGroupElementId(groupId)}-error`
+}
+
+function isInputInvalid(inputId: string): boolean {
+  return invalidInputIds.value.has(inputId)
+}
+
+function getAriaInvalid(inputId: string): 'true' | undefined {
+  return isInputInvalid(inputId) ? 'true' : undefined
+}
+
+function getDescribedBy(group: ResolvedWizardFieldGroup, fieldId: string, extraId?: string): string | undefined {
+  const ids = [
+    fieldErrors.value[fieldId] ? getErrorId(fieldId) : undefined,
+    groupErrors.value[group.id] ? getGroupErrorId(group.id) : undefined,
+    extraId,
+  ].filter(Boolean)
+  return ids.length > 0 ? ids.join(' ') : undefined
+}
 
 const currentYear = new Date().getFullYear()
 const yearOptions = computed(() => {
@@ -383,166 +478,6 @@ function normalizeInputValue(value: unknown): string {
   return typeof value === 'string' ? value : String(value)
 }
 
-// Validate all fields and set error messages - call this before checking isFormValid
-function validateAllFields(): boolean {
-  // Clear year errors
-  Object.keys(yearErrors).forEach(key => delete yearErrors[key])
-
-  let isValid = !hasGroupValidationErrors.value
-
-  for (const field of props.allFields) {
-    // yearRange validation - matches Wizards
-    if (field.type === 'yearRange') {
-      const from = formValues[`${field.id}_from`]
-      const to = formValues[`${field.id}_to`]
-
-      // If required, both must be filled
-      if (field.required !== false) {
-        if (!from || !to) {
-          isValid = false
-          continue
-        }
-      }
-
-      // If either is set, both must be set
-      if ((from && !to) || (!from && to)) {
-        if (from && !to) {
-          yearErrors[field.id] = getText('MRI_PA_TO_YEAR_REQUIRED')
-        } else {
-          yearErrors[field.id] = getText('MRI_PA_FROM_YEAR_REQUIRED')
-        }
-        isValid = false
-        continue
-      }
-
-      // Validate range
-      if (from && to) {
-        const fromNum = Number(from)
-        const toNum = Number(to)
-        if (toNum < fromNum) {
-          yearErrors[field.id] = getText('MRI_PA_YEAR_RANGE_INVALID')
-          isValid = false
-          continue
-        }
-      }
-      continue
-    }
-
-    const value = formValues[field.id]
-
-    // Numeric types validate any provided value, including optional fields.
-    if (field.type === 'num') {
-      const hasValue = normalizeInputValue(value).trim().length > 0
-      if (!hasValue) {
-        if (field.required !== false) isValid = false
-        continue
-      }
-      if (validateNumericValue(value, field.allowNegative === true) !== 'valid') {
-        isValid = false
-      }
-      continue
-    }
-
-    // Skip validation for other non-required fields
-    if (field.required === false) {
-      continue
-    }
-
-    // Date types
-    if (isDateType(field.type)) {
-      if (!value || (!value.from && !value.to)) {
-        isValid = false
-      }
-      continue
-    }
-
-    // Other types - check for non-empty value
-    const stringValue = typeof value === 'string' ? value.trim() : value
-    if (!stringValue && stringValue !== 0) {
-      isValid = false
-    }
-  }
-
-  return isValid
-}
-
-// Check if all required fields are filled correctly (pure computed, no side effects)
-const isFormValid = computed(() => {
-  if (hasGroupValidationErrors.value) {
-    return false
-  }
-
-  if (!props.allFields.length) {
-    return true
-  }
-
-  for (const field of props.allFields) {
-    // yearRange validation - matches Wizards
-    if (field.type === 'yearRange') {
-      const from = formValues[`${field.id}_from`]
-      const to = formValues[`${field.id}_to`]
-
-      // If required, both must be filled
-      if (field.required !== false) {
-        if (!from || !to) {
-          return false
-        }
-      }
-
-      // If either is set, both must be set
-      if ((from && !to) || (!from && to)) {
-        return false
-      }
-
-      // Validate range
-      if (from && to) {
-        const fromNum = Number(from)
-        const toNum = Number(to)
-        if (toNum < fromNum) {
-          return false
-        }
-      }
-      continue
-    }
-
-    const value = formValues[field.id]
-
-    // Numeric types validate any provided value, including optional fields.
-    if (field.type === 'num') {
-      const hasValue = normalizeInputValue(value).trim().length > 0
-      if (!hasValue) {
-        if (field.required !== false) return false
-        continue
-      }
-      if (validateNumericValue(value, field.allowNegative === true) !== 'valid') {
-        return false
-      }
-      continue
-    }
-
-    // Skip validation for other non-required fields
-    if (field.required === false) {
-      continue
-    }
-
-    // Date types
-    if (isDateType(field.type)) {
-      if (!value || (!value.from && !value.to)) {
-        return false
-      }
-      continue
-    }
-
-    // Other types - check for non-empty value
-    const stringValue = typeof value === 'string' ? value.trim() : value
-    if (!stringValue && stringValue !== 0) {
-      return false
-    }
-  }
-
-  return true
-})
-
 // Initialize form values when modal opens
 watch(
   () => [props.isOpen, props.allFields, props.initialValues],
@@ -554,10 +489,10 @@ watch(
     // Clear all form values and tracking
     Object.keys(formValues).forEach(key => delete formValues[key])
     Object.keys(displayValues).forEach(key => delete displayValues[key])
-    Object.keys(yearErrors).forEach(key => delete yearErrors[key])
-    Object.keys(numericErrors).forEach(key => delete numericErrors[key])
+    Object.keys(invalidDateBounds).forEach(key => delete invalidDateBounds[key])
     Object.keys(initialSnapshot).forEach(key => delete initialSnapshot[key])
     dirtyFields.clear()
+    submitAttempted.value = false
 
     // Copy initial display values
     Object.assign(displayValues, props.initialDisplayValues)
@@ -566,7 +501,7 @@ watch(
     props.allFields.forEach(field => {
       const initialValue = props.initialValues[field.id]
 
-      if (isDateType(field.type)) {
+      if (isDateFieldType(field.type)) {
         // Date range uses object structure
         formValues[field.id] = initialValue || { from: '', to: '' }
         initialSnapshot[field.id] = formValues[field.id]
@@ -602,8 +537,9 @@ watch(
   { immediate: true }
 )
 
-function isDateType(type?: string) {
-  return type === 'time' || type === 'datetime' || type === 'date'
+function setDateBound(fieldId: string, bound: 'from' | 'to', date: Date | null) {
+  formValues[fieldId][bound] = toIsoDate(date) ?? ''
+  markFieldDirty(fieldId)
 }
 
 function shouldUseTypeahead(field: WizardFieldDefinition): boolean {
@@ -661,11 +597,31 @@ function handleCancel() {
   emit('cancel')
 }
 
-function handleSubmit() {
-  // Run validation to set error messages, then check if form is valid
-  validateAllFields()
+function getFirstInvalidElement(): HTMLElement | null {
+  for (const section of displaySections.value) {
+    for (const group of section.groups) {
+      const invalidField = group.fields.find(field => fieldErrors.value[field.id])
+      if (invalidField) {
+        const [firstInputId] = validation.value.invalidInputIds[invalidField.id] ?? [invalidField.id]
+        return document.getElementById(firstInputId)
+      }
+      if (groupErrors.value[group.id]) {
+        return (
+          document
+            .getElementById(getGroupElementId(group.id))
+            ?.querySelector<HTMLElement>('input:not(:disabled), select:not(:disabled)') ?? null
+        )
+      }
+    }
+  }
+  return null
+}
+
+async function handleSubmit() {
+  submitAttempted.value = true
   if (!isFormValid.value) {
-    console.warn('[Modal] handleSubmit - Form invalid, cannot submit')
+    await nextTick()
+    getFirstInvalidElement()?.focus()
     return
   }
 
@@ -676,7 +632,7 @@ function handleSubmit() {
       // yearRange: include _from and _to values
       payload[`${field.id}_from`] = formValues[`${field.id}_from`]
       payload[`${field.id}_to`] = formValues[`${field.id}_to`]
-    } else if (isDateType(field.type)) {
+    } else if (isDateFieldType(field.type)) {
       // Date range: keep object structure
       payload[field.id] = formValues[field.id]
     } else {
@@ -693,9 +649,10 @@ function handleSubmit() {
 }
 
 /**
- * Validates a numeric expression value using the InputParser
+ * Validates a numeric field value against the formats listed in the field's help
+ * tooltip: a single value, >, <, >=, <=, [x-y] or ]x-y[ (negatives as "(-x)").
  * @param value - The value to validate
- * @param allowNegative - Whether parsed negative operands are accepted
+ * @param allowNegative - Whether negative operands are accepted
  * @returns syntax and sign-policy validation status
  */
 function validateNumericValue(value: unknown, allowNegative: boolean): NumericValidationStatus {
@@ -705,75 +662,10 @@ function validateNumericValue(value: unknown, allowNegative: boolean): NumericVa
     return 'valid' // Empty values are handled separately by required check
   }
 
-  let hasInvalidFormat = false
-  let hasNegativeValue = false
-  numericParser.parseInput(
-    normalizedValue,
-    (_inputPart: string, parsedValue: unknown) => {
-      hasNegativeValue ||= numericFilterContainsNegativeValue(parsedValue)
-    },
-    () => {
-      hasInvalidFormat = true
-    }
-  )
-
-  if (hasInvalidFormat) return 'invalid-format'
-  if (!allowNegative && hasNegativeValue) return 'negative-not-allowed'
+  const parsedValue = parseWizardNumericExpression(normalizedValue)
+  if (!parsedValue) return 'invalid-format'
+  if (!allowNegative && numericFilterContainsNegativeValue(parsedValue)) return 'negative-not-allowed'
   return 'valid'
-}
-
-/**
- * Validates a numeric field and sets/clears error message
- * Called on input and blur events
- */
-function validateNumericField(fieldId: string, value: unknown): void {
-  const normalizedValue = normalizeInputValue(value).trim()
-
-  if (!normalizedValue) {
-    // Clear error if field is empty
-    delete numericErrors[fieldId]
-    return
-  }
-
-  const field = props.allFields.find(candidate => candidate.id === fieldId)
-  const validationStatus = validateNumericValue(normalizedValue, field?.allowNegative === true)
-  if (validationStatus === 'valid') {
-    delete numericErrors[fieldId]
-  } else if (validationStatus === 'negative-not-allowed') {
-    numericErrors[fieldId] = getText('MRI_PA_NEGATIVE_VALUES_NOT_ALLOWED', field?.label || fieldId)
-  } else {
-    numericErrors[fieldId] = getText('MRI_PA_NUMERIC_EXPRESSION_INVALID')
-  }
-}
-
-/**
- * Validates a numeric field on input
- * Called from template @input handler
- */
-function onNumericInput(fieldId: string): void {
-  validateNumericField(fieldId, formValues[fieldId])
-  markFieldDirty(fieldId)
-}
-
-/**
- * Validates a year range field and sets/clears error message
- * Called on blur event from either year select
- */
-function validateYearRange(fieldId: string): void {
-  const from = formValues[`${fieldId}_from`]
-  const to = formValues[`${fieldId}_to`]
-
-  // Clear existing error
-  delete yearErrors[fieldId]
-
-  // Only validate if both values are present
-  if (from && to) {
-    const fromNum = Number(from)
-    const toNum = Number(to)
-    if (toNum < fromNum) {
-      yearErrors[fieldId] = getText('MRI_PA_YEAR_RANGE_INVALID')
-    }
-  }
 }
 </script>
 
@@ -895,6 +787,7 @@ function validateYearRange(fieldId: string): void {
   display: flex;
   min-width: 0;
   flex-direction: column;
+  align-items: stretch;
   gap: 5px;
   margin-bottom: 0;
 }
@@ -1054,6 +947,14 @@ function validateYearRange(fieldId: string): void {
   gap: 6px;
 }
 
+.field-input-wrapper--fill {
+  align-self: stretch;
+}
+
+.field-row--full {
+  grid-column: 1 / -1;
+}
+
 .date-range-group,
 .year-range-group {
   display: grid;
@@ -1118,10 +1019,6 @@ function validateYearRange(fieldId: string): void {
 
 .checkbox-label input[type='checkbox'] {
   margin: 0;
-}
-
-.flex-spacer {
-  flex: 1;
 }
 
 @media (max-width: 720px) {

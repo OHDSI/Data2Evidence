@@ -13,6 +13,7 @@ import { plugin as PrefectUILibrary } from '@prefecthq/prefect-ui-library'
 import App from './App.vue'
 import router from '@/router'
 import { initColorMode } from './utils/colorMode'
+import { installLogoFallback } from './utils/logoFallback'
 
 initColorMode()
 
@@ -37,8 +38,12 @@ const mountJobs = (addEventListener: boolean = true) => {
     app.use(PrefectUILibrary)
     app.mount('#jobs-main')
 
+    const jobsRoot = document.getElementById('jobs-main')
+    const removeLogoFallback = jobsRoot ? installLogoFallback(jobsRoot) : () => {}
+
     if (addEventListener) {
       window.addEventListener('unmount-jobs', () => {
+        removeLogoFallback()
         app.unmount()
       })
     }

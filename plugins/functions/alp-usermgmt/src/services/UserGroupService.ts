@@ -168,7 +168,7 @@ export class UserGroupService {
     userId: string,
     groupId: string,
     trx?: Knex,
-    options?: { skipUserValidation?: boolean; skipAuthzStamp?: boolean }
+    options?: { skipUserValidation?: boolean; skipAuthzStamp?: boolean; heldRoles?: string[] }
   ): Promise<undefined> {
     this.logger.debug(`Register user ${userId} to group ${groupId}`)
 
@@ -194,7 +194,7 @@ export class UserGroupService {
       this.logger.info(`User ${userId} already in group ${groupId}; reconciling roles only`)
     }
 
-    const sync = await this.syncRoleToLogto(userId, groupId, 'assign')
+    const sync = await this.syncRoleToLogto(userId, groupId, 'assign', undefined, userGroup ? opt.heldRoles : undefined)
     if (sync.status === 'failed') {
       // Reported rather than swallowed: a caller that is told the grant
       // succeeded has no reason to look, and the account silently never gets
@@ -326,7 +326,8 @@ export class UserGroupService {
     userId: string,
     groupId: string,
     action: 'assign' | 'remove',
-    trx?: Knex
+    trx?: Knex,
+    heldRoles?: string[]
   ): Promise<SyncRoleResult> {
     try {
       const user = await this.userService.getUser(userId)
@@ -354,6 +355,11 @@ export class UserGroupService {
       // One group is one Logto role plus its scopes, but several trex roles:
       // trex has no scope concept, so each name is stored in its own right.
       const names = canonicalRoleNames(role, scopes)
+
+      if (action === 'assign' && heldRoles && names.every(name => heldRoles.includes(name))) {
+        this.logger.info(`User ${user.idpUserId} already holds ${role}; skipping ${store} sync`)
+        return { status: 'skipped', reason: `${role} already held` }
+      }
 
       if (action === 'assign') {
         if (store === 'trex') {

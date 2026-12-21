@@ -191,7 +191,7 @@ const ActionSelector: FC<ActionSelectorProps> = ({
         if (actionVal === "version" && !dataset.schemaName) {
           return true;
         }
-        if (actionVal === "refresh-cache" && !dataset.schemaName) {
+        if (actionVal === "refresh-cache" && (!dataset.schemaName || dataset.dialect === "hana")) {
           return true;
         }
         return false;

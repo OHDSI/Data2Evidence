@@ -62,10 +62,16 @@
           <div class="min-cohort-placeholder__title">{{ getText('MRI_PA_NOT_ENOUGH_DATA_TITLE') }}</div>
           <div class="min-cohort-placeholder__message">{{ notEnoughDataMessage }}</div>
         </div>
+        <div v-if="showTooLargePlaceholder" class="min-cohort-placeholder" data-testid="pa-chart-too-large">
+          <CohortDefinitionIcon class="min-cohort-placeholder__icon" />
+          <div class="min-cohort-placeholder__title">{{ getText('MRI_PA_CHART_TOO_LARGE_TITLE') }}</div>
+          <div class="min-cohort-placeholder__message">{{ tooLargeMessage }}</div>
+        </div>
         <loadingAnimation v-if="showChartLoadingAnimation"></loadingAnimation>
         <stackBarChart
           v-if="getActiveChart === 'stacked'"
           @busyEv="setChartBusy"
+          @noDataStateChange="setStackedChartNoDataState"
           :shouldRerenderChart="shouldRerenderChart"
           :colorAxisIndex="effectiveColorAxisIndex"
           @chartDataReady="onChartDataReady"
@@ -79,23 +85,22 @@
         ></patientListContainer>
       </div>
     </div>
-    <messageBox
-      messageType="warning"
-      dim="true"
-      dialogWidth="400px"
-      v-if="showClearConfirmation"
+    <D2eDialog
+      :model-value="showClearConfirmation"
+      :title="getText('MRI_PA_CONFIRM_SELECTION_CHANGE')"
+      data-testid="pa-clear-selection-dialog"
       @close="cancelClearSelection"
     >
-      <template v-slot:header>{{ getText('MRI_PA_CONFIRM_SELECTION_CHANGE') }}</template>
-      <template v-slot:body>
-        <div>{{ clearConfirmationMessage }}</div>
+      <p>{{ clearConfirmationMessage }}</p>
+      <template #actions>
+        <D2eButton variant="secondary" data-testid="pa-clear-selection-cancel-btn" @click="cancelClearSelection">
+          {{ getText('MRI_PA_BUTTON_CANCEL') }}
+        </D2eButton>
+        <D2eButton v-focus data-testid="pa-clear-selection-confirm-btn" @click="confirmClearSelection">
+          {{ getText('MRI_PA_BUTTON_CONFIRM') }}
+        </D2eButton>
       </template>
-      <template v-slot:footer>
-        <div class="flex-spacer"></div>
-        <appButton :click="confirmClearSelection" :text="getText('MRI_PA_BUTTON_CONFIRM')"></appButton>
-        <appButton :click="cancelClearSelection" :text="getText('MRI_PA_BUTTON_CANCEL')"></appButton>
-      </template>
-    </messageBox>
+    </D2eDialog>
   </div>
 </template>
 
@@ -105,8 +110,7 @@ import appCheckbox from '../lib/ui/app-checkbox.vue'
 import appLabel from '../lib/ui/app-label.vue'
 import Constants from '../utils/Constants'
 import { formatNumber } from '../utils/NumberUtils'
-import messageBox from './MessageBox.vue'
-import appButton from '../lib/ui/app-button.vue'
+import { D2eButton, D2eDialog } from '@d2e/ui'
 import AxisMenuButton from './AxisMenuButton.vue'
 import DropDownMenu from './DropDownMenu.vue'
 import XAxisColorButton from './XAxisColorButton.vue'
@@ -122,6 +126,7 @@ import patientCount from './PatientCount.vue'
 import CohortDefinitionIcon from './icons/CohortDefinitionIcon.vue'
 import OverlappingHistogramIcon from './icons/OverlappingHistogramIcon.vue'
 import { getEffectiveBarChartMode } from './StackBarModes/modes'
+import { ChartNoDataState } from './helpers/chartNoDataState'
 
 export default {
   name: 'chartController',
@@ -140,6 +145,8 @@ export default {
       pendingConfirmResolve: null as ((value: boolean) => void) | null,
       pendingCancelRevert: null as (() => void) | null,
       patientListRequestError: false,
+      stackedChartNoDataState: ChartNoDataState.NONE,
+      stackedChartResultSizeLimit: null as number | null,
     }
   },
   created() {
@@ -173,6 +180,7 @@ export default {
       // cannot leave the loading indicator stuck.
       this.$emit('setChartBusy', false)
       this.patientListRequestError = false
+      this.stackedChartNoDataState = ChartNoDataState.NONE
     },
     getActiveBookmark(newVal, oldVal) {
       // Reset only when  switching to a different cohort.
@@ -221,7 +229,7 @@ export default {
     },
     isBelowMinCohortSize() {
       const minCohortSize = this.minCohortSize ?? 0
-      // Non-numeric count (e.g. '--' when cohort is too small to display) is treated as below minimum.
+      // The charts also set '--' for errors. showMinCohortPlaceholder excludes those cases.
       const patientCount = Number(this.getCurrentPatientCount)
       return Number.isNaN(patientCount) || patientCount < Number(minCohortSize)
     },
@@ -229,7 +237,18 @@ export default {
       return (
         this.isBelowMinCohortSize &&
         !this.chartBusy &&
-        !(this.getActiveChart === 'list' && this.patientListRequestError)
+        !(this.getActiveChart === 'list' && this.patientListRequestError) &&
+        this.stackedChartNoDataState === ChartNoDataState.NONE
+      )
+    },
+    tooLargeMessage() {
+      return this.getText('MRI_PA_CHART_TOO_LARGE_MESSAGE', formatNumber(this.stackedChartResultSizeLimit))
+    },
+    showTooLargePlaceholder() {
+      return (
+        this.getActiveChart === 'stacked' &&
+        this.stackedChartNoDataState === ChartNoDataState.TOO_LARGE &&
+        !this.chartBusy
       )
     },
     colorAxisIndex() {
@@ -314,6 +333,10 @@ export default {
     },
     setPatientListRequestError(status) {
       this.patientListRequestError = status
+    },
+    setStackedChartNoDataState(state: ChartNoDataState, resultSizeLimit: number | null = null) {
+      this.stackedChartNoDataState = state
+      this.stackedChartResultSizeLimit = state === ChartNoDataState.TOO_LARGE ? resultSizeLimit : null
     },
     updateDisplay() {
       this.setKMDisplayInfo({
@@ -425,8 +448,8 @@ export default {
     },
   },
   components: {
-    messageBox,
-    appButton,
+    D2eDialog,
+    D2eButton,
     AxisMenuButton,
     DropDownMenu,
     XAxisColorButton,

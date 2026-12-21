@@ -10,6 +10,7 @@ import axios from 'axios'
 import Plotly from '../lib/CustomPlotly'
 import chartErrorMessage from './ChartErrorMessage.vue'
 import Constants from '../utils/Constants'
+import { buildCompareLayout, withEmptyCohorts } from './helpers/cohortCompareBarData'
 
 export default {
   name: 'StackBarCohortCompare',
@@ -33,7 +34,7 @@ export default {
   },
   mounted() {
     this.setUpSelectedAxis()
-    this.layout = Constants.PlotlyConsts.layout
+    this.layout = buildCompareLayout(Constants.PlotlyConsts.layout, 'category', '')
     this.config = Constants.PlotlyConsts.config
     if (this.barCompareChart) {
       Plotly.purge(this.barCompareChart)
@@ -127,7 +128,11 @@ export default {
       })
         .then(({ data }) => {
           if (this.isUnmounted || requestId !== this.requestId) return
-          this.chartData = this.processResponse(data)
+          const compareData = withEmptyCohorts(
+            data,
+            this.bookmarks.map(e => e.id)
+          )
+          this.chartData = this.processResponse(compareData)
           this.setupPlotly()
           this.renderChart()
           this.requestCancel = null
@@ -135,7 +140,7 @@ export default {
           // main chart's store response, which is `{}` when Compare is opened
           // from the Data Exploration list, so the export gate sees no data and
           // returns silently. KMCohortCompare already emits; this one did not.
-          this.$emit('response', data)
+          this.$emit('response', compareData)
           this.$emit('busyEv', false)
         })
         .catch(({ response }) => {
@@ -206,7 +211,11 @@ export default {
       })
 
       this.chartData = this.dataToTraces(data)
-      this.layout.xaxis.type = this.chartData.axisType
+      this.layout = buildCompareLayout(
+        Constants.PlotlyConsts.layout,
+        this.chartData.axisType,
+        this.chartData.measures?.[0]?.name || ''
+      )
       Plotly.react(this.barCompareChart, this.chartData.traces, this.layout, this.config)
     },
     getLowerAxisProperties() {

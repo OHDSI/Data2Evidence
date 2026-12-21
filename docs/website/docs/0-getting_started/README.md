@@ -104,6 +104,24 @@ Start Data2Evidence services:
 ./d2e -e start
 ```
 
+### Optional flow workers
+
+Flows run in three dataflow workers, each a separate image. The default worker runs the flows that setup and dataset management need (cache creation, data quality, data characterization, data models, semantic search). The CLI also starts the two others, which can be left out to save disk and memory:
+
+| Worker | Flows | Leave out with |
+| --- | --- | --- |
+| `d2e-dataflow-gen-worker-studies` | HADES / Strategus, cohort generator, cohort discovery | `--no-studies` or `D2E_STUDIES_WORKER=false` |
+| `d2e-dataflow-gen-worker-etl` | Data transformation (data load, FHIR, WhiteRabbit, NER, waveform, DICOM), loyalty score, EQ-5D-5L | `--no-etl` or `D2E_ETL_WORKER=false` |
+
+Set the variable in the env file to make it permanent, or pass the flag to every command:
+
+```bash
+./d2e -e --no-studies --no-etl pull
+./d2e -e --no-studies --no-etl start
+```
+
+Without the worker, starting one of its flows fails with a message naming the missing worker.
+
 **Note**: If you are running behind a proxy
 
 - Add the following in the `noProxy` configuration
@@ -111,22 +129,23 @@ Start Data2Evidence services:
 - If env `TLS__INTERNAL__DOMAIN` is different from the default `d2e.local`, replace `.d2e.local` below with `.${TLS__INTERNAL__DOMAIN}` — otherwise internal calls start traversing the proxy
 
 ```bash
-.d2e.local,registry-1.docker.io,localhost,::1,d2e-demodb,d2e-caddy,d2e-enterprise-gateway,d2e-minerva-redis-1,d2e-minerva-postgres-1,d2e-minerva-pg-mgmt-init-1,d2e-logto-1,d2e-logto-post-init-1,d2e-trex,d2e-supabase-storage-1,d2e-minerva-fhir-server-1,d2e-supabase-storage-post-init-1,d2e-dataflow-gen-1,d2e-dataflow-gen-worker
+.d2e.local,registry-1.docker.io,localhost,::1,d2e-demodb,d2e-caddy,d2e-enterprise-gateway,d2e-minerva-redis-1,d2e-minerva-postgres-1,d2e-minerva-pg-mgmt-init-1,d2e-logto-1,d2e-logto-post-init-1,d2e-trex,d2e-minerva-fhir-server-1,d2e-dataflow-gen-1,d2e-dataflow-gen-worker,d2e-dataflow-gen-worker-studies,d2e-dataflow-gen-worker-etl
 ```
 
 ## Data2Evidence guide
 
-### Researcher Portal
+### Atlas
 
-- Input the Researcher Portal URL into a Chrome web browser:
+- Input the Atlas URL into a Chrome web browser:
 
-  - [https://localhost:443](https://localhost:443) - local workstation
-  - `https://<FQDN>` - remote server
+  - [https://localhost:443/atlas/](https://localhost:443/atlas/) - local workstation
+  - `https://<FQDN>/atlas/` - remote server
 
 - A ["**Proceed to localhost**"](../2-admin_guide/images/chrome/chrome-proceed-to-localhost.png) display is expected.
 - Select **Advanced** > **Proceed to localhost (unsafe)**
 - You will see the [**Data2Evidence login screen**](../2-admin_guide/images/portal/LoginPage.png)
-- You can find more information about the usage of the Researcher Portal in the [user guide](../1-user_guide/README.md)
+- After login, researchers land on Atlas, the home for researcher workflows (datasets, concepts, cohorts, analysis).
+- You can find more information about the usage of Atlas in the [user guide](../1-user_guide/README.md)
 
 ### Accessing Admin Portal
 
@@ -166,7 +185,7 @@ These are the two methods to load the demo dataset:
 - Run the command: `./d2e setupdemo`
 - [Via Admin Portal](../2-admin_guide/5-setup/data-load/8-load-broadsea.md)
 
-Upon completion, switch to the Researcher Portal by navigating to Account > switch to Researcher Portal. The [demo dataset](../2-admin_guide/images/portal/ResearcherPortalDemoDataset.png) will be shown.
+Upon completion, open Atlas at `/atlas` (researchers are taken there automatically after login). The demo dataset will be shown.
 
 ### Stop the application
 

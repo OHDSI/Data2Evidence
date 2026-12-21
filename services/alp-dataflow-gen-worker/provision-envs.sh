@@ -11,6 +11,9 @@
 #                         (used at image build for the baked release cache).
 #   --watch               Poll the Prefect API for deployments carrying
 #                         plugin_artifact refs and pre-warm any not yet cached.
+#                         With D2E_WORKER_QUEUE set, only deployments on that
+#                         queue of the worker's pool (D2E_WORKER_POOL, else
+#                         PREFECT_POOL, else process-pool) are considered.
 #
 # Provisioning is lockfile-only (pixi --frozen): no resolution at run time.
 # A .d2e-env-ready marker (artifact sha256, or lockfile hash for --dir) makes
@@ -28,7 +31,17 @@ install_hana() { # $1 = plugin dir
   local manifest="$1/pyproject.toml"
   grep -q 'sqlalchemy-hana' "$manifest" || return 0
   pixi run --frozen --manifest-path "$manifest" \
-    pip install --quiet "sqlalchemy-hana==${SQLALCHEMY_HANA_VERSION:-2.2.0}"
+    pip install --quiet --retries 1 --timeout 15 \
+    "sqlalchemy-hana==${SQLALCHEMY_HANA_VERSION:-2.2.0}"
+}
+
+# Warn-and-continue like install_hana_drivers.sh: the driver comes from PyPI,
+# so an offline / air-gapped install must not fail flow runs that never touch
+# HANA. Returns 1 so the caller leaves the :hana stamp off and retries later.
+try_install_hana() { # $1 = plugin dir
+  install_hana "$1" && return 0
+  log "WARNING: sqlalchemy-hana install failed for $1 (no PyPI access?); continuing without HANA support"
+  return 1
 }
 
 # A named environment need not be declared for every platform this image is
@@ -70,9 +83,6 @@ install_env() { # $1 = plugin dir
   local dir="$1" manifest="$1/pyproject.toml"
   [ -f "$manifest" ] || { log "no pyproject.toml in $dir"; return 1; }
   pixi install --frozen --manifest-path "$manifest" || return 1
-  if [ "${INSTALL_SQLALCHEMY_HANA:-false}" = "true" ]; then
-    install_hana "$dir" || return 1
-  fi
   # Additional named environments some plugins declare (e.g. the NER stack's
   # self-contained env in data_transformation).
   if grep -qE '^ner *= \{' "$manifest"; then
@@ -119,13 +129,18 @@ provision_dir() { # $1 = extracted plugin dir, $2 = marker value
   # build strips out of the baked envs (see slim-envs.sh).
   if [ "${stamp%:hana}" != "$stamp" ] && [ "$have" = "${stamp%:hana}" ]; then
     log "adding HANA driver to $dir"
-    install_hana "$dir" || return 1
+    try_install_hana "$dir" || return 0
     printf '%s' "$stamp" > "$dir/.d2e-env-ready"
     log "ready: $dir"
     return 0
   fi
   log "provisioning $dir"
   install_env "$dir" || return 1
+  # A failed driver install still leaves a usable env: stamp it without :hana
+  # so the next run retries only the top-up.
+  if [ "${stamp%:hana}" != "$stamp" ] && ! try_install_hana "$dir"; then
+    stamp="${stamp%:hana}"
+  fi
   printf '%s' "$stamp" > "$dir/.d2e-env-ready"
   log "ready: $dir"
 }
@@ -187,9 +202,17 @@ watch_loop() {
     python3 - <<'EOF' | while IFS= read -r artifact; do provision_artifact "$artifact"; done
 import json, os, urllib.request
 try:
+    body = {}
+    queue = os.environ.get("D2E_WORKER_QUEUE")
+    if queue:
+        pool = os.environ.get("D2E_WORKER_POOL") or os.environ.get("PREFECT_POOL") or "process-pool"
+        body = {
+            "work_pools": {"name": {"any_": [pool]}},
+            "deployments": {"work_queue_name": {"any_": [queue]}},
+        }
     req = urllib.request.Request(
         os.environ["PREFECT_API_URL"] + "/deployments/filter",
-        data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+        data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(req, timeout=30) as r:
         seen = set()
         for dep in json.load(r):

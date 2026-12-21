@@ -1,3 +1,7 @@
+import InputParser from '../lib/utils/InputParser'
+import RangeConstraintTokenDefinition from '../lib/utils/RangeConstraintTokenDefinition'
+import RangeConstraintPatternDefinition from '../lib/utils/RangeConstraintPatternDefinition'
+
 export type WizardFieldType = 'text' | 'num' | 'datetime' | 'time' | 'yearRange' | 'conceptSet'
 export type WizardSurface = 'wizardApp' | 'cohortBuilder'
 export type WizardFlow = 'required-fields' | 'table1-config'
@@ -163,8 +167,8 @@ export function getWizardGroupCompletionHint(group: ResolvedWizardFieldGroup): s
     labels.length < 2
       ? labels[0] || 'this group'
       : labels.length === 2
-      ? labels.join(' and ')
-      : `${labels.slice(0, -1).join(', ')}, and ${labels[labels.length - 1]}`
+        ? labels.join(' and ')
+        : `${labels.slice(0, -1).join(', ')}, and ${labels[labels.length - 1]}`
 
   if (minAnswered !== undefined && maxAnswered !== undefined) {
     if (minAnswered === maxAnswered) {
@@ -648,6 +652,103 @@ export function parseNumericInput(rawValue: string): NumericFilterValue[] {
   }
 
   return []
+}
+
+const numericExpressionParser = new InputParser(
+  RangeConstraintTokenDefinition.tokenDefinitions,
+  RangeConstraintPatternDefinition.acceptedPatterns
+)
+
+export function parseNumericExpression(rawValue: string): NumericFilterValue[] {
+  const input = String(rawValue || '').trim()
+  if (!input) {
+    return []
+  }
+
+  const parsedValues: NumericFilterValue[] = []
+  let hasInvalidPart = false
+  numericExpressionParser.parseInput(
+    input,
+    (_inputPart: string, parsedValue: NumericFilterValue) => {
+      parsedValues.push(parsedValue)
+    },
+    () => {
+      hasInvalidPart = true
+    }
+  )
+
+  if (!hasInvalidPart && parsedValues.length > 0) {
+    return parsedValues
+  }
+  return parseNumericInput(input)
+}
+
+/**
+ * Strict parser for the wizard parameters modal. Accepts exactly one expression in
+ * one of the documented formats:
+ *   - a single value: "60"
+ *   - an open range: ">60", "<60", ">=60", "<=60"
+ *   - an interval including or excluding both endpoints: "[50-80]", "]50-80["
+ * Negative values use the "(-x)" form, e.g. ">=(-5)" or "[(-10)-5]".
+ * Spaces and commas inside the expression are not allowed (">= 60", "[50 - 80]",
+ * ">=50, <70"); surrounding whitespace is ignored.
+ * Returns null for anything else (several expressions, "[50-80[", "NoValue", ...).
+ */
+export function parseWizardNumericExpression(rawValue: unknown): NumericFilterValue | null {
+  const input = String(rawValue ?? '').trim()
+  if (!input || /[\s,]/.test(input)) {
+    return null
+  }
+
+  const parsedValues: NumericFilterValue[] = []
+  let hasInvalidPart = false
+  numericExpressionParser.parseInput(
+    input,
+    (_inputPart: string, parsedValue: NumericFilterValue) => {
+      parsedValues.push(parsedValue)
+    },
+    () => {
+      hasInvalidPart = true
+    }
+  )
+
+  if (hasInvalidPart || parsedValues.length !== 1) {
+    return null
+  }
+  const [parsed] = parsedValues
+  if (Array.isArray(parsed.and)) {
+    const [lower, upper] = parsed.and
+    const isInclusive = lower?.op === '>=' && upper?.op === '<='
+    const isExclusive = lower?.op === '>' && upper?.op === '<'
+    return isInclusive || isExclusive ? parsed : null
+  }
+  return typeof parsed.value === 'number' && Number.isFinite(parsed.value) ? parsed : null
+}
+
+export function formatNumericFilterValues(values: NumericFilterValue[]): string {
+  return values.map(formatNumericFilterValue).filter(Boolean).join(' ')
+}
+
+function formatNumericOperand(value: unknown): string {
+  return typeof value === 'number' && value < 0 ? `(${value})` : String(value)
+}
+
+function formatNumericFilterValue(value: NumericFilterValue): string {
+  if (Array.isArray(value?.and)) {
+    const lower = value.and.find(bound => bound.op === '>' || bound.op === '>=')
+    const upper = value.and.find(bound => bound.op === '<' || bound.op === '<=')
+    if (!lower || !upper) {
+      return ''
+    }
+    const open = lower.op === '>' ? ']' : '['
+    const close = upper.op === '<' ? '[' : ']'
+    return `${open}${formatNumericOperand(lower.value)}-${formatNumericOperand(upper.value)}${close}`
+  }
+  if (value?.value === undefined || value.value === null) {
+    return ''
+  }
+  const operand = formatNumericOperand(value.value)
+  return value.op && value.op !== '=' ? `${value.op}${operand}` : operand
 }
 
 export function getFieldAttrKey(configPath: string): string {

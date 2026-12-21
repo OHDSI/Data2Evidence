@@ -10,7 +10,7 @@ spec:
     - ReadWriteOnce
   resources:
     requests:
-      storage: 10Gi
+      storage: {{ (.Values.trex).pvcSize | default "10Gi" }}
   {{- if not .Values.global.disableVolumeName }}
   volumeName: apptier-pv-1
   {{- end }}
@@ -27,7 +27,7 @@ spec:
     - ReadWriteOnce
   resources:
     requests:
-      storage: 10Gi
+      storage: {{ (.Values.storage).pvcSize | default "10Gi" }}
   {{- if not .Values.global.disableVolumeName }}
   volumeName: apptier-pv-3
   {{- end }}

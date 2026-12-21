@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, openAdminPortalFromAtlas } from '../fixtures'
 
 const TEST_NAME = 'Resources'
 const SHOULD_SKIP = true
@@ -11,11 +11,11 @@ test(TEST_NAME, async ({ page }) => {
   await page.locator('input[name="password"]').click()
   await page.locator('input[name="password"]').fill('Updatepassword12345')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await page.getByTestId('button').nth(1).click()
-  await page.getByRole('button', { name: 'Switch to Admin portal' }).click()
-  await page.getByRole('link', { name: 'Datasets' }).click()
-  await page.getByText('Select action').click()
-  await page.getByRole('option', { name: 'Resources' }).click()
+  await openAdminPortalFromAtlas(page)
+  await page.getByRole('link', { name: 'Data sources' }).click()
+  const demoDataset = page.getByRole('row', { name: /Demo dataset.*webapi/i })
+  await demoDataset.getByRole('button', { name: 'Actions' }).click()
+  await page.getByRole('menuitem', { name: 'Manage resources' }).click()
   await expect(page.getByRole('dialog')).toMatchAriaSnapshot(`- button "Add file"`)
   await expect(page.getByTestId('dialog').locator('thead')).toMatchAriaSnapshot(`- columnheader "Filename"`)
   await expect(page.getByTestId('dialog').locator('thead')).toMatchAriaSnapshot(`- columnheader "Size"`)
@@ -26,8 +26,8 @@ test(TEST_NAME, async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText('Add file')
   await page.getByRole('button', { name: 'Add' }).click()
   await page.getByRole('button', { name: 'Done' }).click()
-  await page.getByText('Select action').click()
-  await page.getByRole('option', { name: 'Resources' }).click()
+  await page.getByRole('button', { name: 'Actions' }).first().click()
+  await page.getByRole('menuitem', { name: 'Manage resources' }).click()
   await page.getByRole('button', { name: 'Add file' }).click()
   await page.getByRole('button', { name: 'Add file' }).setInputFiles('METADATA.csv')
   await page.getByRole('button', { name: 'Add' }).click()

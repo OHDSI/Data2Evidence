@@ -3,13 +3,20 @@
 # in pyproject.toml/pixi.lock. cwd = plugin dir; flows resolve
 # <cwd>/duckdb_extensions.
 set -euo pipefail
-DUCKDB_VERSION="1.4.4"
+DUCKDB_VERSION="2.0.0"
 EXTENSIONS="postgres_scanner fts"
+# Native code: fetch the build for the CPU the env is provisioned on (the worker
+# image is built for amd64 and arm64).
+case "$(uname -m)" in
+  x86_64)  DUCKDB_PLATFORM=linux_amd64 ;;
+  aarch64) DUCKDB_PLATFORM=linux_arm64 ;;
+  *) echo "setup_assets: unsupported arch $(uname -m) for DuckDB extensions" >&2; exit 1 ;;
+esac
 mkdir -p duckdb_extensions
 for ext in $EXTENSIONS; do
   [ -f "duckdb_extensions/${ext}.duckdb_extension" ] && continue
   curl -fLsS --retry 3 -o "duckdb_extensions/${ext}.duckdb_extension.gz" \
-    "https://extensions.duckdb.org/v${DUCKDB_VERSION}/linux_amd64/${ext}.duckdb_extension.gz"
+    "https://extensions.duckdb.org/v${DUCKDB_VERSION}/${DUCKDB_PLATFORM}/${ext}.duckdb_extension.gz"
   gzip -d "duckdb_extensions/${ext}.duckdb_extension.gz"
 done
 

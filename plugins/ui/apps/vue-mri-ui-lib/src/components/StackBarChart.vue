@@ -21,10 +21,12 @@ import axios from 'axios'
 import { useNotificationStore } from '../stores/notifications'
 import Plotly from '../lib/CustomPlotly'
 import Constants from '../utils/Constants'
+import { createResetViewButton } from '../utils/plotlyResetView'
 import processCSV from '../utils/ProcessCSV'
 import { isAbortError } from '../utils/saveFile'
 import { generateDownloadFileName } from '../utils/generateDownloadFileName'
 import { postProcessBarChartData } from './helpers/postProcessBarChartData'
+import { ChartNoDataState, getChartNoDataState } from './helpers/chartNoDataState'
 import StackBarChartLegend from './StackBarChartLegend.vue'
 import { applyById, getEffectiveBarChartMode, OVERLAY_BAR_OPACITY, KDE_FILL_ALPHA } from './StackBarModes/modes'
 
@@ -60,24 +62,7 @@ export default {
     this.config = {
       ...Constants.PlotlyConsts.config,
       displayModeBar: true,
-      modeBarButtons: [
-        [
-          {
-            name: 'resetScaleCustom',
-            title: 'Reset view',
-            icon: {
-              width: 857.1,
-              height: 1000,
-              path: 'm857 350q0-87-34-166t-91-137-137-92-166-34q-96 0-183 41t-147 114q-4 6-4 13t5 11l76 77q6 5 14 5 9-1 13-7 41-53 100-82t126-29q58 0 110 23t92 61 61 91 22 111-22 111-61 91-92 61-110 23q-55 0-105-20t-90-57l77-77q17-16 8-38-10-23-33-23h-250q-15 0-25 11t-11 25v250q0 24 22 33 22 10 39-8l72-72q60 57 137 88t159 31q87 0 166-34t137-92 91-137 34-166z',
-              transform: 'matrix(1 0 0 -1 0 850)',
-            },
-
-            click: function (gd) {
-              this.clearSelectionState({ plotElement: gd, resetAxes: true })
-            }.bind(this),
-          },
-        ],
-      ],
+      modeBarButtons: [[createResetViewButton(gd => this.clearSelectionState({ plotElement: gd, resetAxes: true }))]],
     }
     this.setupAxes()
     this.setFireRequest()
@@ -164,7 +149,7 @@ export default {
           ({ cancelToken }) =>
             this.fireQuery({
               url: '/analytics-svc/api/services/population/json/barchart',
-              params: { mriquery: JSON.stringify(this.getBookmarksData), datasetId: this.getBookmarksData.datasetId },
+              params: { mriquery: JSON.stringify(this.getBookmarksData), datasetId: this.getSelectedDataset.id },
               cancelToken,
             }),
           response => {
@@ -178,12 +163,15 @@ export default {
             }
             this.setupPlotly()
 
+            const noDataState = getChartNoDataState(this.chartData, this.getText('MRI_PA_NO_MATCHING_PATIENTS'))
+            this.$emit('noDataStateChange', noDataState, this.chartData.maxResultSize)
+
             if (this.chartData.hasOwnProperty('noDataReason')) {
               this.setCurrentPatientCount({
                 currentPatientCount: '--',
               })
 
-              if (this.chartData.noDataReason !== this.getText('MRI_PA_NO_MATCHING_PATIENTS')) {
+              if (noDataState === ChartNoDataState.ERROR) {
                 this.notificationStore.setAlertMessage({
                   message: this.chartData.noDataReason,
                 })
@@ -281,6 +269,7 @@ export default {
       'isFireRequestHeld',
       'getHasAssignedConfig',
       'getBookmarksData',
+      'getSelectedDataset',
       'getChartableFilterCardByInstanceId',
       'sortProperty',
       'processResponse',
@@ -505,6 +494,10 @@ export default {
       }
     },
     handleNoDataResponse(noDataReason) {
+      this.$emit('noDataStateChange', ChartNoDataState.ERROR)
+      this.notificationStore.setAlertMessage({
+        message: noDataReason || this.getText('MRI_PA_CHART_NO_DATA_DEFAULT_MESSAGE'),
+      })
       if (this.stackBarChart) {
         Plotly.purge(this.stackBarChart)
       }
