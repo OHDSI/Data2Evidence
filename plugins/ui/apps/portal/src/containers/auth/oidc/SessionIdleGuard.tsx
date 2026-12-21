@@ -44,19 +44,36 @@ export const SessionIdleGuard: FC<SessionIdleGuardProps> = ({ idleTimeoutMs }) =
   const warningMs = Math.min(MAX_WARNING_MS, idleTimeoutMs / 2);
   const lastActivity = useRef(Date.now());
   const warningOpen = useRef(false);
+  const expired = useRef(false);
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
+
+  const expire = useCallback(() => {
+    if (expired.current) return;
+    expired.current = true;
+    // Unsaved changes would otherwise hold the logout at a confirmation dialog.
+    window.__d2eUnsavedChangesRegistry?.clearAll?.();
+    navigateRef.current(config.ROUTES.logout);
+  }, []);
 
   const recordActivity = useCallback(() => {
     const now = Date.now();
+    // A tab that slept past the deadline must log out, not let its first input revive the session.
+    if (now - Math.max(lastActivity.current, readLastActivity()) >= idleTimeoutMs) {
+      expire();
+      return;
+    }
     lastActivity.current = now;
     writeLastActivity(now);
     warningOpen.current = false;
     setRemainingMs(null);
-  }, []);
+  }, [idleTimeoutMs, expire]);
 
   useEffect(() => {
-    recordActivity();
-  }, [recordActivity]);
+    // A reload (e.g. after a lost session) is not user activity.
+    const shared = readLastActivity();
+    if (Date.now() - shared < idleTimeoutMs) lastActivity.current = shared;
+    else recordActivity();
+  }, [idleTimeoutMs, recordActivity]);
 
   useEffect(() => {
     let pointer = "";
@@ -77,7 +94,7 @@ export const SessionIdleGuard: FC<SessionIdleGuardProps> = ({ idleTimeoutMs }) =
       lastActivity.current = Math.max(lastActivity.current, readLastActivity());
       const remaining = lastActivity.current + idleTimeoutMs - Date.now();
       if (remaining <= 0) {
-        navigateRef.current(config.ROUTES.logout);
+        expire();
         return;
       }
       warningOpen.current = remaining <= warningMs;
@@ -90,7 +107,7 @@ export const SessionIdleGuard: FC<SessionIdleGuardProps> = ({ idleTimeoutMs }) =
       ACTIVITY_EVENTS.forEach((name) => window.removeEventListener(name, onActivity));
       window.clearInterval(interval);
     };
-  }, [idleTimeoutMs, warningMs, recordActivity]);
+  }, [idleTimeoutMs, warningMs, recordActivity, expire]);
 
   const handleLogout = useCallback(() => navigate(config.ROUTES.logout), [navigate]);
 

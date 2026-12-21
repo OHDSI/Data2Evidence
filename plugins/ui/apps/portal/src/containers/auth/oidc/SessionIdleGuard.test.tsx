@@ -108,6 +108,43 @@ describe("SessionIdleGuard", () => {
     expect(screen.queryByText("Your session is about to expire")).toBeNull();
   });
 
+  it("a page load keeps earlier activity instead of counting as activity", () => {
+    localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now() - 7 * MIN));
+    renderGuard();
+    advance(1 * MIN + 1000);
+    expect(screen.getByText("Your session is about to expire")).toBeInTheDocument();
+  });
+
+  it("input after the tab slept past the deadline logs out instead of resetting", () => {
+    renderGuard();
+    jest.setSystemTime(Date.now() + 11 * MIN);
+    fireEvent.mouseMove(window, { clientX: 1, clientY: 1 });
+    fireEvent.mouseMove(window, { clientX: 5, clientY: 5 });
+    expect(mockNavigate).toHaveBeenCalledWith(config.ROUTES.logout);
+    expect(Number(localStorage.getItem(LAST_ACTIVITY_KEY))).toBeLessThan(Date.now() - 10 * MIN);
+  });
+
+  it("Stay logged in after the deadline logs out", () => {
+    renderGuard();
+    advance(8 * MIN + 1000);
+    jest.setSystemTime(Date.now() + 3 * MIN);
+    fireEvent.click(screen.getByText("Stay logged in"));
+    expect(mockNavigate).toHaveBeenCalledWith(config.ROUTES.logout);
+  });
+
+  it("clears unsaved changes so they cannot hold the idle logout", () => {
+    const clearAll = jest.fn();
+    window.__d2eUnsavedChangesRegistry = { hasAnyUnsavedChanges: () => true, getDirtyApps: () => ["mri"], clearAll };
+    try {
+      renderGuard();
+      advance(10 * MIN + 1000);
+      expect(clearAll).toHaveBeenCalledTimes(1);
+      expect(clearAll.mock.invocationCallOrder[0]).toBeLessThan(mockNavigate.mock.invocationCallOrder[0]);
+    } finally {
+      delete window.__d2eUnsavedChangesRegistry;
+    }
+  });
+
   it("Log out navigates to the logout route", () => {
     renderGuard();
     advance(8 * MIN + 1000);
