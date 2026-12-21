@@ -13,6 +13,7 @@ import {
 } from "../types.ts";
 import { parseCdmVersionForOhdsi } from "../utils/OhdsiParser.ts";
 import { assertDatasetPrerequisites } from "../utils/datasetPrerequisites.ts";
+import { getDatasetFlowRuns } from "../utils/datasetFlowRuns.ts";
 import {
   DC_DIRECT_DIALECTS_USE_TREX_VARIABLE,
   isTruthyVariable,
@@ -91,8 +92,9 @@ export class DataCharacterizationService {
   ) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
-    const flowRuns = await this.getDatasetFlowRuns(
+    const flowRuns = await getDatasetFlowRuns(
       datasetId,
+      this.flowRunNamePrefix,
       PrefectTagNames.DATA_CHARACTERIZATION,
       portalServerApi,
       prefectApi
@@ -112,8 +114,9 @@ export class DataCharacterizationService {
   ) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
-    const flowRuns = await this.getDatasetFlowRuns(
+    const flowRuns = await getDatasetFlowRuns(
       datasetId,
+      this.flowRunNamePrefix,
       PrefectTagNames.DATA_CHARACTERIZATION,
       portalServerApi,
       prefectApi
@@ -281,22 +284,6 @@ export class DataCharacterizationService {
     });
 
     return schemaMapping;
-  }
-
-  private async getDatasetFlowRuns(
-    datasetId: string,
-    tags: string[],
-    portalServerApi: PortalServerAPI,
-    prefectApi: PrefectAPI
-  ) {
-    const { databaseCode, schemaName } = await portalServerApi.getDataset(
-      datasetId
-    );
-    return await prefectApi.getFlowRunsByDataset(
-      datasetId,
-      tags,
-      `${this.flowRunNamePrefix}_${databaseCode}.${schemaName}`
-    );
   }
 
   private async getReleaseDate(

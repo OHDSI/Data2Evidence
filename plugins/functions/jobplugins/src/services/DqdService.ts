@@ -16,6 +16,7 @@ import {
 import { DataQualityOverviewParser } from "../utils/DataQualityOverviewParser.ts";
 import { parseCdmVersionForOhdsi } from "../utils/OhdsiParser.ts";
 import { assertDatasetPrerequisites } from "../utils/datasetPrerequisites.ts";
+import { getDatasetFlowRuns } from "../utils/datasetFlowRuns.ts";
 import {
   DC_DIRECT_DIALECTS_USE_TREX_VARIABLE,
   isTruthyVariable,
@@ -114,8 +115,9 @@ export class DqdService {
   public async getLatestFlowRunWithoutCohort(datasetId: string, token: string) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
-    const flowRuns = await this.getDatasetFlowRuns(
+    const flowRuns = await getDatasetFlowRuns(
       datasetId,
+      this.flowRunNamePrefix,
       PrefectTagNames.DQD,
       portalServerApi,
       prefectApi
@@ -133,8 +135,9 @@ export class DqdService {
   ) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
-    const flowRuns = await this.getDatasetFlowRuns(
+    const flowRuns = await getDatasetFlowRuns(
       datasetId,
+      this.flowRunNamePrefix,
       PrefectTagNames.DQD,
       portalServerApi,
       prefectApi
@@ -160,8 +163,9 @@ export class DqdService {
   ) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
-    const flowRuns = await this.getDatasetFlowRuns(
+    const flowRuns = await getDatasetFlowRuns(
       datasetId,
+      this.flowRunNamePrefix,
       PrefectTagNames.DQD,
       portalServerApi,
       prefectApi
@@ -363,12 +367,12 @@ export class DqdService {
     const portalServerApi = new PortalServerAPI(token);
     // exportToAres artifacts come from data characterization runs, not DQD.
     const flowRuns = (
-      await this.getDatasetFlowRuns(
+      await getDatasetFlowRuns(
         datasetId,
+        "DC",
         PrefectTagNames.DATA_CHARACTERIZATION,
         portalServerApi,
-        prefectApi,
-        "DC"
+        prefectApi
       )
     ).filter(
       (flowRun) => flowRun.state_type === FLOW_RUN_STATE_TYPES.COMPLETED
@@ -410,8 +414,9 @@ export class DqdService {
   ) {
     // Cohort runs check only a subset of patients; history covers the whole dataset.
     const flowRuns = (
-      await this.getDatasetFlowRuns(
+      await getDatasetFlowRuns(
         datasetId,
+        this.flowRunNamePrefix,
         PrefectTagNames.DQD,
         portalServerApi,
         prefectApi
@@ -470,23 +475,6 @@ export class DqdService {
     }
     return false;
   };
-
-  private async getDatasetFlowRuns(
-    datasetId: string,
-    tags: string[],
-    portalServerApi: PortalServerAPI,
-    prefectApi: PrefectAPI,
-    flowRunNamePrefix = this.flowRunNamePrefix
-  ) {
-    const { databaseCode, schemaName } = await portalServerApi.getDataset(
-      datasetId
-    );
-    return await prefectApi.getFlowRunsByDataset(
-      datasetId,
-      tags,
-      `${flowRunNamePrefix}_${databaseCode}.${schemaName}`
-    );
-  }
 
   private async getReleaseDate(
     releaseId: string,
