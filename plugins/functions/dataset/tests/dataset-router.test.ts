@@ -8,6 +8,7 @@ import {
 import { findHandler } from "../../_shared/testing/router-helpers.ts";
 import { DatasetRouter } from "../router.ts";
 import { getDatamartCreationError } from "../utils.ts";
+import { getSnapshotConfigError } from "../../_shared/webapi-datamart-config.ts";
 import { AnalyticsSvcAPI } from "../api/AnalyticsSvcAPI.ts";
 import { DbCredentialsAPI } from "../api/DbCredentialsAPI.ts";
 import { FhirGatewayAPI } from "../api/FhirGatewayAPI.ts";
@@ -278,6 +279,7 @@ interface SnapshotRun {
   registered: string[];
   dataModelLookups: number;
   errors: string[];
+  cohortLookups: unknown[][];
 }
 
 async function postSnapshot(
@@ -286,14 +288,20 @@ async function postSnapshot(
     parent?: Record<string, unknown>;
     flowStart?: () => Promise<unknown>;
     registration?: { synced: boolean; reason?: string };
+    cohort?: () => Promise<(number | string)[] | null>;
   } = {},
 ): Promise<SnapshotRun> {
   const copied: Record<string, unknown>[] = [];
   const flowStarts: unknown[][] = [];
   const registered: string[] = [];
   const errors: string[] = [];
+  const cohortLookups: unknown[][] = [];
   let dataModelLookups = 0;
   const stubs = [
+    stub(AnalyticsSvcAPI.prototype, "getCohortPatientIds", (...args: unknown[]) => {
+      cohortLookups.push(args);
+      return (options.cohort ?? (() => Promise.resolve([7, 8, 9])))();
+    }),
     stub(PortalAPI.prototype, "getDataset", () =>
       Promise.resolve((options.parent ?? WEBAPI_PARENT) as never)),
     stub(PortalAPI.prototype, "copyDataset", (input) => {
@@ -323,7 +331,7 @@ async function postSnapshot(
     });
     const { res, captured } = createMockResponse();
     await handlerFor("post", SNAPSHOT_PATH)(req, res);
-    return { captured, copied, flowStarts, registered, dataModelLookups, errors };
+    return { captured, copied, flowStarts, registered, dataModelLookups, errors, cohortLookups };
   } finally {
     stubs.forEach((s) => s.restore());
   }
@@ -527,4 +535,177 @@ Deno.test("syncWebApiSource reports a failed call as not synced instead of throw
   const { result } = await syncWith(() => Promise.reject(new Error("channel closed")));
   assertEquals(result.synced, false);
   assertEquals(result.reason?.includes("channel closed"), true);
+});
+
+// --- Cohort filter resolved on the server ----------------------------------
+
+Deno.test("snapshot resolves the cohort's patients and hands the flow only the resolved list", async () => {
+  const run = await postSnapshot({
+    snapshotCopyConfig: { cohortDefinitionId: 12, timestamp: "2019-12-31 23:59:59" },
+  });
+
+  const expected = { timestamp: "2019-12-31 23:59:59", patientsToBeCopied: [7, 8, 9] };
+  assertEquals(run.captured.statusCode, 200);
+  assertEquals(run.cohortLookups, [[WEBAPI_PARENT.id, 12]]);
+  assertEquals(run.flowStarts[0][2], expected);
+  assertEquals(run.copied[0].flowParameters, { snapshotCopyConfig: expected });
+});
+
+Deno.test("snapshot accepts a cohort id sent as a numeric string", async () => {
+  const run = await postSnapshot({ snapshotCopyConfig: { cohortDefinitionId: "12" } });
+
+  assertEquals(run.captured.statusCode, 200);
+  assertEquals(run.flowStarts[0][2], { patientsToBeCopied: [7, 8, 9] });
+});
+
+for (const [name, config, message] of [
+  ["a cohort id that is not an integer", { cohortDefinitionId: "abc" }, "snapshotCopyConfig.cohortDefinitionId must be an integer cohort id"],
+  ["a negative cohort id", { cohortDefinitionId: -1 }, "snapshotCopyConfig.cohortDefinitionId must be an integer cohort id"],
+  ["a cohort id of null", { cohortDefinitionId: null }, "snapshotCopyConfig.cohortDefinitionId must be an integer cohort id"],
+  ["a cohort id above the 32-bit range", { cohortDefinitionId: 2147483648 }, "snapshotCopyConfig.cohortDefinitionId must be an integer cohort id"],
+  [
+    "a cohort id together with a patient list",
+    { cohortDefinitionId: 12, patientsToBeCopied: [1] },
+    "snapshotCopyConfig.cohortDefinitionId and patientsToBeCopied cannot both be set. Send one of them",
+  ],
+] as const) {
+  Deno.test(`snapshot refuses ${name} without a lookup or a row`, async () => {
+    const run = await postSnapshot({ snapshotCopyConfig: config });
+
+    assertEquals(run.captured.statusCode, 400);
+    assertEquals(run.captured.body, message);
+    assertEquals(run.cohortLookups.length, 0);
+    assertEquals(run.copied.length, 0);
+  });
+}
+
+Deno.test("snapshot refuses a cohort that is not in the dataset without writing a row", async () => {
+  const run = await postSnapshot(
+    { snapshotCopyConfig: { cohortDefinitionId: 99 } },
+    { cohort: () => Promise.resolve(null) },
+  );
+
+  assertEquals(run.captured.statusCode, 400);
+  assertEquals(run.captured.body, "Cohort 99 was not found in the dataset");
+  assertEquals(run.copied.length, 0);
+  assertEquals(run.flowStarts.length, 0);
+});
+
+Deno.test("snapshot refuses a cohort with no patients without writing a row", async () => {
+  const run = await postSnapshot(
+    { snapshotCopyConfig: { cohortDefinitionId: 12 } },
+    { cohort: () => Promise.resolve([]) },
+  );
+
+  assertEquals(run.captured.statusCode, 400);
+  assertEquals(run.captured.body, "Cohort 12 has no patients to copy");
+  assertEquals(run.copied.length, 0);
+  assertEquals(run.flowStarts.length, 0);
+});
+
+Deno.test("snapshot answers 502 and writes nothing when the cohort lookup fails", async () => {
+  const run = await postSnapshot(
+    { snapshotCopyConfig: { cohortDefinitionId: 12 } },
+    { cohort: () => Promise.reject(new Error("analytics down")) },
+  );
+
+  assertEquals(run.captured.statusCode, 502);
+  assertEquals(run.copied.length, 0);
+  assertEquals(run.flowStarts.length, 0);
+  assertEquals(run.registered.length, 0);
+});
+
+Deno.test("snapshot keeps the table filter and date and drops the cohort id", async () => {
+  const run = await postSnapshot({
+    snapshotCopyConfig: { cohortDefinitionId: 12, tableConfig: PERSON_TABLE, timestamp: "2019-12-31 23:59:59" },
+  });
+
+  const expected = { tableConfig: PERSON_TABLE, timestamp: "2019-12-31 23:59:59", patientsToBeCopied: [7, 8, 9] };
+  assertEquals(run.captured.statusCode, 200);
+  assertEquals(run.flowStarts[0][2], expected);
+  assertEquals(run.copied[0].flowParameters, { snapshotCopyConfig: expected });
+});
+
+Deno.test("snapshot stores each resolved patient once", async () => {
+  const run = await postSnapshot(
+    { snapshotCopyConfig: { cohortDefinitionId: 12 } },
+    { cohort: () => Promise.resolve([7, 8, 7, 9, 8]) },
+  );
+
+  assertEquals(run.captured.statusCode, 200);
+  assertEquals(run.flowStarts[0][2], { patientsToBeCopied: [7, 8, 9] });
+});
+
+Deno.test("snapshot answers 5xx and writes nothing when the resolved ids are invalid", async () => {
+  const run = await postSnapshot(
+    { snapshotCopyConfig: { cohortDefinitionId: 12 } },
+    { cohort: () => Promise.resolve([7, "x"]) },
+  );
+
+  assertEquals(run.captured.statusCode, 502);
+  assertEquals(run.copied.length, 0);
+  assertEquals(run.flowStarts.length, 0);
+});
+
+// --- AnalyticsSvcAPI.getCohortPatientIds -----------------------------------
+
+function cohortLookupWith(get: (url: string) => Promise<unknown>) {
+  const api = new AnalyticsSvcAPI("Bearer t");
+  const urls: string[] = [];
+  (api as unknown as { channel: unknown }).channel = {
+    get: (url: string) => {
+      urls.push(url);
+      return get(url);
+    },
+  };
+  return { api, urls };
+}
+
+Deno.test("getCohortPatientIds asks for the cohort by id with the dataset id encoded", async () => {
+  const { api, urls } = cohortLookupWith(() =>
+    Promise.resolve({ status: 200, data: { data: [{ id: 12, patientIds: [7, 8] }] } })
+  );
+  const ids = await api.getCohortPatientIds("ds/1 a", 12);
+
+  assertEquals(ids, [7, 8]);
+  assertEquals(urls.length, 1);
+  assertEquals(urls[0].endsWith("cohort/ID/12?datasetId=ds%2F1%20a"), true);
+});
+
+Deno.test("getCohortPatientIds returns null when the dataset has no such cohort", async () => {
+  const { api } = cohortLookupWith(() => Promise.resolve({ status: 200, data: { data: [] } }));
+  assertEquals(await api.getCohortPatientIds("ds", 12), null);
+});
+
+Deno.test("getCohortPatientIds returns an empty list for a cohort with no patients", async () => {
+  const { api } = cohortLookupWith(() =>
+    Promise.resolve({ status: 200, data: { data: [{ id: 12, patientIds: [] }] } })
+  );
+  assertEquals(await api.getCohortPatientIds("ds", 12), []);
+});
+
+for (const [name, answer] of [
+  ["a non-2xx status", { status: 500, data: { data: [{ patientIds: [1] }] } }],
+  ["a failure object without data", { ok: false, status: 500, body: "boom" }],
+  ["a body without a data list", { status: 200, data: {} }],
+  ["a cohort row without patient ids", { status: 200, data: { data: [{ id: 12 }] } }],
+  ["a patient id list holding an undefined entry", { status: 200, data: { data: [{ patientIds: [1, undefined] }] } }],
+] as const) {
+  Deno.test(`getCohortPatientIds throws on ${name}`, async () => {
+    const { api } = cohortLookupWith(() => Promise.resolve(answer));
+    await assertRejects(() => api.getCohortPatientIds("ds", 12));
+  });
+}
+
+Deno.test("getSnapshotConfigError bounds the cohort id to a 32-bit integer", () => {
+  const allow = { allowCohortDefinitionId: true };
+  const bad = "snapshotCopyConfig.cohortDefinitionId must be an integer cohort id";
+  assertEquals(getSnapshotConfigError({ cohortDefinitionId: 2147483647 }, allow), null);
+  assertEquals(getSnapshotConfigError({ cohortDefinitionId: "2147483647" }, allow), null);
+  assertEquals(getSnapshotConfigError({ cohortDefinitionId: 2147483648 }, allow), bad);
+  assertEquals(getSnapshotConfigError({ cohortDefinitionId: "2147483648" }, allow), bad);
+  assertEquals(getSnapshotConfigError({ cohortDefinitionId: "99999999999999999999999" }, allow), bad);
+  assertEquals(getSnapshotConfigError({ cohortDefinitionId: null }, allow), bad);
+  assertEquals(getSnapshotConfigError({ cohortDefinitionId: null }), 
+    "snapshotCopyConfig.cohortDefinitionId is not supported. Use tableConfig, patientsToBeCopied or timestamp");
 });

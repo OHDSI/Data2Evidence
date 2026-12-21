@@ -33,5 +33,7 @@ export function getDatamartCreationError(
   if (requestedType != null && requestedType !== "omop") {
     return "A data mart of a WebAPI dataset must be an OMOP dataset";
   }
-  return getSnapshotConfigError(snapshotCopyConfig);
+  return getSnapshotConfigError(snapshotCopyConfig, {
+    allowCohortDefinitionId: true,
+  });
 }

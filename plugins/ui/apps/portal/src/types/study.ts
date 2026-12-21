@@ -137,6 +137,8 @@ export interface SnapshotCopyConfig {
   timestamp?: string;
   tableConfig?: SnapshotCopyTableConfig[];
   patientsToBeCopied?: string[];
+  // Resolved to patientsToBeCopied by the server before the copy starts.
+  cohortDefinitionId?: string;
 }
 
 export interface DatasetFlowParameters {
