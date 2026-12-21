@@ -82,6 +82,12 @@ for (const [from, to] of vendorFiles) {
 }
 console.log('[postinstall] Supplied single-spa/react vendor files for the Atlas3 plugin runtime');
 
+// Only loaded when the portal's disclaimer is enabled and pending.
+copyFileSync(join(rootDir, 'node_modules/markdown-it/dist/markdown-it.min.js'), join(vendorDir, 'markdown-it.min.js'));
+for (const file of ['disclaimer.js', 'disclaimer.css']) {
+  copyFileSync(join(rootDir, 'token-keeper', file), join(resourcesDir, file));
+}
+
 // Atlas3's built assets are served as published. Branding comes from
 // settings.theme in plugins.standalone.json (OHDSI/Atlas3#184), and the WebAPI
 // fixes this file used to graft into the bundle are upstream: the cache-status

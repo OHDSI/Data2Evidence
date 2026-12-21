@@ -3,6 +3,7 @@ import { Statement } from "./def/Statement";
 import { RequestFactory, Request } from "./req/RequestFactory";
 import { RequestProcessing } from "./req/RequestProcessing";
 import { requestValidation } from "./req/RequestValidation";
+import { toCensoringThreshold } from "../utils/censoringThreshold";
 
 export class Fast {
     public statement: any;
@@ -11,13 +12,14 @@ export class Fast {
     private request: any;
     private req: Request;
 
-    constructor(public action: string, request: any, config: any, pHolderTable: any, censoringThreshold?: string) {
+    constructor(public action: string, request: any, config: any, pHolderTable: any, censoringThreshold?: number) {
 
         this.statement = {};
         this.select = {};
         this.request = this.filterInactive(request);
         this.req = RequestFactory.createRequest(action, this.request, config, pHolderTable); // form parsedrequest from UI request
-        this.req.censoringThreshold = censoringThreshold;
+        this.req.censoringThreshold =
+            censoringThreshold == null ? censoringThreshold : toCensoringThreshold(censoringThreshold);
 
         this.req.parse(); //form parser container based on parsed request
 
