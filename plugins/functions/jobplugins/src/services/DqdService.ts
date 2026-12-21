@@ -407,25 +407,38 @@ export class DqdService {
     portalServerApi: PortalServerAPI,
     prefectApi: PrefectAPI
   ) {
+    // Cohort runs check only a subset of patients; history covers the whole dataset.
     const flowRuns = (
       await this.getDatasetFlowRuns(
-      datasetId,
-      PrefectTagNames.DQD,
-      portalServerApi,
-      prefectApi
-    )
+        datasetId,
+        PrefectTagNames.DQD,
+        portalServerApi,
+        prefectApi
+      )
     ).filter(
-      // filter for completed flowRuns
-      (flowRun) => flowRun.state_type === FLOW_RUN_STATE_TYPES.COMPLETED
+      (flowRun) =>
+        flowRun.state_type === FLOW_RUN_STATE_TYPES.COMPLETED &&
+        !flowRun.parameters?.options?.cohortDefinitionId
     );
     const flowRunIds = flowRuns.map((run) => run.id);
-    const dqdResults = await this.getDqdResults(prefectApi, flowRunIds);
+    if (!flowRunIds.length) {
+      return [];
+    }
+    const artifacts = await this.getDqdResults(prefectApi, flowRunIds);
 
-    return dqdResults!
-      .filter((r) => {
-        return this.isDataQualityResult(r);
-      })
-      .map((r) => r as IDataQualityResult);
+    return artifacts
+      .map((artifact) => this.parseArtifactData(artifact))
+      .filter((result) => this.isDataQualityResult(result))
+      .map((result) => result as IDataQualityResult);
+  }
+
+  /** Prefect stores the artifact payload as a JSON string in `data`. */
+  private parseArtifactData(artifact: { data?: string }) {
+    try {
+      return JSON.parse(artifact.data ?? "");
+    } catch {
+      return null;
+    }
   }
 
   private async getDqdResults(prefectApi: PrefectAPI, flowRunIds: string[]) {
