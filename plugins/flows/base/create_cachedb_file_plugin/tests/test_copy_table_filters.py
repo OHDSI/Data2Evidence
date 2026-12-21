@@ -6,6 +6,7 @@ faked. What is asserted is the CREATE TABLE ... AS SELECT the copier sends.
 """
 
 import ast
+import dataclasses
 import logging
 from types import SimpleNamespace
 
@@ -40,17 +41,28 @@ class _ReadConn:
         return self.columns
 
 
+class _Adapter:
+    """Like the base source adapter: no timezone-aware columns unless told otherwise."""
+
+    def __init__(self, utc_columns=()):
+        self._utc_columns = utc_columns
+
+    def timezone_columns(self, schema, table):
+        return self._utc_columns
+
+
 def _namespace(statements):
     """The copier's functions, compiled out of copy.py with their collaborators faked."""
     namespace = {
         "Any": object,
+        "dataclasses": dataclasses,
         "CopyParameters": CopyParameters,
         "QueryColumns": QueryColumns,
         "CDM_COLUMN_FILTER_MAP": CDM_COLUMN_FILTER_MAP,
         "ChunkStrategy": ChunkStrategy,
         "find_column_case_insensitive": find_column_case_insensitive,
         "period_overlap_predicate": period_overlap_predicate,
-        "build_source_adapter": lambda conn: None,
+        "build_source_adapter": lambda conn: _Adapter(),
         "build_chunk_config": lambda dialect, params: SimpleNamespace(dry_run=False),
         "SupportedDatabaseDialects": SimpleNamespace(POSTGRES=SimpleNamespace(value="postgres")),
         "describe_plan": lambda *args: "plan",
@@ -97,6 +109,22 @@ def _single_statement_sql(table, columns_to_copy, catalog_columns, **filters):
     query_columns = _namespace([])["build_query_columns"](table, columns_to_copy)
     statements = _run_copy_table(ChunkStrategy.SINGLE_STATEMENT, query_columns, catalog_columns, **filters)
     return next(s for s in statements if s.startswith("CREATE TABLE"))
+
+
+def test_copy_hands_the_timezone_aware_columns_of_the_source_to_the_select():
+    query_columns = _namespace([])["build_query_columns"]("measurement", ["*"])
+    namespace_hook = {}
+
+    def capture(*args, **kwargs):
+        namespace_hook["columns"] = [a for a in (*args, *kwargs.values()) if isinstance(a, QueryColumns)]
+        return "SELECT 1"
+
+    _run_copy_table(
+        ChunkStrategy.SINGLE_STATEMENT, query_columns, ["measurement_id"],
+        build_source_adapter=lambda conn: _Adapter(("created_at",)),
+        create_select_query=capture,
+    )
+    assert [c.utc_timestamp_columns for c in namespace_hook["columns"]] == [("created_at",)]
 
 
 def test_whole_table_copy_in_one_statement_keeps_only_the_cohort_patients():
