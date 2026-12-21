@@ -12,6 +12,10 @@ import { isXS2, cloneJson } from "../../utils/utils";
 import { replacePlaceholderWithTables } from "../utils/queryutils";
 import { generateDefaultAttributes, getEmptyConfig } from "./DefaultAttributes";
 import { Settings } from "../settings/Settings";
+import {
+  columnDataTypeSubquery,
+  patientViewColumnsSelect,
+} from "../catalogQueries.ts";
 let settings;
 let placeholder;
 let placeholderMap: PholderTableMapType;
@@ -24,7 +28,7 @@ function initializeSettings(settingsObj: Settings) {
   placeholderMap = settingsObj.getPlaceholderMap();
 
   QUERY = {
-    GENERATE_CONFIG_DEFAULTS_DETAILS: `SELECT DISTINCT inter.${
+    GENERATE_CONFIG_DEFAULTS_DETAILS: (dialect?: string) => `SELECT DISTINCT inter.${
       placeholderMap["@INTERACTION.INTERACTION_TYPE"]
     } AS "INTERACTION_TYPE",
          interDetails.${placeholderMap["@CODE.ATTRIBUTE"]} AS "ATTRIBUTE",
@@ -35,18 +39,11 @@ function initializeSettings(settingsObj: Settings) {
       placeholderMap["@INTERACTION.INTERACTION_ID"]
     }
          = interDetails.${placeholderMap["@CODE.INTERACTION_ID"]}
-         INNER JOIN (Select DATA_TYPE_NAME as dataType from VIEW_COLUMNS WHERE VIEW_NAME
-         = '${
-           parseDbObjectName(placeholderMap[placeholder.code]).tableName
-         }' AND COLUMN_NAME = '${placeholderMap["@CODE.VALUE"].replace(
-      /"/g,
-      ""
-    )}'
-         UNION Select DATA_TYPE_NAME as dataType from TABLE_COLUMNS WHERE TABLE_NAME
-         = '${
-           parseDbObjectName(placeholderMap[placeholder.code]).tableName
-         }' AND COLUMN_NAME
-         = '${placeholderMap["@CODE.VALUE"].replace(/"/g, "")}') dataType ON 1=1
+         INNER JOIN (${columnDataTypeSubquery(
+           dialect,
+           parseDbObjectName(placeholderMap[placeholder.code]).tableName,
+           placeholderMap["@CODE.VALUE"].replace(/"/g, "")
+         )}) dataType ON 1=1
          WHERE interDetails.${
            placeholderMap["@CODE.ATTRIBUTE"]
          } IS NOT NULL AND inter.${
@@ -65,14 +62,14 @@ function initializeSettings(settingsObj: Settings) {
     GENERATE_CONFIG_BASIC_DATA_OBS: `SELECT DISTINCT ${placeholderMap["@OBS.OBS_TYPE"]} AS BASIC_TYPE,
         'OBS' AS origin, 'NVARCHAR' as DATATYPE FROM ${placeholder.observation}`,
 
-    GENERATE_CONFIG_BASIC_DATA_PATIENT: `SELECT DISTINCT COLUMN_NAME AS BASIC_TYPE, 'PATIENT' AS origin, DATA_TYPE_NAME as DATATYPE FROM VIEW_COLUMNS
-        WHERE VIEW_NAME='${
+    GENERATE_CONFIG_BASIC_DATA_PATIENT: (dialect?: string) => `${patientViewColumnsSelect(
+      dialect,
+      parseDbObjectName(placeholderMap[placeholder.patient]).tableName
+    )}
+        UNION ${patientViewColumnsSelect(
+          dialect,
           parseDbObjectName(placeholderMap[placeholder.patient]).tableName
-        }'
-        UNION SELECT DISTINCT COLUMN_NAME AS BASIC_TYPE, 'PATIENT' AS origin, DATA_TYPE_NAME as DATATYPE FROM VIEW_COLUMNS
-        WHERE VIEW_NAME='${
-          parseDbObjectName(placeholderMap[placeholder.patient]).tableName
-        }'`,
+        )}`,
   };
 }
 
@@ -111,10 +108,16 @@ function translateDBType(dbType: string): string {
  * Returns the query after replacing the schema with an alternative one, if provided.
  * @param   {String}   query             Query Name
  * @param   {[String]} alternativeSchema Optional, Alternative Schema to replace the default "CDMDEFAULT".
+ * @param   {String}   dialect           Dialect of the connection that will run the query.
  * @returns {String}   SQL Statement, after optional replacement.
  */
-function getQueryString(queryName, alternativeSchema?) {
-  let query = QUERY[queryName];
+function getQueryString(queryName, alternativeSchema?, dialect?: string) {
+  // Catalog queries are built per call from the caller's dialect, so the shared
+  // QUERY state never depends on which connection initialised it.
+  let query =
+    typeof QUERY[queryName] === "function"
+      ? QUERY[queryName](dialect)
+      : QUERY[queryName];
   if (alternativeSchema) {
     query = query.replace("CDMDEFAULT", alternativeSchema);
   } else {
@@ -156,7 +159,11 @@ function addBasicDataRecommendationToConfig(
   } else {
     //conn = new Connection($.hdb.getConnection({ isolationLevel: $.hdb.isolation.SERIALIZABLE }));
   }
-  const queryPatient = getQueryString("GENERATE_CONFIG_BASIC_DATA_PATIENT");
+  const queryPatient = getQueryString(
+    "GENERATE_CONFIG_BASIC_DATA_PATIENT",
+    undefined,
+    connection.dialect
+  );
 
   let query =
     getQueryString("GENERATE_CONFIG_BASIC_DATA_OBS") +
@@ -262,7 +269,11 @@ function addRecommendationToConfig(
     //conn = new Connection($.hdb.getConnection({ isolationLevel: $.hdb.isolation.SERIALIZABLE }));
   }
 
-  let query = `${getQueryString("GENERATE_CONFIG_DEFAULTS_DETAILS")}  union all
+  let query = `${getQueryString(
+    "GENERATE_CONFIG_DEFAULTS_DETAILS",
+    undefined,
+    connection.dialect
+  )}  union all
          ${getQueryString("GENERATE_CONFIG_DEFAULTS_MEASURES")}
          order by "INTERACTION_TYPE", "ATTRIBUTE"`;
 

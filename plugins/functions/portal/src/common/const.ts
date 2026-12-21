@@ -2,7 +2,7 @@ export const DATASET_QUERY_ROLES = ["researcher", "systemAdmin"] as const;
 export const DATASET_RESEARCHER_ROLE = "researcher";
 export const DATASET_SYSTEM_ADMIN_ROLE = "systemAdmin";
 export const VISIBILITY_STATUS = ["HIDDEN", "PUBLIC", "DEFAULT"];
-export const DATABASE_DIALECTS = ["postgres", "hana", "duckdb", "snowflake"];
+export const DATABASE_DIALECTS = ["postgres", "hana", "duckdb", "snowflake", "databricks"];
 export const CDM_SCHEMA_OPTION = {
   CREATE_CDM: "create_cdm",
   NO_CDM: "no_cdm",

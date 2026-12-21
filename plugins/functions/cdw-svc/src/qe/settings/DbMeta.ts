@@ -3,6 +3,7 @@ import { Connection as connLib } from "@alp/alp-base-utils";
 import ConnectionInterface = connLib.ConnectionInterface;
 import CallBackInterface = connLib.CallBackInterface;
 import * as Utils from "./Utils";
+import { columnNamesQuery } from "../catalogQueries.ts";
 export class DbMeta {
   constructor(public connection: ConnectionInterface) {}
   public getColumns(dbObject: string, cb: CallBackInterface) {
@@ -18,43 +19,12 @@ export class DbMeta {
       //   return cb(invalidErrorMsg, defaultList);
       // }
       
-      let query = ""
-      let parameters;
-      if (this.connection.dialect === "hana") {
-        query = `SELECT COLUMN_NAME 
-        FROM TABLE_COLUMNS
-        WHERE SCHEMA_NAME = ?
-        AND TABLE_NAME = ?
-        UNION
-        SELECT COLUMN_NAME 
-        FROM VIEW_COLUMNS 
-        WHERE SCHEMA_NAME = ?
-        AND VIEW_NAME = ?
-        ORDER BY \"COLUMN_NAME\"`
-        parameters = [
-          { value: schema },
-          { value: parsedName.tableName },
-          { value: schema },
-          { value: parsedName.tableName },
-        ]
-      }else{
-        query =  `SELECT COLUMN_NAME AS \"COLUMN_NAME\" 
-        from information_schema.columns 
-        where table_catalog = ?::text AND table_schema = ?::text AND TABLE_NAME = ?::text 
-        UNION 
-        SELECT column_name as \"COLUMN_NAME\" 
-        from duckdb_columns() 
-        WHERE database_name = ?::text and schema_name = ?::text and table_name = ?::text
-        ORDER BY \"column_name\"`
-        parameters = [
-          { value: this.connection.connection.__database },
-          { value: schema },
-          { value: parsedName.tableName },
-          { value: this.connection.connection.__database },
-          { value: schema },
-          { value: parsedName.tableName },
-        ]
-      }
+      const { sql: query, parameters } = columnNamesQuery(
+        this.connection.dialect,
+        this.connection.connection?.__database,
+        schema,
+        parsedName.tableName
+      );
       this.connection.executeQuery(
        query,
        parameters,
