@@ -1,3 +1,4 @@
+import { NO_CDM_RESPONSE } from "../_shared/no-cdm.ts";
 import express, { NextFunction, Request, Response } from "npm:express";
 import { Buffer } from "node:buffer";
 import fs from "node:fs/promises";
@@ -68,9 +69,14 @@ export class DatasetRouter {
             await analyticsSvcAPI.getCdmSchemaSnapshotMetadata(datasetId);
           return res.status(200).json(metadata);
         } catch (error: any) {
-          // Pass on a client error from analytics-svc, such as a dataset without a CDM.
-          if (error.status >= 400 && error.status < 500) {
-            return res.status(error.status).send(error.response?.data);
+          if (error?.status === 400 && error.response?.data?.code === NO_CDM_RESPONSE.code) {
+            return res.status(400).send(NO_CDM_RESPONSE.message);
+          }
+          // Keep other client errors' status, but not analytics-svc's body.
+          if (error?.status >= 400 && error.status < 500) {
+            return res
+              .status(error.status)
+              .send("Request rejected by analytics-svc");
           }
           this.logger.error(
             `Error when getting CDM schema snapshot metadata: ${JSON.stringify(
@@ -430,7 +436,7 @@ export class DatasetRouter {
           .send("Creating new versions of source datasets is no longer supported");
       }
       if (schemaOption === CDMSchemaTypes.NoCDM) {
-        return res.status(400).send("This dataset has no CDM.");
+        return res.status(400).send(NO_CDM_RESPONSE.message);
       }
 
       const sourceHasSchema = schemaName.trim() !== "";

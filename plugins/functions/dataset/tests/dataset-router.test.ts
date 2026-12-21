@@ -111,25 +111,42 @@ Deno.test("metadata endpoint returns 500 when the analytics call fails", async (
   }
 });
 
-Deno.test("metadata endpoint passes on a client error from analytics-svc", async () => {
-  const apiStub = stub(
-    AnalyticsSvcAPI.prototype,
-    "getCdmSchemaSnapshotMetadata",
-    () => Promise.reject({ status: 400, response: { data: "This dataset has no CDM." } }),
-  );
+for (const [status, data, expectedStatus] of [
+  [400, { code: "NO_CDM", message: "untrusted message" }, 400],
+  [400, "<html>Bad Request</html>", 400],
+  [400, { code: "OTHER" }, 400],
+  [403, { code: "NO_CDM" }, 403],
+  [500, { code: "NO_CDM" }, 500],
+] as const) {
+  Deno.test(`metadata handles analytics ${status} with ${JSON.stringify(data)}`, async () => {
+    const apiStub = stub(
+      AnalyticsSvcAPI.prototype,
+      "getCdmSchemaSnapshotMetadata",
+      () => Promise.reject({ status, response: { data } }),
+    );
 
-  try {
-    const req = createMockRequest({ query: { datasetId: "no-cdm" }, headers: AUTH });
-    const { res, captured } = createMockResponse();
+    try {
+      const req = createMockRequest({ query: { datasetId: "no-cdm" }, headers: AUTH });
+      const { res, captured } = createMockResponse();
 
-    await handlerFor("get", METADATA_PATH)(req, res);
+      await handlerFor("get", METADATA_PATH)(req, res);
 
-    assertEquals(captured.statusCode, 400);
-    assertEquals(captured.body, "This dataset has no CDM.");
-  } finally {
-    apiStub.restore();
-  }
-});
+      assertEquals(captured.statusCode, expectedStatus);
+      const isNoCdm = status === 400 &&
+        typeof data === "object" && data.code === "NO_CDM";
+      assertEquals(
+        captured.body,
+        isNoCdm
+          ? "This dataset has no CDM."
+          : expectedStatus < 500
+          ? "Request rejected by analytics-svc"
+          : "Error when getting CDM schema snapshot metadata",
+      );
+    } finally {
+      apiStub.restore();
+    }
+  });
+}
 
 // The auth case. Documents a real gap: AnalyticsSvcAPI's constructor throws on
 // a missing token, and in the metadata handler it is constructed OUTSIDE the
