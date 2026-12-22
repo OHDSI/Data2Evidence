@@ -172,20 +172,31 @@ export async function acceptAtlasLicense(page: Page) {
   await licenseDialog.waitFor({ state: 'hidden' })
 }
 
-export async function openAtlasAccount(page: Page, username: string | RegExp = /admin/i) {
+export async function openAtlasUserMenu(page: Page, username: string | RegExp = /admin/i) {
   await acceptAtlasLicense(page)
-
-  const atlasUser = page.getByRole('button', { name: username })
-  try {
-    await atlasUser.waitFor({ state: 'visible', timeout: 15000 })
-    await atlasUser.click()
-  } catch {
-    // Admin users may land directly in the portal shell after login.
-    await page.getByRole('link', { name: 'Account' }).click()
-  }
+  await page.getByRole('button', { name: username }).click()
 }
 
-export async function openAdminPortalFromAtlas(page: Page) {
+export async function openPortalUserMenu(page: Page) {
+  await page.locator('.d2e-nav-user').last().click()
+}
+
+export async function openAtlasAccount(page: Page, username: string | RegExp = /admin/i) {
+  const portalUser = page.locator('.d2e-nav-user').last()
+  await portalUser.or(page.getByRole('button', { name: username })).first().waitFor({ state: 'visible' })
+  if (await portalUser.isVisible()) {
+    // Admin users may land directly in the portal shell after login.
+    await portalUser.click()
+    await page.getByRole('menuitem', { name: 'My account' }).click()
+    await acceptAtlasLicense(page)
+  } else {
+    await openAtlasUserMenu(page, username)
+    await page.getByTestId('account-menu-plugin:account:my-account').click()
+  }
+  await page.getByRole('heading', { name: 'Account details' }).waitFor({ state: 'visible' })
+}
+
+export async function openAdminPortalFromAtlas(page: Page, username: string | RegExp = /admin/i) {
   if (
     await page
       .getByRole('heading', { name: 'Users' })
@@ -196,16 +207,26 @@ export async function openAdminPortalFromAtlas(page: Page) {
     return
   }
 
-  await openAtlasAccount(page)
-  await page.getByRole('button', { name: 'Switch to Admin portal' }).click()
+  const goToAdminPortal = page.getByRole('button', { name: 'Go to admin portal' })
+  // Already on the account page, where /admin/i would also match this button.
+  if (!(await goToAdminPortal.isVisible().catch(() => false))) {
+    await openAtlasAccount(page, username)
+  }
+  await goToAdminPortal.click()
   await page.getByRole('heading', { name: 'Users' }).waitFor({ state: 'visible' })
 }
 
 export async function openAtlasPortalFromAdmin(page: Page) {
-  await page.getByRole('link', { name: 'Account' }).click()
-  await page.getByRole('button', { name: 'Switch to ATLAS' }).click()
+  await openPortalUserMenu(page)
+  await page.getByRole('menuitem', { name: 'My account' }).click()
   await acceptAtlasLicense(page)
+  await page.getByRole('button', { name: 'Go to researcher portal' }).click()
   await page.getByRole('link', { name: 'Data Exploration' }).waitFor({ state: 'visible' })
+}
+
+// Atlas's own Sign Out does not end the D2E session, so sign out through the portal.
+export async function signOut(page: Page) {
+  await page.goto('/d2e/portal/logout')
 }
 
 export async function openAtlasDataset(page: Page, datasetName = 'Demo dataset') {

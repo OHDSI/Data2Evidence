@@ -59,6 +59,7 @@
       }
       var data = await resp.json();
       if (data.refresh_token) localStorage.setItem(RT_KEY, data.refresh_token); // rotating RTs
+      if (data.id_token) localStorage.setItem("atlas_id_token", data.id_token);
       if (data.access_token) {
         localStorage.setItem(TOKEN_KEY, data.access_token);
         // Same-tab writes don't fire a 'storage' event, so dispatch one so Atlas3's

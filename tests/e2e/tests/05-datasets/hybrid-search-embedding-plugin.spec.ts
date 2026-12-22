@@ -1,4 +1,4 @@
-import { test, expect, openAdminPortalFromAtlas } from '../fixtures'
+import { test, expect, openAdminPortalFromAtlas, openAtlasPortalFromAdmin } from '../fixtures'
 import { MINUTE_5 } from '../const'
 
 const TEST_NAME = 'attribute-hybrid-search'
@@ -56,8 +56,7 @@ test(TEST_NAME, async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Semantic Ratio' })).toHaveValue('0.5')
   await expect(page.getByText('Enable Hybrid Search')).toBeChecked()
 
-  await page.getByRole('link', { name: 'Account' }).click()
-  await page.getByRole('button', { name: 'Switch to ATLAS' }).click()
+  await openAtlasPortalFromAdmin(page)
   await page.getByRole('button', { name: /Demo dataset.*Have access/ }).click()
   await page.getByRole('link', { name: 'Concepts' }).click()
   await page.getByRole('tab', { name: 'Search', exact: true }).click()
