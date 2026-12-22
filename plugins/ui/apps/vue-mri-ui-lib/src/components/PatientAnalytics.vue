@@ -202,6 +202,8 @@ export default {
       PANEL,
       splitterMinWidth: 0,
       rightPaneEverOpened: false,
+      // The name startNewExploration generated, while the user has not changed it.
+      autoCohortName: null,
     }
   },
   created() {
@@ -298,6 +300,27 @@ export default {
     },
     getActiveChart() {
       this.chartBusy = false
+    },
+    getBookmarks() {
+      // After a data source switch the cohort list loads behind the page, so a new
+      // exploration can be started before it arrives and get a name that is already
+      // taken. Pick the next free one once the list is in, unless the user renamed it.
+      // One check only: later list reloads (a save, a delete) must not rename it.
+      const autoName = this.autoCohortName
+      this.autoCohortName = null
+      const active = this.getActiveBookmark
+      if (!active?.isNew || !autoName || active.bookmarkname !== autoName) {
+        return
+      }
+      const freeName = this.checkCohortName(this.getText('MRI_PA_EXPLORATIONS_NEW_NAME'))
+      if (freeName === active.bookmarkname) {
+        return
+      }
+      // SET_ACTIVE_BOOKMARK clears the baseline; keep it, or the rename alone would
+      // mark the exploration as having unsaved changes.
+      const baseline = this.$store.getters.getActiveBookmarkBaseline
+      this[types.SET_ACTIVE_BOOKMARK]({ ...active, bookmarkname: freeName })
+      this[types.SET_ACTIVE_BOOKMARK_BASELINE](baseline)
     },
     getHasAssignedConfig(val) {
       if (val) {
@@ -466,6 +489,8 @@ export default {
       // Opens the builder on a fresh, uniquely named cohort.
       this.unsavedChanges.guard(async () => {
         const cohortName = this.checkCohortName(this.getText('MRI_PA_EXPLORATIONS_NEW_NAME'))
+        // Only a name picked before the cohort list is in can be a duplicate.
+        this.autoCohortName = this.$store.getters.getBookmarksLoading ? cohortName : null
         this[types.SET_ACTIVE_BOOKMARK]({ bookmarkname: cohortName, isNew: true })
         this.toggleCohorts(false)
         await this.resetChart()

@@ -49,7 +49,6 @@ describe('bootstrap/datasetWatcher', () => {
         'dispatch:setDatasetReleaseId',
         'commit:RESET_DATASET_CACHE',
         'dispatch:requestMriConfig',
-        'dispatch:setFireRequest',
         'dispatch:refreshBookmarksForDatasetSwitch',
         `commit:${SET_DATASET_RELOAD_IN_PROGRESS}`,
       ])
@@ -90,7 +89,6 @@ describe('bootstrap/datasetWatcher', () => {
         'dispatch:setDatasetReleaseId',
         'commit:RESET_DATASET_CACHE',
         'dispatch:requestMriConfig',
-        'dispatch:setFireRequest',
         'dispatch:refreshBookmarksForDatasetSwitch',
         `commit:${SET_DATASET_RELOAD_IN_PROGRESS}`,
       ])
@@ -175,8 +173,11 @@ describe('bootstrap/datasetWatcher', () => {
           mutation === SET_DATASET_RELOAD_IN_PROGRESS && payload?.datasetReloadInProgress === false
       )
       expect(finishCalls.length).toBe(1)
+      // Each reload sends its list request alongside its config request, so the
+      // superseded one has sent one too; fireBookmarkQuery drops that response
+      // because the selected dataset no longer matches.
       const refreshCalls = dispatch.mock.calls.filter(([action]) => action === 'refreshBookmarksForDatasetSwitch')
-      expect(refreshCalls.length).toBe(1)
+      expect(refreshCalls.length).toBe(2)
     })
 
     stop()
@@ -338,15 +339,16 @@ describe('bootstrap/datasetWatcher', () => {
 
     await vi.waitFor(() => {
       expect(setDatasetCount).toBe(2)
-      const setFireRequestCalls = dispatch.mock.calls.filter(([action]) => action === 'setFireRequest')
-      expect(setFireRequestCalls.length).toBe(0)
+      // Only the latest switch gets as far as loading its cohort list.
+      const refreshCalls = dispatch.mock.calls.filter(([action]) => action === 'refreshBookmarksForDatasetSwitch')
+      expect(refreshCalls.length).toBe(1)
     })
 
     requestLatest.resolve()
 
     await vi.waitFor(() => {
-      const setFireRequestCalls = dispatch.mock.calls.filter(([action]) => action === 'setFireRequest')
-      expect(setFireRequestCalls.length).toBe(1)
+      const refreshCalls = dispatch.mock.calls.filter(([action]) => action === 'refreshBookmarksForDatasetSwitch')
+      expect(refreshCalls.length).toBe(1)
 
       const reloadFinishCalls = commit.mock.calls.filter(
         ([mutation, payload]) =>
@@ -419,7 +421,7 @@ describe('bootstrap/datasetWatcher', () => {
     stop()
   })
 
-  it('keeps overlay active until dataset-switch bookmark refresh completes', async () => {
+  it('requests the cohort list alongside the config, handing it the pending config load', async () => {
     setActivePinia(createPinia())
     const portalContext = createPortalContextStore({
       getToken: async () => 'token',
@@ -431,11 +433,97 @@ describe('bootstrap/datasetWatcher', () => {
       featuresLoading: false,
     })
 
+    const config = createDeferred()
+    let configPromise: Promise<void> | undefined
+    const commit = vi.fn()
+    const dispatch = vi.fn((name: string) => {
+      if (name === 'requestMriConfig') {
+        configPromise = config.promise
+        return configPromise
+      }
+      return Promise.resolve()
+    })
+
+    const stop = installDatasetChangeWatcher(portalContext, { commit, dispatch } as any)
+
+    portalContext.applyProps({ datasetId: 'ds-2' })
+    await nextTick()
+
+    // The list goes out while the config is still loading, and gets that load to wait on.
+    await vi.waitFor(() => {
+      expect(dispatch).toHaveBeenCalledWith('refreshBookmarksForDatasetSwitch', { configReady: configPromise })
+    })
+
+    config.resolve()
+    stop()
+  })
+
+  it('lowers the overlay once the config is in, while the cohort list is still loading', async () => {
+    setActivePinia(createPinia())
+    const portalContext = createPortalContextStore({
+      getToken: async () => 'token',
+      datasetId: 'ds-1',
+      releaseId: 'rel-1',
+      username: 'user-1',
+      locale: 'en',
+      features: [],
+      featuresLoading: false,
+    })
+
+    const config = createDeferred()
     const refreshBookmarks = createDeferred()
     const commit = vi.fn()
     const dispatch = vi.fn(async (name: string) => {
+      if (name === 'requestMriConfig') {
+        await config.promise
+      }
       if (name === 'refreshBookmarksForDatasetSwitch') {
         await refreshBookmarks.promise
+      }
+    })
+    const finishCalls = () =>
+      commit.mock.calls.filter(
+        ([mutation, payload]) =>
+          mutation === SET_DATASET_RELOAD_IN_PROGRESS && payload?.datasetReloadInProgress === false
+      )
+
+    const stop = installDatasetChangeWatcher(portalContext, { commit, dispatch } as any)
+
+    portalContext.applyProps({ datasetId: 'ds-2' })
+    await nextTick()
+
+    await vi.waitFor(() => {
+      expect(dispatch).toHaveBeenCalledWith('refreshBookmarksForDatasetSwitch', expect.anything())
+    })
+    expect(finishCalls().length).toBe(0)
+
+    config.resolve()
+
+    await vi.waitFor(() => {
+      expect(finishCalls().length).toBe(1)
+    })
+
+    refreshBookmarks.resolve()
+    stop()
+  })
+
+  it('a failed cohort list load neither holds the overlay nor goes unhandled', async () => {
+    setActivePinia(createPinia())
+    const portalContext = createPortalContextStore({
+      getToken: async () => 'token',
+      datasetId: 'ds-1',
+      releaseId: 'rel-1',
+      username: 'user-1',
+      locale: 'en',
+      features: [],
+      featuresLoading: false,
+    })
+
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const commit = vi.fn()
+    const dispatch = vi.fn(async (name: string) => {
+      if (name === 'refreshBookmarksForDatasetSwitch') {
+        throw new Error('list failed')
       }
     })
 
@@ -445,24 +533,14 @@ describe('bootstrap/datasetWatcher', () => {
     await nextTick()
 
     await vi.waitFor(() => {
-      expect(dispatch).toHaveBeenCalledWith('refreshBookmarksForDatasetSwitch')
-    })
-
-    const finishCallsBeforeBookmarkRefresh = commit.mock.calls.filter(
-      ([mutation, payload]) => mutation === SET_DATASET_RELOAD_IN_PROGRESS && payload?.datasetReloadInProgress === false
-    )
-    expect(finishCallsBeforeBookmarkRefresh.length).toBe(0)
-
-    refreshBookmarks.resolve()
-
-    await vi.waitFor(() => {
-      const finishCalls = commit.mock.calls.filter(
-        ([mutation, payload]) =>
-          mutation === SET_DATASET_RELOAD_IN_PROGRESS && payload?.datasetReloadInProgress === false
+      expect(commit).toHaveBeenCalledWith(SET_DATASET_RELOAD_IN_PROGRESS, { datasetReloadInProgress: false })
+      expect(consoleError).toHaveBeenCalledWith(
+        '[datasetWatcher] Cohort list reload on dataset change failed',
+        expect.any(Error)
       )
-      expect(finishCalls.length).toBe(1)
     })
 
+    consoleError.mockRestore()
     stop()
   })
 })

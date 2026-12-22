@@ -459,6 +459,26 @@ describe('store - bookmark', () => {
         getText: (key: string) => key,
       })
 
+      it("holds a 'loadAll' response until the config it was given is in", async () => {
+        const commit = vi.fn()
+        const config = createDeferred()
+        const dispatch = vi.fn().mockResolvedValue({ data: {} })
+
+        const run = bookmarkModule.actions.fireBookmarkQuery(
+          { state: { bookmarksDatasetId: 'dataset-1' }, commit, dispatch, rootGetters: buildRootGetters('dataset-1') },
+          { method: 'get', params: { cmd: 'loadAll' }, configReady: config.promise }
+        )
+        await flushMicrotasks()
+
+        // The request is out, but nothing is processed against the old config.
+        expect(dispatch).toHaveBeenCalledWith('ajaxAuth', expect.objectContaining({ datasetId: 'dataset-1' }))
+        expect(commit).not.toHaveBeenCalledWith(types.SET_BOOKMARKS, expect.anything())
+
+        config.resolve()
+        await run
+        expect(commit).toHaveBeenCalledWith(types.SET_BOOKMARKS, expect.anything())
+      })
+
       it("drops the cached list before the request when 'loadAll' targets a different dataset", async () => {
         const commit = vi.fn()
         const request = createDeferred()
@@ -725,6 +745,55 @@ describe('store - bookmark', () => {
 
         canMaterialize.resolve()
         await run
+      })
+
+      it('sends the cohort list request before the config is in, and the shared list after it', async () => {
+        const config = createDeferred()
+        const dispatched: string[] = []
+        const dispatch = vi.fn((name: string) => {
+          dispatched.push(name)
+          return Promise.resolve()
+        })
+        const rootGetters = { getAllChartConfigs: { shared: { enabled: true } } }
+
+        const run = bookmarkModule.actions.refreshBookmarksForDatasetSwitch(
+          { dispatch, rootGetters },
+          { configReady: config.promise }
+        )
+        await flushMicrotasks()
+
+        expect(dispatch).toHaveBeenCalledWith('fireBookmarkQuery', {
+          method: 'get',
+          params: { cmd: 'loadAll' },
+          configReady: config.promise,
+        })
+        // Whether sharing is enabled is read from the config, so that call waits for it.
+        expect(dispatched).not.toContain('loadSharedBookmarkList')
+
+        config.resolve()
+        await run
+        expect(dispatched).toContain('loadSharedBookmarkList')
+      })
+
+      it('rejects, without loading the shared list, when the config fails', async () => {
+        const config = createDeferred()
+        const dispatch = vi.fn((name: string, payload?: any) => {
+          // fireBookmarkQuery fails along with the config it waits on.
+          if (name === 'fireBookmarkQuery') {
+            return payload.configReady
+          }
+          return Promise.resolve()
+        })
+        const rootGetters = { getAllChartConfigs: { shared: { enabled: true } } }
+
+        const run = bookmarkModule.actions.refreshBookmarksForDatasetSwitch(
+          { dispatch, rootGetters },
+          { configReady: config.promise }
+        )
+        config.reject(new Error('config failed'))
+
+        await expect(run).rejects.toThrow('config failed')
+        expect(dispatch).not.toHaveBeenCalledWith('loadSharedBookmarkList')
       })
     })
 

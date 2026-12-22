@@ -584,11 +584,11 @@ const loadError = computed(() => store.getters.getBookmarksLoadError)
  * A refresh keeps the rows on screen instead and lets the dialog own the
  * feedback.
  *
- * A data source switch is excluded for the same reason. That flow commits
- * `RESET_ALL_BOOKMARKS`, so `allCards` empties and this would fire — under the
- * app-wide overlay `App.vue` already shows for the switch. Two loaders again,
- * and the grid blanking underneath is what made a switch look like the whole
- * application reloading.
+ * A data source switch is excluded for the same reason while its overlay is up.
+ * That flow commits `RESET_ALL_BOOKMARKS` and requests the new list at once, so
+ * this would fire under the app-wide overlay `App.vue` shows while the config
+ * loads — two loaders again. The overlay comes down as soon as the config is in;
+ * this spinner then covers the rest of the cohort list load.
  */
 const datasetReloading = computed<boolean>(() => Boolean(store.getters.getDatasetReloadInProgress))
 /**
