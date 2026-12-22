@@ -68,21 +68,34 @@ def test_the_option_defaults_to_off():
     payload = {k: v for k, v in JOBPLUGINS_PAYLOAD.items() if k != "preserveResultsSchema"}
     opts = DCOptionsType(**payload)
     assert opts.preserveResultsSchema is False
-    assert opts.owns_results_schema is True
+    # the payload still carries a webapiSourceKey, so the run does not own the schema
+    assert opts.owns_results_schema is False
+    assert DCOptionsType(**{**payload, "webapiSourceKey": None}).owns_results_schema is True
 
 
 @pytest.mark.parametrize(
-    "use_source, preserve, owns",
+    "use_source, preserve, key, owns",
     [
-        (False, False, True),  # legacy trex run: throwaway schema
-        (False, True, False),  # data mart run
-        (True, True, False),  # webapi run on the source
-        (True, False, False),  # any other source-connection run (e.g. HANA)
+        (False, False, None, True),  # legacy trex run: throwaway schema
+        (False, False, "abc", False),  # webapi dataset without the flag: Atlas shares the schema
+        (False, True, None, False),  # fixed schema, no key
+        (False, True, "abc", False),  # data mart run
+        (True, True, "abc", False),  # webapi run on the source
+        (True, False, "abc", False),
+        (True, False, None, False),  # any other source-connection run (e.g. HANA)
+        (True, True, None, False),
     ],
 )
-def test_who_owns_the_results_schema(use_source, preserve, owns):
-    opts = _options(useSourceConnection=use_source, preserveResultsSchema=preserve)
+def test_who_owns_the_results_schema(use_source, preserve, key, owns):
+    opts = _options(
+        useSourceConnection=use_source, preserveResultsSchema=preserve, webapiSourceKey=key
+    )
     assert opts.owns_results_schema is owns
+
+
+def test_the_webapi_key_does_not_change_the_catalog_guard():
+    assert _options(webapiSourceKey=None).checks_cache_catalog is True
+    assert _options(preserveResultsSchema=False, webapiSourceKey="abc").checks_cache_catalog is False
 
 
 # Drop list
@@ -95,7 +108,7 @@ def test_a_shared_schema_drops_only_dc_owned_tables():
 
 
 def test_a_trex_run_without_the_option_still_drops_every_results_table():
-    opts = _options(preserveResultsSchema=False)
+    opts = _options(preserveResultsSchema=False, webapiSourceKey=None)
     assert tables_to_drop(opts.owns_results_schema) == RESULTS_SCHEMA_TABLES
 
 
@@ -268,7 +281,7 @@ def test_a_shared_schema_run_keeps_atlas_tables_attaches_no_hook_and_skips_roles
 
 
 def test_a_trex_run_without_the_option_is_unchanged(flow_module, monkeypatch, tmp_path):
-    opts = _options(preserveResultsSchema=False)
+    opts = _options(preserveResultsSchema=False, webapiSourceKey=None)
     dao, tables, roles = _run_create_results_schema(
         flow_module, monkeypatch, tmp_path, opts.owns_results_schema
     )

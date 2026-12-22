@@ -35,9 +35,13 @@ class DCOptionsType(BaseModel):
         """
         Whether the results schema belongs to this run alone, so the run may clear
         every results table, drop the schema on failure and assign roles on it.
-        Source-connection runs never own it: it is the customer's live schema.
+        A run owns it only if it is on trex, the dataset is not a WebAPI source
+        (`webapiSourceKey` set, Atlas shares the schema) and the schema is not a
+        fixed one (`preserveResultsSchema`). Source-connection runs never own it.
         """
-        return self.use_trex_connection and not self.preserveResultsSchema
+        return self.use_trex_connection and not (
+            self.preserveResultsSchema or self.webapiSourceKey
+        )
 
     @property
     def checks_cache_catalog(self) -> bool:
