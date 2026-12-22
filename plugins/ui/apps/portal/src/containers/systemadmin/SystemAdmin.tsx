@@ -10,7 +10,7 @@ import { SystemAdminSingleSpaPluginRenderer } from "../../plugins/core/SystemAdm
 import { SystemAdminPluginRenderer } from "../../plugins/core/SystemAdminPluginRenderer";
 import { initializeImportMap } from "../../singleSpa";
 import { useSystemFeatures } from "../../hooks/useSystemFeatures";
-import { Account } from "../shared/Account/Account";
+import { AtlasAccountRedirect } from "../shared/AtlasAccountRedirect/AtlasAccountRedirect";
 import { NotFoundRedirect } from "../shared/NotFound/NotFoundRedirect";
 import env from "../../env";
 import "./SystemAdmin.scss";
@@ -158,8 +158,8 @@ const SystemAdmin: FC = () => {
         })}
         <Routes>
           <Route path="/">
-            <Route index element={<Navigate to={defaultRoute} />} />
-            <Route path={ROUTES.account} element={<Account portalType="system_admin" />} />
+            <Route index element={<Navigate to={defaultRoute} replace />} />
+            <Route path={ROUTES.account} element={<AtlasAccountRedirect />} />
             {legacyPlugins.map((item: IPluginItem) => {
               // Log viewer (a vue app) uses path routing on jobs/* route. The app is mounted in the portal Jobs component.
               // Including "jobs/*" routes avoids a blank screen which is the default when a route cannot be found.
