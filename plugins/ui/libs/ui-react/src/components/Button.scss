@@ -89,7 +89,51 @@
     }
   }
 
+  // Secondary destructive / positive (Figma): tone-coloured outline and label.
+  // Hover ~2.5% tint, pressed 10% fill with an 80% border.
+  &--danger-outlined {
+    color: var(--d2e-color-alarm);
+    border-color: var(--d2e-color-alarm);
+
+    &:hover {
+      background: #fefafa;
+      border-color: var(--d2e-color-alarm);
+    }
+
+    &:active {
+      background: #fbebeb;
+      border-color: #dd6161;
+    }
+
+    &:disabled {
+      color: var(--d2e-color-alarm);
+      border-color: var(--d2e-color-alarm);
+    }
+  }
+
+  &--positive-outlined {
+    color: var(--d2e-color-success);
+    border-color: var(--d2e-color-success);
+
+    &:hover {
+      background: #f8fcfb;
+      border-color: var(--d2e-color-success);
+    }
+
+    &:active {
+      background: #e5f3ef;
+      border-color: #339d7f;
+    }
+
+    &:disabled {
+      color: var(--d2e-color-success);
+      border-color: var(--d2e-color-success);
+    }
+  }
+
   &--secondary:disabled,
+  &--danger-outlined:disabled,
+  &--positive-outlined:disabled,
   &--danger:disabled,
   &--positive:disabled,
   &--ghost:disabled {
