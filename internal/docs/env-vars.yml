@@ -243,11 +243,11 @@ D2E__SEED_USER:
   publish: true
   type: json
 TREX__SESSION_IDLE_TIMEOUT_MINUTES:
-  comment: "Signs a user out after this many minutes without activity: caps access tokens and refresh-token rotation in trex, and the portal warns then logs out. Unset disables it. Recommended: 30; keep it at 10 or more, since Atlas renews its token 7 minutes before expiry."
+  comment: "Signs a user out after this many minutes without activity. The portal and Atlas track activity, warn, then log out; trex only sees token refreshes, which clients send on a timer, so on its own it caps token and session lifetimes rather than detecting inactivity. Values under 10 are raised to 10, since Atlas renews its token 7 minutes before expiry. Unset disables it. Recommended: 30."
   publish: true
   type: string
 TREX__SESSION_MAX_LIFETIME_HOURS:
-  comment: "Ends a session this many hours after sign-in, however active. Unset disables it. Recommended: 12."
+  comment: "Ends a session this many hours after sign-in, however active; trex access tokens are cut short to match, OIDC ones may run up to one token lifetime past it. An unused session still ends after 7 days. Unset disables it. Recommended: 12."
   publish: true
   type: string
 TREX_OIDC_INTERNAL_BASE:
