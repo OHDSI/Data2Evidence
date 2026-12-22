@@ -7,7 +7,6 @@ div.app-variant-range {
   min-height: $input-height !important;
   border-radius: 0px !important;
   width: 100%;
-  width: 100%;
   background-color: var(--color-ui-lightest-bg);
 
   &.form-control {
@@ -23,10 +22,28 @@ div.app-variant-range {
     }
   }
 
+  &.app-range,
+  .input-wrapper {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 4px;
+  }
+
+  &.app-variant-range {
+    display: flex;
+    align-items: center;
+  }
+
+  .input-wrapper {
+    flex: 1 1 auto;
+  }
+
   input {
+    flex: 0 1 auto;
+    min-width: 4rem;
     border: 0px;
     outline: none;
-    display: inline;
   }
 
   @include mriHoverable;
@@ -36,11 +53,9 @@ div.app-variant-range {
     text-align: left;
     white-space: normal;
     display: inline-block;
+    flex-shrink: 0;
     overflow: hidden;
     padding-left: 4px;
-    margin-bottom: -2px;
-    margin-right: 4px;
-    margin-top: 2px;
     border-radius: 0.125rem;
     border: 1px var(--color-mri-token-valid-syntax-border) solid;
     font-size: 0.76563rem;
