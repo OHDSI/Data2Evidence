@@ -14,14 +14,16 @@ from prefect.runtime import flow_run as prefect_flow_run
 from prefect.tasks import exponential_backoff
 
 from .types import CopyParameters, QueryColumns
-from .filter import filter_tables, CDM_COLUMN_FILTER_MAP
+from .filter import filter_tables, check_filter_columns_listed, CDM_COLUMN_FILTER_MAP
 from .utils import execute_statement, set_bigquery_global_settings, VOCAB_TABLES
 from .chunk_utils import (
     describe_chunk_progress,
     describe_dry_run_summary,
+    period_overlap_predicate,
     describe_plan,
     find_column_case_insensitive,
     page_plan_keys,
+    parse_filter_day,
     resolve_target_chunk_rows,
 )
 from .checkpoint import (
@@ -192,6 +194,15 @@ def create_schema_tables_task(use_trex_conn: bool, read_conn: Any, copy_params: 
 def create_schema_tables(write_conn: Any, read_conn: Any, copy_params: CopyParameters, logger):
     source_schema = copy_params.source_schema
 
+    # Fail once, before any table is planned or copied and also under dry run.
+    if copy_params.timestamp_filter:
+        parse_filter_day(copy_params.timestamp_filter)
+    check_filter_columns_listed(
+        copy_params.table_filter,
+        bool(copy_params.patient_filter),
+        bool(copy_params.timestamp_filter),
+    )
+
     # Create both bookkeeping tables if they don't exist, migrating a
     # pre-chunking status table first. Under dryRun this only reports what it
     # would do: it used to run before the dryRun check and DROP a real legacy
@@ -315,15 +326,7 @@ def create_schema_tables(write_conn: Any, read_conn: Any, copy_params: CopyParam
         source_columns = copy_params.table_filter.get(table) if copy_params.table_filter else None
         columns_to_copy = source_columns if source_columns else ["*"]
 
-        patient_col = CDM_COLUMN_FILTER_MAP.get(table, {}).get("person_id_column")
-        timestamp_col = CDM_COLUMN_FILTER_MAP.get(table, {}).get("timestamp_column")
-
-        query_columns = QueryColumns(
-            table=table,
-            columns_to_copy=columns_to_copy,
-            patient_filter_col=patient_col if patient_col in columns_to_copy else None,
-            timestamp_filter_col=timestamp_col if timestamp_col in columns_to_copy else None
-        )
+        query_columns = build_query_columns(table, columns_to_copy)
 
         if copy_params.structure_only:
             create_table_shell(write_conn, read_conn, copy_params, query_columns, source_schema_for_table, logger)
@@ -406,6 +409,28 @@ def _completed_tables(write_conn: Any, copy_params: CopyParameters, logger) -> l
             "treating every table as not yet copied."
         )
         return []
+
+
+def build_query_columns(table: str, columns_to_copy: list[str]) -> QueryColumns:
+    """Query columns for a table, with the filter columns matched in any letter case.
+
+    A ``["*"]`` list leaves them unset: ``copy_table`` resolves them against the
+    source catalog once it expands the star.
+    """
+    cdm_columns = CDM_COLUMN_FILTER_MAP.get(table, {})
+    if columns_to_copy == ["*"]:
+        patient_col = timestamp_col = end_col = None
+    else:
+        patient_col = find_column_case_insensitive(columns_to_copy, cdm_columns.get("person_id_column"))
+        timestamp_col = find_column_case_insensitive(columns_to_copy, cdm_columns.get("timestamp_column"))
+        end_col = find_column_case_insensitive(columns_to_copy, cdm_columns.get("timestamp_end_column"))
+    return QueryColumns(
+        table=table,
+        columns_to_copy=columns_to_copy,
+        patient_filter_col=patient_col,
+        timestamp_filter_col=timestamp_col,
+        timestamp_end_col=end_col if timestamp_col else None,
+    )
 
 
 def create_table_shell(write_conn: Any, read_conn: Any, copy_params: CopyParameters, query_columns: QueryColumns, source_schema: str, logger):
@@ -674,19 +699,12 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
         )
         return stats.row_count
 
-    if plan.strategy is ChunkStrategy.SINGLE_STATEMENT:
-        target = f'"{database}"."{schema}"."{table}"'
-        select_sql = create_select_query(copy_params, query_columns, source_schema)
-        mark_in_progress(write_conn, database, schema, table, plan.plan_id, 1, stats.row_count)
-        with stage(logger, StageName.COPY_SINGLE, rows=stats.row_count, table=table):
-            execute_statement(write_conn, f"DROP TABLE IF EXISTS {target};")
-            execute_statement(write_conn, f"CREATE TABLE {target} AS {select_sql}")
-        record_chunk_progress(write_conn, database, schema, table, 1)
-        return stats.row_count
-
     # Expand "*" so the chunk SELECT lists real columns, and recompute the
     # filter columns against them: the CDM map's casing does not always match
     # the source catalog's.
+    catalog_resolved = (
+        query_columns.columns_to_copy == ["*"] or plan.strategy is ChunkStrategy.PAGE_RANGE
+    )
     if query_columns.columns_to_copy == ["*"]:
         actual_columns = read_conn.get_columns(source_schema, table)
         query_columns = QueryColumns(
@@ -699,6 +717,9 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
                 actual_columns, CDM_COLUMN_FILTER_MAP.get(table, {}).get("timestamp_column")
             ),
             utc_timestamp_columns=utc_columns,
+            timestamp_end_col=find_column_case_insensitive(
+                actual_columns, CDM_COLUMN_FILTER_MAP.get(table, {}).get("timestamp_end_column")
+            ),
         )
 
     elif plan.strategy is ChunkStrategy.PAGE_RANGE:
@@ -717,7 +738,38 @@ def copy_table(write_conn: Any, read_conn: Any, copy_params: CopyParameters, que
                 catalog_columns, query_columns.timestamp_filter_col
             ) if query_columns.timestamp_filter_col else None,
             utc_timestamp_columns=utc_columns,
+            timestamp_end_col=find_column_case_insensitive(
+                catalog_columns, query_columns.timestamp_end_col
+            ) if query_columns.timestamp_end_col else None,
         )
+
+    # A filter column the source catalog lacks would silently drop that filter,
+    # so stop before any row of this table is written.
+    if catalog_resolved and (copy_params.patient_filter or copy_params.timestamp_filter):
+        mapped = CDM_COLUMN_FILTER_MAP.get(table, {})
+        missing = []
+        if copy_params.patient_filter and mapped.get("person_id_column") and not query_columns.patient_filter_col:
+            missing.append(mapped["person_id_column"])
+        if copy_params.timestamp_filter:
+            if mapped.get("timestamp_column") and not query_columns.timestamp_filter_col:
+                missing.append(mapped["timestamp_column"])
+            if mapped.get("timestamp_end_column") and not query_columns.timestamp_end_col:
+                missing.append(mapped["timestamp_end_column"])
+        if missing:
+            raise ValueError(
+                f"'{table}' lacks the column(s) {', '.join(missing)} that the cohort or date "
+                "filter needs, so it was not copied."
+            )
+
+    if plan.strategy is ChunkStrategy.SINGLE_STATEMENT:
+        target = f'"{database}"."{schema}"."{table}"'
+        select_sql = create_select_query(copy_params, query_columns, source_schema)
+        mark_in_progress(write_conn, database, schema, table, plan.plan_id, 1, stats.row_count)
+        with stage(logger, StageName.COPY_SINGLE, rows=stats.row_count, table=table):
+            execute_statement(write_conn, f"DROP TABLE IF EXISTS {target};")
+            execute_statement(write_conn, f"CREATE TABLE {target} AS {select_sql}")
+        record_chunk_progress(write_conn, database, schema, table, 1)
+        return stats.row_count
 
     checkpoint = read_checkpoint(write_conn, database, schema, table)
     start_at = 0
@@ -836,6 +888,7 @@ def copy_page_chunk(write_conn: Any, copy_params: CopyParameters, query_columns:
         query_columns.patient_filter_col, copy_params.patient_filter,
         query_columns.timestamp_filter_col,
         None if copy_params.timestamp_filter is None else str(copy_params.timestamp_filter),
+        timestamp_end_col=query_columns.timestamp_end_col,
     )
     insert_sql = build_page_chunk_insert(
         copy_params.target_database, copy_params.target_schema, copy_params.source_database,
@@ -919,8 +972,13 @@ def create_select_query(copy_params: CopyParameters, query_columns: QueryColumns
         ids = ", ".join(str(int(pid)) for pid in copy_params.patient_filter)
         filters.append(f"{query_columns.patient_filter_col} IN ({ids})")
     if query_columns.timestamp_filter_col and copy_params.timestamp_filter:
-        ts_value = str(copy_params.timestamp_filter).replace("'", "''")
-        filters.append(f"{query_columns.timestamp_filter_col} = '{ts_value}'")
+        filters.append(
+            period_overlap_predicate(
+                query_columns.timestamp_filter_col,
+                query_columns.timestamp_end_col,
+                copy_params.timestamp_filter,
+            )
+        )
 
     if filters:
         base_query += (" AND " if has_where else " WHERE ") + " AND ".join(filters)

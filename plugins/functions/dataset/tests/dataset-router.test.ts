@@ -357,6 +357,11 @@ for (const [name, config, message] of [
   ["a timestamp that is not a date", { timestamp: "not-a-date" }, TIMESTAMP_MESSAGE],
   ["a timestamp with an impossible day", { timestamp: "2010-02-30 00:00:00" }, TIMESTAMP_MESSAGE],
   ["a timestamp with an impossible time", { timestamp: "2010-01-01 25:00:00" }, TIMESTAMP_MESSAGE],
+  ["a date filter and a table filter without the date column", { tableConfig: [{ tableName: "condition_occurrence", columnsToBeCopied: ["condition_occurrence_id", "person_id"] }], timestamp: "1990-01-03" }, "snapshotCopyConfig.tableConfig: condition_occurrence must include condition_start_datetime when a date filter is set"],
+  ["a date filter and a period table without its end column", { tableConfig: [{ tableName: "observation_period", columnsToBeCopied: ["person_id", "observation_period_start_date"] }], timestamp: "1990-01-03" }, "snapshotCopyConfig.tableConfig: observation_period must include observation_period_end_date when a date filter is set"],
+  ["a cohort and a table filter without person_id", { tableConfig: [{ tableName: "measurement", columnsToBeCopied: ["measurement_id"] }], patientsToBeCopied: [1] }, "snapshotCopyConfig.tableConfig: measurement must include person_id when a cohort is set"],
+  ["a cohort, a date filter and a table filter without either column", { tableConfig: [{ tableName: "measurement", columnsToBeCopied: ["measurement_id"] }], patientsToBeCopied: [1], timestamp: "1990-01-03" }, "snapshotCopyConfig.tableConfig: measurement must include person_id, measurement_date when a cohort or a date filter is set"],
+  ["a date filter and two tables without their date columns", { tableConfig: [{ tableName: "condition_occurrence", columnsToBeCopied: ["person_id"] }, { tableName: "observation_period", columnsToBeCopied: ["person_id", "observation_period_start_date"] }], timestamp: "1990-01-03" }, "snapshotCopyConfig.tableConfig: condition_occurrence must include condition_start_datetime; observation_period must include observation_period_end_date when a date filter is set"],
 ] as const) {
   Deno.test(`snapshot of a WebAPI dataset refuses ${name} without writing a row`, async () => {
     const run = await postSnapshot({ snapshotCopyConfig: config });
@@ -380,6 +385,12 @@ for (const [name, config] of [
   ["a date filter without a time", { timestamp: "2019-12-31" }],
   ["a patient and a date filter", { patientsToBeCopied: [1, 2], timestamp: "2019-12-31 23:59:59" }],
   ["a table, a patient and a date filter together", { tableConfig: PERSON_TABLE, patientsToBeCopied: [1, 2], timestamp: "2019-12-31 23:59:59" }],
+  ["a table filter that lists the date column in another letter case", { tableConfig: [{ tableName: "condition_occurrence", columnsToBeCopied: ["Condition_Occurrence_Id", "CONDITION_START_DATETIME"] }], timestamp: "1990-01-03" }],
+  ["a table filter that lists a period table with both date columns and the person id", { tableConfig: [{ tableName: "observation_period", columnsToBeCopied: ["person_id", "observation_period_start_date", "observation_period_end_date"] }], patientsToBeCopied: [1], timestamp: "1990-01-03" }],
+  ["a table filter of all columns and a date filter", { tableConfig: [{ tableName: "condition_occurrence", columnsToBeCopied: ["*"] }], timestamp: "1990-01-03" }],
+  ["a table filter of all columns and a cohort", { tableConfig: [{ tableName: "observation_period", columnsToBeCopied: ["*"] }], patientsToBeCopied: [1] }],
+  ["a table filter without the date column when no date filter is set", { tableConfig: [{ tableName: "condition_occurrence", columnsToBeCopied: ["condition_occurrence_id"] }] }],
+  ["a table filter of a table with no filter column and a date filter", { tableConfig: [{ tableName: "care_site", columnsToBeCopied: ["care_site_id"] }], patientsToBeCopied: [1], timestamp: "1990-01-03" }],
 ] as const) {
   Deno.test(`snapshot of a WebAPI dataset accepts ${name}`, async () => {
     const run = await postSnapshot({ snapshotCopyConfig: config });

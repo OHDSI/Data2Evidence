@@ -5,7 +5,8 @@ Two layers:
 - **Pure suite** — `test_chunk_planner.py`, `test_planner_properties.py`,
   `test_source_adapter_sql.py`, `test_source_adapters.py`, `test_checkpoint.py`,
   `test_fresh_copy.py`, `test_options.py`, `test_stage_timing.py`,
-  `test_page_chunks.py`. These import
+  `test_page_chunks.py`, `test_filter_map_coverage.py` (reads the Postgres
+  CDM DDL as text). These import
   only `pytest`, `duckdb`
   and `pydantic`; the modules under test never import `prefect`. Safe to run
   anywhere. `test_source_adapters.py` drives the real `collect` orchestration by

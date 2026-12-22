@@ -1,8 +1,9 @@
 """Pure chunk planning. This module must never import prefect or touch a database."""
 
 import hashlib
+import re
 from collections.abc import Iterable, Sequence
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from .errors import PlannerError
@@ -132,6 +133,58 @@ def sql_literal(value: object) -> str:
 def quote_identifier(name: str) -> str:
     escaped = name.replace('"', '""')
     return f'"{escaped}"'
+
+
+# Keep in step with TIMESTAMP_PATTERN in plugins/functions/_shared/webapi-datamart-config.ts,
+# which gates the same value before the flow runs (that one is stricter about the time part).
+_TIMESTAMP_FILTER = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:[ T]\d{2}:\d{2}:\d{2})?$")
+
+
+def parse_filter_day(timestamp_filter: str) -> date:
+    """The calendar day a timestamp filter stands for; the time part is ignored.
+
+    The error never repeats the value: it is kept out of the flow's logs.
+    """
+    m = _TIMESTAMP_FILTER.match(str(timestamp_filter).strip())
+    if not m:
+        raise ValueError("Unsupported timestamp filter: expected YYYY-MM-DD with an optional time")
+    try:
+        return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    except (ValueError, OverflowError) as exc:
+        raise ValueError("Unsupported timestamp filter: not a valid calendar date") from exc
+
+
+def day_range_predicate(column_sql: str, timestamp_filter: str) -> str:
+    """Rows of one calendar day, for a DATE or a DATETIME column alike.
+
+    The filter is ``YYYY-MM-DD`` with an optional ``[ T]HH:MM:SS``; the time is
+    ignored. The next day is computed here so the SQL needs no date arithmetic
+    and means the same on DuckDB and Postgres. The literals are untyped, so each
+    engine casts them to the column's own type.
+    """
+    day = parse_filter_day(timestamp_filter)
+    following = day + timedelta(days=1)
+    return f"{column_sql} >= '{day.isoformat()}' AND {column_sql} < '{following.isoformat()}'"
+
+
+def period_overlap_predicate(
+    start_sql: str, end_sql: str | None, timestamp_filter: str, end_nullable: bool = False
+) -> str:
+    """Rows of a period table whose period covers one calendar day.
+
+    A period covers the day when it starts before the next day and ends on or
+    after the day. ``end_nullable`` keeps a period with no end (still open).
+    Without an end column the table is treated like an event table: only
+    periods starting on the day are kept.
+    """
+    if end_sql is None:
+        return day_range_predicate(start_sql, timestamp_filter)
+    day = parse_filter_day(timestamp_filter)
+    following = day + timedelta(days=1)
+    ends = f"{end_sql} >= '{day.isoformat()}'"
+    if end_nullable:
+        ends = f"({ends} OR {end_sql} IS NULL)"
+    return f"{start_sql} < '{following.isoformat()}' AND {ends}"
 
 
 def normalise_boundaries(raw_boundaries: Iterable) -> list:
@@ -441,7 +494,11 @@ def page_plan_keys(
     """``columns_key`` and ``filters_key`` for ``compute_page_plan_id``; the filters are hashed."""
     columns_key = ",".join(sorted(str(c).lower() for c in columns))
     ids = ",".join(str(int(pid)) for pid in sorted(patient_filter or []))
-    filters = f"{ids}|{timestamp_filter or ''}"
+    # The parsed day, not the raw string: the filter once meant an exact timestamp
+    # and now means a whole day, so a partial copy made under the old meaning must
+    # not be resumed.
+    day = f"day:{parse_filter_day(timestamp_filter).isoformat()}" if timestamp_filter else ""
+    filters = f"{ids}|{day}"
     return columns_key, hashlib.sha256(filters.encode("utf-8")).hexdigest()
 
 

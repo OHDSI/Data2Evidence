@@ -17,6 +17,7 @@ from create_cachedb_file_plugin.checkpoint import (
     mark_in_progress,
     read_checkpoint,
 )
+from create_cachedb_file_plugin.chunk_utils import day_range_predicate, period_overlap_predicate
 from create_cachedb_file_plugin.errors import ChunkCopyError
 from create_cachedb_file_plugin.page_chunks import (
     NO_ACTIVE_TRANSACTION,
@@ -79,12 +80,93 @@ def test_patient_ids_are_rendered_as_integers_only():
         )
 
 
-def test_quotes_in_the_timestamp_are_doubled():
+def test_the_timestamp_filter_selects_the_whole_day():
     sql = build_page_chunk_select(
-        "cdm", "measurement", ["measurement_date"], 0, None,
-        timestamp_filter_col="measurement_date", timestamp="2009' OR '1'='1",
+        "cdm", "condition_occurrence", ["condition_start_datetime"], 0, None,
+        timestamp_filter_col="condition_start_datetime", timestamp="2008-12-31 23:59:59",
     )
-    assert sql.endswith("\"measurement_date\" = '2009'' OR ''1''=''1'")
+    assert sql.endswith(
+        '"condition_start_datetime" >= \'2008-12-31\' AND "condition_start_datetime" < \'2009-01-01\''
+    )
+
+
+def test_a_timestamp_that_is_not_a_date_is_refused_not_sent_to_postgres():
+    with pytest.raises(ValueError):
+        build_page_chunk_select(
+            "cdm", "measurement", ["measurement_date"], 0, None,
+            timestamp_filter_col="measurement_date", timestamp="2009' OR '1'='1",
+        )
+
+
+def test_the_day_range_runs_on_a_date_and_a_timestamp_column():
+    conn = duckdb.connect()
+    conn.execute("CREATE TABLE t (d DATE, ts TIMESTAMP)")
+    conn.execute(
+        "INSERT INTO t VALUES "
+        "('2008-12-30', '2008-12-30 23:59:59'), ('2008-12-31', '2008-12-31 00:00:00'), "
+        "('2008-12-31', '2008-12-31 23:59:59'), ('2009-01-01', '2009-01-01 00:00:00')"
+    )
+    for column in ("d", "ts"):
+        where = day_range_predicate(f'"{column}"', "2008-12-31 23:59:59")
+        assert conn.execute(f"SELECT count(*) FROM t WHERE {where}").fetchone()[0] == 2
+
+
+def test_a_period_table_chunk_keeps_the_periods_that_cover_the_day():
+    sql = build_page_chunk_select(
+        "cdm", "observation_period", ["person_id"], 0, None,
+        timestamp_filter_col="observation_period_start_date", timestamp="2020-01-01 08:00:00",
+        timestamp_end_col="observation_period_end_date",
+    )
+    assert sql.endswith(
+        '"observation_period_start_date" < \'2020-01-02\' AND "observation_period_end_date" >= \'2020-01-01\''
+    )
+
+
+def test_an_event_table_chunk_keeps_only_the_events_of_the_day():
+    sql = build_page_chunk_select(
+        "cdm", "visit_occurrence", ["person_id"], 0, None,
+        timestamp_filter_col="visit_start_date", timestamp="2020-01-01",
+    )
+    assert sql.endswith('"visit_start_date" >= \'2020-01-01\' AND "visit_start_date" < \'2020-01-02\'')
+
+
+@pytest.mark.parametrize(
+    "start, end, kept",
+    [
+        ("2019-06-01", "2020-06-01", True),   # covers the day
+        ("2020-01-01", "2020-03-01", True),   # starts on the day
+        ("2019-06-01", "2020-01-01", True),   # ends on the day
+        ("2019-06-01", "2019-12-31", False),  # ended the day before
+        ("2020-01-02", "2020-06-01", False),  # starts the day after
+        ("2019-06-01", None, False),          # open end: kept only where the end is nullable
+    ],
+)
+def test_the_period_overlap_runs_on_date_columns(start, end, kept):
+    conn = duckdb.connect()
+    conn.execute("CREATE TABLE p (s DATE, e DATE)")
+    conn.execute("INSERT INTO p VALUES (?, ?)", [start, end])
+    where = period_overlap_predicate("s", "e", "2020-01-01 23:59:59")
+    assert (conn.execute(f"SELECT count(*) FROM p WHERE {where}").fetchone()[0] == 1) is kept
+    if end is None:
+        nullable = period_overlap_predicate("s", "e", "2020-01-01", end_nullable=True)
+        assert conn.execute(f"SELECT count(*) FROM p WHERE {nullable}").fetchone()[0] == 1
+
+
+def test_the_period_overlap_text():
+    assert period_overlap_predicate("s", "e", "2020-01-01") == "s < '2020-01-02' AND e >= '2020-01-01'"
+    assert (
+        period_overlap_predicate("s", "e", "2020-01-01", end_nullable=True)
+        == "s < '2020-01-02' AND (e >= '2020-01-01' OR e IS NULL)"
+    )
+
+
+def test_the_period_overlap_without_an_end_is_the_day_of_the_start():
+    assert period_overlap_predicate("s", None, "2020-01-01") == day_range_predicate("s", "2020-01-01")
+
+
+def test_the_period_overlap_refuses_a_value_that_is_not_a_date():
+    with pytest.raises(ValueError):
+        period_overlap_predicate("s", "e", "2020' OR '1'='1")
 
 
 # ---------------------------------------------------------------------------
@@ -106,7 +188,7 @@ def test_the_insert_reads_through_postgres_query():
 def test_every_quote_of_the_inner_select_is_doubled_exactly_once():
     inner = build_page_chunk_select(
         "cdm", "measurement", ["measurement_date"], 0, 10,
-        timestamp_filter_col="measurement_date", timestamp="2009' OR '1'='1",
+        timestamp_filter_col="measurement_date", timestamp="2009-01-01",
     )
     sql = build_page_chunk_insert("cachedb", "cdmdefault", "demo__srcdb", inner, "measurement", ["measurement_date"])
     prefix = "postgres_query('demo__srcdb', '"
