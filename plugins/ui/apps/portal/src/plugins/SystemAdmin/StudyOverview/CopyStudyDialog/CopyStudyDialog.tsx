@@ -27,6 +27,7 @@ import "./CopyStudyDialog.scss";
 import { Gateway } from "../../../../axios/gateway";
 import CohortFilter from "./CohortFilter/CohortFilter";
 import SchemaFilter from "./SchemaFilter/SchemaFilter";
+import { buildSnapshotCopyConfig } from "./buildSnapshotCopyConfig";
 import { usePaConfigs } from "../../../../hooks";
 import { useTranslation } from "../../../../contexts";
 import { DatasetMap } from "../../../../constant";
@@ -246,30 +247,9 @@ const CopyStudyDialog: FC<CopyStudyDialogProps> = ({ study, open, onClose, loadi
       const { name, date, copyStudySchemaMetadata, cohortDefinitionId } = formData;
 
       // Create snapshot copy config object (skip for FHIR datasets)
-      const snapshotCopyConfig: SnapshotCopyConfig = {};
-      if (!isFhirDataset) {
-        // If date filter is selected, create timestamp for snapshot config
-        if (rootFilterCheckbox.isDateFilterSelected) {
-          snapshotCopyConfig.timestamp = `${date} 23:59:59`;
-        }
-        // If Table filter is selected, create tableConfig for snapshot config
-        if (rootFilterCheckbox.isTableFilterSelected) {
-          snapshotCopyConfig.tableConfig = copyStudySchemaMetadata
-            .filter((tableMetadata: CopyStudyTableMetadata) => tableMetadata.isSelected)
-            .map((tableMetadata: CopyStudyTableMetadata) => ({
-              tableName: tableMetadata.tableName,
-              columnsToBeCopied: tableMetadata.tableColumnsMetadata
-                .filter((columnMetaData: CopyStudyColumnMetadata) => columnMetaData.isSelected)
-                .map((columnMetaData: CopyStudyColumnMetadata) => columnMetaData.columnName),
-            }));
-        }
-        // If Cohort filter is selected, create patientsToBeCopied for snapshot config
-        if (rootFilterCheckbox.isCohortFilterSelected) {
-          snapshotCopyConfig.patientsToBeCopied = cohortDefinitionList.filter(
-            (cohort) => cohort.id == cohortDefinitionId
-          )[0].patientIds;
-        }
-      }
+      const snapshotCopyConfig: SnapshotCopyConfig = isFhirDataset
+        ? {}
+        : buildSnapshotCopyConfig(rootFilterCheckbox, { date, copyStudySchemaMetadata, cohortDefinitionId });
 
       const input: CopyStudyInput = {
         newStudyName: name,
@@ -309,7 +289,7 @@ const CopyStudyDialog: FC<CopyStudyDialogProps> = ({ study, open, onClose, loadi
         setLoading(false);
       }
     },
-    [formData, study, setLoading, handleClose, cohortDefinitionList, rootFilterCheckbox, getText]
+    [formData, study, setLoading, handleClose, rootFilterCheckbox, getText]
   );
 
   const handleCheckboxTableChange = (event: ChangeEvent<HTMLInputElement>) => {

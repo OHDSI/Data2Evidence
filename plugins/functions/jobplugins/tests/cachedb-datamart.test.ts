@@ -118,6 +118,8 @@ for (const [config, message] of [
   [{ patients_to_be_copied: [1, 2] }, "snapshotCopyConfig.patients_to_be_copied is not supported. Use tableConfig, patientsToBeCopied or timestamp"],
   [{ table_config: [] }, "snapshotCopyConfig.table_config is not supported. Use tableConfig, patientsToBeCopied or timestamp"],
   [{ tableConfig: [], somethingElse: 1 }, "snapshotCopyConfig.somethingElse is not supported. Use tableConfig, patientsToBeCopied or timestamp"],
+  [{ cohortDefinitionId: 12 }, "snapshotCopyConfig.cohortDefinitionId is not supported. Use tableConfig, patientsToBeCopied or timestamp"],
+  [{ cohortDefinitionId: null }, "snapshotCopyConfig.cohortDefinitionId is not supported. Use tableConfig, patientsToBeCopied or timestamp"],
   [["tableConfig"], "snapshotCopyConfig must be an object"],
   ["not an object", "snapshotCopyConfig must be an object"],
   [{ tableConfig: { tableName: "person" } }, SHAPE_MESSAGE],

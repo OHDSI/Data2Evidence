@@ -19,6 +19,7 @@ import { env } from "./env.ts";
 import { generateDatasetSchema } from "./GenerateDatasetSchema.ts";
 import { ShinyLiveService } from "./services/shinylive.service.ts";
 import { getDatamartCreationError } from "./utils.ts";
+import { getSnapshotConfigError } from "../_shared/webapi-datamart-config.ts";
 
 interface DashboardCode {
   id: number;
@@ -383,7 +384,7 @@ export class DatasetRouter {
         type,
       } = req.body;
       // null means "no config", as a missing field does.
-      const snapshotCopyConfig = req.body.snapshotCopyConfig ?? undefined;
+      let snapshotCopyConfig = req.body.snapshotCopyConfig ?? undefined;
       const parent = await portalAPI.getDataset(sourceStudyId);
       const { dialect, schemaName, resultsSchemaName } = parent;
 
@@ -399,6 +400,48 @@ export class DatasetRouter {
       );
       if (datamartError) {
         return res.status(400).send(datamartError);
+      }
+
+      // The dialog names a cohort; its patients are resolved here so the flow
+      // and the stored config only ever hold the resolved list.
+      if (snapshotCopyConfig?.cohortDefinitionId != null) {
+        const { cohortDefinitionId, ...rest } = snapshotCopyConfig;
+        let patientIds: (number | string)[] | null;
+        try {
+          patientIds = await new AnalyticsSvcAPI(token).getCohortPatientIds(
+            sourceStudyId,
+            cohortDefinitionId,
+          );
+        } catch (error) {
+          this.logger.error(
+            `Error when resolving cohort ${cohortDefinitionId}: ${error}`,
+          );
+          return res.status(502).send("Error when resolving the cohort's patients");
+        }
+        if (patientIds === null) {
+          return res.status(400).send(
+            `Cohort ${cohortDefinitionId} was not found in the dataset`,
+          );
+        }
+        if (patientIds.length === 0) {
+          return res.status(400).send(
+            `Cohort ${cohortDefinitionId} has no patients to copy`,
+          );
+        }
+        snapshotCopyConfig = {
+          ...rest,
+          patientsToBeCopied: [...new Set(patientIds)],
+        };
+        // Config problems were already returned as 400 above, so a failure
+        // here means the resolved ids themselves are invalid: a server-side
+        // data fault, not something the caller can fix.
+        const resolvedError = getSnapshotConfigError(snapshotCopyConfig);
+        if (resolvedError) {
+          this.logger.error(
+            `Resolved patient list for cohort ${cohortDefinitionId} is invalid: ${resolvedError}`,
+          );
+          return res.status(502).send("Error when resolving the cohort's patients");
+        }
       }
 
       const id = uuidv4();

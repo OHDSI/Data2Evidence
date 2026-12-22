@@ -6,6 +6,21 @@ const SNAPSHOT_CONFIG_KEYS = new Set([
   "timestamp",
 ]);
 
+// Names a cohort whose patients the server resolves into patientsToBeCopied
+// before the flow starts. The flow never reads it, so only the request that
+// does the resolving may carry it.
+const COHORT_DEFINITION_ID_KEY = "cohortDefinitionId";
+
+// Cohort ids are 32-bit signed integers in the results schema, so anything
+// larger can never name a cohort.
+const MAX_COHORT_DEFINITION_ID = 2147483647;
+
+export const isCohortDefinitionId = (v: unknown): boolean =>
+  (typeof v === "number" && Number.isSafeInteger(v) && v >= 0 &&
+    v <= MAX_COHORT_DEFINITION_ID) ||
+  (typeof v === "string" && /^\d+$/.test(v) &&
+    Number(v) <= MAX_COHORT_DEFINITION_ID);
+
 const isStringArray = (v: unknown): boolean =>
   Array.isArray(v) && v.every((x) => typeof x === "string");
 
@@ -86,15 +101,31 @@ function missingFilterColumns(
 
 // Why a snapshot config of a WebAPI data mart would fail the flow or lose a
 // filter, or null when it is sound. A missing config (undefined or null) is sound.
-export function getSnapshotConfigError(config: unknown): string | null {
+// cohortDefinitionId is refused unless the caller resolves it itself.
+export function getSnapshotConfigError(
+  config: unknown,
+  options: { allowCohortDefinitionId?: boolean } = {},
+): string | null {
   if (config == null) return null;
   if (typeof config !== "object" || Array.isArray(config)) {
     return "snapshotCopyConfig must be an object";
   }
   const c = config as Record<string, unknown>;
-  const unknownKey = Object.keys(c).find((k) => !SNAPSHOT_CONFIG_KEYS.has(k));
+  const unknownKey = Object.keys(c).find((k) =>
+    !SNAPSHOT_CONFIG_KEYS.has(k) &&
+    !(options.allowCohortDefinitionId && k === COHORT_DEFINITION_ID_KEY)
+  );
   if (unknownKey) {
     return `snapshotCopyConfig.${unknownKey} is not supported. Use tableConfig, patientsToBeCopied or timestamp`;
+  }
+  // A present key must hold an id, null included: the flow rejects null.
+  if (COHORT_DEFINITION_ID_KEY in c) {
+    if (!isCohortDefinitionId(c.cohortDefinitionId)) {
+      return "snapshotCopyConfig.cohortDefinitionId must be an integer cohort id";
+    }
+    if (c.patientsToBeCopied != null) {
+      return "snapshotCopyConfig.cohortDefinitionId and patientsToBeCopied cannot both be set. Send one of them";
+    }
   }
   if (
     c.tableConfig != null &&
@@ -137,11 +168,12 @@ export function getSnapshotConfigError(config: unknown): string | null {
     }
   }
   // The table filter must include the columns the cohort and date filters use.
+  // A cohort id counts as a cohort: the server turns it into a patient list.
+  const hasCohort = c.patientsToBeCopied != null || c.cohortDefinitionId != null;
   if (
     Array.isArray(c.tableConfig) &&
-    (c.patientsToBeCopied != null || c.timestamp != null)
+    (hasCohort || c.timestamp != null)
   ) {
-    const hasCohort = c.patientsToBeCopied != null;
     const hasDate = c.timestamp != null;
     const problems: string[] = [];
     for (const t of c.tableConfig as { tableName: string; columnsToBeCopied: string[] }[]) {
