@@ -12,6 +12,7 @@ describe("logoutWithoutTokens", () => {
     });
     localStorage.setItem("bearerToken", "atlas-token");
     localStorage.setItem("d2e.session.lastActivity", "1");
+    sessionStorage.setItem("disclaimer-accepted", "true");
   });
 
   afterEach(() => {
@@ -23,6 +24,7 @@ describe("logoutWithoutTokens", () => {
 
     expect(localStorage.getItem("bearerToken")).toBeNull();
     expect(localStorage.getItem("d2e.session.lastActivity")).toBeNull();
+    expect(sessionStorage.getItem("disclaimer-accepted")).toBeNull();
     const url = new URL(replace.mock.calls[0][0]);
     expect(url.origin + url.pathname).toBe("https://localhost:41100/trex/oidc/oauth2/end-session");
     expect(url.searchParams.get("client_id")).toBe("d2e-webapi");

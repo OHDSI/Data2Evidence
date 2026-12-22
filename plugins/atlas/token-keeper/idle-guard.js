@@ -59,6 +59,8 @@
         // Another tab's logout clears localStorage; ending the session again without the id token asks to confirm.
         loggedOutElsewhere = !localStorage.getItem("bearerToken") && !localStorage.getItem("atlas_id_token");
         localStorage.removeItem(REFRESH_TOKEN_KEY);
+        // The next user in this tab must not inherit the disclaimer acceptance.
+        sessionStorage.clear();
       } catch (e) { /* ignore */ }
       eachWindow(window, function (w) {
         var registry = w.__d2eUnsavedChangesRegistry;

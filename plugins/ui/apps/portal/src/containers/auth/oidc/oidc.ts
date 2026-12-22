@@ -78,6 +78,7 @@ export const logoutWithoutTokens = (endSessionEndpoint: string | undefined, clie
   // Atlas signs in as the same client, so its id token lets trex skip the logout confirmation.
   const idTokenHint = localStorage.getItem("atlas_id_token");
   localStorage.clear();
+  sessionStorage.clear();
   clearAllCookies();
   const home = `${window.location.origin}/d2e/portal`;
   if (!endSessionEndpoint || !clientId) {
