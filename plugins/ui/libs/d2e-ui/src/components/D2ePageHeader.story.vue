@@ -23,6 +23,10 @@ import D2ePageHeader from "./D2ePageHeader.vue";
       </D2ePageHeader>
     </Variant>
 
+    <Variant title="accent dash only">
+      <D2ePageHeader eyebrow="" title="Account details" />
+    </Variant>
+
     <Variant title="title only">
       <D2ePageHeader title="Data Exploration" />
     </Variant>

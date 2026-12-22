@@ -22,7 +22,7 @@ import { FastUtil } from "../fast_util";
 import { Config } from "../../qe/qe_config_interface/Config";
 
 export class InternalFilterRepresentation implements Request {
-    public censoringThreshold: string;
+    public censoringThreshold: number;
     public parserContainers: ParserContainer[] = [];
     public parsedRequest: any[];
     private __request: IFRFilter;

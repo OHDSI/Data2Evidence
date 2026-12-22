@@ -13,6 +13,14 @@ export { default as D2eMenu } from "./components/D2eMenu.vue";
 export { default as D2eCard } from "./components/D2eCard.vue";
 export { default as D2eToolbar } from "./components/D2eToolbar.vue";
 export { default as D2ePageHeader } from "./components/D2ePageHeader.vue";
+export { default as D2eSideMenu } from "./components/D2eSideMenu.vue";
+export type {
+  D2eSideMenuItem,
+  D2eSideMenuSection,
+} from "./components/sideMenu";
+export { default as D2eEmptyState } from "./components/D2eEmptyState.vue";
+export { EMPTY_STATE_ICON_SIZE } from "./components/emptyState";
+export type { D2eEmptyStateSize } from "./components/emptyState";
 export { default as D2eExplorationCard } from "./components/D2eExplorationCard.vue";
 export { default as D2eSelect } from "./components/D2eSelect.vue";
 export { default as D2eCheckbox } from "./components/D2eCheckbox.vue";

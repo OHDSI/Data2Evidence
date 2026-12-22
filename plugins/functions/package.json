@@ -724,6 +724,7 @@
           "usermgmt.user.add",
           "usermgmt.setup",
           "portal.dataset.systemAdmin.read",
+          "portal.dataset.accessible.read",
           "portal.dataset.read",
           "portal.dataset.exist",
           "portal.dataset.add",
@@ -958,7 +959,8 @@
           "dataflowmgmt.prefect.flowRun.state",
           "dataflowmgmt.dataflow.read",
           "portal.supabaseStorage.read",
-          "portal.supabaseStorage.write"
+          "portal.supabaseStorage.write",
+          "portal.dataset.accessible.read"
         ]
       },
       "scopes": [
@@ -1537,6 +1539,15 @@
           "path": "^/system-portal/dataset/list/systemadmin$",
           "scopes": [
             "portal.dataset.systemAdmin.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/system-portal/dataset/list/accessible$",
+          "scopes": [
+            "portal.dataset.accessible.read"
           ],
           "httpMethods": [
             "GET"

@@ -3,8 +3,8 @@ import {
   expect,
   finishConceptSetCreate,
   openAdminPortalFromAtlas,
-  openAtlasAccount,
-  openAtlasDataExploration
+  openAtlasDataExploration,
+  signOut
 } from '../fixtures'
 import {
   cardMenuAction,
@@ -415,8 +415,7 @@ test(TEST_NAME, async ({ page }) => {
 
   await test.step('Verify bookmark visibility', async () => {
     //Login as testuserB
-    await page.getByRole('link', { name: 'Account' }).click()
-    await page.getByRole('button', { name: 'Logout' }).click()
+    await signOut(page)
     await page.locator('input[name="identifier"]').click()
     await page.locator('input[name="identifier"]').fill(NAME.testUserB)
     await page.locator('input[name="password"]').click()
@@ -432,8 +431,7 @@ test(TEST_NAME, async ({ page }) => {
     await expect(page.getByTestId('explorations-empty')).toBeVisible()
     await expect(page.getByText(NAME.patientListFilters)).not.toBeVisible()
     //Login as admin again
-    await openAtlasAccount(page, NAME.testUserB)
-    await page.getByRole('button', { name: 'Logout' }).click()
+    await signOut(page)
     await page.locator('input[name="identifier"]').click()
     await page.locator('input[name="identifier"]').fill('admin')
     await page.locator('input[name="password"]').click()
