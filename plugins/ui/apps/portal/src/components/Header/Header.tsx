@@ -5,7 +5,7 @@ import MenuTab from "./MenuTab/MenuTab";
 import PublicStudyOverviewNav from "./PublicStudyOverviewNav/PublicStudyOverviewNav";
 import MenuNav, { MenuType } from "./MenuNav/MenuNav";
 import { isAuthenticated } from "../../containers/auth";
-import { AccountTab } from "./AccountTab/AccountTab";
+import { AccountMenu } from "./AccountMenu/AccountMenu";
 import { SelectDataset, SelectPublicDataset } from "./SelectDataset/SelectDataset";
 import { SelectRelease } from "./SelectRelease/SelectRelease";
 import { config } from "../../config";
@@ -135,7 +135,11 @@ export const Header: FC<HeaderProps> = ({ nav, portalType, plugins, systemAdminP
               return "";
             })}
 
-          {portalType !== "public" && <AccountTab portalType={portalType} />}
+          {portalType !== "public" && (
+            <li className="header__menu-item--pin-right header__account">
+              <AccountMenu />
+            </li>
+          )}
         </ul>
       </div>
     </header>

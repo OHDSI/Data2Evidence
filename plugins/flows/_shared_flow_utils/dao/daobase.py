@@ -2,6 +2,7 @@ import os
 import re
 import json
 from typing import Optional, Tuple
+from urllib.parse import quote
 from datetime import datetime
 from abc import ABC, abstractmethod
 from pydantic import BaseModel
@@ -43,6 +44,23 @@ def build_bigquery_r_connection_string(
     )
 
 
+def build_databricks_r_connection_string(
+    host: str, port: Optional[int], warehouse: str, catalog: str, token: str, path_to_driver: str
+) -> str:
+    """Build R DatabaseConnector connection string for Databricks (dbms 'spark', personal access token)."""
+    conn_url = (
+        f"jdbc:databricks://{host}:{port or 443}/default;"
+        "transportMode=http;ssl=1;AuthMech=3;"
+        f"httpPath=/sql/1.0/warehouses/{warehouse};"
+        f"ConnCatalog={catalog}"
+    )
+    return (
+        "connectionDetails <- DatabaseConnector::createConnectionDetails("
+        f"dbms = 'spark', connectionString = '{conn_url}', "
+        f"user = 'token', password = '{token}', pathToDriver = '{path_to_driver}')"
+    )
+
+
 class DialectDrivers(BaseModel):
     class jdbc:
         postgres: str = "jdbc:postgresql"
@@ -57,6 +75,7 @@ class DialectDrivers(BaseModel):
         duckdb: str = "duckdb"
         bigquery: str = "bigquery"
         snowflake: str = "snowflake"
+        databricks: str = "databricks"
         trex: str = "postgresql+psycopg2"
 
     class ibis:
@@ -69,6 +88,7 @@ class DialectDrivers(BaseModel):
         postgres: str = "postgresql"
         hana: str = "hana"
         bigquery: str = "bigquery"
+        databricks: str = "spark"
         trex: str = "postgresql"
 
     class cachedb:
@@ -335,6 +355,17 @@ class DaoBase(ABC):
                         encryption_algorithm=serialization.NoEncryption(),
                     )
                 }
+            case SupportedDatabaseDialects.DATABRICKS:
+                # host = workspace host, database_name = Unity Catalog catalog, extra
+                # `warehouse` = SQL warehouse id. Personal access token auth: the
+                # token is the password, as in Trex's attach.
+                warehouse = getattr(db_credentials, "warehouse", None)
+                token = quote(password.get_secret_value(), safe="")
+                base_url = (
+                    f"{getattr(DialectDrivers.sqlalchemy, dialect)}://token:{token}@{host}"
+                    f"?http_path=/sql/1.0/warehouses/{quote(warehouse, safe='')}"
+                    f"&catalog={quote(database_name, safe='')}"
+                )
             case _:
                 base_url = f"{getattr(DialectDrivers.sqlalchemy, dialect)}://{host}:{port}/{database_name}"
                 if auth_mode == AuthMode.PASSWORD:
@@ -422,6 +453,20 @@ class DaoBase(ABC):
                     project=host,
                     client_email=database_credentials.client_email,
                     key_path=key_path,
+                    path_to_driver=DaoBase.path_to_driver,
+                )
+            case SupportedDatabaseDialects.DATABRICKS:
+                password = (
+                    database_credentials.adminPassword
+                    if user_type == UserType.ADMIN_USER
+                    else database_credentials.readPassword
+                )
+                return build_databricks_r_connection_string(
+                    host=host,
+                    port=port,
+                    warehouse=getattr(database_credentials, "warehouse", None),
+                    catalog=database_name,
+                    token=password.get_secret_value(),
                     path_to_driver=DaoBase.path_to_driver,
                 )
 
@@ -569,6 +614,9 @@ class DaoBase(ABC):
                 database_credentials.readRole = ""
             case SupportedDatabaseDialects.SNOWFLAKE:
                 # Snowflake key-pair auth has no separate read role.
+                database_credentials.readRole = ""
+            case SupportedDatabaseDialects.DATABRICKS:
+                # Databricks has no separate read role.
                 database_credentials.readRole = ""
             case _:
                 dialect_err = f"Dialect {database_credentials.dialect} not supported. Unable to find corresponding dialect read role."
