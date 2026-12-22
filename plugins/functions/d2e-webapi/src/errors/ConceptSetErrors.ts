@@ -52,3 +52,18 @@ export class ConceptSetExpressionError extends Error {
     this.name = "ConceptSetExpressionError";
   }
 }
+
+/**
+ * Thrown when the requested concept set does not exist in its store (WebAPI
+ * answered HTTP 404). Fastify's error handler uses `statusCode` for the
+ * response, so a missing concept set reaches the caller as 404 Not Found
+ * instead of a generic 500.
+ */
+export class ConceptSetNotFoundError extends Error {
+  readonly statusCode = 404;
+
+  constructor(public readonly conceptSetId: string) {
+    super(`Concept set ${conceptSetId} was not found`);
+    this.name = "ConceptSetNotFoundError";
+  }
+}
