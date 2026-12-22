@@ -114,7 +114,14 @@ export async function getPublicFooterLinks(): Promise<FooterLink[] | null> {
   const raw = configs?.['custom-footer-links']
   if (!raw) return null
   const parsed = JSON.parse(raw)
-  return Array.isArray(parsed) ? parsed : []
+  if (!Array.isArray(parsed)) return []
+  if (!parsed.every(isFooterLink)) throw new Error('Malformed custom-footer-links config')
+  return parsed
+}
+
+function isFooterLink(link: unknown): link is FooterLink {
+  const { show, text, url } = (link ?? {}) as Partial<Record<keyof FooterLink, unknown>>
+  return typeof show === 'boolean' && typeof text === 'string' && typeof url === 'string'
 }
 
 // --- Resources (files attached to a dataset) --------------------------------
