@@ -14,6 +14,7 @@
   var EVENTS = ["mousedown", "mousemove", "keydown", "scroll", "touchstart", "wheel"];
   var THROTTLE_MS = 5000;
   var MAX_WARNING_MS = 2 * 60 * 1000;
+  var CONFIG_RETRY_MS = 30 * 1000;
 
   function readLast() {
     try {
@@ -202,15 +203,21 @@
     setInterval(tick, 1000);
   }
 
-  fetch("/d2e/portal/env.js", { credentials: "same-origin" })
-    .then(function (r) { return r.ok ? r.text() : ""; })
-    .then(function (text) {
-      var m = /"REACT_APP_SESSION_IDLE_TIMEOUT_MINUTES":"([^"]*)"/.exec(text);
-      var minutes = m ? Number(m[1]) : NaN;
-      if (!(isFinite(minutes) && minutes > 0)) return;
-      var go = function () { start(minutes * 60 * 1000); };
-      if (document.body) go();
-      else document.addEventListener("DOMContentLoaded", go);
-    })
-    .catch(function () {});
+  function configure(text) {
+    var m = /"REACT_APP_SESSION_IDLE_TIMEOUT_MINUTES":"([^"]*)"/.exec(text);
+    var minutes = m ? Number(m[1]) : NaN;
+    if (!(isFinite(minutes) && minutes > 0)) return;
+    var go = function () { start(minutes * 60 * 1000); };
+    if (document.body) go();
+    else document.addEventListener("DOMContentLoaded", go);
+  }
+
+  // Only a successfully read config may leave the guard off.
+  function load() {
+    fetch("/d2e/portal/env.js", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
+      .then(configure, function () { setTimeout(load, CONFIG_RETRY_MS); });
+  }
+
+  load();
 })();
