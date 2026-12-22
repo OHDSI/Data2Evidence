@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { processBookmarksData } from '../BookmarkUtils'
+import { processExplorationList } from '../BookmarkUtils'
 
-describe('processBookmarksData Wizard cache regression', () => {
+describe('processExplorationList Wizard cache regression', () => {
   it('keeps reserved Wizard cache artifacts visible until a hiding policy is explicitly approved', () => {
     const wizardBookmark = bookmark({
       bmkId: 'wizard-bookmark',
@@ -14,7 +14,10 @@ describe('processBookmarksData Wizard cache regression', () => {
       syntax: JSON.stringify({ datasetId: 'dataset-1', bookmarkId: 'wizard-bookmark' }),
     })
 
-    const result = processBookmarksData([wizardBookmark, linkedCohort], 'pa-config')
+    const result = processExplorationList(
+      { canMaterialize: true, explorations: [{ ...wizardBookmark, materializedCohort: linkedCohort }] },
+      'pa-config'
+    )
 
     expect(result.bookmarks).toEqual([wizardBookmark])
     expect(result.materializedCohorts).toEqual([linkedCohort])
@@ -28,7 +31,10 @@ describe('processBookmarksData Wizard cache regression', () => {
     })
     const linkedCohort = materializedCohort({ id: 7, cohortDefinitionName: 'My embedded Wizard cohort' })
 
-    const result = processBookmarksData([namedBookmark, linkedCohort], 'pa-config')
+    const result = processExplorationList(
+      { canMaterialize: true, explorations: [{ ...namedBookmark, materializedCohort: linkedCohort }] },
+      'pa-config'
+    )
 
     expect(result.bookmarks).toEqual([namedBookmark])
     expect(result.materializedCohorts).toEqual([linkedCohort])
