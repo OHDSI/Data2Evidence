@@ -23,8 +23,9 @@ test(TEST_NAME, async ({ page }) => {
   for (const group of ['Data sources', 'Researcher portal', 'AI-powered features']) {
     await expect(page.getByRole('heading', { name: group, level: 2 })).toBeVisible()
   }
-  // A flag the page hides.
-  await expect(page.getByRole('checkbox', { name: 'Notebooks' })).toHaveCount(0)
+  // Flags that were removed.
+  await expect(page.getByRole('checkbox', { name: 'Notebooks', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('checkbox', { name: 'AI assistant', exact: true })).toHaveCount(0)
 
   const saveButton = page.getByRole('button', { name: 'Save changes' })
   const discardButton = page.getByRole('button', { name: 'Discard changes' })

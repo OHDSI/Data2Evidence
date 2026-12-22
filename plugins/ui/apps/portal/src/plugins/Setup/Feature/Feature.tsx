@@ -8,7 +8,7 @@ import { useFeedback, useTranslation } from "../../../contexts";
 import { LanguageMappings } from "../../../contexts/app-context/hooks/use-translation";
 import { api } from "../../../axios/api";
 import { IFeature } from "../../../types";
-import { FEATURE_GROUPS, HIDDEN_FEATURES } from "./featureLayout";
+import { FEATURE_GROUPS } from "./featureLayout";
 import "./Feature.scss";
 
 const d2eTheme = buildMuiTheme();
@@ -75,7 +75,7 @@ export const Feature: FC = () => {
     })).filter((group) => group.rows.length > 0);
 
     const others = features
-      .filter((f) => !listed.has(f.feature) && !HIDDEN_FEATURES.includes(f.feature))
+      .filter((f) => !listed.has(f.feature))
       .map((f) => ({ feature: f.feature, name: getFeatureLabel(f) }))
       .sort((a, b) => a.name.localeCompare(b.name));
     if (others.length > 0) {

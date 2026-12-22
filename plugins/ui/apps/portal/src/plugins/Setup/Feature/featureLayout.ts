@@ -18,9 +18,8 @@ export interface FeatureGroup {
 
 // The groups and rows of Setup > Feature flags, in display order. The backend
 // only knows each flag's key and value; how the page groups and describes them
-// lives here. A flag the backend returns that is in neither this list nor
-// HIDDEN_FEATURES is still shown, under "Other", so a new flag is never hidden
-// by accident.
+// lives here. A flag the backend returns that is not in this list is still
+// shown, under "Other", so a new flag is never left off the page.
 export const FEATURE_GROUPS: FeatureGroup[] = [
   {
     id: "data-sources",
@@ -88,7 +87,3 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     ],
   },
 ];
-
-// Flags the backend still returns but the page does not show. Their saved
-// values are left as they are.
-export const HIDDEN_FEATURES = ["notebook", "aiAssistant"];

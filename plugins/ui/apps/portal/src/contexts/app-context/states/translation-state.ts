@@ -690,7 +690,6 @@ export const i18nDefault = {
     FEATURE__ADMIN_ONLY_SHARING: "Admin-only sharing",
     FEATURE__ADMIN_ONLY_SHARING_DESCRIPTION:
       "Restricts sharing of data exploration filter with other users. Only admin will be able to view the shared data explorations.",
-    FEATURE__AI_ASSISTANT: "AI assistant",
     FEATURE__AI_CONFIG_MANAGEMENT: "AI Configuration management",
     FEATURE__AI_CONFIG_MANAGEMENT_DESCRIPTION:
       "Shows the AI configuration page in Admin Portal › Setup, where admins can connect and manage the AI providers used by the AI assistant.",
@@ -740,7 +739,6 @@ export const i18nDefault = {
     FEATURE__GROUP_OTHER: "Other",
     FEATURE__GROUP_RESEARCHER_PORTAL: "Researcher portal",
     FEATURE__KAPLAN_MEIER: "Kaplan-Meier",
-    FEATURE__NOTEBOOKS: "Notebooks",
     FEATURE__PATIENT_ANALYTICS: "Patient analytics",
     FEATURE__SAVE: "Save changes",
     FEATURE__SIBYL: "Studies",

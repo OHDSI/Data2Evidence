@@ -85,17 +85,12 @@ describe("Feature flags page", () => {
     expect(screen.getByTestId("feature-row-newFlag").querySelector(".feature__description")).toBeNull();
   });
 
-  it("does not show the hidden flags, and puts flags missing from the layout under Other", () => {
-    mockFeatures = [
-      ...allFlags(true),
-      { feature: "notebook", isEnabled: true },
-      { feature: "aiAssistant", isEnabled: true },
-      { feature: "newFlag", name: "New flag", isEnabled: false },
-    ];
+  it("puts a flag missing from the layout under Other, after the other groups", () => {
+    mockFeatures = [...allFlags(true), { feature: "newFlag", name: "New flag", isEnabled: false }];
     render(<Feature />);
 
-    expect(screen.queryByTestId("feature-row-notebook")).toBeNull();
-    expect(screen.queryByTestId("feature-row-aiAssistant")).toBeNull();
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings[headings.length - 1]).toBe("Other");
     const other = screen.getByRole("region", { name: "Other" });
     expect(within(other).getByRole("checkbox", { name: "New flag" })).not.toBeChecked();
   });

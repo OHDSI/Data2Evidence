@@ -52,12 +52,6 @@ export class FeatureService {
       defaultEnabled: true
     },
     {
-      featureFlag: 'aiAssistant',
-      name: 'AI assistant',
-      nameI18nKey: 'FEATURE__AI_ASSISTANT',
-      defaultEnabled: false
-    },
-    {
       featureFlag: 'aiConfigManagement',
       name: 'AI Configuration Management (experimental)',
       nameI18nKey: 'FEATURE__AI_CONFIG_MANAGEMENT',
