@@ -110,8 +110,10 @@ flow_pid=$!
 # shows Crashed for a few seconds before Prefect marks it Cancelled. Flows busy
 # in R code (Strategus, Data Characterization) only react once the R call
 # returns, so they usually need the SIGKILL.
+stopping=
 stop_flow() {
   trap '' TERM INT
+  stopping=1
   echo "run-flow: stopping flow process group $flow_pid" >&2
   kill -TERM -- "-$flow_pid" 2>/dev/null
   sleep 10
@@ -126,4 +128,11 @@ while :; do
   rc=$?
   kill -0 "$flow_pid" 2>/dev/null || break
 done
+# If the flow ended while stop_flow was running, the wait above only saw the
+# signal (143/130); bash still holds the flow's own status, so collect it.
+if [ -n "$stopping" ]; then
+  wait "$flow_pid" 2>/dev/null
+  s=$?
+  [ "$s" -ne 127 ] && rc=$s
+fi
 exit "$rc"
