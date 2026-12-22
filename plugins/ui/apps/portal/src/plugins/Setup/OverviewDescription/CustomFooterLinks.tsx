@@ -48,9 +48,8 @@ const normalizeLinks = (links: Partial<FooterLink>[]): FooterLink[] =>
     url: links[i]?.url ?? "",
   }));
 
-export const DEFAULT_CUSTOM_FOOTER_LINKS = JSON.stringify(normalizeLinks(DEFAULT_LINKS));
-
 export const parseFooterLinks = (value: string): FooterLink[] => {
+  if (!value) return normalizeLinks(DEFAULT_LINKS);
   try {
     const parsed = JSON.parse(value);
     return normalizeLinks(Array.isArray(parsed) ? parsed : []);

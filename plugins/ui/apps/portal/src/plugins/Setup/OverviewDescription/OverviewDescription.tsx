@@ -8,7 +8,7 @@ import { i18nKeys } from "../../../contexts/app-context/states";
 import { isEqual } from "lodash";
 import { ConfigTypes } from "../../../constant";
 import env from "../../../env";
-import { CustomFooterLinks, DEFAULT_CUSTOM_FOOTER_LINKS, isValidFooterUrl, parseFooterLinks } from "./CustomFooterLinks";
+import { CustomFooterLinks, isValidFooterUrl, parseFooterLinks } from "./CustomFooterLinks";
 import "./OverviewDescription.scss";
 
 const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg"];
@@ -48,7 +48,7 @@ const EMPTY_FORM_DATA: FormData = {
   [ConfigTypes.DISCLAIMER]: "",
   [ConfigTypes.DISCLAIMER_DISPLAY]: "0",
   [ConfigTypes.HEADER_IMAGE]: "",
-  [ConfigTypes.CUSTOM_FOOTER_LINKS]: DEFAULT_CUSTOM_FOOTER_LINKS,
+  [ConfigTypes.CUSTOM_FOOTER_LINKS]: "",
 };
 
 export const OverviewDescription: FC = () => {
@@ -99,10 +99,12 @@ export const OverviewDescription: FC = () => {
   const handleSave = useCallback(async () => {
     try {
       setLoading(true);
-      const parsedData = Object.keys(formData).map((key) => ({
-        type: key as ConfigTypes,
-        value: String(formData[key as keyof FormData]),
-      }));
+      const parsedData = Object.keys(formData)
+        .map((key) => ({
+          type: key as ConfigTypes,
+          value: String(formData[key as keyof FormData]),
+        }))
+        .filter(({ type, value }) => type !== ConfigTypes.CUSTOM_FOOTER_LINKS || value !== "");
       await api.systemPortal.insertOrUpdateConfigs(parsedData);
       setFeedback({
         type: "success",
