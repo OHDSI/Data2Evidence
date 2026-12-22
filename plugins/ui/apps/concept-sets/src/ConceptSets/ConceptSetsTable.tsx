@@ -69,7 +69,7 @@ export const ConceptSetsTable: FC<ConceptSetsTableProps> = ({
       },
       {
         accessorKey: "name",
-        header: getText(i18nKeys.CONCEPT_SETS__Name),
+        header: getText(i18nKeys.CONCEPT_SETS__NAME),
         size: 260,
         Cell: ({ row }) => {
           const label = row.original.shared

@@ -13,7 +13,7 @@
             </HBox>
             <HBox justifyContent="SpaceBetween">
                 <RadioButton class="sapUiSmallMarginEnd" enabled="{selection>/hasExistingCollections}" groupName="collectionRdBGroup" selected="{selection>/oldCollection}" text="{i18n>MRI_PA_COLL_EXISTING_COLLECTION}" />
-                <ComboBox enabled="{selection>/oldCollection}" placeholder="{= ${selection>/hasExistingCollections} ? ${i18n>MRI_PA_COLL_SELECT_FROM_AVAILBALE_COLLECTIONS} : ${i18n>MRI_PA_COLL_NO_COLLECTIONS_AVAILABLE}}" selectedKey="{selection>/collectionId}" width="300px" items="{path: '/MyCollections', sorter: [{path: 'ChangedAt', descending: true}]}">
+                <ComboBox enabled="{selection>/oldCollection}" placeholder="{= ${selection>/hasExistingCollections} ? ${i18n>MRI_PA_COLL_SELECT_FROM_AVAILABLE_COLLECTIONS} : ${i18n>MRI_PA_COLL_NO_COLLECTIONS_AVAILABLE}}" selectedKey="{selection>/collectionId}" width="300px" items="{path: '/MyCollections', sorter: [{path: 'ChangedAt', descending: true}]}">
                     <core:Item key="{Id}" text="{parts:[{path:'Title'},{path:'CreatedBy'},{path:'full_name'}],
 						 formatter: 'sap.hc.hph.collections.ui.components.collectionsManager.util.Formatters.getCohortFullName'}" enabled="{= ${PrivilegeId} !== 1}" />
                 </ComboBox>
