@@ -1,5 +1,6 @@
 import { HttpException, Injectable, SCOPE } from "@danet/core";
 import { Brackets, In } from "npm:typeorm";
+import { DATASET_SYSTEM_ADMIN_ROLE } from "../../common/const.ts";
 import { RequestContextService } from "../../common/request-context.service.ts";
 import { createLogger } from "../../logger.ts";
 import { TenantService } from "../../tenant/tenant.service.ts";
@@ -233,6 +234,19 @@ export class DatasetQueryService {
 
     return datasetDtos.map((datasetDto) =>
       this.swapVariables(datasetDto, SWAP_TO.STUDY),
+    );
+  }
+
+  async getAccessibleDatasets() {
+    const datasets = (await this.getDatasets({
+      role: DATASET_SYSTEM_ADMIN_ROLE,
+    })) as (IDataset & { visibilityStatus: string })[];
+    const grantedIds = new Set<string>(
+      (await this.userMgmtService.getResearcherDatasetIds(this.userId)) ?? [],
+    );
+    return datasets.filter(
+      (dataset) =>
+        dataset.visibilityStatus === "PUBLIC" || grantedIds.has(dataset.id),
     );
   }
 

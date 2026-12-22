@@ -14,6 +14,7 @@
     "dev": "vite"
   },
   "dependencies": {
+    "@data2evidence/atlas-account": "file:./subplugins/account",
     "@data2evidence/atlas-data-quality": "file:./subplugins/data-quality",
     "@ohdsi/atlas3": "3.0.2-20261204055757-f99e766",
     "@ohdsi/network-plugin": "file:./trex-notebook/plugins/network",
