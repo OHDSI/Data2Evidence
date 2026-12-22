@@ -178,7 +178,7 @@
           }
           if (dialog || Date.now() - last < THROTTLE_MS) return;
           record();
-        }, { passive: true });
+        }, { capture: true, passive: true });
       });
       Array.prototype.forEach.call(doc.querySelectorAll("iframe"), hookFrame);
       new MutationObserver(function (mutations) {

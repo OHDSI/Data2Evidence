@@ -107,10 +107,11 @@ export const SessionIdleGuard: FC<SessionIdleGuardProps> = ({ idleTimeoutMs }) =
       setRemainingMs(warningOpen.current ? remaining : null);
     };
 
-    ACTIVITY_EVENTS.forEach((name) => window.addEventListener(name, onActivity, { passive: true }));
+    // Capture phase, so a component that stops the event cannot hide the input.
+    ACTIVITY_EVENTS.forEach((name) => window.addEventListener(name, onActivity, { capture: true, passive: true }));
     const interval = window.setInterval(tick, 1000);
     return () => {
-      ACTIVITY_EVENTS.forEach((name) => window.removeEventListener(name, onActivity));
+      ACTIVITY_EVENTS.forEach((name) => window.removeEventListener(name, onActivity, { capture: true }));
       window.clearInterval(interval);
     };
   }, [idleTimeoutMs, warningMs, recordActivity, expire]);

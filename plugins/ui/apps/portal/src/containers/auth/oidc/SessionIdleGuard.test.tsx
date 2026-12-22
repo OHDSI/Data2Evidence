@@ -89,6 +89,21 @@ describe("SessionIdleGuard", () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
+  it("input that a component stops from bubbling still counts as activity", () => {
+    const editor = document.createElement("div");
+    editor.addEventListener("keydown", (event) => event.stopPropagation());
+    document.body.appendChild(editor);
+    try {
+      renderGuard();
+      advance(7 * MIN);
+      fireEvent.keyDown(editor);
+      advance(7 * MIN);
+      expect(screen.queryByText("Your session is about to expire")).toBeNull();
+    } finally {
+      editor.remove();
+    }
+  });
+
   it("a mousemove at the same position, as Chrome fires after a layout change, is not activity", () => {
     renderGuard();
     advance(7 * MIN);
