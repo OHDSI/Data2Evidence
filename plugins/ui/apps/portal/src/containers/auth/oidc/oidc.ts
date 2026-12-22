@@ -41,22 +41,46 @@ export const refreshOidcToken = async (): Promise<string | void> => {
   }
 };
 
-const clearAllCookies = (): void => {
-  const paths = ["/", "/d2e", "/atlas", "/WebAPI"];
+const expireCookie = (name: string): void => {
   const host = window.location.hostname;
-  const domains = ["", host, `.${host}`];
-
-  for (const cookie of document.cookie.split(";")) {
-    const name = cookie.split("=")[0].trim();
-    if (!name) continue;
-    for (const path of paths) {
-      for (const domain of domains) {
-        document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=${path}${
-          domain ? `; domain=${domain}` : ""
-        }`;
-      }
+  for (const path of ["/", "/d2e", "/atlas", "/WebAPI"]) {
+    for (const domain of ["", host, `.${host}`]) {
+      document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=${path}${
+        domain ? `; domain=${domain}` : ""
+      }`;
     }
   }
+};
+
+const clearAllCookies = (): void => {
+  for (const cookie of document.cookie.split(";")) {
+    const name = cookie.split("=")[0].trim();
+    if (name) expireCookie(name);
+  }
+};
+
+const ATLAS_TOKEN_KEY = "bearerToken";
+const ATLAS_SESSION_KEYS = [ATLAS_TOKEN_KEY, "atlas_refresh_token", "atlas_id_token", "atlas_username"];
+
+const tokenSubject = (token: string | null | undefined): string | undefined => {
+  try {
+    const payload = token!.replace(/^Bearer /, "").split(".")[1];
+    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))).sub;
+  } catch {
+    return undefined;
+  }
+};
+
+// Atlas signs in on its own and keeps its token until it expires, so without this a
+// different user signing in to the portal in this browser would see Atlas as the last one.
+export const dropAtlasSessionOfAnotherUser = (portalSubject: string | undefined): void => {
+  if (!portalSubject) return;
+  const cookie = document.cookie.match(/(?:^|;\s*)bearerToken=([^;]+)/);
+  const atlasToken = localStorage.getItem(ATLAS_TOKEN_KEY) ?? (cookie ? decodeURIComponent(cookie[1]) : null);
+  const atlasSubject = tokenSubject(atlasToken);
+  if (!atlasSubject || atlasSubject === portalSubject) return;
+  ATLAS_SESSION_KEYS.forEach((key) => localStorage.removeItem(key));
+  expireCookie(ATLAS_TOKEN_KEY);
 };
 
 export const oidcLogout = async (): Promise<void> => {

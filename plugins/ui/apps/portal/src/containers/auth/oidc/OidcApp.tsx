@@ -16,7 +16,7 @@ import { OidcSessionLost } from "./OidcSessionLost";
 import { SessionIdleGuard, parseIdleTimeoutMs, startIdleClockOnSignIn } from "./SessionIdleGuard";
 import { getOidcTokenPayload } from "./oidc";
 import { normalizeEndSessionEndpoint } from "./endSessionEndpoint";
-import { getOidcToken, logoutWithoutTokens } from "./oidc";
+import { dropAtlasSessionOfAnotherUser, getOidcToken, logoutWithoutTokens } from "./oidc";
 import env from "../../../env";
 import { config } from "../../../config";
 
@@ -87,7 +87,10 @@ export const OidcApp: FC = () => {
 
   const handleOidcEvent = useCallback(
     async (_configuration: string, name: string, _data: any) => {
-      if (name === "token_aquired" && idleTimeoutMs) startIdleClockOnSignIn(idleTimeoutMs);
+      if (name === "token_aquired") {
+        if (idleTimeoutMs) startIdleClockOnSignIn(idleTimeoutMs);
+        dropAtlasSessionOfAnotherUser((await getOidcTokenPayload())?.sub);
+      }
 
       if (TOKEN_EVENTS.includes(name) && idpRelyingParty === "azure" && idpRequiredClaim) {
         try {
