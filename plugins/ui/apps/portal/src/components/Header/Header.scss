@@ -90,6 +90,10 @@ header.portal__header {
       margin-left: auto;
     }
 
+    &.header__account span {
+      margin-right: 0;
+    }
+
     &.header__menu-overview {
       svg {
         position: static;

@@ -1,9 +1,12 @@
 export const VARIANT_MAP = {
   primary: { variant: "flat", color: "primary" },
   secondary: { variant: "outlined", color: "primary" },
-  // The design red is the existing feedback-error token (#A3293D), not the
+  // Figma Functional/Alarm (#D53939); not the
   // Bootstrap red on the theme's `error` key.
-  danger: { variant: "flat", color: "feedback-error" },
+  danger: { variant: "flat", color: "feedback-alarm" },
+  // Figma Secondary destructive / Secondary positive: tone outline and label.
+  "danger-outlined": { variant: "outlined", color: "feedback-alarm" },
+  "positive-outlined": { variant: "outlined", color: "feedback-success" },
   ghost: { variant: "text", color: "primary" },
 } as const;
 

@@ -7,7 +7,7 @@ import { loadPlugins, getPluginChildPathPattern } from "../../utils";
 import { SystemAdminSingleSpaPluginRenderer } from "../../plugins/core/SystemAdminSingleSpaPluginRenderer";
 import { SystemAdminPluginRenderer } from "../../plugins/core/SystemAdminPluginRenderer";
 import { initializeImportMap } from "../../singleSpa";
-import { Account } from "../shared/Account/Account";
+import { AtlasAccountRedirect } from "../shared/AtlasAccountRedirect/AtlasAccountRedirect";
 import { FeedbackToast } from "../shared/FeedbackToast/FeedbackToast";
 import { NotFoundRedirect } from "../shared/NotFound/NotFoundRedirect";
 import env from "../../env";
@@ -80,8 +80,8 @@ export const Etl: FC = () => {
         })}
         <Routes>
           <Route path="/">
-            <Route index element={<Navigate to={defaultRoute} />} />
-            <Route path={ROUTES.account} element={<Account portalType="etl" />} />
+            <Route index element={<Navigate to={defaultRoute} replace />} />
+            <Route path={ROUTES.account} element={<AtlasAccountRedirect />} />
             {legacyPlugins.map((item: IPluginItem) => (
               <Route
                 key={item.name}
