@@ -16,7 +16,8 @@ import { OidcSessionLost } from "./OidcSessionLost";
 import { SessionIdleGuard, parseIdleTimeoutMs, startIdleClockOnSignIn } from "./SessionIdleGuard";
 import { getOidcTokenPayload } from "./oidc";
 import { normalizeEndSessionEndpoint } from "./endSessionEndpoint";
-import { dropAtlasSessionOfAnotherUser, getOidcToken, logoutWithoutTokens } from "./oidc";
+import { dropAtlasSessionOfAnotherUser, getOidcToken } from "./oidc";
+import { useLogoutWithoutTokens } from "./useLogoutWithoutTokens";
 import env from "../../../env";
 import { config } from "../../../config";
 
@@ -53,11 +54,11 @@ const OidcAppInternal: FC = () => {
 
   const loggingOutWithoutTokens = !isAuthenticated && location.pathname === config.ROUTES.logout;
 
-  useEffect(() => {
-    if (loggingOutWithoutTokens) {
-      logoutWithoutTokens(oidcConfig?.authority_configuration?.end_session_endpoint, oidcConfig?.client_id);
-    }
-  }, [loggingOutWithoutTokens]);
+  useLogoutWithoutTokens(
+    loggingOutWithoutTokens,
+    oidcConfig?.authority_configuration?.end_session_endpoint,
+    oidcConfig?.client_id
+  );
 
   if (loggingOutWithoutTokens) {
     return null;
