@@ -16,6 +16,12 @@
   var MAX_WARNING_MS = 2 * 60 * 1000;
   var CONFIG_RETRY_MS = 30 * 1000;
 
+  var forcedLogout = false;
+  // Registered before Atlas3's own unsaved-changes prompts (e.g. Cohort Builder), which would hold the idle logout.
+  window.addEventListener("beforeunload", function (e) {
+    if (forcedLogout) e.stopImmediatePropagation();
+  });
+
   function readLast() {
     try {
       var v = Number(localStorage.getItem(LAST_ACTIVITY_KEY));
@@ -54,6 +60,7 @@
     function expire() {
       if (expired) return;
       expired = true;
+      forcedLogout = true;
       var loggedOutElsewhere = false;
       // An unsaved-changes prompt can hold the navigation; without the refresh token the session cannot be renewed meanwhile.
       try {
