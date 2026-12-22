@@ -27,6 +27,11 @@ const writeLastActivity = (at: number) => {
   }
 };
 
+// A sign-in starts a fresh clock unless an earlier one is still live, e.g. a re-login after a lost session.
+export const startIdleClockOnSignIn = (idleTimeoutMs: number) => {
+  if (Date.now() - readLastActivity() >= idleTimeoutMs) writeLastActivity(Date.now());
+};
+
 export const parseIdleTimeoutMs = (minutes: unknown): number | null => {
   const n = Number(minutes);
   return Number.isFinite(n) && n > 0 ? n * 60 * 1000 : null;
@@ -69,11 +74,12 @@ export const SessionIdleGuard: FC<SessionIdleGuardProps> = ({ idleTimeoutMs }) =
   }, [idleTimeoutMs, expire]);
 
   useEffect(() => {
-    // A reload (e.g. after a lost session) is not user activity.
+    // A reload is not user activity, so an overdue clock logs out rather than restarting.
     const shared = readLastActivity();
-    if (Date.now() - shared < idleTimeoutMs) lastActivity.current = shared;
-    else recordActivity();
-  }, [idleTimeoutMs, recordActivity]);
+    if (!shared) recordActivity();
+    else if (Date.now() - shared >= idleTimeoutMs) expire();
+    else lastActivity.current = shared;
+  }, [idleTimeoutMs, recordActivity, expire]);
 
   useEffect(() => {
     let pointer = "";

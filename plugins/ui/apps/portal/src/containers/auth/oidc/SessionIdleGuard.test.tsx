@@ -1,6 +1,6 @@
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { SessionIdleGuard, LAST_ACTIVITY_KEY, parseIdleTimeoutMs } from "./SessionIdleGuard";
+import { SessionIdleGuard, LAST_ACTIVITY_KEY, parseIdleTimeoutMs, startIdleClockOnSignIn } from "./SessionIdleGuard";
 import { AppProvider } from "../../../contexts";
 import { config } from "../../../config";
 
@@ -113,6 +113,24 @@ describe("SessionIdleGuard", () => {
     renderGuard();
     advance(1 * MIN + 1000);
     expect(screen.getByText("Your session is about to expire")).toBeInTheDocument();
+  });
+
+  it("a page load after the deadline logs out instead of restarting the clock", () => {
+    localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now() - 11 * MIN));
+    renderGuard();
+    expect(mockNavigate).toHaveBeenCalledWith(config.ROUTES.logout);
+  });
+
+  it("a sign-in restarts an overdue clock but keeps a live one", () => {
+    const overdue = Date.now() - 11 * MIN;
+    localStorage.setItem(LAST_ACTIVITY_KEY, String(overdue));
+    startIdleClockOnSignIn(10 * MIN);
+    expect(Number(localStorage.getItem(LAST_ACTIVITY_KEY))).toBe(Date.now());
+
+    const live = Date.now() - 3 * MIN;
+    localStorage.setItem(LAST_ACTIVITY_KEY, String(live));
+    startIdleClockOnSignIn(10 * MIN);
+    expect(Number(localStorage.getItem(LAST_ACTIVITY_KEY))).toBe(live);
   });
 
   it("input after the tab slept past the deadline logs out instead of resetting", () => {

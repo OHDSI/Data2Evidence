@@ -13,7 +13,7 @@ import { OidcAuthenticating } from "./OidcAuthenticating";
 import { OidcError } from "./OidcError";
 import { OidcCallbackSuccess } from "./OidcCallbackSuccess";
 import { OidcSessionLost } from "./OidcSessionLost";
-import { SessionIdleGuard, parseIdleTimeoutMs } from "./SessionIdleGuard";
+import { SessionIdleGuard, parseIdleTimeoutMs, startIdleClockOnSignIn } from "./SessionIdleGuard";
 import { getOidcTokenPayload } from "./oidc";
 import { normalizeEndSessionEndpoint } from "./endSessionEndpoint";
 import { getOidcToken, logoutWithoutTokens } from "./oidc";
@@ -87,6 +87,8 @@ export const OidcApp: FC = () => {
 
   const handleOidcEvent = useCallback(
     async (_configuration: string, name: string, _data: any) => {
+      if (name === "token_aquired" && idleTimeoutMs) startIdleClockOnSignIn(idleTimeoutMs);
+
       if (TOKEN_EVENTS.includes(name) && idpRelyingParty === "azure" && idpRequiredClaim) {
         try {
           const decoded = await getOidcTokenPayload();

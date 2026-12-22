@@ -196,10 +196,11 @@
     }
 
     listen(window);
-    // A page load is not user activity; keep the shared clock if it is still live.
+    // A page load is not user activity, so an overdue clock logs out rather than restarting.
     var shared = readLast();
-    if (Date.now() - shared < idleMs) last = shared;
-    else record();
+    if (!shared) record();
+    else if (Date.now() - shared >= idleMs) expire();
+    else last = shared;
     setInterval(tick, 1000);
   }
 
