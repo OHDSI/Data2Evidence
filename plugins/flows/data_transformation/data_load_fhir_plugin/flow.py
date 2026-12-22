@@ -87,7 +87,7 @@ def post_fhir_resource(resource, idx, json_file, fhir_api: FhirAPI, logger, stud
         logger.error(f"No resourceType found for entry at index {idx} in file '{json_file}'. Aborting.")
         raise ValueError(f"No resourceType found for entry at index {idx} in file '{json_file}'")
     try:
-        response = fhir_api.post(study_token, resource_type, resource)
+        response = fhir_api.post(study_token, "" if resource_type == "Bundle" else resource_type, resource)
         logger.info(f"Posted resource {resource_type} for index {idx}: {response}")
     except Exception as e:
         logger.error(f"Error posting resource for index {idx}: {e}")

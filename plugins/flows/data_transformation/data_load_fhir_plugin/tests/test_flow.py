@@ -110,6 +110,17 @@ def test_load_data_posts_each_resource_of_a_json_array(tmp_path, monkeypatch):
     ]
 
 
+def test_load_data_posts_ndjson_bundle_to_dataset_root(tmp_path, monkeypatch):
+    fhir_api = MagicMock()
+    monkeypatch.setattr(fhir_flow, "FhirAPI", MagicMock(return_value=fhir_api))
+    bundle = {"resourceType": "Bundle", "type": "collection", "entry": [{"resource": PATIENT}]}
+    f = write_ndjson(tmp_path, "bundle.ndjson", [bundle])
+
+    fhir_flow.load_data.fn("FHIR_TOKEN", f, logging.getLogger("test"))
+
+    fhir_api.post.assert_called_once_with("FHIR_TOKEN", "", bundle)
+
+
 # ---------------------------------------------------------------------------
 # flow: validate before truncate
 # ---------------------------------------------------------------------------
