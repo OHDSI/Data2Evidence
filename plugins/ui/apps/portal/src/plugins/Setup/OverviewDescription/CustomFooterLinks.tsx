@@ -41,12 +41,15 @@ const DEFAULT_LINKS: Omit<FooterLink, "id">[] = [
 ];
 
 const normalizeLinks = (links: Partial<FooterLink>[]): FooterLink[] =>
-  Array.from({ length: MAX_LINKS }, (_, i) => ({
-    id: links[i]?.id || String(i + 1),
-    show: !!links[i]?.show,
-    text: links[i]?.text ?? "",
-    url: links[i]?.url ?? "",
-  }));
+  Array.from({ length: MAX_LINKS }, (_, i) => {
+    const link = links[i];
+    return {
+      id: link?.id || String(i + 1),
+      show: !!link?.show,
+      text: typeof link?.text === "string" ? link.text : "",
+      url: typeof link?.url === "string" ? link.url : "",
+    };
+  });
 
 export const parseFooterLinks = (value: string): FooterLink[] => {
   if (!value) return normalizeLinks(DEFAULT_LINKS);
