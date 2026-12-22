@@ -591,8 +591,15 @@ export const i18nDefault = {
       "Please try again. To report the error, please send an email to your administrator.",
     DISCLAIMER_DIALOG_DIALOG__ERROR: "An error has occurred.",
     DISCLAIMER_DIALOG__ACCEPT: "Accept",
-    DISCLAIMER_DIALOG__TITLE: "Disclaimer",
+    DISCLAIMER_DIALOG__REJECT: "Reject",
+    DISCLAIMER_DIALOG__TITLE: "License Agreement",
     DISCLAIMER__TITLE: "Disclaimer",
+    DISCLAIMER__SOURCE_ATLAS: "Use ATLAS License Agreement (default)",
+    DISCLAIMER__SOURCE_ATLAS_DESCRIPTION:
+      "Shows the standard ATLAS licence terms, including SNOMED CT and other vocabulary licences.",
+    DISCLAIMER__SOURCE_CUSTOM: "Use custom disclaimer",
+    DISCLAIMER__SOURCE_CUSTOM_DESCRIPTION:
+      "Write your organisation's own disclaimer. It replaces the ATLAS License Agreement on login.",
     DOMAIN_CONTINUITY_CHART__NO_DATA: "Results not available",
     DOMAIN_CONTINUITY_CHART__X_AXIS_NAME: "CDM Release Date",
     DOMAIN_CONTINUITY_CHART__Y_AXIS_NAME: "No. of records",

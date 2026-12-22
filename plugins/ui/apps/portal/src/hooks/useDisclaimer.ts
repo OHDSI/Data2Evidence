@@ -2,6 +2,7 @@ import { useCallback, useEffect } from "react";
 import { useDisclaimer } from "../contexts";
 import { api } from "../axios/api";
 import { hasDisclaimerBeenAccepted } from "../utils/disclaimerStorage";
+import { DisclaimerSource, resolveDisclaimerSource } from "../utils/disclaimerSource";
 
 import { ConfigTypes } from "../constant";
 
@@ -18,8 +19,16 @@ export const useDisclaimerHook = () => {
       setShouldDisplayDisclaimer(false);
     } else {
       // If not accepted, check backend config to see if disclaimer should be shown
-      const configs = await api.systemPortal.getConfigsByTypes([ConfigTypes.DISCLAIMER_DISPLAY]);
-      setShouldDisplayDisclaimer(configs[ConfigTypes.DISCLAIMER_DISPLAY] === "1");
+      const configs = await api.systemPortal.getConfigsByTypes([
+        ConfigTypes.DISCLAIMER_DISPLAY,
+        ConfigTypes.DISCLAIMER_SOURCE,
+        ConfigTypes.DISCLAIMER,
+      ]);
+      setShouldDisplayDisclaimer(
+        configs[ConfigTypes.DISCLAIMER_DISPLAY] === "1" &&
+          resolveDisclaimerSource(configs) === DisclaimerSource.CUSTOM &&
+          !!configs[ConfigTypes.DISCLAIMER]?.trim(),
+      );
     }
   }, [setShouldDisplayDisclaimer, setIsDisclaimerAccepted]);
 

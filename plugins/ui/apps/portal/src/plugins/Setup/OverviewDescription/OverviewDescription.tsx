@@ -8,6 +8,8 @@ import { i18nKeys } from "../../../contexts/app-context/states";
 import { isEqual } from "lodash";
 import { ConfigTypes } from "../../../constant";
 import env from "../../../env";
+import { DisclaimerSource, resolveDisclaimerSource } from "../../../utils/disclaimerSource";
+import { DisclaimerSourceOptions } from "./DisclaimerSourceOptions";
 import { CustomFooterLinks, isValidFooterUrl, parseFooterLinks } from "./CustomFooterLinks";
 import "./OverviewDescription.scss";
 
@@ -31,6 +33,7 @@ interface FormData {
   [ConfigTypes.IMPRINT_DISPLAY]: string;
   [ConfigTypes.DISCLAIMER]: string;
   [ConfigTypes.DISCLAIMER_DISPLAY]: string;
+  [ConfigTypes.DISCLAIMER_SOURCE]: string;
   [ConfigTypes.HEADER_IMAGE]: string;
   [ConfigTypes.CUSTOM_FOOTER_LINKS]: string;
 }
@@ -47,6 +50,7 @@ const EMPTY_FORM_DATA: FormData = {
   [ConfigTypes.IMPRINT_DISPLAY]: "0",
   [ConfigTypes.DISCLAIMER]: "",
   [ConfigTypes.DISCLAIMER_DISPLAY]: "0",
+  [ConfigTypes.DISCLAIMER_SOURCE]: DisclaimerSource.ATLAS,
   [ConfigTypes.HEADER_IMAGE]: "",
   [ConfigTypes.CUSTOM_FOOTER_LINKS]: "",
 };
@@ -66,6 +70,7 @@ export const OverviewDescription: FC = () => {
       ConfigTypes.TERMS_OF_USE_DISPLAY,
       ConfigTypes.DISCLAIMER,
       ConfigTypes.DISCLAIMER_DISPLAY,
+      ConfigTypes.DISCLAIMER_SOURCE,
       ConfigTypes.HEADER_IMAGE,
       ConfigTypes.CUSTOM_FOOTER_LINKS,
     ],
@@ -77,7 +82,16 @@ export const OverviewDescription: FC = () => {
   const [formData, setFormData] = useState<FormData>(EMPTY_FORM_DATA);
   const [loading, setLoading] = useState(false);
 
-  const savedFormData = useMemo(() => ({ ...EMPTY_FORM_DATA, ...configs }), [configs]);
+  const savedFormData = useMemo(() => {
+    const disclaimerSource = resolveDisclaimerSource(configs);
+    const legacyAtlas = !configs[ConfigTypes.DISCLAIMER_SOURCE] && disclaimerSource === DisclaimerSource.ATLAS;
+    return {
+      ...EMPTY_FORM_DATA,
+      ...configs,
+      [ConfigTypes.DISCLAIMER_SOURCE]: disclaimerSource,
+      ...(legacyAtlas && { [ConfigTypes.DISCLAIMER_DISPLAY]: "1" }),
+    };
+  }, [configs]);
 
   useEffect(() => {
     setFormData(savedFormData);
@@ -323,12 +337,18 @@ export const OverviewDescription: FC = () => {
       </div>
 
       <div className="overview_description__content">
-        <SimpleMdeReact
-          value={formData[ConfigTypes.DISCLAIMER]}
-          onChange={(value) => handleFormDataChange({ [ConfigTypes.DISCLAIMER]: value })}
-          options={mdeOptions}
-          style={{ marginTop: "11px" }}
+        <DisclaimerSourceOptions
+          value={formData[ConfigTypes.DISCLAIMER_SOURCE] as DisclaimerSource}
+          onChange={(value) => handleFormDataChange({ [ConfigTypes.DISCLAIMER_SOURCE]: value })}
         />
+
+        {formData[ConfigTypes.DISCLAIMER_SOURCE] === DisclaimerSource.CUSTOM && (
+          <SimpleMdeReact
+            value={formData[ConfigTypes.DISCLAIMER]}
+            onChange={(value) => handleFormDataChange({ [ConfigTypes.DISCLAIMER]: value })}
+            options={mdeOptions}
+          />
+        )}
 
         <Checkbox
           checked={convertStringToBoolean(formData[ConfigTypes.DISCLAIMER_DISPLAY])}
