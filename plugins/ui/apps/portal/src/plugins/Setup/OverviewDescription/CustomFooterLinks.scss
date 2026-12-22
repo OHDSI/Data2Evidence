@@ -27,8 +27,12 @@
 
   &__preview-links {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   &__preview-sep {

@@ -80,8 +80,12 @@ onMounted(async () => {
 }
 .ds-footer__links {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .ds-footer__sep {
   color: #acaba8;
