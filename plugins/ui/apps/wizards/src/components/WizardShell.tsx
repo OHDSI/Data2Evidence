@@ -6,6 +6,7 @@ import { StepIntro } from "./StepIntro";
 import { StepForm } from "./StepForm";
 import { StepResults } from "./StepResults";
 import type { StepType } from "../types/wizard";
+import { isAtlasFullPage } from "../utils/atlasFullPage";
 import styles from "./WizardShell.module.css";
 
 /**
@@ -26,6 +27,7 @@ export function WizardShell() {
   const { currentStepIndex, selectedWizard, getCurrentStepConfig, setCurrentStepIndex, resetWizard, portalProps } =
     useWizardContext();
   const shellRef = useRef<HTMLDivElement>(null);
+  const isAtlasPage = isAtlasFullPage(portalProps);
 
   useLayoutEffect(() => {
     const shell = shellRef.current;
@@ -124,6 +126,7 @@ export function WizardShell() {
       className={[
         styles.shell,
         portalProps.isAtlas === true ? styles.atlasShell : "",
+        isAtlasPage ? styles.atlasPageShell : "",
         portalProps.isAtlas === true && currentStepIndex === -1 ? styles.atlasSelectionShell : "",
       ].join(" ")}
       data-atlas-wizard-step={portalProps.isAtlas === true && currentStepIndex >= 0 ? "" : undefined}
