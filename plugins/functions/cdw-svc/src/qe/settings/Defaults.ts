@@ -16,8 +16,6 @@ export const QUERY = {
         where "Type"='HC/HPH/GLOBAL'`,
     SET_GLOBAL_SETTINGS: `update "ConfigDbModels_Config" set "Modifier"=?,
          "Modified"=CURRENT_UTCTIMESTAMP, "Data"=? where "Type"='HC/HPH/GLOBAL'`,
-    CHECK_TABLE: `SELECT COUNT(*) AS tableCount from tables where schema_name=? and table_name=?
-    UNION SELECT COUNT(*) AS tableCount from views where schema_name=? and view_name=?`
 };
 export const placeholder: any = {
     patient: "@PATIENT",
