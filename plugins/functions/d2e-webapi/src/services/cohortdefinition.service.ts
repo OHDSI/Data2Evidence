@@ -24,6 +24,7 @@ import {
 } from "../dto/cohortdefinition.ts";
 import { IWebAPICohortDefinition } from "../api/WebAPIAPI.ts";
 import { BookmarksSchema } from "../api/types.ts";
+import { IExplorationListResponseDto } from "../dto/explorations.ts";
 import { ICohortExpression } from "../types.ts";
 import { TrexDAO } from "../dao/trex.dao.ts";
 import { CohortCacheShapeError } from "../errors/CohortCacheErrors.ts";
@@ -225,10 +226,16 @@ export const createCohortDefinition = async (
   return normalizeCohortDefinitionExpression(cohortDefinition);
 };
 
-export const getCohortDefinitionList = async (
+interface IExplorationListParts {
+  canMaterialize: boolean;
+  bookmarks: IBookmark[];
+  materializedCohorts: IMaterializedCohort[];
+}
+
+const _loadExplorationListParts = async (
   token: string,
   datasetId: string,
-): Promise<ICombinedCohortDefnitionListItem[]> => {
+): Promise<IExplorationListParts> => {
   const bookmarksApi = new BookmarksAPI(token);
   const analyticsSvcAPI = new AnalyticsSvcAPI(token);
   const materializedCohortFetchStartedAt = Date.now();
@@ -272,11 +279,15 @@ export const getCohortDefinitionList = async (
 
   // Return early if dataset cannot materialize cohorts
   if (!canMaterializeCohort) {
-    return parsedbookmarks.map((bookmark) => ({
-      ...bookmark,
-      cohortDefinitionId: undefined as number | undefined,
-      materializationStatus: BookmarkMaterializedCohortStatus.NOT_RUN,
-    }));
+    return {
+      canMaterialize: false,
+      bookmarks: parsedbookmarks.map((bookmark) => ({
+        ...bookmark,
+        cohortDefinitionId: undefined as number | undefined,
+        materializationStatus: BookmarkMaterializedCohortStatus.NOT_RUN,
+      })),
+      materializedCohorts: [],
+    };
   }
 
   const bookmarkIds = parsedbookmarks.map((bookmark) => bookmark.bmkId);
@@ -354,7 +365,43 @@ export const getCohortDefinitionList = async (
     formattedMaterializedCohorts,
   );
 
-  return [...bookmarksWithId, ...filteredMaterializedCohorts];
+  return {
+    canMaterialize: true,
+    bookmarks: bookmarksWithId,
+    materializedCohorts: filteredMaterializedCohorts,
+  };
+};
+
+export const getCohortDefinitionList = async (
+  token: string,
+  datasetId: string,
+): Promise<ICombinedCohortDefnitionListItem[]> => {
+  const { bookmarks, materializedCohorts } = await _loadExplorationListParts(
+    token,
+    datasetId,
+  );
+  return [...bookmarks, ...materializedCohorts];
+};
+
+export const getExplorationList = async (
+  token: string,
+  datasetId: string,
+): Promise<IExplorationListResponseDto> => {
+  const { canMaterialize, bookmarks, materializedCohorts } =
+    await _loadExplorationListParts(token, datasetId);
+  const cohortsById = new Map(
+    materializedCohorts.map((cohort) => [cohort.id, cohort]),
+  );
+  return {
+    canMaterialize,
+    explorations: bookmarks.map((bookmark) => ({
+      ...bookmark,
+      materializedCohort:
+        bookmark.cohortDefinitionId === undefined
+          ? null
+          : (cohortsById.get(bookmark.cohortDefinitionId) ?? null),
+    })),
+  };
 };
 
 export const getCohortDefinition = async (
