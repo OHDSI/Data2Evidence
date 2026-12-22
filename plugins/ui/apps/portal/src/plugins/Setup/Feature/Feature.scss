@@ -1,28 +1,74 @@
+// Page content sits in a white card on a light grey page, like the other
+// redesigned Setup pages. The flags are one bordered list, split into groups
+// by tinted heading rows.
 .feature {
-  padding: 0 2.5em;
-  max-width: 700px;
-  margin: 0 auto;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: var(--d2e-spacing-m);
+  background: var(--d2e-color-neutral-xtra-lightest);
+}
 
-  &__item {
-    display: flex;
-    border: 1px solid #ddd;
-    padding: 1.2em 2em;
-    margin-top: -1px;
+.feature__card {
+  box-sizing: border-box;
+  padding-bottom: var(--d2e-spacing-m);
+  border-radius: var(--d2e-radius-l);
+  background: var(--d2e-color-white);
+}
 
-    .alp-checkbox__container {
-      margin-bottom: 0;
-    }
+.feature__groups {
+  margin: 0 var(--d2e-spacing-m);
+  border: 1px solid var(--d2e-color-neutral-lighter);
+  border-radius: var(--d2e-radius-sm);
+  overflow: hidden;
+}
+
+.feature__group + .feature__group {
+  border-top: 1px solid var(--d2e-color-neutral-lighter);
+}
+
+.feature__group-title {
+  margin: 0;
+  padding: var(--d2e-spacing-s) var(--d2e-spacing-m);
+  background: var(--d2e-color-primary-xtra-lightest);
+  color: var(--d2e-color-neutral-black);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.feature__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.feature__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--d2e-spacing-m);
+  padding: var(--d2e-spacing-s) var(--d2e-spacing-m);
+
+  & + & {
+    border-top: 1px solid var(--d2e-color-neutral-lighter);
   }
+}
 
-  &__footer {
-    padding: 1.5em 0;
+.feature__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d2e-spacing-xxs);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 
-    &-actions {
-      justify-content: center;
+.feature__name {
+  color: var(--d2e-color-neutral-black);
+  font-size: 13px;
+  font-weight: 600;
+}
 
-      button {
-        width: 300px;
-      }
-    }
-  }
+.feature__description {
+  margin: 0;
+  color: var(--d2e-color-neutral);
+  font-size: 12px;
 }

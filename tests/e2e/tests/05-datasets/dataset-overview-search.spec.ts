@@ -20,16 +20,14 @@ test(TEST_NAME, async ({ page }) => {
     .getByTestId('button')
     .click()
 
-  // Check if the "Dataset search" feature is already enabled
-  const datasetSearchCheckbox = page.locator('#Dataset\\ search')
-  const isChecked = await datasetSearchCheckbox.isChecked()
-
-  if (!isChecked) {
-    await page.getByText('Dataset search').click()
+  // Turn on "Data source search" if it is off. Save is only enabled when something changed.
+  const datasetSearchToggle = page.getByRole('checkbox', { name: 'Data source search' })
+  if (!(await datasetSearchToggle.isChecked())) {
+    await datasetSearchToggle.click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByTestId('snackbar-message')).toContainText('Changes saved')
   }
-
-  await page.getByTestId('button').click()
-  await expect(page.getByTestId('snackbar-message')).toContainText('Changes saved')
+  await expect(datasetSearchToggle).toBeChecked()
 
   await openAtlasPortalFromAdmin(page)
   const search = page.getByRole('textbox', { name: 'Search' })
