@@ -8,6 +8,7 @@ interface Config {
     logout: string;
     noAccess: string;
     atlasAccount: string;
+    notFound: string;
   };
 }
 
@@ -27,6 +28,7 @@ export const config: Config = {
     logout: "/logout",
     noAccess: "/no-access",
     atlasAccount: ATLAS_ACCOUNT_PATH,
+    notFound: "/not-found",
   },
 };
 
@@ -62,6 +64,9 @@ export const ALP_SYSTEM_ADMIN = "ALP_SYSTEM_ADMIN";
 export const DATA_ADMIN_ROLES: { [key: string]: string } = {
   [ALP_SYSTEM_ADMIN]: "Admin",
 };
+
+export const ATLAS_ACCOUNT_URL = "/atlas/#/plugins/account/details";
+export const ATLAS_API_KEYS_URL = "/atlas/#/profile/api-keys";
 
 export const FEATURE_PYTHIA = "pythia";
 export const FEATURE_DATASET_FILTER = "datasetFilter";

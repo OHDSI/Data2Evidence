@@ -4,13 +4,15 @@ import { Loader } from "@portal/components";
 import SystemAdmin from "../containers/systemadmin/SystemAdmin";
 import Etl from "../containers/etl/Etl";
 import NoAccess from "../containers/shared/NoAccess/NoAccess";
+import { NotFound } from "../containers/shared/NotFound/NotFound";
+import { NotFoundRedirect } from "../containers/shared/NotFound/NotFoundRedirect";
 import { Logout } from "../containers/auth/Logout";
 import { LoginSilent } from "../containers/auth/LoginSilent";
 import { config } from "../config";
 import { usePostLoginRedirectUri, useTranslation, useUser } from "../contexts";
 import { ResultsDialogWithEventLister } from "../plugins/SystemAdmin/DQD/ResultsDialog/ResultsDialogWithEventListener";
 import { DisclaimerDialog } from "../containers/shared/Legal/DisclaimerDialog";
-import { AtlasAccount } from "../containers/shared/Account/AtlasAccount";
+import { AtlasAccountRedirect } from "../containers/shared/AtlasAccountRedirect/AtlasAccountRedirect";
 
 // Retired researcher routes render this notice (HTTP 200, SPA-level — never
 // the researcher UI or a blank page), with a way forward to Atlas.
@@ -97,18 +99,19 @@ export const PrivateApp: FC = () => {
                 never the researcher UI, regardless of role. */}
             <Route path={`${config.ROUTES.researcher}/*`} element={<PortalUnavailable />} />
             {user?.canAccessEtlPortal && <Route path={`${config.ROUTES.etl}/*`} element={<Etl />} />}
-            {/* Any signed-in user: Atlas links here from its user menu, and a
-                non-researcher can still be in Atlas if its role check fails. */}
-            <Route path={config.ROUTES.atlasAccount} element={<AtlasAccount />} />
+            {/* Old account link, kept so existing links reach the Atlas account page. */}
+            <Route path={config.ROUTES.atlasAccount} element={<AtlasAccountRedirect />} />
             <Route path={config.ROUTES.logout} element={<Logout />} />
             <Route path={config.ROUTES.noAccess} element={<NoAccess />} />
+            <Route path={config.ROUTES.notFound} element={<NotFound />} />
             <Route path="/atlas" element={<RedirectToAtlas />} />
             <Route path="/" element={<Navigate to={defaultRoute} />}>
-              <Route path="public" element={<Navigate to={defaultRoute} />} />
+              {/* Every public page, not just /public: signed-in users go home rather than to "not found". */}
+              <Route path="public/*" element={<Navigate to={defaultRoute} />} />
               <Route path="login" element={<Navigate to={defaultRoute} />} />
             </Route>
-            {/* Unknown or role-gated path: never a blank page. */}
-            <Route path="*" element={<Navigate to={config.ROUTES.noAccess} replace />} />
+            {/* Unknown path, or a section this user may not open: "Page not found", never a blank page. */}
+            <Route path="*" element={<NotFoundRedirect />} />
           </Routes>
         </>
       )}

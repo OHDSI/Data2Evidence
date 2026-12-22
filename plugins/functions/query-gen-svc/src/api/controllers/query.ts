@@ -9,6 +9,7 @@ import * as utilsLib from "@alp/alp-base-utils";
 import { getConfigElement } from "../request_handler/RequestIterator";
 const log = utilsLib.Logger.CreateLogger("query-gen-log");
 const utils = utilsLib.utils;
+import { getCensoringThreshold } from "../../utils/censoringThreshold";
 import { bookmarkToIFRBackend } from "../../utils/formatter/BookmarkFormatter";
 import { updateIfrWithConcepts } from "../../utils/formatter/ConceptSetToConceptConverter";
 import { inclusionReportbasicDataConfig } from "../../utils/inclusionReport";
@@ -262,13 +263,6 @@ function assertIsArray(obj) {
     utilsLib.assert(Array.isArray(obj), "Expected an array");
 }
 
-function getCensoringThreshold(config: any): string {
-    // TODO: discuss where the censoring threshold should be stored
-    return utils.isNotNullOrEmpty(config.chartOptions.minCohortSize) &&
-        !Number.isNaN(Number(config.chartOptions.minCohortSize))
-        ? config.chartOptions.minCohortSize
-        : "10";
-}
 
 function enrichConfigWithBasicDataInteraction(
     config: any,

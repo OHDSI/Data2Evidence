@@ -4,6 +4,7 @@ import {
   QueryObject as queryObjectLib,
 } from "@alp/alp-base-utils";
 import * as Utils from "../settings/Utils";
+import { columnValuesQuery } from "../catalogQueries.ts";
 import ConnectionInterface = connLib.ConnectionInterface;
 import CallBackInterface = connLib.CallBackInterface;
 const log = Logger.CreateLogger();
@@ -32,41 +33,17 @@ function getColumnsForTable(
     let schema = parsedName.schema
       ? parsedName.schema
       : connection.schemaName;
-    let query = ""
-    let sQuery;
-    if (connection.dialect === "hana") {
-      query = `SELECT COLUMN_NAME as "value"
-      FROM  VIEW_COLUMNS WHERE SCHEMA_NAME = %s AND VIEW_NAME = %s
-      UNION
-      SELECT COLUMN_NAME as "value"
-      FROM  TABLE_COLUMNS WHERE SCHEMA_NAME = %s AND TABLE_NAME = %s`
-      sQuery = queryObjectLib.QueryObject.format(
-        query,
-        schema,
-        tableName,
-        schema,
-        tableName
-      );
-    } else{
-      query = `SELECT column_name as "value" 
-      from information_schema.columns 
-      where table_catalog = %s AND table_schema = %s AND TABLE_NAME = %s 
-      UNION
-      SELECT column_name as "value" 
-      from duckdb_columns() 
-      WHERE database_name = %s and schema_name = %s and table_name = %s
-      ORDER BY \"column_name\"`
-      sQuery = queryObjectLib.QueryObject.format(
-        query,
-        connection.connection.__database,
-        schema,
-        tableName,
-        connection.connection.__database,
-        schema,
-        tableName
-      );
-    }
-    
+    const { sql: query, parameters } = columnValuesQuery(
+      connection.dialect,
+      connection.connection?.__database,
+      schema,
+      tableName
+    );
+    const sQuery = queryObjectLib.QueryObject.format(
+      query,
+      ...parameters.map((p) => p.value)
+    );
+
     log.debug(sQuery.queryString);
     sQuery.executeQuery(connection, (err, result) => {
       if (err) {

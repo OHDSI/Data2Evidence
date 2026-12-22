@@ -1,8 +1,12 @@
 <template>
   <header class="d2e-page-header">
     <div class="d2e-page-header__text">
-      <p v-if="eyebrow" class="d2e-page-header__eyebrow">
-        <span>{{ eyebrow }}</span>
+      <p
+        v-if="eyebrow !== undefined"
+        class="d2e-page-header__eyebrow"
+        :class="{ 'd2e-page-header__eyebrow--rule-only': !eyebrow }"
+      >
+        <span v-if="eyebrow">{{ eyebrow }}</span>
         <span class="d2e-page-header__eyebrow-rule" />
       </p>
       <h1 class="d2e-page-header__title">{{ title }}</h1>
@@ -50,6 +54,10 @@ withDefaults(defineProps<Props>(), {
     letter-spacing: 0.18em;
     text-transform: uppercase;
     color: var(--d2e-color-primary);
+  }
+
+  &__eyebrow--rule-only {
+    height: 15px;
   }
 
   &__eyebrow-rule {

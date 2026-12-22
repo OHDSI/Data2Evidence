@@ -225,6 +225,7 @@ export type MRIEndpointResultType = {
     noDataReason?: string;
     messageKey?: string;
     messageLevel?: "Warning" | "Error";
+    maxResultSize?: number;
     logId?: string;
     kaplanMeierStatistics?: any;
     postProcessingConfig?: {
@@ -500,4 +501,5 @@ export enum ANALYTICS_DB_DIALECTS {
     POSTGRES = "postgresql",
     BIGQUERY = "bigquery",
     SNOWFLAKE = "snowflake",
+    DATABRICKS = "databricks",
 }
