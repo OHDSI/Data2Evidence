@@ -31,6 +31,8 @@ export { PageHeader } from "./components/PageHeader";
 export type { PageHeaderProps } from "./components/PageHeader";
 export { PageCard } from "./components/PageCard";
 export type { PageCardProps } from "./components/PageCard";
+export { SideMenu } from "./components/SideMenu";
+export type { SideMenuProps, SideMenuSection, SideMenuItem } from "./components/SideMenu";
 export { Navbar, NavItem, NavUser } from "./components/Navbar";
 export type {
   NavbarProps,
@@ -49,7 +51,11 @@ export type { DateFieldProps } from "./components/DateField";
 export { FileUpload } from "./components/FileUpload";
 export type { FileUploadProps, FileUploadDensity } from "./components/FileUpload";
 export { FileUploadItem } from "./components/FileUploadItem";
-export type { FileUploadItemProps, FileUploadStatus } from "./components/FileUploadItem";
+export type {
+  FileUploadItemProps,
+  FileUploadStatus,
+  FileUploadItemVariant,
+} from "./components/FileUploadItem";
 export { Tabs, Tab } from "./components/Tab";
 export type { TabsProps, TabProps } from "./components/Tab";
 export { TAB_SIZE_MAP } from "./components/tabSizes";

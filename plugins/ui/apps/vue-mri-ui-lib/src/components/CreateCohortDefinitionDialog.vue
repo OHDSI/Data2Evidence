@@ -33,6 +33,7 @@ import { mapActions, mapGetters } from 'vuex'
 import { D2eButton, D2eDialog } from '@d2e/ui'
 import { usePortalContext } from '../composables/usePortalContext'
 import { convertIFRToExtCohort } from '../utils/IfrToExtCohort'
+import { useNotificationStore } from '../stores/notifications'
 
 export default {
   name: 'download-cohort-definition-dialog',
@@ -66,50 +67,51 @@ export default {
   },
   watch: {},
   methods: {
-    ...mapActions([
-      'setFireDownloadZIP',
-      'cancelCohortDefinitionQuery',
-      'fireD2EToAtlasCohortDefinitionQuery',
-      'fireCreateAtlasCohortDefinitionQuery',
-      'fireBookmarkQuery',
-    ]),
+    ...mapActions(['setFireDownloadZIP', 'cancelCohortDefinitionQuery', 'fireCreateAtlasCohortDefinitionQuery']),
     cancel() {
       if (this.busy) {
         this.cancelCohortDefinitionQuery()
       }
       this.$emit('closeEv')
     },
+    async buildCohortDefinitionContent() {
+      const expression = await convertIFRToExtCohort(
+        { filter: this.getIFR },
+        this.getSelectedDataset?.id,
+        this.getMriFrontendConfig.getPaConfigId()
+      )
+      const now = +new Date()
+      return {
+        id: 0, // 0 is used by webapi for new cohort definitions
+        name: this.cohortName || this.getActiveBookmark?.bookmarkname || 'Atlas Cohort Definition',
+        tags: [],
+        createdBy: this.portalContext.username,
+        expression,
+        modifiedBy: this.portalContext.username,
+        createdDate: now,
+        description: 'Generated from a D2E Cohort Definition',
+        modifiedDate: now,
+        expressionType: 'SIMPLE_EXPRESSION',
+      }
+    },
     async onClickCreateCohortDefinition() {
       this.isLoading = true
-      const IFRDefinition = { filter: this.getIFR }
-      const datasetId = this.getSelectedDataset?.id
+      let content
       try {
-        const expression = await convertIFRToExtCohort(
-          IFRDefinition,
-          datasetId,
-          this.getMriFrontendConfig.getPaConfigId()
-        )
-        const now = +new Date()
-        const content = {
-          id: 0, // 0 is used by webapi for new cohort definitions
-          name: this.cohortName || this.getActiveBookmark?.bookmarkname || 'Atlas Cohort Definition',
-          tags: [],
-          createdBy: this.portalContext.username,
-          expression,
-          modifiedBy: this.portalContext.username,
-          createdDate: now,
-          description: 'Generated from a D2E Cohort Definition',
-          modifiedDate: now,
-          expressionType: 'SIMPLE_EXPRESSION',
-        }
-
-        await this.fireCreateAtlasCohortDefinitionQuery({
-          content,
-        })
-        await this.fireBookmarkQuery({ method: 'get', params: { cmd: 'loadAll' } })
-        this.$emit('closeEv')
+        content = await this.buildCohortDefinitionContent()
       } catch (error) {
         console.error('Error converting IFR to external cohort:', error)
+        useNotificationStore().setAlertMessage({
+          message: this.getText('MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_ERROR'),
+        })
+        this.isLoading = false
+        return
+      }
+      try {
+        await this.fireCreateAtlasCohortDefinitionQuery({ content })
+        this.$emit('closeEv')
+      } catch (error) {
+        console.error('Error creating the ATLAS cohort definition:', error)
       } finally {
         this.isLoading = false
       }

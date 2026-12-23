@@ -6,13 +6,13 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        default: "0.19.0-beta"
+        default: "1.0.0-alpha"
         description: Enter version to use
         required: true
         type: string
 
 env:
-  DEFAULT_VERSION: "0.19.0-beta"
+  DEFAULT_VERSION: "1.0.0-alpha"
 
 jobs:
   demosetup:
@@ -49,7 +49,7 @@ jobs:
           mkdir -p d2e-cli
           curl -fSL "https://github.com/OHDSI/Data2Evidence/releases/download/v$VERSION/data2evidence-cli-$VERSION-$PLATFORM" -o d2e-cli/d2e
           chmod +x d2e-cli/d2e
-          ./d2e-cli/d2e --version || true
+          ./d2e-cli/d2e version || true
       
       - name: Initialise d2e
         if: success() || failure()

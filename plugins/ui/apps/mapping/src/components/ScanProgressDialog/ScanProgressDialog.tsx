@@ -10,7 +10,8 @@ import "./ScanProgressDialog.scss";
 
 interface ScanProgressDialogProps {
   open: boolean;
-  onBack: () => void;
+  // Back to the Scan data dialog; `failed` says whether this scan failed (#3624).
+  onBack: (failed: boolean) => void;
   onClose?: (type: CloseDialogType) => void;
   nodeId: string;
   scanId: string;
@@ -102,9 +103,9 @@ export const ScanProgressDialog: FC<ScanProgressDialogProps> = ({ open, onBack, 
   }, [scanId]);
 
   const handleBack = useCallback(() => {
-    onBack();
+    onBack(scanFailed);
     handleClear();
-  }, []);
+  }, [onBack, scanFailed]);
 
   const handleClear = useCallback(() => {
     if (intervalRef.current) {
@@ -113,6 +114,8 @@ export const ScanProgressDialog: FC<ScanProgressDialogProps> = ({ open, onBack, 
     setLog("");
     setProgress(0);
     setScanCompleted(false);
+    // As in the White Rabbit node: a rescan after a failed one starts clean (#3624).
+    setScanFailed(false);
   }, []);
 
   useEffect(() => {

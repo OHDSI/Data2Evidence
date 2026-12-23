@@ -351,8 +351,6 @@
       v-model="materializeOpen"
       :bookmark-id="materializeProps.bookmarkId"
       :bookmark-name="materializeProps.bookmarkName"
-      :cohort-definition-type="materializeProps.cohortDefinitionType"
-      :atlas-cohort-definition-id="materializeProps.atlasCohortDefinitionId"
       @update:model-value="onMaterializeClose"
     />
 
@@ -470,7 +468,6 @@ import {
   emptyFilters,
   hasNarrowingFilters,
   keepKnownAuthors,
-  visibleToUser,
   type ExplorationFilters,
 } from './helpers/explorationFilters'
 import { clampPage, pageSlice } from './helpers/explorationPaging'
@@ -739,13 +736,7 @@ const viewOptions = computed(() => [
 
 /** The raw list, before filtering. Both the filter panel's option list and
     the filter step read this, never the filtered result. */
-const allCards = computed(() =>
-  visibleToUser(
-    store.getters.getDisplayBookmarks(filters.value.showShared, portalContext.username) || [],
-    filters.value.showShared,
-    portalContext.username,
-  ),
-)
+const allCards = computed(() => store.getters.getDisplayBookmarks(filters.value.showShared, portalContext.username) || [])
 
 /** Every author in the dataset, not only the authors of the visible cards —
     otherwise selecting one author removes every other option and the filter
@@ -819,24 +810,17 @@ const cards = computed(() => {
   return pageSlice(orderedCards.value, currentPage.value, pageSize.value).map((card: BookmarkDisplay) => {
     const bookmark = card.bookmark
     const cohortDefinition = card.cohortDefinition
-    const atlas = card.atlasCohortDefinition
     const id = toCardId(card)
     const status = cardStatus(card)
     const isStale = status === D2eExplorationCardStatus.STALE
-    // An Atlas record is a cohort; a D2E bookmark is an exploration.
-    const idLabel = ['A', 'A+M'].includes(getBookmarkType(card))
-      ? getText('MRI_PA_EXPLORATIONS_COHORT_ID_LABEL')
-      : getText('MRI_PA_EXPLORATIONS_ID_LABEL')
+    const idLabel = getText('MRI_PA_EXPLORATIONS_ID_LABEL')
     const personCount =
       typeof cohortDefinition?.patientCount === 'number' ? cohortDefinition.patientCount.toLocaleString() : undefined
     const lastMaterialized = DateUtils.displayExplorationDate(cohortDefinition?.createdOn) || EMPTY_VALUE
     const cohortId = cohortDefinition?.id ?? EMPTY_VALUE
-    const description = cohortDefinition?.description || atlas?.description || EMPTY_VALUE
-    const createdBy = bookmark?.username || atlas?.username || EMPTY_VALUE
-    const lastUpdated =
-      DateUtils.displayExplorationDate(bookmark?.dateModified) ||
-      DateUtils.displayExplorationDate(atlas?.updatedOn) ||
-      EMPTY_VALUE
+    const description = cohortDefinition?.description || EMPTY_VALUE
+    const createdBy = bookmark?.username || EMPTY_VALUE
+    const lastUpdated = DateUtils.displayExplorationDate(bookmark?.dateModified) || EMPTY_VALUE
     const version = bookmark?.version ?? EMPTY_VALUE
 
     return {
@@ -850,9 +834,9 @@ const cards = computed(() => {
       // exploration has nothing to open. The rule lives in the helper, beside
       // the Analyze one, so it is testable without mounting the page.
       cohortDefinitionId: dataQualityCohortId(card),
-      // A type 'M' record has neither a bookmark nor an Atlas definition, so
-      // there is nothing to materialise; offering it posts a URL with "null".
-      canBeMaterialised: Boolean(bookmark || atlas),
+      // A type 'M' record has no bookmark, so there is nothing to materialise;
+      // offering it posts a URL with "null".
+      canBeMaterialised: Boolean(bookmark),
       status,
       // A stale card offers Re-materialize in place of Materialize.
       materializeLabel: getText(isStale ? 'MRI_PA_BUTTON_REMATERIALIZE' : 'MRI_PA_BUTTON_ADD_TO_COLLECTION'),
@@ -919,7 +903,7 @@ const selectedRecords = computed(() =>
 /** Only a record with a `bookmark` can be compared — CohortComparisonDialog
     forwards raw Bookmark objects to cohortComparisonContainer. */
 const comparableBookmarks = computed(() => selectedRecords.value.map(r => r.bookmark).filter(Boolean))
-/** More than one, not "any": two Atlas-only records must leave Compare
+/** More than one, not "any": two materialized-only records must leave Compare
     disabled rather than opening an empty comparison. */
 const canCompare = computed(() => comparableBookmarks.value.length > 1)
 /** A trigger CohortComparisonDialog watches, not a v-model. It emits `closeEv`
@@ -968,7 +952,6 @@ const closeBulkDelete = (): void => {
 const deleteDeps: DeleteExplorationDeps = {
   fireBookmarkQuery: payload => store.dispatch('fireBookmarkQuery', payload),
   fireDeleteMaterializedCohortQuery: id => store.dispatch('fireDeleteMaterializedCohortQuery', id),
-  fireDeleteAtlasCohortDefinitionQuery: id => store.dispatch('fireDeleteAtlasCohortDefinitionQuery', id),
 }
 
 /**
@@ -1195,8 +1178,8 @@ const openFilterSummary = async (card: {
   name: string
 }): Promise<void> => {
   const source = card.source
-  // Only a bookmark id addresses `getBookmarkById`. A cohort-definition or
-  // Atlas id comes from a different table, and the two can collide — the id
+  // Only a bookmark id addresses `getBookmarkById`. A cohort-definition id
+  // comes from a different table, and the two can collide — the id
   // the grid builds is namespaced for exactly that reason. Passing one here
   // either throws, because `getBookmarkById` dereferences the result of a
   // `.find()` with no guard, or silently renders a different exploration.
@@ -1277,7 +1260,7 @@ const openFilterSummary = async (card: {
  * that as a reason to auto-switch to the cohort builder mid-click.
  */
 const openAnalyze = async (card: { source: BookmarkDisplay }): Promise<void> => {
-  // Only a bookmark id: a cohort-definition or Atlas id comes from a different
+  // Only a bookmark id: a cohort-definition id comes from a different
   // table and can collide with one, the same reason `openFilterSummary` above
   // only reads `source.bookmark?.id`.
   const bmkId = analyzeBookmarkId(card)
@@ -1353,23 +1336,11 @@ watch(dashboardFlowModalOpen, async (isOpen, wasOpen) => {
   }
 })
 
-// A D2E record materialises its bookmark, an Atlas
-// record materialises its cohort definition.
 const materializeProps = computed(() => {
   const target = materializeTarget.value
-  if (target?.bookmark) {
-    return {
-      bookmarkId: target.bookmark.id,
-      bookmarkName: target.bookmark.name ?? target.displayName,
-      cohortDefinitionType: 'D2E',
-      atlasCohortDefinitionId: null,
-    }
-  }
   return {
-    bookmarkId: target?.atlasCohortDefinition?.id ?? null,
-    bookmarkName: target?.displayName ?? '',
-    cohortDefinitionType: 'Atlas',
-    atlasCohortDefinitionId: target?.atlasCohortDefinition?.id ?? null,
+    bookmarkId: target?.bookmark?.id ?? null,
+    bookmarkName: target?.bookmark?.name ?? target?.displayName ?? '',
   }
 })
 
@@ -1394,25 +1365,21 @@ const duplicatingIds = ref<Set<string>>(new Set())
 const moreItems = (card: { source: BookmarkDisplay }) => {
   // Do not offer an action the user cannot perform: rename and delete share
   // one ownership guard.
-  const owner = card.source.bookmark ?? card.source.atlasCohortDefinition ?? null
+  const owner = card.source.bookmark ?? null
   // Also while the name is pending: canModifyBookmark would answer "not yours"
   // and the action would be offered as permanently disabled rather than as not
   // yet known.
   const disabled = usernamePending.value || !canModifyBookmark(owner, portalContext.username)
-  // Rename has no path for an Atlas-backed record: the D2E branch dereferences
-  // `bookmark.id` and the materialized branch renames the cohort rather than the
-  // definition, so it is gated on the type.
-  const renameDisabled = disabled || !['D', 'M', 'D+M'].includes(getBookmarkType(card.source))
   return [
     {
       label: getText('MRI_PA_BUTTON_RENAME'),
       value: 'rename',
       icon: 'mdi-square-edit-outline',
-      disabled: renameDisabled,
+      disabled,
     },
     // #3123. Duplicate copies the bookmark's filters, so it needs a D2E
-    // bookmark to read: a materialized-only cohort has none, and an Atlas
-    // definition has its own /copy endpoint. Disable rather than fail.
+    // bookmark to read: a materialized-only cohort has none. Disable rather
+    // than fail.
     //
     // Also disabled while this card's own copy is in flight. The menu closes on
     // select, so reopening it is the realistic way to fire a second request.

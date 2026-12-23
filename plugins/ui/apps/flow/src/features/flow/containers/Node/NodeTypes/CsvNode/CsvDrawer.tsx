@@ -13,7 +13,6 @@ import React, {
   FC,
   useCallback,
   useEffect,
-  useRef,
   useState,
 } from "react";
 import { useSelector } from "react-redux";
@@ -21,23 +20,15 @@ import { NodeProps } from "reactflow";
 import { useFormData } from "~/features/flow/hooks";
 import {
   markStatusAsDraft,
-  markStatusAsSaved,
-  selectEdges,
   selectNodeById,
   selectNodes,
   setNode,
 } from "~/features/flow/reducers";
-import { selectFlowNodes } from "~/features/flow/selectors";
 import { isDuplicateNodeName } from "~/features/flow/utils";
-import {
-  useDeleteNodeCsvFileMutation,
-  useGetLatestDataflowByIdQuery,
-  useSaveDataflowMutation,
-  useUploadNodeCsvFileMutation,
-} from "~/features/flow/slices/dataflow-slice";
-import { KeyValue, NodeState, SaveDataflowDto } from "~/features/flow/types";
+import { KeyValue, NodeState } from "~/features/flow/types";
 import { RootState, dispatch } from "~/store";
 import { NodeDrawer, NodeDrawerProps } from "../../NodeDrawer/NodeDrawer";
+import { NodeFileField } from "../../NodeFileField/NodeFileField";
 import { NodeChoiceMap } from "../../NodeTypes";
 import { CsvNodeData } from "./CsvNode";
 
@@ -72,22 +63,6 @@ const EMPTY_FORM_ERROR: FormError = {
 };
 
 export const CsvDrawer: FC<CsvDrawerProps> = ({ node, onClose, ...props }) => {
-  const [selectedFile, setSelectedFile] = useState<File>();
-  const [isUploading, setIsUploading] = useState(false);
-  const hiddenFileInput = useRef<HTMLInputElement>(null);
-
-  const [uploadCsvFile] = useUploadNodeCsvFileMutation();
-  const [deleteCsvFile] = useDeleteNodeCsvFileMutation();
-  const [saveDataflow] = useSaveDataflowMutation();
-
-  const dataflowId = useSelector((state: RootState) => state.flow.dataflowId);
-  const nodes = useSelector(selectFlowNodes);
-  const edges = useSelector(selectEdges);
-
-  const { data: dataflow } = useGetLatestDataflowByIdQuery(dataflowId, {
-    skip: !dataflowId,
-  });
-
   const { formData, setFormData, onFormDataChange } =
     useFormData<FormData>(EMPTY_FORM_DATA);
   const nodeState = useSelector((state: RootState) =>
@@ -102,6 +77,7 @@ export const CsvDrawer: FC<CsvDrawerProps> = ({ node, onClose, ...props }) => {
         name: node.data.name,
         description: node.data.description,
         file: node.data.file,
+        fileSize: node.data.fileSize,
         delimiter: node.data.delimiter,
         hasheader: node.data.hasheader,
         columns: node.data.columns,
@@ -114,83 +90,6 @@ export const CsvDrawer: FC<CsvDrawerProps> = ({ node, onClose, ...props }) => {
       });
     }
   }, [node.data]);
-
-  const handleAddFile = useCallback(() => {
-    if (hiddenFileInput.current !== null) {
-      hiddenFileInput.current.click();
-    }
-  }, [hiddenFileInput]);
-
-  const handleFileChange = useCallback(
-    async (e: ChangeEvent<HTMLInputElement>) => {
-      if (!e.target.files || e.target.files.length == 0) return;
-
-      const file = e.target.files[0];
-      setSelectedFile(file);
-      setIsUploading(true);
-
-      try {
-        // If there's an existing file, delete it first
-        if (formData.file) {
-          await deleteCsvFile({
-            nodeId: node.id,
-            fileName: formData.file,
-          }).unwrap();
-        }
-
-        await uploadCsvFile({
-          nodeId: node.id,
-          file,
-        }).unwrap();
-
-        const updatedFormData = { ...formData, file: file.name };
-        onFormDataChange({ file: file.name });
-
-        const updatedNode: NodeState<CsvNodeData> = {
-          ...nodeState,
-          data: updatedFormData,
-        };
-        dispatch(setNode(updatedNode));
-
-        // Auto-save with the updated node data
-        const updatedNodes = nodes.map((n) =>
-          n.id === node.id ? updatedNode : n,
-        );
-
-        const dataflowData: SaveDataflowDto = {
-          id: dataflowId,
-          name: dataflow?.canvas?.name,
-          dataflow: {
-            ...dataflow?.flow,
-            nodes: updatedNodes,
-            edges,
-            comment: "Auto-saved after CSV upload",
-          },
-        };
-
-        await saveDataflow(dataflowData);
-        dispatch(markStatusAsSaved());
-      } catch (error) {
-        console.error("File upload failed:", error);
-        setSelectedFile(undefined);
-      } finally {
-        setIsUploading(false);
-      }
-    },
-    [
-      onFormDataChange,
-      formData,
-      node.id,
-      uploadCsvFile,
-      deleteCsvFile,
-      nodeState,
-      nodes,
-      edges,
-      dataflowId,
-      saveDataflow,
-      dataflow?.canvas?.name,
-    ],
-  );
 
   const handleOk = useCallback(() => {
     if (isDuplicateNodeName(allNodes, node.id, formData.name || "")) {
@@ -212,8 +111,6 @@ export const CsvDrawer: FC<CsvDrawerProps> = ({ node, onClose, ...props }) => {
     setFormError(EMPTY_FORM_ERROR);
     typeof onClose === "function" && onClose();
   }, [onClose]);
-
-  const displayFileName = selectedFile?.name || formData.file;
 
   return (
     <NodeDrawer
@@ -245,27 +142,14 @@ export const CsvDrawer: FC<CsvDrawerProps> = ({ node, onClose, ...props }) => {
           }
         />
       </Box>
-      <Box mb={4} display="flex" alignItems="center">
-        <Button
-          type="button"
-          text={isUploading ? "Uploading..." : "Choose file"}
-          onClick={handleAddFile}
-          disabled={isUploading}
-          style={{ marginRight: 7 }}
-        />
-        {displayFileName && <div>{displayFileName}</div>}
-        <input
-          type="file"
+      <Box mb={4}>
+        <NodeFileField
+          nodeId={node.id}
+          formData={formData}
+          onFormDataChange={onFormDataChange}
           accept=".csv"
-          ref={hiddenFileInput}
-          onChange={handleFileChange}
-          onClick={() => {
-            if (hiddenFileInput.current) {
-              hiddenFileInput.current.value = "";
-            }
-          }}
-          style={{ display: "none" }}
-          disabled={isUploading}
+          supportedTypes="CSV"
+          autoSaveComment="Auto-saved after CSV upload"
         />
       </Box>
       <Box mb={4}>

@@ -1,4 +1,11 @@
-import { test, expect, openAdminPortalFromAtlas, openAtlasDataExploration, openAtlasPortalFromAdmin } from '../fixtures'
+import {
+  test,
+  expect,
+  openAdminPortalFromAtlas,
+  openAtlasDataExploration,
+  openAtlasPortalFromAdmin,
+  signOut
+} from '../fixtures'
 import type { Page } from '@playwright/test'
 import { MINUTE_1, MINUTE_2, MINUTE_5 } from '../const'
 
@@ -223,8 +230,7 @@ test(TEST_NAME, async ({ page }) => {
 
   // Edit Wizard in Data exploration configuration card
   await test.step('Edit Wizard', async () => {
-    await page.getByRole('link', { name: 'Account' }).click()
-    await page.getByRole('button', { name: 'Logout' }).click()
+    await signOut(page)
     await page.locator('input[name="identifier"]').click()
     await page.locator('input[name="identifier"]').fill('admin')
     await page.locator('input[name="password"]').click()
@@ -971,11 +977,12 @@ test(TEST_NAME, async ({ page }) => {
     // The wizard applied a condition filter to the (unsaved) cohort, so leaving the
     // builder now prompts the unsaved-changes dialog (#2636). Confirm leaving.
     await page.getByRole('button', { name: 'admin', exact: true }).click()
-    await page.getByRole('button', { name: 'Switch to Admin portal' }).click()
+    await page.getByTestId('account-menu-plugin:account:my-account').click()
     await page
       .getByRole('button', { name: 'Leave without saving' })
       .click({ timeout: 3000 })
       .catch(() => {})
+    await page.getByRole('button', { name: 'Go to admin portal' }).click()
     await page.getByRole('heading', { name: 'Users' }).waitFor({ state: 'visible' })
     await page.getByRole('link', { name: 'Data sources' }).click()
     await page.getByRole('row', { name: 'wizardE2E' }).getByRole('button', { name: 'Actions' }).click()
