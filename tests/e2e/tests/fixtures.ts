@@ -235,6 +235,23 @@ export async function signOut(page: Page) {
   await page.goto('/d2e/portal/logout')
 }
 
+/**
+ * On the Data exploration configuration page, selects the target's data model and waits until its
+ * configuration has loaded. Before that, the form shows every switch as off.
+ */
+export async function selectDataModelConfig(page: Page) {
+  const loaded = page.waitForResponse(
+    async (response) =>
+      response.url().endsWith('/pa-config-svc/services/config.xsjs') &&
+      !!response.request().postData()?.includes('"getAdminConfig"') &&
+      (await response.json()).meta?.configName === defaultTarget.paConfigName,
+    { timeout: 30000 }
+  )
+  await page.locator('[id="__xmlview0--dataModelConfigurationsCombo-arrow"]').click()
+  await page.getByRole('option', { name: defaultTarget.dataModelConfigName, exact: true }).click()
+  await loaded
+}
+
 /** In the Add data source dialog, selects the target's demo database; a HANA database also needs Type OMOP. */
 export async function selectDemoDatabase(page: Page) {
   await page.getByRole('combobox', { name: 'Databases' }).click()

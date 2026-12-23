@@ -1,6 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect } from './fixtures'
-import { target } from './target'
+import { expect, selectDataModelConfig } from './fixtures'
 
 export type ChartTypeFlags = { histogram: boolean; barChart: boolean; kdp: boolean }
 export const ALL_ON: ChartTypeFlags = { histogram: true, barChart: true, kdp: true }
@@ -27,8 +26,7 @@ export async function setChartTypes(page: Page, flags: ChartTypeFlags) {
     .filter({ hasText: /^Data exploration configurationConfigure data explorationConfigure$/ })
     .getByTestId('button')
     .click()
-  await page.locator('[id="__xmlview0--dataModelConfigurationsCombo-arrow"]').click()
-  await page.getByRole('option', { name: target.dataModelConfigName, exact: true }).click()
+  await selectDataModelConfig(page)
   await page.locator('[role="tab"][title="Charts"]').click()
   const histogramBox = page.getByRole('checkbox', { name: FLAG_LABELS.histogram, exact: true })
   const panel = page.locator('.sapMPanel').filter({

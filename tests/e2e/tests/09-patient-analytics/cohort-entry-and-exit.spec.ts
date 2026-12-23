@@ -4,7 +4,8 @@ import {
   expect,
   openAdminPortalFromAtlas,
   openAtlasDataExploration,
-  openAtlasPortalFromAdmin
+  openAtlasPortalFromAdmin,
+  selectDataModelConfig
 } from '../fixtures'
 
 const TEST_NAME = 'patient-analytics-cohort-entry-and-exit'
@@ -12,23 +13,22 @@ const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
 test.describe.configure({ retries: 3 }) // Re-try up to 3 times for flaky tests
 
-async function openPaConfigAppTab(page: Page, dataModel: string) {
+async function openPaConfigAppTab(page: Page) {
   await page.getByRole('link', { name: 'Setup' }).click()
   await page
     .locator('div')
     .filter({ hasText: /^Data exploration configurationConfigure data explorationConfigure$/ })
     .getByTestId('button')
     .click()
-  await page.locator('[id="__xmlview0--dataModelConfigurationsCombo-arrow"]').click()
-  await page.getByRole('option', { name: dataModel, exact: true }).click()
+  await selectDataModelConfig(page)
   await page.locator('[id="__filter1-tab"]').click()
   await page.waitForTimeout(1000) // Wait is required for pa config to populate the buttons with selected data model
 }
 
 // Set "Enable Cohort Entry & Exit" and save. The UI5 form keeps filling in for a moment after
 // the tab opens, so a single click can be undone; retry until the switch holds the value.
-async function setCohortEntryExit(page: Page, enabled: boolean, dataModel: string) {
-  await openPaConfigAppTab(page, dataModel)
+async function setCohortEntryExit(page: Page, enabled: boolean) {
+  await openPaConfigAppTab(page)
   const checkbox = page.getByRole('checkbox', { name: 'Enable Cohort Entry & Exit :' })
   await expect(async () => {
     if ((await checkbox.isChecked()) !== enabled) {
@@ -41,7 +41,7 @@ async function setCohortEntryExit(page: Page, enabled: boolean, dataModel: strin
   await expect(page.getByText('Configuration saved.')).toBeVisible()
 }
 
-test(TEST_NAME, async ({ page, target }) => {
+test(TEST_NAME, async ({ page }) => {
   await page.goto('/d2e/portal')
   await page.locator('input[name="identifier"]').click()
   await page.locator('input[name="identifier"]').fill('admin')
@@ -50,7 +50,7 @@ test(TEST_NAME, async ({ page, target }) => {
   await page.getByRole('button', { name: 'Sign in' }).click()
   await openAdminPortalFromAtlas(page)
 
-  await setCohortEntryExit(page, true, target.dataModelConfigName)
+  await setCohortEntryExit(page, true)
   try {
     // Go to cohorts screen and test CEE
     await openAtlasPortalFromAdmin(page)
@@ -88,6 +88,6 @@ test(TEST_NAME, async ({ page, target }) => {
       await page.getByRole('button', { name: 'Go to admin portal' }).click()
       await page.getByRole('heading', { name: 'Users' }).waitFor({ state: 'visible' })
     }
-    await setCohortEntryExit(page, false, target.dataModelConfigName)
+    await setCohortEntryExit(page, false)
   }
 })
