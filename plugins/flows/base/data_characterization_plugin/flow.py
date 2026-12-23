@@ -15,10 +15,12 @@ from prefect.logging import get_run_logger
 from prefect.artifacts import create_markdown_artifact
 
 from .utils import *
-from .types import DCOptionsType, AchillesParams
+from .types import DCOptionsType, DCUploadOptionsType, AchillesParams
+from .upload import downloaded_files, load_achilles_tables
 from .output import achilles_output, prune_failed_output, retain_output
 
 from _shared_flow_utils.api.WebAPI import WebAPI
+from _shared_flow_utils.api.SupabaseStorageAPI import SupabaseStorageAPI
 from _shared_flow_utils.api.PrefectAPI import preload_auth_tokens
 from _shared_flow_utils.dao.DBDao import DBDao
 from _shared_flow_utils.create_dataset_tasks import *
@@ -30,9 +32,13 @@ os.environ["plugin_name"] = "data_characterization_plugin"
 
 
 @flow(log_prints=True)
-def data_characterization_plugin(options: DCOptionsType):
+def data_characterization_plugin(options: DCOptionsType | DCUploadOptionsType):
     logger = get_run_logger()
     logger.info(f"Flow parameters received: {options.json()}")
+
+    if isinstance(options, DCUploadOptionsType):
+        load_uploaded_results(options, runtime.flow_run.id, logger)
+        return
 
     threads = int(Variable.get("achilles_thread_count", 1))
     logger.info(f"Using {threads} threads for Achilles execution")
@@ -201,7 +207,44 @@ def data_characterization_plugin(options: DCOptionsType):
                 )
 
 
-def clear_webapi_results_cache(options: DCOptionsType, flow_run_id: str, logger):
+def load_uploaded_results(options: DCUploadOptionsType, flow_run_id: str, logger):
+    preload_auth_tokens(flow_run_id)
+    use_trex_connection = not options.useSourceConnection
+    dbdao = (
+        TrexDao(database_code=options.databaseCode, cache_id=options.cacheId)
+        if use_trex_connection
+        else DBDao(dialect=None, database_code=options.databaseCode, cache_id=options.datasetId)
+    )
+    schema = options.resultsSchema
+
+    with downloaded_files(
+        SupabaseStorageAPI(), options.upload.nodeId, options.upload.files, logger
+    ) as folder:
+        if not dbdao.check_schema_exists(schema):
+            create_schema_task(dbdao, schema)
+        load_uploaded_tables(dbdao, schema, folder, options.upload.tables)
+
+    # The schema also holds WebAPI's cohorts, so it is never dropped.
+    create_results_schema(
+        schema,
+        options.vocabSchemaName,
+        dbdao,
+        logger,
+        use_trex_connection=use_trex_connection,
+        owns_results_schema=False,
+    )
+    execute_concept_record_count(schema, options.vocabSchemaName, dbdao, logger)
+    if options.useSourceConnection:
+        invalidate_trex_source_cache(options, dbdao.dialect, logger)
+    clear_webapi_results_cache(options, flow_run_id, logger)
+
+
+@task(log_prints=True, task_run_name="load_uploaded_tables_{schema}")
+def load_uploaded_tables(dbdao, schema: str, folder: str, tables: dict):
+    load_achilles_tables(dbdao, schema, folder, tables, get_run_logger())
+
+
+def clear_webapi_results_cache(options: DCOptionsType | DCUploadOptionsType, flow_run_id: str, logger):
     """
     Drop the CDM results reports WebAPI cached for this dataset's source.
 
@@ -216,7 +259,7 @@ def clear_webapi_results_cache(options: DCOptionsType, flow_run_id: str, logger)
     cleared from Atlas (Configuration -> Data sources -> Refresh cache).
     """
     source_key = webapi_cache_source_key(
-        options.use_trex_connection, options.datasetId, options.webapiSourceKey
+        not options.useSourceConnection, options.datasetId, options.webapiSourceKey
     )
     if source_key is None:
         return
@@ -233,7 +276,9 @@ def clear_webapi_results_cache(options: DCOptionsType, flow_run_id: str, logger)
         )
 
 
-def invalidate_trex_source_cache(options: DCOptionsType, dialect: str, logger):
+def invalidate_trex_source_cache(
+    options: DCOptionsType | DCUploadOptionsType, dialect: str, logger
+):
     """
     A source-connection run rewrites the achilles tables straight on the source
     database. trex reads them back through its DuckDB ATTACH of that source, which
