@@ -6,7 +6,8 @@ library as a `file:` dev dependency and import its built `dist/`. The vue-mri
 application still reads the source through aliases in
 `apps/vue-mri-ui-lib/vite.config*.ts`.
 The datasource application also reads the source, through aliases in its own
-vite and vitest configs.
+vite and vitest configs. The Atlas account plugin does the same, through
+aliases in `subplugins/account/vite.resolve-deps.ts`.
 
 ## Consuming the built package
 
@@ -16,7 +17,7 @@ imports the built package:
 ```ts
 import { D2eButton, D2eDialog } from "@d2e/ui";
 import "@d2e/ui/tokens.css";
-import "@d2e/ui/style.css";   // component styles — required for the built package
+import "@d2e/ui/style.css"; // component styles — required for the built package
 ```
 
 `style.css` holds the scoped SFC styles of the components. The app must import
