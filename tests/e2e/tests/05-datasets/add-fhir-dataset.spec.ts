@@ -33,7 +33,7 @@ test(TEST_NAME, async ({ page }) => {
     .click()
 
   // Turn on "FHIR data source creation" if it is off. Save is only enabled when something changed.
-  const fhirServerToggle = page.getByRole('checkbox', { name: 'FHIR data source creation' })
+  const fhirServerToggle = page.getByRole('switch', { name: 'FHIR data source creation' })
   if (!(await fhirServerToggle.isChecked())) {
     await fhirServerToggle.click()
     await page.getByRole('button', { name: 'Save changes' }).click()

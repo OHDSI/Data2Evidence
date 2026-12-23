@@ -21,7 +21,7 @@ test(TEST_NAME, async ({ page }) => {
     .click()
 
   // Turn on "Data source search" if it is off. Save is only enabled when something changed.
-  const datasetSearchToggle = page.getByRole('checkbox', { name: 'Data source search' })
+  const datasetSearchToggle = page.getByRole('switch', { name: 'Data source search' })
   if (!(await datasetSearchToggle.isChecked())) {
     await datasetSearchToggle.click()
     await page.getByRole('button', { name: 'Save changes' }).click()

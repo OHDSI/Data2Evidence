@@ -38,7 +38,7 @@ const setFeatures = api.systemPortal.setFeatures as jest.Mock;
 const allFlags = (isEnabled: boolean): IFeature[] =>
   FEATURE_GROUPS.flatMap((g) => g.rows.map((r) => ({ feature: r.feature, isEnabled })));
 
-const toggle = (name: string) => screen.getByRole("checkbox", { name });
+const toggle = (name: string) => screen.getByRole("switch", { name });
 const saveButton = () => screen.getByRole("button", { name: "Save changes" });
 const discardButton = () => screen.getByRole("button", { name: "Discard changes" });
 
@@ -92,7 +92,7 @@ describe("Feature flags page", () => {
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings[headings.length - 1]).toBe("Other");
     const other = screen.getByRole("region", { name: "Other" });
-    expect(within(other).getByRole("checkbox", { name: "New flag" })).not.toBeChecked();
+    expect(within(other).getByRole("switch", { name: "New flag" })).not.toBeChecked();
   });
 
   it("leaves out a listed flag the backend does not return, and a group left empty", () => {
@@ -100,7 +100,7 @@ describe("Feature flags page", () => {
     render(<Feature />);
 
     expect(screen.queryByRole("region", { name: "AI-powered features" })).toBeNull();
-    expect(screen.queryByRole("checkbox", { name: "Pythia (ATLAS AI assistant)" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Pythia (ATLAS AI assistant)" })).toBeNull();
   });
 
   it("shows each flag's saved value", () => {

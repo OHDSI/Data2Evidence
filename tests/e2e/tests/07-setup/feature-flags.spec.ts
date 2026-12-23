@@ -24,8 +24,8 @@ test(TEST_NAME, async ({ page }) => {
     await expect(page.getByRole('heading', { name: group, level: 2 })).toBeVisible()
   }
   // Flags that were removed.
-  await expect(page.getByRole('checkbox', { name: 'Notebooks', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('checkbox', { name: 'AI assistant', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('switch', { name: 'Notebooks', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('switch', { name: 'AI assistant', exact: true })).toHaveCount(0)
 
   const saveButton = page.getByRole('button', { name: 'Save changes' })
   const discardButton = page.getByRole('button', { name: 'Discard changes' })
@@ -33,7 +33,7 @@ test(TEST_NAME, async ({ page }) => {
   await expect(discardButton).toBeDisabled()
 
   // Change one flag, save it, then save it back, checking that only that flag is sent each time.
-  const wizards = page.getByRole('checkbox', { name: 'Wizards', exact: true })
+  const wizards = page.getByRole('switch', { name: 'Wizards', exact: true })
   const wasEnabled = await wizards.isChecked()
 
   const saveAndCapture = async () => {
