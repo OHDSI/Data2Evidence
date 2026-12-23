@@ -313,7 +313,7 @@ let encryptionKeysObjDataset = {
         "description": "",
         "showRequestAccess": false
     },
-    type: "hana__omop",
+    type: "webapi",
     tokenStudyCode: "demohana",
     schemaOption: "create_cdm",
     cdmSchemaValue: "",
