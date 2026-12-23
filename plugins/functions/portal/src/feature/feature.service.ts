@@ -11,25 +11,25 @@ export class FeatureService {
   private readonly NON_PLUGIN_FEATURES = [
     {
       featureFlag: 'pythia',
-      name: 'Pythia (Atlas AI assistant) (experimental)',
+      name: 'Pythia (ATLAS AI assistant)',
       nameI18nKey: 'FEATURE__PYTHIA',
       defaultEnabled: false
     },
     {
       featureFlag: 'datasetFilter',
-      name: 'Dataset filter',
+      name: 'Data source filter',
       nameI18nKey: 'FEATURE__DATASET_FILTER',
       defaultEnabled: false
     },
     {
       featureFlag: 'datasetSearch',
-      name: 'Dataset search',
+      name: 'Data source search',
       nameI18nKey: 'FEATURE__DATASET_SEARCH',
       defaultEnabled: false
     },
     {
       featureFlag: 'fhirServer',
-      name: 'Fhir server',
+      name: 'FHIR data source creation',
       nameI18nKey: 'FEATURE__FHIR_SERVER',
       defaultEnabled: false
     },
@@ -53,19 +53,19 @@ export class FeatureService {
     },
     {
       featureFlag: 'aiConfigManagement',
-      name: 'AI Configuration Management (experimental)',
+      name: 'AI Configuration management',
       nameI18nKey: 'FEATURE__AI_CONFIG_MANAGEMENT',
       defaultEnabled: false
     },
     {
       featureFlag: 'sibyl',
-      name: 'Sibyl (experimental)',
+      name: 'Studies',
       nameI18nKey: 'FEATURE__SIBYL',
       defaultEnabled: true
     },
     {
       featureFlag: 'dataExploration',
-      name: 'Data Exploration (experimental)',
+      name: 'Data exploration',
       nameI18nKey: 'FEATURE__DATA_EXPLORATION',
       defaultEnabled: true
     }
