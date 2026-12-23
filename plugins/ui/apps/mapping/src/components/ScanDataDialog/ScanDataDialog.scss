@@ -81,10 +81,15 @@
     }
   }
 
+  .MuiButton-root {
+    text-transform: none;
+  }
+
   .button-group-actions {
     display: flex;
-    justify-content: center;
+    justify-content: space-between;
     margin: 24px 0;
+    padding: 0 24px;
 
     .alp-button__container {
       margin: 0 0 0 8px;
@@ -106,5 +111,48 @@
     &.Mui-checked {
       color: var(--color-primary);
     }
+  }
+}
+
+// #3624: the CSV uploader and the "Select table to scan" panel, as in the White Rabbit node's
+// Scan data dialog (flow app).
+.scan-data-dialog {
+  &__upload-label {
+    font-size: 0.75rem;
+    margin-bottom: 8px;
+  }
+
+  .scan-data-csv-files__list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  &__table-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  &__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    min-height: 40vh;
+    padding: 0 2em;
+    text-align: center;
+  }
+
+  &__empty-icon {
+    font-size: 64px !important;
+    opacity: 0.4;
+  }
+
+  &__empty-text {
+    font-size: 0.875rem;
   }
 }
