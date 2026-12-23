@@ -1,5 +1,12 @@
 import { test, expect } from '../fixtures'
-import { loadWizardPage, openWizardList, openWizardSession, type WizardSession } from './wizard-helpers'
+import {
+  DASHBOARD_CODES_URL,
+  fakeDashboardCodes,
+  loadWizardPage,
+  openWizardList,
+  openWizardSession,
+  type WizardSession
+} from './wizard-helpers'
 
 let session: WizardSession
 
@@ -61,6 +68,45 @@ test('lists the four wizards for this surface, and not Table 1', async () => {
     await expect(page.getByRole('button', { name: `Select ${name} wizard` })).toBeVisible()
   }
   await expect(page.getByRole('button', { name: 'Select Table 1 wizard' })).toHaveCount(0)
+})
+
+test.describe('wizards without a dashboard in the data source', () => {
+  const cards = () => session.page.getByRole('button', { name: /^Select .* wizard$/ })
+
+  test('are hidden from the list and the search', async () => {
+    const { page } = session
+    await page.route(DASHBOARD_CODES_URL, fakeDashboardCodes(['calculate-incidence', 'table1', 'not-configured']))
+    await openWizardList(page)
+    await expect(cards()).toHaveCount(1)
+
+    await page.getByRole('searchbox', { name: 'Search wizards' }).fill('mortality')
+    await expect(page.getByText('No wizards match your search')).toBeVisible()
+    await expect(cards()).toHaveCount(0)
+  })
+
+  test('leave the empty state when no wizard has one', async () => {
+    const { page } = session
+    await page.route(DASHBOARD_CODES_URL, fakeDashboardCodes([]))
+    await loadWizardPage(page)
+    await expect(page.getByText('No wizards available')).toBeVisible()
+    await expect(cards()).toHaveCount(0)
+  })
+
+  test('a failed dashboard request shows the error, and Retry loads the wizards', async () => {
+    const { page } = session
+    let fail = true
+    await page.route(DASHBOARD_CODES_URL, route =>
+      fail ? route.fulfill({ status: 500, body: 'Faked failure' }) : route.fallback()
+    )
+    await loadWizardPage(page)
+    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveText(
+      'Error: Request failed with status code 500'
+    )
+    await expect(page.getByText('No wizards available')).toHaveCount(0)
+    fail = false
+    await page.getByRole('button', { name: 'Retry' }).click()
+    await expect(cards()).toHaveCount(4)
+  })
 })
 
 test('search matches the name', async () => {

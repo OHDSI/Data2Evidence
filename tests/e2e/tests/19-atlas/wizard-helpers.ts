@@ -65,10 +65,19 @@ async function loadWizardsIntoDemoDataset(page: Page): Promise<() => Promise<voi
   return () => activate(config)
 }
 
+export const DASHBOARD_CODES_URL = '**/system-portal/dataset/dashboard-codes**'
+
+export const fakeDashboardCodes = (names: string[]) => (route: Route) =>
+  route.fulfill({ json: names.map(name => ({ name, type: 'cohort', language: 'python', queries: [] })) })
+
 export type WizardSession = { page: Page; close: () => Promise<void> }
 
 export async function openWizardSession(browser: Browser): Promise<WizardSession> {
   const context = await browser.newContext({ ignoreHTTPSErrors: true })
+  await context.route(
+    DASHBOARD_CODES_URL,
+    fakeDashboardCodes(WIZARDS_CONFIG.wizards.map((wizard: { id: string }) => wizard.id))
+  )
   const page = await context.newPage()
   await page.goto('/d2e/portal')
   await page.locator('input[name="identifier"]').fill('admin')

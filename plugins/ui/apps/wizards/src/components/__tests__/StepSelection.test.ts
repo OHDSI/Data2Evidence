@@ -13,7 +13,10 @@ const mocks = vi.hoisted(() => ({
   getWizardDefinitions: vi.fn(),
   listAtlasSources: vi.fn(),
   publishAtlasSourceSelection: vi.fn(),
+  listDashboardNames: vi.fn(),
 }));
+
+vi.mock("../../api/wizardDashboardApi", () => ({ listDashboardNames: mocks.listDashboardNames }));
 
 vi.mock("../../config/wizardDefinitions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../config/wizardDefinitions")>()),
@@ -52,7 +55,9 @@ describe("StepSelection", () => {
   beforeEach(() => {
     pinia = createPinia();
     setActivePinia(pinia);
+    vi.stubEnv("DEV", false);
     mocks.getWizardDefinitions.mockResolvedValue([wizard("cohort", "Cohort"), wizard("survival", "Survival")]);
+    mocks.listDashboardNames.mockResolvedValue(new Set(["cohort", "survival", "hidden", "new", "old"]));
     mocks.listAtlasSources.mockResolvedValue([]);
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
@@ -60,6 +65,7 @@ describe("StepSelection", () => {
   afterEach(() => {
     vi.clearAllMocks();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   describe("loading wizards", () => {
@@ -133,6 +139,70 @@ describe("StepSelection", () => {
       const wrapper = await mountSelection();
 
       expect(wrapper.text()).toContain("No wizards available");
+    });
+  });
+
+  describe("wizards without a dashboard", () => {
+    const names = (wrapper: Awaited<ReturnType<typeof mountSelection>>) =>
+      wrapper.findAll(`${CARD} h3`).map((title) => title.text());
+
+    it("shows only the wizards that have a dashboard in the data source", async () => {
+      mocks.listDashboardNames.mockResolvedValue(new Set(["survival", "not-configured"]));
+      const wrapper = await mountSelection();
+
+      expect(mocks.listDashboardNames).toHaveBeenCalledWith("ds1");
+      expect(names(wrapper)).toEqual(["Survival"]);
+    });
+
+    it("searches only the wizards in the list", async () => {
+      mocks.listDashboardNames.mockResolvedValue(new Set(["survival"]));
+      const wrapper = await mountSelection();
+      await wrapper.get('input[aria-label="Search wizards"]').setValue("cohort");
+
+      expect(wrapper.text()).toContain("No wizards match your search");
+    });
+
+    it("shows the empty state when no wizard has a dashboard", async () => {
+      mocks.listDashboardNames.mockResolvedValue(new Set());
+      const wrapper = await mountSelection();
+
+      expect(wrapper.text()).toContain("No wizards available");
+      expect(wrapper.find('[data-testid="wizard-grid"]').exists()).toBe(false);
+    });
+
+    it("shows the error, not the empty state, when the dashboards fail to load, and retries", async () => {
+      mocks.listDashboardNames.mockRejectedValueOnce(new Error("Dashboards down"));
+      const wrapper = await mountSelection();
+
+      expect(wrapper.get('[role="alert"]').text()).toBe("Error: Dashboards down");
+      expect(wrapper.text()).not.toContain("No wizards available");
+
+      await wrapper
+        .findAll("button")
+        .find((button) => button.text() === "Retry")!
+        .trigger("click");
+      await flushPromises();
+
+      expect(names(wrapper)).toEqual(["Cohort", "Survival"]);
+    });
+
+    it("updates the list when the data source changes", async () => {
+      mocks.listDashboardNames.mockImplementation(async (id: string) => new Set([id === "ds1" ? "cohort" : "survival"]));
+      const wrapper = await mountSelection();
+      expect(names(wrapper)).toEqual(["Cohort"]);
+
+      usePortalPropsStore().applyProps({ datasetId: "ds2" });
+      await flushPromises();
+
+      expect(names(wrapper)).toEqual(["Survival"]);
+    });
+
+    it("does not ask for the dashboards on the standalone dev page", async () => {
+      vi.stubEnv("DEV", true);
+      const wrapper = await mountSelection();
+
+      expect(mocks.listDashboardNames).not.toHaveBeenCalled();
+      expect(names(wrapper)).toEqual(["Cohort", "Survival"]);
     });
   });
 

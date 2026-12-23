@@ -9,6 +9,7 @@ import {
   resolveAtlasSourceKey,
   type AtlasSource,
 } from "../api/atlasSourceApi";
+import { listDashboardNames } from "../api/wizardDashboardApi";
 import type { WizardDefinition } from "../types/wizard";
 import { filterWizards } from "../utils/wizardSearch";
 import { sortByLabel } from "../utils/sortByLabel";
@@ -90,6 +91,16 @@ watch([datasetId, isAtlas, sources, sourcesLoading], ([currentId, atlas, availab
   if (sourceKey && sourceKey !== currentId) selectSource(sourceKey);
 });
 
+async function loadAvailableWizards(currentId?: string): Promise<WizardDefinition[]> {
+  if (import.meta.env.DEV) return getWizardDefinitions(currentId);
+  if (!currentId) return [];
+  const [definitions, dashboardNames] = await Promise.all([
+    getWizardDefinitions(currentId),
+    listDashboardNames(currentId),
+  ]);
+  return definitions.filter((wizard) => dashboardNames.has(wizard.id));
+}
+
 let loadRequest = 0;
 
 async function loadWizards() {
@@ -104,7 +115,7 @@ async function loadWizards() {
   loading.value = true;
   error.value = null;
   try {
-    const definitions = await getWizardDefinitions(datasetId.value);
+    const definitions = await loadAvailableWizards(datasetId.value);
     if (request !== loadRequest) return;
     wizards.value = definitions.filter((wizard) => isWizardVisibleOnSurface(wizard, "wizardApp"));
   } catch (err) {
