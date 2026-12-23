@@ -36,8 +36,8 @@ const COLUMN_VALUES: Record<string, (card) => SortValue> = {
     typeof card?.cohortDefinition?.patientCount === 'number' ? card.cohortDefinition.patientCount : null,
   lastMaterialized: card => toMs(card?.cohortDefinition?.createdOn),
   cohortId: card => toIdValue(card?.cohortDefinition?.id),
-  createdBy: card => toText(card?.bookmark?.username) ?? toText(card?.atlasCohortDefinition?.username),
-  lastUpdated: card => toMs(card?.bookmark?.dateModified) ?? toMs(card?.atlasCohortDefinition?.updatedOn),
+  createdBy: card => toText(card?.bookmark?.username),
+  lastUpdated: card => toMs(card?.bookmark?.dateModified),
 }
 
 const compareValues = (a: SortValue, b: SortValue): number => {

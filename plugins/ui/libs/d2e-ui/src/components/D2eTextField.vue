@@ -11,7 +11,14 @@
     :hide-details="hideDetails"
     v-bind="forwardAttrs"
     @update:model-value="$emit('update:modelValue', $event)"
-  />
+  >
+    <template v-if="required && label" #label>
+      {{ label }}<span class="d2e-text-field__required" aria-hidden="true">&nbsp;*</span>
+    </template>
+    <template v-if="$slots['append-inner']" #append-inner>
+      <slot name="append-inner" />
+    </template>
+  </v-text-field>
 </template>
 
 <script setup lang="ts">
@@ -75,3 +82,9 @@ const forwardAttrs = computed(() => {
   return rest;
 });
 </script>
+
+<style scoped lang="scss">
+.d2e-text-field__required {
+  color: var(--d2e-color-alarm);
+}
+</style>

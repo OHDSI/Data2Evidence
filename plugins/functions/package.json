@@ -523,8 +523,6 @@
           "CLAMAV_TIMEOUT_MS": "${CLAMAV_TIMEOUT_MS:-60000}",
           "NOTEBOOK_TEMPLATE_REPO_URL": "${NOTEBOOK_TEMPLATE_REPO_URL:-https://github.com/data2evidence/templates.git}",
           "NOTEBOOK_TEMPLATE_REPO_BRANCH": "${NOTEBOOK_TEMPLATE_REPO_BRANCH:-main}",
-          "GIT_STUDIES_REPO_URL": "${GIT_STUDIES_REPO_URL:-https://github.com/data2evidence/studies.git}",
-          "GIT_STUDIES_REPO_BRANCH": "${GIT_STUDIES_REPO_BRANCH:-main}",
           "GIT_DASHBOARDS_REPO_URL": "${GIT_DASHBOARDS_REPO_URL:-https://github.com/data2evidence/study_dashboard_templates.git}",
           "GIT_DASHBOARDS_REPO_BRANCH": "${GIT_DASHBOARDS_REPO_BRANCH:-main}",
           "TREX__SQL_TOKEN": "${TREX__SQL_TOKEN}",
@@ -724,6 +722,7 @@
           "usermgmt.user.add",
           "usermgmt.setup",
           "portal.dataset.systemAdmin.read",
+          "portal.dataset.accessible.read",
           "portal.dataset.read",
           "portal.dataset.exist",
           "portal.dataset.add",
@@ -761,7 +760,6 @@
           "portal.supabaseStorage.write",
           "portal.supabaseStorage.delete",
           "portal.notebook.systemAdmin.write",
-          "portal.gitStudies.read",
           "portal.gitDashboard.read",
           "dataflowmgmt.dataflow.flowRun.results.read",
           "dataflowmgmt.dataflow.read",
@@ -958,7 +956,8 @@
           "dataflowmgmt.prefect.flowRun.state",
           "dataflowmgmt.dataflow.read",
           "portal.supabaseStorage.read",
-          "portal.supabaseStorage.write"
+          "portal.supabaseStorage.write",
+          "portal.dataset.accessible.read"
         ]
       },
       "scopes": [
@@ -1537,6 +1536,15 @@
           "path": "^/system-portal/dataset/list/systemadmin$",
           "scopes": [
             "portal.dataset.systemAdmin.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/system-portal/dataset/list/accessible$",
+          "scopes": [
+            "portal.dataset.accessible.read"
           ],
           "httpMethods": [
             "GET"
@@ -2247,24 +2255,6 @@
           ],
           "httpMethods": [
             "DELETE"
-          ]
-        },
-        {
-          "path": "^/system-portal/git-studies/studies",
-          "scopes": [
-            "portal.gitStudies.read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
-          "path": "^/system-portal/git-studies/study/strategus",
-          "scopes": [
-            "portal.gitStudies.read"
-          ],
-          "httpMethods": [
-            "GET"
           ]
         },
         {

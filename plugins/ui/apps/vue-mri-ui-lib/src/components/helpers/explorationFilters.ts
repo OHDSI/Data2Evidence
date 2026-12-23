@@ -9,7 +9,6 @@
  */
 
 import type { D2eExplorationCardStatus } from '@d2e/ui'
-import { canModifyBookmark } from '../../utils/BookmarkUtils'
 import { cardStatus, type CardStatusSource } from './explorationCardStatus'
 
 export interface DateRange {
@@ -80,8 +79,7 @@ export function hasNarrowingFilters(filters: ExplorationFilters): boolean {
   return !isEmpty({ ...filters, showShared: false })
 }
 
-const author = (card: unknown): string | undefined =>
-  (card as any)?.bookmark?.username ?? (card as any)?.atlasCohortDefinition?.username
+const author = (card: unknown): string | undefined => (card as any)?.bookmark?.username
 
 /** Distinct owners across the loaded records, sorted with localeCompare, blanks dropped. */
 export function authorOptions(cards: readonly unknown[]): string[] {
@@ -98,19 +96,6 @@ export function authorOptions(cards: readonly unknown[]): string[] {
 export function keepKnownAuthors(filters: ExplorationFilters, authors: readonly string[]): ExplorationFilters {
   const kept = filters.authors.filter(name => authors.includes(name))
   return kept.length === filters.authors.length ? filters : { ...filters, authors: kept }
-}
-
-const isOthersAtlasDefinition = (card: unknown, username: string): boolean => {
-  const record = card as any
-  return (
-    Boolean(record?.atlasCohortDefinition) &&
-    !record?.bookmark &&
-    !canModifyBookmark(record.atlasCohortDefinition, username)
-  )
-}
-
-export function visibleToUser<T>(cards: readonly T[], showShared: boolean, username: string): T[] {
-  return showShared ? [...cards] : cards.filter(card => !isOthersAtlasDefinition(card, username))
 }
 
 /** Local calendar day ("YYYY-MM-DD") for a timestamp, in the viewer's timezone. Empty when unknown. */
@@ -147,8 +132,7 @@ const inRange = (value: unknown, range: DateRange): boolean => {
  * once the backend surfaces a creation timestamp the filter starts working
  * with no logic change.
  */
-const created = (card: unknown): unknown =>
-  (card as any)?.bookmark?.dateCreated ?? (card as any)?.atlasCohortDefinition?.createdOn
+const created = (card: unknown): unknown => (card as any)?.bookmark?.dateCreated
 
 /**
  * The card's own "Last updated" value.
@@ -157,14 +141,13 @@ const created = (card: unknown): unknown =>
  * like the obvious reuse. That helper carries a third fallback to
  * `cohortDefinition.createdOn` so that sorting has a total order over every
  * record. Filtering must agree with what the user can read on the card, and
- * `ExplorationsPage`'s "Last updated" row stops at these two fields — a
- * materialised record with no bookmark and no Atlas definition shows a dash
+ * `ExplorationsPage`'s "Last updated" row stops at this field — a
+ * materialised record with no bookmark shows a dash
  * there, so matching it on its materialisation instant would drop or keep it
  * for a reason nothing on screen explains. It would also make LAST UPDATED and
  * LAST MATERIALIZED silently the same filter for those records.
  */
-const lastUpdated = (card: unknown): unknown =>
-  (card as any)?.bookmark?.dateModified ?? (card as any)?.atlasCohortDefinition?.updatedOn
+const lastUpdated = (card: unknown): unknown => (card as any)?.bookmark?.dateModified
 
 const lastMaterialized = (card: unknown): unknown => (card as any)?.cohortDefinition?.createdOn
 

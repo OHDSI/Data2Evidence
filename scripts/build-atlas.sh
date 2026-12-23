@@ -68,6 +68,14 @@ if [ ! -f "$DQ_DIR/dist/index.system.js" ]; then
   exit 1
 fi
 
+AC_DIR="$ATLAS_DIR/subplugins/account"
+echo "[build-atlas] Building sub-plugin: account ($AC_DIR)"
+( cd "$AC_DIR" && npm install --legacy-peer-deps && npm run build )
+if [ ! -f "$AC_DIR/dist/index.system.js" ]; then
+  echo "[build-atlas] ERROR: account did not produce dist/index.system.js" >&2
+  exit 1
+fi
+
 echo "[build-atlas] Building the Atlas plugin (assembles Atlas3 + sub-plugin dists)..."
 ( cd "$ATLAS_DIR" && npm install && npm run build )
 
