@@ -15,9 +15,17 @@ describe("D2eButton lookup tables", () => {
     });
     expect(VARIANT_MAP.danger).toEqual({
       variant: "flat",
-      color: "feedback-error",
+      color: "feedback-alarm",
     });
     expect(VARIANT_MAP.ghost).toEqual({ variant: "text", color: "primary" });
+    expect(VARIANT_MAP["danger-outlined"]).toEqual({
+      variant: "outlined",
+      color: "feedback-alarm",
+    });
+    expect(VARIANT_MAP["positive-outlined"]).toEqual({
+      variant: "outlined",
+      color: "feedback-success",
+    });
   });
 
   it("maps every size to the Vuetify size value", () => {

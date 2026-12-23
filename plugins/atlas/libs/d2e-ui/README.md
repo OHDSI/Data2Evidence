@@ -3,6 +3,8 @@
 Vue 3 and Vuetify components for D2E, with the design tokens from the D2E
 design system. The Atlas apps (data-quality, Patient Analytics and datasource)
 take this library as a `file:` dev dependency and import its built `dist/`.
+The Atlas account plugin reads the source instead, through aliases in
+`subplugins/account/vite.resolve-deps.ts`.
 
 ## Consuming the built package
 
@@ -12,7 +14,7 @@ imports the built package:
 ```ts
 import { D2eButton, D2eDialog } from "@d2e/ui";
 import "@d2e/ui/tokens.css";
-import "@d2e/ui/style.css";   // component styles — required for the built package
+import "@d2e/ui/style.css"; // component styles — required for the built package
 ```
 
 `style.css` holds the scoped SFC styles of the components. The app must import
