@@ -10,7 +10,6 @@ const moduleNames = [
   "SystemAdmin/Jobs",
   "SystemAdmin/Athena",
   "SystemAdmin/FlowOverview",
-  "SystemAdmin/StudyPage",
   "Cohort",
   "Admin/Permissions",
   "Admin/Configuration",

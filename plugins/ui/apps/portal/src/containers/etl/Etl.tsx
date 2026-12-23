@@ -7,8 +7,9 @@ import { loadPlugins, getPluginChildPathPattern } from "../../utils";
 import { SystemAdminSingleSpaPluginRenderer } from "../../plugins/core/SystemAdminSingleSpaPluginRenderer";
 import { SystemAdminPluginRenderer } from "../../plugins/core/SystemAdminPluginRenderer";
 import { initializeImportMap } from "../../singleSpa";
-import { Account } from "../shared/Account/Account";
+import { AtlasAccountRedirect } from "../shared/AtlasAccountRedirect/AtlasAccountRedirect";
 import { FeedbackToast } from "../shared/FeedbackToast/FeedbackToast";
+import { NotFoundRedirect } from "../shared/NotFound/NotFoundRedirect";
 import env from "../../env";
 import "./Etl.scss";
 
@@ -38,6 +39,8 @@ export const Etl: FC = () => {
   }, [etlPluginsFlat]);
 
   const singleSpaApps = useMemo(() => etlPluginsFlat.filter((plugin) => plugin.type === "app"), [etlPluginsFlat]);
+
+  const singleSpaAppRoutes = useMemo(() => singleSpaApps.map((plugin) => plugin.route), [singleSpaApps]);
 
   const legacyPlugins = useMemo(() => etlPluginsFlat.filter((plugin) => plugin.type !== "app"), [etlPluginsFlat]);
 
@@ -77,8 +80,8 @@ export const Etl: FC = () => {
         })}
         <Routes>
           <Route path="/">
-            <Route index element={<Navigate to={defaultRoute} />} />
-            <Route path={ROUTES.account} element={<Account portalType="etl" />} />
+            <Route index element={<Navigate to={defaultRoute} replace />} />
+            <Route path={ROUTES.account} element={<AtlasAccountRedirect />} />
             {legacyPlugins.map((item: IPluginItem) => (
               <Route
                 key={item.name}
@@ -90,6 +93,7 @@ export const Etl: FC = () => {
                 }
               />
             ))}
+            <Route path="*" element={<NotFoundRedirect section="etl" appRoutes={singleSpaAppRoutes} />} />
           </Route>
         </Routes>
       </main>

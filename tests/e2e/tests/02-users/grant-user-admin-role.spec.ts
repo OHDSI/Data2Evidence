@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { test, expect, openAdminPortalFromAtlas, resetPortalSession } from '../fixtures'
+import { test, expect, openAdminPortalFromAtlas, resetPortalSession, signOut } from '../fixtures'
 
 const TEST_NAME = 'grant-user-admin-role'
 const USERNAME = 'researcher_1'
@@ -10,7 +10,7 @@ async function deleteUser(page: Page, row: Locator) {
   await row.getByRole('button', { name: 'Actions' }).click()
   await page.getByRole('menuitem', { name: 'Delete user' }).click()
   await page.getByRole('button', { name: 'Yes, delete' }).click()
-  await expect(page.getByText('Delete userAre you sure you')).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Delete user?' })).toBeHidden()
 }
 
 test(TEST_NAME, async ({ page }) => {
@@ -52,8 +52,7 @@ test(TEST_NAME, async ({ page }) => {
   await page.reload()
   await expect(userRow).toContainText('User Admin')
 
-  await page.getByRole('link', { name: 'Account' }).click()
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
   await resetPortalSession(page)
   await page.locator('input[name="identifier"]').click()
   await page.locator('input[name="identifier"]').fill(USERNAME)

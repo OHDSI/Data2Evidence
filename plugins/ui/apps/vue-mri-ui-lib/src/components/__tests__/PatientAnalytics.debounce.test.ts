@@ -25,7 +25,6 @@ const actions = {
   setActiveChart: vi.fn(),
   loadbookmarkToState: vi.fn(),
   setAddNewCohort: vi.fn(),
-  fireCheckIfDatasetCanMaterializeCohorts: vi.fn(),
   setRightPaneMounted: vi.fn(),
   loadValuesForAttributePath: vi.fn(),
 }

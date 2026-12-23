@@ -17,20 +17,18 @@ vi.mock('@/store', () => ({
 vi.mock('@/utils/BookmarkUtils', () => ({
   formatBookmark: vi.fn(bookmark => bookmark),
   formatCohortDefinition: vi.fn(cohortDefinition => cohortDefinition),
-  formatAtlasCohortDefinition: vi.fn(atlasCohortDefinition => atlasCohortDefinition),
-  processBookmarksData: vi.fn(() => ({ bookmarks: [], materializedCohorts: [], atlasCohortDefinitions: [] })),
+  processExplorationList: vi.fn(() => ({ bookmarks: [], materializedCohorts: [], canMaterialize: false })),
 }))
 
 import bookmarkModule from '../bookmark'
 import * as types from '../../mutation-types'
-import { processBookmarksData } from '@/utils/BookmarkUtils'
+import { processExplorationList } from '@/utils/BookmarkUtils'
 
 describe('store - bookmark', () => {
   describe('mutations', () => {
     let state: {
       bookmarks: any[]
       materializedCohorts: any[]
-      atlasCohortDefinitions: any[]
       filterSummaryVisible: boolean
       schemaName: string
       activeBookmark: any
@@ -48,7 +46,6 @@ describe('store - bookmark', () => {
       state = {
         bookmarks: [],
         materializedCohorts: [],
-        atlasCohortDefinitions: [],
         filterSummaryVisible: false,
         schemaName: '',
         activeBookmark: null,
@@ -126,6 +123,36 @@ describe('store - bookmark', () => {
   })
 
   describe('getters', () => {
+    describe('getDisplayBookmarks', () => {
+      it('builds D, D+M and M cards from a state with no Atlas list', () => {
+        const state = {
+          bookmarks: [
+            {
+              bmkId: 'b1',
+              bookmarkname: 'with cohort',
+              user_id: 'alice',
+              shared: false,
+              cohortDefinitionId: 5,
+              bookmark: '{"filter":{"cards":{"content":[]}}}',
+            },
+            {
+              bmkId: 'b2',
+              bookmarkname: 'no cohort',
+              user_id: 'alice',
+              shared: false,
+              bookmark: '{"filter":{"cards":{"content":[]}}}',
+            },
+          ],
+          materializedCohorts: [
+            { id: 5, cohortDefinitionName: 'with cohort', createdOn: '2026-01-01', patientCount: 1, description: '' },
+            { id: 9, cohortDefinitionName: 'orphan', createdOn: '2026-01-01', patientCount: 1, description: '' },
+          ],
+        }
+        const cards = bookmarkModule.getters.getDisplayBookmarks(state)(false, 'alice')
+        expect(cards.map(c => c.displayName).sort()).toEqual(['no cohort', 'orphan', 'with cohort'])
+      })
+    })
+
     describe('getCurrentBookmarkHasChanges', () => {
       const createConfig = (overrides = {}) => ({
         _internalConfig: {
@@ -143,7 +170,6 @@ describe('store - bookmark', () => {
       const createState = () => ({
         bookmarks: [],
         materializedCohorts: [],
-        atlasCohortDefinitions: [],
         filterSummaryVisible: false,
         schemaName: '',
         activeBookmark: null,
@@ -342,7 +368,6 @@ describe('store - bookmark', () => {
       const rootGetters = {
         getMriFrontendConfig: {
           getPaConfigId: () => 'pa-config-id',
-          _internalConfig: { panelOptions: { atlasCohortDefinition: false } },
         },
         getSelectedDataset: { id: 'dataset-1' },
       }
@@ -370,6 +395,74 @@ describe('store - bookmark', () => {
         ).rejects.toThrow('Network Error')
         expect(commit).toHaveBeenCalledWith(types.SET_BOOKMARKS_LOAD_ERROR, { loadError: true })
         expect(commit).toHaveBeenCalledWith(types.SET_BOOKMARKS_LOADING, { loading: false })
+      })
+
+      it('does not commit Atlas cohort definitions, even when the old setting is on', async () => {
+        vi.mocked(processExplorationList).mockReturnValueOnce({
+          bookmarks: [],
+          materializedCohorts: [],
+          canMaterialize: false,
+          atlasCohortDefinitions: [{ id: 1 }],
+        } as any)
+        const commit = vi.fn()
+        const dispatch = vi.fn().mockResolvedValue({ data: [] })
+        const getters = {
+          ...rootGetters,
+          getMriFrontendConfig: {
+            ...rootGetters.getMriFrontendConfig,
+            _internalConfig: { panelOptions: { atlasCohortDefinition: true } },
+          },
+        }
+        await bookmarkModule.actions.fireBookmarkQuery(
+          { state: { bookmarksDatasetId: 'dataset-1' }, commit, dispatch, rootGetters: getters },
+          { method: 'get', params: { cmd: 'loadAll' } }
+        )
+        expect(commit.mock.calls.map(([type]) => type)).not.toContain('SET_ATLAS_COHORT_DEFINITIONS')
+      })
+
+      it("'loadAll' requests /d2e-webapi/explorations with the dataset id", async () => {
+        const dispatch = vi.fn().mockResolvedValue({ data: {} })
+        await bookmarkModule.actions.fireBookmarkQuery(
+          { state: { bookmarksDatasetId: 'dataset-1' }, commit: vi.fn(), dispatch, rootGetters },
+          { method: 'get', params: { cmd: 'loadAll' } }
+        )
+        expect(dispatch).toHaveBeenCalledWith(
+          'ajaxAuth',
+          expect.objectContaining({ url: '/d2e-webapi/explorations', datasetId: 'dataset-1' })
+        )
+      })
+
+      it("'loadAll' commits canMaterialize from the list", async () => {
+        vi.mocked(processExplorationList).mockReturnValueOnce({
+          bookmarks: [],
+          materializedCohorts: [],
+          canMaterialize: true,
+        })
+        const commit = vi.fn()
+        const dispatch = vi.fn().mockResolvedValue({ data: {} })
+        await bookmarkModule.actions.fireBookmarkQuery(
+          { state: { bookmarksDatasetId: 'dataset-1' }, commit, dispatch, rootGetters },
+          { method: 'get', params: { cmd: 'loadAll' } }
+        )
+        expect(commit).toHaveBeenCalledWith(types.SET_CAN_DATASET_MATERIALIZE_COHORTS, {
+          canDatasetMaterializeCohorts: true,
+          datasetId: 'dataset-1',
+        })
+      })
+
+      it("a failed 'loadAll' turns materialize off", async () => {
+        const commit = vi.fn()
+        const dispatch = vi.fn().mockRejectedValue(new Error('Network Error'))
+        await expect(
+          bookmarkModule.actions.fireBookmarkQuery(
+            { state: { bookmarksDatasetId: 'dataset-1' }, commit, dispatch, rootGetters },
+            { method: 'get', params: { cmd: 'loadAll' } }
+          )
+        ).rejects.toThrow('Network Error')
+        expect(commit).toHaveBeenCalledWith(types.SET_CAN_DATASET_MATERIALIZE_COHORTS, {
+          canDatasetMaterializeCohorts: false,
+          datasetId: '',
+        })
       })
     })
 
@@ -453,7 +546,6 @@ describe('store - bookmark', () => {
           getPaConfigId: () => 'pa-config-id',
           getDatamodelConfigId: () => 'cdm-config-id',
           getVersion: () => 'v1',
-          _internalConfig: { panelOptions: { atlasCohortDefinition: false } },
         },
         getSelectedDataset: { id: datasetId },
         getText: (key: string) => key,
@@ -577,7 +669,6 @@ describe('store - bookmark', () => {
       const rootGetters = {
         getMriFrontendConfig: {
           getPaConfigId: () => 'pa-config-id',
-          _internalConfig: { panelOptions: { atlasCohortDefinition: false } },
         },
         getSelectedDataset: { id: 'dataset-1' },
         getText: (key: string) => key,
@@ -585,10 +676,10 @@ describe('store - bookmark', () => {
       const loadAll = () => ({ method: 'get', params: { cmd: 'loadAll' } })
 
       afterEach(() => {
-        vi.mocked(processBookmarksData).mockImplementation(() => ({
+        vi.mocked(processExplorationList).mockImplementation(() => ({
           bookmarks: [],
           materializedCohorts: [],
-          atlasCohortDefinitions: [],
+          canMaterialize: false,
         }))
       })
 
@@ -603,10 +694,10 @@ describe('store - bookmark', () => {
       }
 
       it('keeps the newer list when an older loadAll response arrives last', async () => {
-        vi.mocked(processBookmarksData).mockImplementation((data: any) => ({
+        vi.mocked(processExplorationList).mockImplementation((data: any) => ({
           bookmarks: data.bookmarks,
           materializedCohorts: [],
-          atlasCohortDefinitions: [],
+          canMaterialize: false,
         }))
         const commit = vi.fn()
         const { older, newer, olderRun, newerRun } = startTwoLoads(commit)
@@ -633,10 +724,10 @@ describe('store - bookmark', () => {
       })
 
       it('applies both lists in order when the older loadAll response arrives first', async () => {
-        vi.mocked(processBookmarksData).mockImplementation((data: any) => ({
+        vi.mocked(processExplorationList).mockImplementation((data: any) => ({
           bookmarks: data.bookmarks,
           materializedCohorts: [],
-          atlasCohortDefinitions: [],
+          canMaterialize: false,
         }))
         const commit = vi.fn()
         const { older, newer, olderRun, newerRun } = startTwoLoads(commit)
@@ -698,86 +789,15 @@ describe('store - bookmark', () => {
     })
 
     describe('refreshBookmarksForDatasetSwitch', () => {
-      it('does not block the cohort-definition load on the can-materialize-cohort check', async () => {
-        const canMaterialize = createDeferred()
+      it('loads the list and sends no separate can-materialize check', async () => {
         const dispatched: string[] = []
         const dispatch = vi.fn((name: string) => {
           dispatched.push(name)
-          if (name === 'fireCheckIfDatasetCanMaterializeCohorts') {
-            return canMaterialize.promise
-          }
           return Promise.resolve()
         })
         const rootGetters = { getAllChartConfigs: { shared: { enabled: false } } }
-
-        let settled = false
-        const run = bookmarkModule.actions
-          .refreshBookmarksForDatasetSwitch({ dispatch, rootGetters })
-          .then(() => {
-            settled = true
-          })
-
-        await flushMicrotasks()
-
-        expect(dispatched).toContain('fireCheckIfDatasetCanMaterializeCohorts')
-        expect(dispatched).toContain('fireBookmarkQuery')
-        expect(settled).toBe(true)
-
-        canMaterialize.resolve()
-        await run
-      })
-    })
-
-    describe('fireCheckIfDatasetCanMaterializeCohorts', () => {
-      const createAjaxDispatcher = () => {
-        const request = createDeferred()
-        const dispatch = vi.fn((name: string) => {
-          if (name === 'ajaxAuth') {
-            return request.promise
-          }
-          return Promise.resolve()
-        })
-        return { dispatch, request }
-      }
-
-      it('commits the result when the selected dataset is unchanged', async () => {
-        const { dispatch, request } = createAjaxDispatcher()
-        const commit = vi.fn()
-        const state = { canMaterializeCohortDatasetId: '' }
-        const rootGetters = { getSelectedDataset: { id: 'ds-1' }, getText: (key: string) => key }
-
-        const run = bookmarkModule.actions.fireCheckIfDatasetCanMaterializeCohorts({
-          state,
-          commit,
-          dispatch,
-          rootGetters,
-        })
-        request.resolve({ data: true })
-        await run
-
-        expect(commit).toHaveBeenCalledWith(types.SET_CAN_DATASET_MATERIALIZE_COHORTS, {
-          canDatasetMaterializeCohorts: true,
-          datasetId: 'ds-1',
-        })
-      })
-
-      it('ignores the result when the selected dataset changed before the response resolved', async () => {
-        const { dispatch, request } = createAjaxDispatcher()
-        const commit = vi.fn()
-        const state = { canMaterializeCohortDatasetId: '' }
-        const rootGetters = { getSelectedDataset: { id: 'ds-1' }, getText: (key: string) => key }
-
-        const run = bookmarkModule.actions.fireCheckIfDatasetCanMaterializeCohorts({
-          state,
-          commit,
-          dispatch,
-          rootGetters,
-        })
-        rootGetters.getSelectedDataset = { id: 'ds-2' }
-        request.resolve({ data: true })
-        await run
-
-        expect(commit).not.toHaveBeenCalled()
+        await bookmarkModule.actions.refreshBookmarksForDatasetSwitch({ dispatch, rootGetters })
+        expect(dispatched).toEqual(['fireBookmarkQuery'])
       })
     })
   })
