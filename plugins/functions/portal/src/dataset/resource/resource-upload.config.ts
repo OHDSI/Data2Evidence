@@ -1,4 +1,7 @@
 import { env } from "../../env.ts";
+import { parseMaxFileSizeBytes } from "../../../../_shared/uploadSize.ts";
+
+export { DEFAULT_MAX_FILE_SIZE_MB } from "../../../../_shared/uploadSize.ts";
 
 // Every format the backend knows how to validate. Config can narrow this list,
 // but never widen it, so an executable or script type can't be switched on by
@@ -14,28 +17,10 @@ export const SUPPORTED_RESOURCE_EXTENSIONS = [
   "txt",
 ] as const;
 
-export const DEFAULT_MAX_FILE_SIZE_MB = 25;
-
-const BYTES_PER_MB = 1024 * 1024;
-
 export interface ResourceUploadConfig {
   maxFileSizeBytes: number;
   allowedExtensions: string[];
 }
-
-const parseMaxFileSizeBytes = (maxFileSizeMb?: string): number => {
-  if (maxFileSizeMb === undefined || maxFileSizeMb.trim() === "") {
-    return DEFAULT_MAX_FILE_SIZE_MB * BYTES_PER_MB;
-  }
-  const value = Number(maxFileSizeMb);
-  if (!Number.isFinite(value) || value <= 0) {
-    console.warn(
-      `Invalid RESOURCE_UPLOAD_MAX_FILE_SIZE_MB "${maxFileSizeMb}"; using ${DEFAULT_MAX_FILE_SIZE_MB} MB.`,
-    );
-    return DEFAULT_MAX_FILE_SIZE_MB * BYTES_PER_MB;
-  }
-  return Math.floor(value * BYTES_PER_MB);
-};
 
 const parseAllowedExtensions = (allowedExtensions?: string): string[] => {
   if (allowedExtensions === undefined || allowedExtensions.trim() === "") {
