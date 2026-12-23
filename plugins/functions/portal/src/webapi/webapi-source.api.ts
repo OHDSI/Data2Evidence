@@ -78,6 +78,17 @@ export class WebApiSourceApi {
     }
   }
 
+  /** Deletes a cache file through the trex plugin inside WebAPI; a missing file is fine. */
+  async deleteCacheFile(cacheId: string, authToken?: string): Promise<void> {
+    const response = await fetch(`${this.baseUrl}/trexsql/cache/files/${cacheId}`, {
+      method: 'DELETE',
+      headers: this.buildHeaders(authToken),
+    })
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`Failed to delete cache ${cacheId}: ${response.status} ${await response.text()}`)
+    }
+  }
+
   async getSources(authToken?: string): Promise<ISourceInfo[]> {
     const url = `${this.baseUrl}/source/sources`
     const response = await fetch(url, {

@@ -577,8 +577,20 @@
               "DCUploadOptionsType": {
                 "properties": {
                   "upload": {
-                    "title": "Upload",
-                    "type": "object"
+                    "anyOf": [
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Upload"
+                  },
+                  "isNoCdm": {
+                    "default": false,
+                    "title": "Isnocdm",
+                    "type": "boolean"
                   },
                   "datasetId": {
                     "title": "Datasetid",

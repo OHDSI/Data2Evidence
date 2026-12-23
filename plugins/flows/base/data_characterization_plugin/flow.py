@@ -16,10 +16,11 @@ from prefect.artifacts import create_markdown_artifact
 
 from .utils import *
 from .types import DCOptionsType, DCUploadOptionsType, AchillesParams
-from .upload import downloaded_files, load_achilles_tables
+from .upload import check_vocabulary, downloaded_files, load_achilles_tables
 from .output import achilles_output, prune_failed_output, retain_output
 
 from _shared_flow_utils.api.WebAPI import WebAPI
+from _shared_flow_utils.api.PortalServerAPI import PortalServerAPI
 from _shared_flow_utils.api.SupabaseStorageAPI import SupabaseStorageAPI
 from _shared_flow_utils.api.PrefectAPI import preload_auth_tokens
 from _shared_flow_utils.dao.DBDao import DBDao
@@ -217,12 +218,17 @@ def load_uploaded_results(options: DCUploadOptionsType, flow_run_id: str, logger
     )
     schema = options.resultsSchema
 
-    with downloaded_files(
-        SupabaseStorageAPI(), options.upload.nodeId, options.upload.files, logger
-    ) as folder:
-        if not dbdao.check_schema_exists(schema):
-            create_schema_task(dbdao, schema)
-        load_uploaded_tables(dbdao, schema, folder, options.upload.tables)
+    if options.upload:
+        with downloaded_files(
+            SupabaseStorageAPI(), options.upload.nodeId, options.upload.files, logger
+        ) as folder:
+            # Before the swap: without a vocabulary the later steps fail, and the old results are gone.
+            check_vocabulary(dbdao, options.vocabSchemaName)
+            if not dbdao.check_schema_exists(schema):
+                create_schema_task(dbdao, schema)
+            load_uploaded_tables(dbdao, schema, folder, options.upload.tables)
+    else:
+        check_vocabulary(dbdao, options.vocabSchemaName)
 
     # The schema also holds WebAPI's cohorts, so it is never dropped.
     create_results_schema(
@@ -236,6 +242,8 @@ def load_uploaded_results(options: DCUploadOptionsType, flow_run_id: str, logger
     execute_concept_record_count(schema, options.vocabSchemaName, dbdao, logger)
     if options.useSourceConnection:
         invalidate_trex_source_cache(options, dbdao.dialect, logger)
+    if options.isNoCdm:
+        PortalServerAPI().register_no_cdm_results(options.datasetId, options.vocabSchemaName)
     clear_webapi_results_cache(options, flow_run_id, logger)
 
 

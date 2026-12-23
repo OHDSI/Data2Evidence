@@ -43,13 +43,15 @@ class DCUploadType(BaseModel):
 class DCUploadOptionsType(BaseModel):
     """Load uploaded Achilles results instead of running Achilles."""
 
-    upload: DCUploadType
+    # None only rebuilds what depends on the vocabulary, after that has moved.
+    upload: Optional[DCUploadType]
     datasetId: str
     resultsSchema: str
     # With trex, "<catalog>.<schema>": it can be another dataset's cache.
     vocabSchemaName: str
     # Empty for a dataset without a CDM, which only has a cache.
     databaseCode: str = ""
+    isNoCdm: bool = False
     cacheId: Optional[str] = None
     useSourceConnection: bool = False
     webapiSourceKey: str

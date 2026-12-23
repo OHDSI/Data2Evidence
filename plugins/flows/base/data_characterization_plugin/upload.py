@@ -99,6 +99,12 @@ def insert_rows(dbdao, schema: str, table: str, columns: list[str], rows: list[t
         connection.execute(sa.insert(target), [dict(zip(columns, row)) for row in rows])
 
 
+def check_vocabulary(dbdao, vocab_schema: str):
+    for table in ("concept", "concept_ancestor"):
+        if not dbdao.check_table_exists(vocab_schema, table):
+            raise ValueError(f"The vocabulary table {vocab_schema}.{table} does not exist")
+
+
 def swap_statements(schema: str, existing: set[str], dialect: str) -> list[str]:
     """Replace each Achilles table by its loaded staging table."""
     statements = []

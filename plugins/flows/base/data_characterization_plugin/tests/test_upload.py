@@ -13,10 +13,13 @@ from data_characterization_plugin.types import (
 )
 from data_characterization_plugin.upload import (
     ACHILLES_TABLES,
+    check_vocabulary,
+    column_types,
     downloaded_files,
     load_achilles_tables,
     swap_statements,
 )
+from data_characterization_plugin.utils import tables_to_drop
 from pydantic import TypeAdapter
 
 logger = logging.getLogger(__name__)
@@ -208,3 +211,15 @@ def test_flow_options_tell_an_upload_from_a_run():
     }
     assert isinstance(options.validate_python(upload), DCUploadOptionsType)
     assert isinstance(options.validate_python(run), DCOptionsType)
+
+
+def test_vocabulary_must_exist(dao):
+    with pytest.raises(ValueError, match="main.concept does not exist"):
+        check_vocabulary(dao, SCHEMA)
+    dao.create_table(SCHEMA, "concept", column_types("achilles_analysis", dao.dialect == "trex"))
+    dao.create_table(SCHEMA, "concept_ancestor", column_types("achilles_analysis", dao.dialect == "trex"))
+    check_vocabulary(dao, SCHEMA)
+
+
+def test_steps_after_the_load_keep_the_uploaded_tables():
+    assert not set(tables_to_drop(False)) & set(ACHILLES_TABLES)

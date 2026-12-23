@@ -177,7 +177,7 @@ Deno.test('ensureDatasetRole attaches every researcher scope in one call', async
 
     assertEquals(fake.count('GET /api/resources/res-1/scopes'), 1)
     assertEquals(fake.count('POST /api/roles/role-1/scopes'), 1)
-    assertEquals((fake.posted['/api/roles/role-1/scopes'][0] as { scopeIds: string[] }).scopeIds.length, 5)
+    assertEquals((fake.posted['/api/roles/role-1/scopes'][0] as { scopeIds: string[] }).scopeIds.length, 6)
   } finally {
     fake.restore()
   }
