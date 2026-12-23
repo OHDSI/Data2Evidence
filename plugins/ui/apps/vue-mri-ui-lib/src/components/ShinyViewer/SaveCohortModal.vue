@@ -230,7 +230,7 @@ export default {
     savingStatusText() {
       const labelKeys: Record<string, string> = {
         'saving-filter': 'MRI_PA_SAVE_COHORT_APPLYING_FILTER',
-        'refreshing-filter': 'MRI_PA_SAVE_COHORT_SAVING_FILTER',
+        'refreshing-filter': 'MRI_PA_SAVE_COHORT_APPLYING_FILTER',
         'materializing-cohort': 'MRI_PA_SAVE_COHORT_GETTING_PATIENT_LIST',
         'refreshing-cohort': 'MRI_PA_SAVE_COHORT_PREPARING_DASHBOARD',
         complete: 'MRI_PA_SAVE_COHORT_PREPARING_DASHBOARD',
