@@ -60,6 +60,8 @@ const PLACEMENT_ORIGINS: Record<
 export interface MenuProps {
   items: MenuItem[];
   width?: number | string;
+  /** Floor for a content-sized `width` such as "max-content". */
+  minWidth?: number | string;
   onSelect?: (value: string) => void;
   closeOnSelect?: boolean;
   /**
@@ -79,12 +81,14 @@ export interface MenuProps {
 function MenuList({
   items,
   width,
+  minWidth,
   onSelect,
   autoFocusFirst,
   children,
 }: {
   items: MenuItem[];
   width?: number | string;
+  minWidth?: number | string;
   onSelect?: (value: string) => void;
   autoFocusFirst?: boolean;
   children?: ReactNode;
@@ -154,7 +158,7 @@ function MenuList({
     <div
       className="d2e-menu"
       role="menu"
-      style={{ width: resolvedWidth }}
+      style={{ width: resolvedWidth, minWidth }}
       onKeyDown={onKeyDown}
     >
       {items.map((item, index) =>
@@ -197,6 +201,7 @@ function MenuList({
 export function Menu({
   items,
   width = 330,
+  minWidth,
   onSelect,
   closeOnSelect = true,
   placement = "bottom-end",
@@ -213,7 +218,7 @@ export function Menu({
 
   if (!activator) {
     return (
-      <MenuList items={items} width={width} onSelect={onSelect}>
+      <MenuList items={items} width={width} minWidth={minWidth} onSelect={onSelect}>
         {children}
       </MenuList>
     );
@@ -231,10 +236,12 @@ export function Menu({
         onClose={() => setAnchorEl(null)}
         anchorOrigin={PLACEMENT_ORIGINS[placement].anchorOrigin}
         transformOrigin={PLACEMENT_ORIGINS[placement].transformOrigin}
+        slotProps={{ paper: { className: "d2e-menu__paper" } }}
       >
         <MenuList
           items={items}
           width={width}
+          minWidth={minWidth}
           onSelect={handleSelect}
           autoFocusFirst
         >

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect } from '../fixtures'
+import { test, expect, openAtlasDataExploration } from '../fixtures'
 import { MINUTE_2 } from '../const'
 import {
   type CardButtonAction,
@@ -24,7 +24,7 @@ const NAME = `Status check ${RUN_ID}`
 const RENAMED = `Status renamed ${RUN_ID}`
 const COPY = `${RENAMED} (Copy)`
 
-const LIST_URL = '/d2e-webapi/cohortdefinition?source=pa'
+const LIST_URL = '/d2e-webapi/explorations'
 const STATUS = { ready: 'Ready', stale: 'Stale', notRun: 'Not run yet' }
 
 // Patient counts on Demo dataset, as in bookmark.spec.ts.
@@ -40,9 +40,7 @@ async function openCohorts(page: Page) {
   await page.locator('input[name="password"]').click()
   await page.locator('input[name="password"]').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await page.getByText(DATASET).first().click()
-  await page.getByRole('link', { name: 'Cohorts' }).click()
-  await expect(page.getByTestId('explorations-page')).toBeVisible()
+  await openAtlasDataExploration(page, DATASET)
 }
 
 async function backToList(page: Page) {
@@ -76,9 +74,10 @@ async function openExploration(page: Page, name: string, count: string) {
 }
 
 async function addFirstFilter(page: Page) {
-  await page.locator('div[title="Basic Data - Month of Birth"]').click()
-  await page.locator('div[title="Basic Data - Month of Birth"]').getByRole('textbox').fill('>2')
-  await page.locator('div[title="Basic Data - Month of Birth"]').getByRole('textbox').press('Enter')
+  const monthOfBirthFilter = page.getByTestId('pa-filter-card-patient').getByTitle('Basic Data - Month of Birth')
+  await monthOfBirthFilter.click()
+  await monthOfBirthFilter.getByRole('textbox').fill('>2')
+  await monthOfBirthFilter.getByRole('textbox').press('Enter')
   await expectPatientCount(page, COUNT.monthOfBirth)
 }
 
@@ -125,9 +124,7 @@ async function materialize(page: Page, name: string, action: CardButtonAction) {
   await expect(dialog).not.toBeVisible({ timeout: MINUTE_2 })
 }
 
-test.afterAll(async ({ browser }) => {
-  const page = await browser.newPage()
-  await openCohorts(page)
+async function removeRunCards(page: Page) {
   await expect(page.getByTestId('explorations-grid').or(page.getByTestId('explorations-empty'))).toBeVisible()
   const cards = page
     .locator('.d2e-exploration-card')
@@ -136,11 +133,20 @@ test.afterAll(async ({ browser }) => {
     await deleteExplorationCard(page, cards.first())
     await expect(cards).toHaveCount(left - 1)
   }
+}
+
+test.afterAll(async ({ browser }) => {
+  const page = await browser.newPage()
+  await openCohorts(page)
+  await removeRunCards(page)
   await page.close()
 })
 
 test('new exploration shows Not run yet', async ({ page }) => {
   await openCohorts(page)
+  // RUN_ID is fixed for the worker, so retrying this serial group would collide
+  // with the explorations the failed attempt already saved. Clear them first.
+  await removeRunCards(page)
   await test.step('Create and save an exploration', async () => {
     await page.getByTestId('explorations-new-btn').click()
     await expectPatientCount(page, COUNT.total)
@@ -196,12 +202,13 @@ test('re-materialize shows Ready with the new count', async ({ page }) => {
   await expect(cardCount(page, NAME)).toHaveText(COUNT.monthOfBirthMale)
 
   await test.step('Check the cohort date in the list response', async () => {
-    const items = await (await listResponse).json()
-    const bookmark = items.find(item => item.bookmarkname === NAME)
-    const cohort = items.find(item => item.id === bookmark?.cohortDefinitionId && 'patientCount' in item)
-    expect(bookmark?.materializationStatus).toBe('ready')
-    expect(cohort).toBeDefined()
-    expect(new Date(cohort.createdOn).toISOString().slice(0, 10)).toBe(new Date().toISOString().slice(0, 10))
+    const body = await (await listResponse).json()
+    const exploration = body.explorations.find(item => item.bookmarkname === NAME)
+    expect(exploration?.materializationStatus).toBe('ready')
+    expect(exploration?.materializedCohort).toBeTruthy()
+    expect(new Date(exploration.materializedCohort.createdOn).toISOString().slice(0, 10)).toBe(
+      new Date().toISOString().slice(0, 10)
+    )
   })
 })
 

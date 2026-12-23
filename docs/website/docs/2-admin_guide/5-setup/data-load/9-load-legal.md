@@ -2,8 +2,8 @@
 
 ## Setting up legal documentation via UI
 
-- Open the Researcher Portal and click **Switch to the Admin Portal**.
-- In the Admin Portal click **Setup**
+- Open the Admin Portal at `/d2e/portal/systemadmin/setup`.
+- Click **Setup**
 - Click the **Platform content & legal texts** - **Configure** button.
 
 > **The expected display is:**
@@ -23,10 +23,11 @@ This page lets you configure the platform's header image, overview text and lega
 Steps:
 
 - Enter the text for each section in the respective editor using markdown format.
-- For the **Data quality description**, **Terms of use**, **Privacy policy**, **Imprint** and **Disclaimer** sections, check the respective **Display** checkbox for that page to be displayed in the Account page.
+- For the **Data quality description**, **Terms of use**, **Privacy policy** and **Imprint** sections, check the respective **Display** checkbox for that page to be displayed in the Account page.
+- To replace the Atlas license dialog, enter **Disclaimer** text and select **Display disclaimer when logged in**. Users can accept the disclaimer or log out. Acceptance lasts for the current tab session and is shared with the D2E portal. If you clear the checkbox or leave the text blank, Atlas uses its own license settings.
 - Once you make a change, a footer appears at the bottom of the page. Click **Save** to apply your changes, or **Discard changes** to revert them.
 - Go to the **Account** page
 
 > **The expected display is:**
 >
-> ![Account](../../images/portal/AccountPage.png)
+> ![Account](../../images/portal/AtlasAccountPage.png)

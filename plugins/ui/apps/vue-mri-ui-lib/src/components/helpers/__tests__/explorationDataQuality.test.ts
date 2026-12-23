@@ -22,8 +22,8 @@ describe('dataQualityCohortId', () => {
     expect(dataQualityCohortId({})).toBeNull()
   })
 
-  it('ignores a bookmark id and an Atlas id, which key different tables', () => {
-    const card = { bookmark: { id: 'bmk-1' }, atlasCohortDefinition: { id: 7 } }
+  it('ignores a bookmark id, which keys a different table', () => {
+    const card = { bookmark: { id: 'bmk-1' } }
     expect(dataQualityCohortId(card as never)).toBeNull()
   })
 

@@ -6,7 +6,9 @@ describe("Button lookup tables", () => {
     expect(VARIANT_MAP.primary).toEqual({ muiVariant: "contained" });
     expect(VARIANT_MAP.secondary).toEqual({ muiVariant: "outlined" });
     expect(VARIANT_MAP.danger).toEqual({ muiVariant: "text" });
+    expect(VARIANT_MAP["danger-outlined"]).toEqual({ muiVariant: "outlined" });
     expect(VARIANT_MAP.positive).toEqual({ muiVariant: "text" });
+    expect(VARIANT_MAP["positive-outlined"]).toEqual({ muiVariant: "outlined" });
     expect(VARIANT_MAP.ghost).toEqual({ muiVariant: "text" });
   });
 

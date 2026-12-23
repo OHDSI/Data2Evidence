@@ -20,7 +20,6 @@ jobs:
       matrix:
         image:
           - d2e/flow-base
-          - d2e/flow-i2b2
           - d2e/flow-search-embedding
           - d2e/flow-data-management
           - d2e/flow-loyalty-score
@@ -31,6 +30,8 @@ jobs:
           - d2e-trex
           - d2e-dataflow-gen
           - d2e-dataflow-gen-worker
+          - d2e-dataflow-gen-worker-studies
+          - d2e-dataflow-gen-worker-etl
           - d2e-supabase-storage
     steps:
       - name: Sweep pr-* and mg-* tags older than ${{ env.MAX_AGE_HOURS }}h
