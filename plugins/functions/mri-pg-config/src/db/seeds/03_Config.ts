@@ -13798,7 +13798,7 @@ const paConfig = {
         "calcViewAccessPoint": true,
         "externalAccessPoints": true,
         "cohortEntryExit": false,
-        "inclusionReport": false,
+        "inclusionReport": true,
         "intersectViewInclusionReport": false,
     }
 };
