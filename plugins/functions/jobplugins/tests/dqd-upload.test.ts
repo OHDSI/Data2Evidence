@@ -32,7 +32,12 @@ const ROW = {
 };
 const REPORT = {
   CheckResults: [ROW],
-  Overview: { countOverallFailed: [1] },
+  Overview: {
+    countOverallFailed: [1],
+    countFailedCompleteness: [0],
+    countFailedConformance: [1],
+    countFailedPlausibility: [0],
+  },
   Metadata: [{ cdmReleaseDate: "2019-05-25", dqdVersion: "2.6.0" }],
 };
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -69,6 +74,9 @@ Deno.test("content checks tell a corrupted file from one that isn't DQD output",
     [],
     { ...REPORT, CheckResults: [] },
     { ...REPORT, Overview: undefined },
+    { ...REPORT, Overview: {} },
+    { ...REPORT, Overview: { ...REPORT.Overview, countOverallFailed: 1 } },
+    { ...REPORT, Overview: { ...REPORT.Overview, countFailedPlausibility: ["0"] } },
     { ...REPORT, Metadata: [] },
     { ...REPORT, Metadata: [{ cdmReleaseDate: "not a date" }] },
     { ...REPORT, Metadata: [{ cdmReleaseDate: "2019-05-25", dqdVersion: 2 }] },
