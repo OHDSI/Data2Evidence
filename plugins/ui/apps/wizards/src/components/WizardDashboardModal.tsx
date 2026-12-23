@@ -5,8 +5,8 @@ import styles from "./WizardDashboardModal.module.css";
 
 const stageMessages = {
   "applying-filters": "Applying filters...",
-  materializing: "Creating the cohort…",
-  "opening-dashboard": "Opening the dashboard…",
+  materializing: "Getting patient list...",
+  "opening-dashboard": "Preparing dashboard...",
 } as const;
 
 interface WizardDashboardModalProps {
@@ -65,11 +65,11 @@ export function WizardDashboardModal({ state, onClose, onRetry, datasetId, getTo
           {isWorking && (
             <div className={styles.workingStatus}>
               <h2 id="wizard-dashboard-title" className={styles.workingTitle}>
-                Generating dashboard
+                Creating your dashboard
               </h2>
               <span className={styles.spinner} aria-hidden="true" />
               <p className={styles.workingMessage}>
-                {stageMessages[state.status as keyof typeof stageMessages] ?? "Preparing the dashboard…"}
+                {stageMessages[state.status as keyof typeof stageMessages] ?? stageMessages["opening-dashboard"]}
               </p>
             </div>
           )}

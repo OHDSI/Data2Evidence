@@ -1,7 +1,9 @@
 <template>
   <D2eDialog
     :model-value="isOpen"
-    :title="isSaving ? getText('MRI_PA_GENERATING_DASHBOARD') : modalTitle"
+    :title="isSaving ? undefined : modalTitle"
+    :aria-label="isSaving ? getText('MRI_PA_CREATING_DASHBOARD') : undefined"
+    :content-class="isSaving ? 'save-cohort-dialog--saving' : undefined"
     :show-close="!isSaving"
     :close-on-escape="!isSaving"
     :close-label="getText('MRI_PA_CLOSE_BUTTON')"
@@ -10,6 +12,7 @@
   >
     <div class="save-cohort-content">
       <div v-if="isSaving" class="save-cohort-saving">
+        <h2 class="save-cohort-saving__title">{{ getText('MRI_PA_CREATING_DASHBOARD') }}</h2>
         <VProgressCircular indeterminate class="save-cohort-saving__spinner" color="primary" :size="96" :width="8" />
         <p class="save-cohort-saving__status">{{ savingStatusText }}</p>
       </div>
@@ -614,13 +617,22 @@ export default {
   text-align: center;
 }
 
+.save-cohort-saving__title {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.48px;
+  line-height: 28.8px;
+  margin: 0 0 22px;
+}
+
 .save-cohort-saving__spinner {
   margin-bottom: 22px;
 }
 
 .save-cohort-saving__status {
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
   margin: 0;
 }
 
@@ -695,5 +707,13 @@ export default {
 :deep(.save-cohort-text-field .v-messages__message) {
   color: var(--save-cohort-error);
   font-family: var(--save-cohort-font);
+}
+</style>
+
+<style>
+/* While saving, the heading above the spinner replaces the dialog header (same as the Wizards modal). */
+.save-cohort-dialog--saving .d2e-dialog__header,
+.save-cohort-dialog--saving .d2e-dialog__header + .v-divider {
+  display: none;
 }
 </style>
