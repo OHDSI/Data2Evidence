@@ -257,7 +257,10 @@ export class DataCharacterizationService {
 
     // Filter out the completed flow runs
     const completedDcFlowRuns = dcFlowRuns.filter(
-      (flowRun) => flowRun.state_type === FLOW_RUN_STATE_TYPES.COMPLETED
+      (flowRun) =>
+        flowRun.state_type === FLOW_RUN_STATE_TYPES.COMPLETED &&
+        // Uploads don't read a CDM schema.
+        flowRun.parameters.options.schemaName
     );
 
     // Get unique flow runs by schemaName using reduce

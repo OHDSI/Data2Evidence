@@ -23,16 +23,32 @@ export const DC_UPLOAD_ERRORS = {
   invalid:
     "This file doesn't contain data characterization results. Upload the results file exported from Achilles.",
   missing: "Some Achilles tables are missing.",
+  blocked: "This file is blocked. A possible threat was found, so the file wasn't uploaded.",
+  "scan-unavailable":
+    "We couldn't check this file for security threats right now, so it can't be uploaded. Please try again later.",
+  "dataset-not-found": "This data source doesn't exist.",
+  unsupported: "Data characterization results can't be uploaded for this type of data source.",
+  "no-vocabulary": "There is no shared vocabulary yet. Add a data source with a vocabulary first.",
+  busy: "Data characterization is still running for this data source. Try again when it has finished.",
 } as const;
 
 export type DcUploadErrorCode = keyof typeof DC_UPLOAD_ERRORS;
+
+const STATUS: Partial<Record<DcUploadErrorCode, number>> = {
+  size: 413,
+  "unpacked-size": 413,
+  "scan-unavailable": 503,
+  "dataset-not-found": 404,
+  "no-vocabulary": 409,
+  busy: 409,
+};
 
 export class DcUploadError extends Error {
   readonly status: number;
 
   constructor(readonly code: DcUploadErrorCode, readonly missing?: AchillesTable[]) {
     super(DC_UPLOAD_ERRORS[code]);
-    this.status = code === "size" || code === "unpacked-size" ? 413 : 400;
+    this.status = STATUS[code] ?? 400;
   }
 }
 
