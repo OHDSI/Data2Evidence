@@ -23,6 +23,7 @@ import { Settings } from "./qe/settings/Settings";
 //import * as swagger from "@alp/swagger-node-runner";
 import MRIEndpointErrorHandler from "./utils/MRIEndpointErrorHandler";
 import { controllers } from "./api/controllers/index.ts";
+import { noCdmErrorHandler } from "./middleware/NoCdmErrorHandler.ts";
 import noCacheMiddleware from "./middleware/NoCache";
 import timerMiddleware from "./middleware/Timer";
 import studyDbCredentialMiddleware from "./middleware/StudyDbCredential";
@@ -810,7 +811,7 @@ const main = async () => {
     initSettingsFromEnvVars();
     await initRoutes(app);
     await initSwaggerRoutes(app);
-    //utils.setupGlobalErrorHandling(app, log);
+    app.use(noCdmErrorHandler);
 
     /*const server = https.createServer(
         {

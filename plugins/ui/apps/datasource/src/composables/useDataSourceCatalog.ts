@@ -1,5 +1,5 @@
 import { ref, computed, watch, type Ref } from 'vue'
-import { getDatasetList, getPublicDatasetList, getPublicDatasetIds, getPublicHeaderImage, getPublicOverviewDescription, type DatasetListItem } from '../api/systemPortal'
+import { getDatasetList, getPublicDatasetList, getPublicDatasetIds, getPublicHeaderImage, getPublicOverviewDescription, isNoCdmDataset, type DatasetListItem } from '../api/systemPortal'
 import { getUserGroupList, getMyStudyAccessRequests, STUDY_RESEARCHER_ROLE } from '../api/userMgmt'
 import { getIdpUserId } from '../utils/jwt'
 import type { AccessState } from './useDataSourceAccess'
@@ -16,6 +16,7 @@ export interface DataSourceCardVM {
   version: string
   isPublic: boolean
   access: AccessState
+  canViewReports: boolean
 }
 
 export interface BannerConfig {
@@ -70,6 +71,7 @@ export function toCardVM(d: DatasetListItem, access: AccessState, isPublic?: boo
     // derived from the public list; fall back to the field when present.
     isPublic: isPublic ?? d.visibilityStatus === 'PUBLIC',
     access,
+    canViewReports: access === 'approved' && !isNoCdmDataset(d),
   }
 }
 

@@ -111,6 +111,43 @@ Deno.test("metadata endpoint returns 500 when the analytics call fails", async (
   }
 });
 
+for (const [status, data, expectedStatus] of [
+  [400, { code: "NO_CDM", message: "untrusted message" }, 400],
+  [400, "<html>Bad Request</html>", 400],
+  [400, { code: "OTHER" }, 400],
+  [403, { code: "NO_CDM" }, 403],
+  [500, { code: "NO_CDM" }, 500],
+] as const) {
+  Deno.test(`metadata handles analytics ${status} with ${JSON.stringify(data)}`, async () => {
+    const apiStub = stub(
+      AnalyticsSvcAPI.prototype,
+      "getCdmSchemaSnapshotMetadata",
+      () => Promise.reject({ status, response: { data } }),
+    );
+
+    try {
+      const req = createMockRequest({ query: { datasetId: "no-cdm" }, headers: AUTH });
+      const { res, captured } = createMockResponse();
+
+      await handlerFor("get", METADATA_PATH)(req, res);
+
+      assertEquals(captured.statusCode, expectedStatus);
+      const isNoCdm = status === 400 &&
+        typeof data === "object" && data.code === "NO_CDM";
+      assertEquals(
+        captured.body,
+        isNoCdm
+          ? "This dataset has no CDM."
+          : expectedStatus < 500
+          ? "Request rejected by analytics-svc"
+          : "Error when getting CDM schema snapshot metadata",
+      );
+    } finally {
+      apiStub.restore();
+    }
+  });
+}
+
 // The auth case. Documents a real gap: AnalyticsSvcAPI's constructor throws on
 // a missing token, and in the metadata handler it is constructed OUTSIDE the
 // try block (router.ts:64, try opens at :66), so the rejection escapes the
@@ -316,4 +353,23 @@ Deno.test("schema preparation skips a No CDM request that still carries a dialec
   assertEquals(nextCalls, 1);
   assertEquals(captured.statusCode, null);
   assertEquals((req as { body: { schemaName?: string } }).body.schemaName, undefined);
+});
+
+Deno.test("snapshot answers 400 and copies nothing for a dataset without a CDM", async () => {
+  const getDatasetStub = stub(PortalAPI.prototype, "getDataset", () =>
+    Promise.resolve({ schemaOption: "no_cdm", schemaName: null } as never));
+  const copyStub = stub(PortalAPI.prototype, "copyDataset", () => Promise.resolve({ id: "copy" }));
+  try {
+    const req = createMockRequest({ body: { sourceStudyId: "no-cdm" }, headers: AUTH });
+    const { res, captured } = createMockResponse();
+
+    await handlerFor("post", SNAPSHOT_PATH)(req, res);
+
+    assertEquals(captured.statusCode, 400);
+    assertEquals(captured.body, "This dataset has no CDM.");
+    assertEquals(copyStub.calls.length, 0);
+  } finally {
+    getDatasetStub.restore();
+    copyStub.restore();
+  }
 });

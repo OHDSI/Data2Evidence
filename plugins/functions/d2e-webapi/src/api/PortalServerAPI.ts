@@ -1,4 +1,5 @@
 import { env } from "../env.ts";
+import { CDM_SCHEMA_OPTION } from "../../../portal/src/common/const.ts";
 import { UserArtifactServiceNames } from "../types.ts";
 import { PortalUserArtifacts, IDataset } from "./types.ts";
 import { IUserArtifactAtlasCohortDefinitionDto } from "../dto/cohortdefinition.ts";
@@ -33,7 +34,8 @@ export class PortalServerAPI {
       `${this.baseURL}/dataset/list`,
       options,
     );
-    return result.data;
+    // Without a schema, one of these would fail the whole source list.
+    return result.data.filter((d: any) => d.schemaOption !== CDM_SCHEMA_OPTION.NO_CDM);
   }
 
   async getStudy(datasetId: string): Promise<IDataset> {

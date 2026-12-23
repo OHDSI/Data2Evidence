@@ -82,7 +82,7 @@ const current = computed(() => opts.sources.value.find(s => s.id === props.sourc
 const subtitle = computed(() => (current.value ? `${current.value.name} — Description` : ''))
 
 const groups = computed(() => {
-  if (current.value?.access === 'approved') return sidebar.value
+  if (current.value?.canViewReports) return sidebar.value
   const description = sidebar.value.flatMap(g => g.items).find(i => i.id === DESCRIPTION_REPORT)
   return description ? [{ label: 'Overview', items: [description] }] : []
 })
