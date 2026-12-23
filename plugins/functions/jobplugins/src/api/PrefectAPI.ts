@@ -423,6 +423,63 @@ export class PrefectAPI {
     };
   }
 
+  /**
+   * Stores a result made outside Prefect as a completed run with one completed
+   * task and its artifact, the same shape a real run leaves, so every reader
+   * finds it. Nothing executes. On failure, removes what was created.
+   */
+  async createCompletedRunWithArtifact(run: {
+    flowName: string;
+    name: string;
+    tags: string[];
+    parameters: object;
+    taskName: string;
+    artifactKeySuffix: string;
+    artifactData: string;
+    artifactDescription: string;
+  }): Promise<string> {
+    const completed = { type: "COMPLETED", name: "Completed" };
+    const flow = await this.post("/flows/", { name: run.flowName });
+    const flowRun = await this.post("/flow_runs/", {
+      flow_id: flow.id,
+      name: run.name,
+      tags: run.tags,
+      parameters: run.parameters,
+      state: completed,
+    });
+    try {
+      const taskRun = await this.post("/task_runs/", {
+        flow_run_id: flowRun.id,
+        name: run.taskName,
+        task_key: run.taskName,
+        dynamic_key: flowRun.id,
+        state: completed,
+      });
+      // Last step, so a failure never leaves an artifact behind.
+      await this.post("/artifacts/", {
+        key: `${flowRun.id}-${run.artifactKeySuffix}`,
+        type: "markdown",
+        data: run.artifactData,
+        description: run.artifactDescription,
+        flow_run_id: flowRun.id,
+        task_run_id: taskRun.id,
+      });
+      return flowRun.id;
+    } catch (error) {
+      // Also deletes the task run.
+      await fetch(`${this.baseURL}/flow_runs/${flowRun.id}`, this.createOptions("DELETE")).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  private async post(path: string, data: object) {
+    const response = await fetch(`${this.baseURL}${path}`, this.createOptions("POST", data));
+    if (!response.ok) {
+      throw new Error(`Prefect POST ${path} failed: ${response.status} ${await response.text()}`);
+    }
+    return await response.json();
+  }
+
   private createOptions(method: string, data?: object): RequestInit {
     const headers: Record<string, string> = {
       Authorization: this.token,
