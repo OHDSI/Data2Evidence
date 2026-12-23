@@ -33,8 +33,9 @@ test(TEST_NAME, async ({ page }) => {
   await expect(discardButton).toBeDisabled()
 
   // Change one flag, save it, then save it back, checking that only that flag is sent each time.
-  const wizards = page.getByRole('switch', { name: 'Wizard', exact: true })
-  const wasEnabled = await wizards.isChecked()
+  // Data source filter has no sub-features and is not one, so no toggle rule changes other flags.
+  const flag = page.getByRole('switch', { name: 'Data source filter', exact: true })
+  const wasEnabled = await flag.isChecked()
 
   const saveAndCapture = async () => {
     const request = page.waitForRequest(
@@ -49,25 +50,25 @@ test(TEST_NAME, async ({ page }) => {
     return (await request).postDataJSON() as { features: { feature: string; isEnabled: boolean }[] }
   }
 
-  await wizards.click()
+  await flag.click()
   await expect(saveButton).toBeEnabled()
-  expect((await saveAndCapture()).features).toEqual([{ feature: 'wizards', isEnabled: !wasEnabled }])
+  expect((await saveAndCapture()).features).toEqual([{ feature: 'datasetFilter', isEnabled: !wasEnabled }])
 
-  await wizards.click()
-  expect((await saveAndCapture()).features).toEqual([{ feature: 'wizards', isEnabled: wasEnabled }])
+  await flag.click()
+  expect((await saveAndCapture()).features).toEqual([{ feature: 'datasetFilter', isEnabled: wasEnabled }])
   if (wasEnabled) {
-    await expect(wizards).toBeChecked()
+    await expect(flag).toBeChecked()
   } else {
-    await expect(wizards).not.toBeChecked()
+    await expect(flag).not.toBeChecked()
   }
 
   // Discard puts an unsaved change back.
-  await wizards.click()
+  await flag.click()
   await discardButton.click()
   await expect(saveButton).toBeDisabled()
   if (wasEnabled) {
-    await expect(wizards).toBeChecked()
+    await expect(flag).toBeChecked()
   } else {
-    await expect(wizards).not.toBeChecked()
+    await expect(flag).not.toBeChecked()
   }
 })
