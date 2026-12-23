@@ -67,8 +67,8 @@ describe("Feature flags page", () => {
       "Admin-only sharing",
       "Cohort definitions",
       "Analysis",
-      "Wizards",
-      "Dashboards",
+      "Wizard",
+      "Dashboard",
       "Studies",
     ]);
   });
@@ -116,23 +116,23 @@ describe("Feature flags page", () => {
     expect(saveButton()).toBeDisabled();
     expect(discardButton()).toBeDisabled();
 
-    await userEvent.click(toggle("Wizards"));
+    await userEvent.click(toggle("Wizard"));
     expect(saveButton()).toBeEnabled();
     expect(discardButton()).toBeEnabled();
 
     // Switching it back leaves nothing to save.
-    await userEvent.click(toggle("Wizards"));
+    await userEvent.click(toggle("Wizard"));
     expect(saveButton()).toBeDisabled();
   });
 
   it("puts the toggles back to their saved values on Discard", async () => {
     render(<Feature />);
-    await userEvent.click(toggle("Wizards"));
-    expect(toggle("Wizards")).not.toBeChecked();
+    await userEvent.click(toggle("Wizard"));
+    expect(toggle("Wizard")).not.toBeChecked();
 
     await userEvent.click(discardButton());
 
-    expect(toggle("Wizards")).toBeChecked();
+    expect(toggle("Wizard")).toBeChecked();
     expect(saveButton()).toBeDisabled();
     expect(setFeatures).not.toHaveBeenCalled();
   });
@@ -141,7 +141,7 @@ describe("Feature flags page", () => {
     setFeatures.mockResolvedValue([]);
     render(<Feature />);
 
-    await userEvent.click(toggle("Wizards"));
+    await userEvent.click(toggle("Wizard"));
     await userEvent.click(toggle("Studies"));
     await userEvent.click(saveButton());
 
@@ -157,7 +157,7 @@ describe("Feature flags page", () => {
     expect(mockInvalidateFeatures).toHaveBeenCalled();
     // The saved values are now the new ones, so there is nothing left to save.
     expect(saveButton()).toBeDisabled();
-    expect(toggle("Wizards")).not.toBeChecked();
+    expect(toggle("Wizard")).not.toBeChecked();
   });
 
   it("keeps the changes and shows an error when saving fails", async () => {
@@ -165,7 +165,7 @@ describe("Feature flags page", () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     render(<Feature />);
 
-    await userEvent.click(toggle("Wizards"));
+    await userEvent.click(toggle("Wizard"));
     await userEvent.click(saveButton());
 
     await waitFor(() =>
@@ -174,7 +174,7 @@ describe("Feature flags page", () => {
       )
     );
     expect(mockInvalidateFeatures).not.toHaveBeenCalled();
-    expect(toggle("Wizards")).not.toBeChecked();
+    expect(toggle("Wizard")).not.toBeChecked();
     expect(saveButton()).toBeEnabled();
   });
 });

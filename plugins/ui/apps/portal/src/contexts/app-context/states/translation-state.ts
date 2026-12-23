@@ -705,7 +705,7 @@ export const i18nDefault = {
       "Enables the Cohorts feature in the Researcher Portal, allowing users to build, view, and manage cohort definitions.",
     FEATURE__CONCEPTS: "Concept",
     FEATURE__CONCEPTS_DESCRIPTION: "Enables the Concept browser, allowing users to search and explore OMOP concepts.",
-    FEATURE__DASHBOARD: "Dashboards",
+    FEATURE__DASHBOARD: "Dashboard",
     FEATURE__DASHBOARD_DESCRIPTION:
       "Shows custom dashboards in the Researcher Portal, allowing users to view the dashboards set up for each data source.",
     FEATURE__DATAFLOW: "Dataflow",
@@ -750,7 +750,7 @@ export const i18nDefault = {
     FEATURE__SUCCESS: "Changes saved",
     FEATURE__TERMINOLOGY: "Terminology",
     FEATURE__TREX_PLUGINS: "Plugin management",
-    FEATURE__WIZARDS: "Wizards",
+    FEATURE__WIZARDS: "Wizard",
     FEATURE__WIZARDS_DESCRIPTION:
       "Enables the Wizard (quick analysis) feature in the Researcher Portal, guiding users step by step to set up and run common analyses.",
     GIT_CONFIG__BRANCH_LABEL: "Default Branch",

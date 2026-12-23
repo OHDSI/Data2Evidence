@@ -33,7 +33,7 @@ test(TEST_NAME, async ({ page }) => {
   await expect(discardButton).toBeDisabled()
 
   // Change one flag, save it, then save it back, checking that only that flag is sent each time.
-  const wizards = page.getByRole('switch', { name: 'Wizards', exact: true })
+  const wizards = page.getByRole('switch', { name: 'Wizard', exact: true })
   const wasEnabled = await wizards.isChecked()
 
   const saveAndCapture = async () => {
