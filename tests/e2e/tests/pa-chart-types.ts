@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect } from './fixtures'
+import { target } from './target'
 
 export type ChartTypeFlags = { histogram: boolean; barChart: boolean; kdp: boolean }
 export const ALL_ON: ChartTypeFlags = { histogram: true, barChart: true, kdp: true }
@@ -27,7 +28,7 @@ export async function setChartTypes(page: Page, flags: ChartTypeFlags) {
     .getByTestId('button')
     .click()
   await page.locator('[id="__xmlview0--dataModelConfigurationsCombo-arrow"]').click()
-  await page.getByRole('option', { name: 'OMOP_DM' }).click()
+  await page.getByRole('option', { name: target.dataModelConfigName, exact: true }).click()
   await page.locator('[role="tab"][title="Charts"]').click()
   const histogramBox = page.getByRole('checkbox', { name: FLAG_LABELS.histogram, exact: true })
   const panel = page.locator('.sapMPanel').filter({
@@ -98,9 +99,20 @@ export async function pickAxis(page: Page, axis: 'x1' | 'x2' | 'stack', path: st
   await waitForChart(page)
 }
 
-export async function setupAgeByGender(page: Page) {
+async function setBinSize(page: Page, axis: 'x1' | 'x2', size: number) {
+  await page.getByTestId(`pa-binning-btn-${axis}`).click()
+  const input = page.getByRole('textbox', { name: 'Size of the Bins' })
+  await input.fill(String(size))
+  await input.press('Enter')
+  await page.locator('.modal-wrapper').click()
+  await waitForChart(page)
+}
+
+// Month of Birth in bins of 3 ("6 - 9"). Age would change the chart every year.
+export async function setupMonthOfBirthByGender(page: Page) {
   await pickAxis(page, 'x2', ['Reset Selection'])
-  await pickAxis(page, 'x1', ['Basic Data', 'Age'])
+  await pickAxis(page, 'x1', ['Basic Data', 'Month of Birth'])
+  await setBinSize(page, 'x1', 3)
   await pickAxis(page, 'stack', ['Basic Data', 'Gender'])
 }
 
