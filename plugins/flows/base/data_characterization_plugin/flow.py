@@ -16,7 +16,12 @@ from prefect.artifacts import create_markdown_artifact
 
 from .utils import *
 from .types import DCOptionsType, DCUploadOptionsType, AchillesParams
-from .upload import check_vocabulary, downloaded_files, load_achilles_tables
+from .upload import (
+    downloaded_files,
+    find_vocabulary,
+    load_achilles_tables,
+    wait_for_earlier_loads,
+)
 from .output import achilles_output, prune_failed_output, retain_output
 
 from _shared_flow_utils.api.WebAPI import WebAPI
@@ -210,6 +215,7 @@ def data_characterization_plugin(options: DCOptionsType | DCUploadOptionsType):
 
 def load_uploaded_results(options: DCUploadOptionsType, flow_run_id: str, logger):
     preload_auth_tokens(flow_run_id)
+    wait_for_earlier_loads(flow_run_id, options.datasetId, logger)
     use_trex_connection = not options.useSourceConnection
     dbdao = (
         TrexDao(database_code=options.databaseCode, cache_id=options.cacheId)
@@ -217,33 +223,34 @@ def load_uploaded_results(options: DCUploadOptionsType, flow_run_id: str, logger
         else DBDao(dialect=None, database_code=options.databaseCode, cache_id=options.datasetId)
     )
     schema = options.resultsSchema
+    vocab_schemas = [options.vocabSchemaName, *options.fallbackVocabSchemas]
 
     if options.upload:
         with downloaded_files(
             SupabaseStorageAPI(), options.upload.nodeId, options.upload.files, logger
         ) as folder:
             # Before the swap: without a vocabulary the later steps fail, and the old results are gone.
-            check_vocabulary(dbdao, options.vocabSchemaName)
+            vocab_schema = find_vocabulary(dbdao, vocab_schemas, logger)
             if not dbdao.check_schema_exists(schema):
                 create_schema_task(dbdao, schema)
             load_uploaded_tables(dbdao, schema, folder, options.upload.tables)
     else:
-        check_vocabulary(dbdao, options.vocabSchemaName)
+        vocab_schema = find_vocabulary(dbdao, vocab_schemas, logger)
 
     # The schema also holds WebAPI's cohorts, so it is never dropped.
     create_results_schema(
         schema,
-        options.vocabSchemaName,
+        vocab_schema,
         dbdao,
         logger,
         use_trex_connection=use_trex_connection,
         owns_results_schema=False,
     )
-    execute_concept_record_count(schema, options.vocabSchemaName, dbdao, logger)
+    execute_concept_record_count(schema, vocab_schema, dbdao, logger)
     if options.useSourceConnection:
         invalidate_trex_source_cache(options, dbdao.dialect, logger)
     if options.isNoCdm:
-        PortalServerAPI().register_no_cdm_results(options.datasetId, options.vocabSchemaName)
+        PortalServerAPI().register_no_cdm_results(options.datasetId, vocab_schema)
     clear_webapi_results_cache(options, flow_run_id, logger)
 
 

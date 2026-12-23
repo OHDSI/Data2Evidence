@@ -84,6 +84,21 @@ describe('store - config: data sources', () => {
       expectClearedThenCommitted(commit, sources)
     })
 
+    it('leaves out No CDM datasets that only have uploaded results', async () => {
+      const commit = vi.fn()
+      const noCdm = {
+        sourceKey: 'bbb-222',
+        daimons: ['CDM', 'Results'].map(daimonType => ({ daimonType, tableQualifier: '_b.dc_results' })),
+      }
+      const dispatch = dispatchWith([sources[0], noCdm], {
+        datasetRoles: [researcher('aaa-111'), researcher('bbb-222')],
+      })
+
+      await configModule.actions.fireGetDataSources({ commit, dispatch } as never)
+
+      expectClearedThenCommitted(commit, [sources[0]])
+    })
+
     it('clears the list before the requests settle', async () => {
       const commit = vi.fn()
       let resolveSources: (value: unknown) => void = () => undefined

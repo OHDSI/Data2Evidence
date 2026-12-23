@@ -129,11 +129,13 @@ export class DcUploadService {
     // Where a normal run writes, because that is the schema Atlas reads.
     const { useSourceConnection, resultsSchema } = resolveDcTarget(dataset, undefined, undefined, directDialectsUseTrex);
     if (!resultsSchema) throw new DcUploadError("unsupported");
+    const cacheId = dataset.cacheId ?? dataset.databaseCode;
     return {
       databaseCode: dataset.databaseCode,
-      cacheId: dataset.cacheId ?? dataset.databaseCode,
+      cacheId,
       resultsSchema,
-      vocabSchemaName: dataset.vocabSchemaName,
+      // A cache build copies the vocabulary into the CDM schema.
+      vocabSchemaName: useSourceConnection ? dataset.vocabSchemaName : `${cacheId}.${dataset.schemaName}`,
       useSourceConnection,
       webapiSourceKey: webapiCacheSourceKey(dataset),
     };

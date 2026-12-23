@@ -604,6 +604,14 @@
                     "title": "Vocabschemaname",
                     "type": "string"
                   },
+                  "fallbackVocabSchemas": {
+                    "default": [],
+                    "items": {
+                      "type": "string"
+                    },
+                    "title": "Fallbackvocabschemas",
+                    "type": "array"
+                  },
                   "databaseCode": {
                     "default": "",
                     "title": "Databasecode",

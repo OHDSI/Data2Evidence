@@ -2,11 +2,20 @@
 
 import os
 import tempfile
+import time
 import zipfile
 from contextlib import contextmanager
 
 import pandas as pd
 import sqlalchemy as sa
+from prefect.client.orchestration import get_client
+from prefect.client.schemas.filters import (
+    FlowRunFilter,
+    FlowRunFilterName,
+    FlowRunFilterState,
+    FlowRunFilterStateType,
+)
+from prefect.client.schemas.objects import StateType
 
 from .types import AchillesTableLocation
 from .utils import is_safe_schema_name, run_sql_statements
@@ -33,14 +42,40 @@ OPTIONAL_COLUMNS = {"is_default", "category"}
 STAGING_SUFFIX = "_upload"
 CHUNK_ROWS = 10_000
 
+ACTIVE_STATES = [StateType.SCHEDULED, StateType.PENDING, StateType.RUNNING, StateType.PAUSED]
+WAIT_POLL_SECONDS = 10
+WAIT_TIMEOUT_SECONDS = 60 * 60
 
-def column_types(table: str, is_trex: bool) -> dict:
+
+def wait_for_earlier_loads(flow_run_id: str, dataset_id: str, logger):
+    """Two loads of one dataset would write the same tables, so the later one waits."""
+    client = get_client(sync_client=True)
+    created = client.read_flow_run(flow_run_id).created
+    active = FlowRunFilter(
+        name=FlowRunFilterName(any_=[f"DC_upload_{dataset_id}"]),
+        state=FlowRunFilterState(type=FlowRunFilterStateType(any_=ACTIVE_STATES)),
+    )
+    deadline = time.monotonic() + WAIT_TIMEOUT_SECONDS
+    while any(
+        str(run.id) != str(flow_run_id) and run.created < created
+        for run in client.read_flow_runs(flow_run_filter=active)
+    ):
+        if time.monotonic() > deadline:
+            raise TimeoutError("An earlier load of this dataset is still running")
+        logger.info("Waiting for an earlier load of this dataset")
+        time.sleep(WAIT_POLL_SECONDS)
+
+
+def column_types(table: str, dialect: str) -> dict:
     """The table's columns, as DuckDB types for trex and SQLAlchemy types for a source database."""
     integer, bigint, decimal, string = (
         ("INTEGER", "BIGINT", "DOUBLE", "VARCHAR")
-        if is_trex
+        if dialect == SupportedDatabaseDialects.TREX
         else (sa.Integer(), sa.BigInteger(), sa.Double(), sa.String(1000))
     )
+    if dialect == SupportedDatabaseDialects.BIGQUERY:
+        # Its FLOAT64; sa.Double() becomes DOUBLE, which BigQuery doesn't have.
+        decimal = sa.Float()
     types = {"analysis_id": integer, "is_default": integer, "count_value": bigint}
     types.update(dict.fromkeys(DECIMALS, decimal))
     return {column: types.get(column, string) for column in ACHILLES_TABLES[table]}
@@ -86,23 +121,69 @@ def open_table(folder: str, location: AchillesTableLocation):
         with open(path, "rb") as f:
             yield f
         return
-    with zipfile.ZipFile(path) as archive, archive.open(location.entry) as f:
+    with zipfile.ZipFile(path) as archive, archive.open(find_entry(archive, location.entry)) as f:
         yield f
+
+
+def find_entry(archive: zipfile.ZipFile, name: str) -> zipfile.ZipInfo:
+    """jobplugins reads names without the UTF-8 flag as Latin-1, Python as cp437."""
+    for info in archive.infolist():
+        is_utf8 = info.flag_bits & 0x800
+        raw = info.orig_filename
+        if name == (raw if is_utf8 else raw.encode("cp437").decode("latin-1")):
+            return info
+    raise ValueError(f"The zip has no file {name}")
 
 
 def insert_rows(dbdao, schema: str, table: str, columns: list[str], rows: list[tuple]):
     if dbdao.dialect == SupportedDatabaseDialects.TREX:
         dbdao.batch_insert_values(schema, table, columns, rows)
         return
+    if dbdao.dialect == SupportedDatabaseDialects.BIGQUERY:
+        # An INSERT would run one query job per row.
+        load_bigquery_rows(dbdao.engine, f"{schema}.{table}", columns, rows)
+        return
     target = sa.table(table, *[sa.column(c) for c in columns], schema=schema)
     with dbdao.engine.begin() as connection:
         connection.execute(sa.insert(target), [dict(zip(columns, row)) for row in rows])
 
 
-def check_vocabulary(dbdao, vocab_schema: str):
-    for table in ("concept", "concept_ancestor"):
-        if not dbdao.check_table_exists(vocab_schema, table):
-            raise ValueError(f"The vocabulary table {vocab_schema}.{table} does not exist")
+def load_bigquery_rows(engine, table: str, columns: list[str], rows: list[tuple]):
+    from google.cloud import bigquery
+
+    connection = engine.raw_connection()
+    try:
+        client = connection.driver_connection._client
+        client.load_table_from_json(
+            [dict(zip(columns, row)) for row in rows],
+            table,
+            job_config=bigquery.LoadJobConfig(
+                schema=client.get_table(table).schema, write_disposition="WRITE_APPEND"
+            ),
+        ).result()
+    finally:
+        connection.close()
+
+
+def find_vocabulary(dbdao, vocab_schemas: list[str], logger) -> str:
+    """The first schema whose vocabulary can be read; a cache build may not have finished."""
+    for schema in vocab_schemas:
+        try:
+            if all(has_rows(dbdao, schema, table) for table in ("concept", "concept_ancestor")):
+                return schema
+            logger.warning(f"The vocabulary in {schema} is empty")
+        except Exception as e:
+            logger.warning(f"The vocabulary in {schema} can't be read: {e}")
+    raise ValueError(f"No readable vocabulary in {', '.join(vocab_schemas)}")
+
+
+def has_rows(dbdao, schema: str, table: str) -> bool:
+    # Reading it, because trex lists HANA's tables in upper case.
+    sql = f"SELECT 1 FROM {schema}.{table} LIMIT 1"
+    if dbdao.dialect == SupportedDatabaseDialects.TREX:
+        return bool(dbdao.execute_sql(sql, fetch=True))
+    with dbdao.engine.connect() as connection:
+        return connection.execute(sa.text(sql)).first() is not None
 
 
 def swap_statements(schema: str, existing: set[str], dialect: str) -> list[str]:
@@ -141,7 +222,7 @@ def load_achilles_tables(
     try:
         for table, columns in ACHILLES_TABLES.items():
             staging = f"{table}{STAGING_SUFFIX}"
-            dbdao.create_table(schema, staging, column_types(table, is_trex))
+            dbdao.create_table(schema, staging, column_types(table, dbdao.dialect))
             count = 0
             with open_table(folder, tables[table]) as source:
                 for rows in read_chunks(source, table):

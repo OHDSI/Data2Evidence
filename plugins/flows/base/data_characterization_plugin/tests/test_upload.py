@@ -1,5 +1,7 @@
 import logging
 import zipfile
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 from contextlib import contextmanager
 
 import duckdb
@@ -13,11 +15,15 @@ from data_characterization_plugin.types import (
 )
 from data_characterization_plugin.upload import (
     ACHILLES_TABLES,
-    check_vocabulary,
+    ACTIVE_STATES,
     column_types,
     downloaded_files,
+    find_entry,
+    find_vocabulary,
+    insert_rows,
     load_achilles_tables,
     swap_statements,
+    wait_for_earlier_loads,
 )
 from data_characterization_plugin.utils import tables_to_drop
 from pydantic import TypeAdapter
@@ -70,8 +76,9 @@ class DuckDao:
             f"INSERT INTO {schema}.{table} ({','.join(columns)}) VALUES ({marks})", rows
         )
 
-    def execute_sql(self, statement, con=None):
-        con.execute(statement)
+    def execute_sql(self, statement, fetch=False, con=None):
+        result = (con or self.con).execute(statement)
+        return result.fetchall() if fetch else None
 
     @contextmanager
     def _get_connection(self, autocommit=True):
@@ -213,12 +220,58 @@ def test_flow_options_tell_an_upload_from_a_run():
     assert isinstance(options.validate_python(run), DCOptionsType)
 
 
-def test_vocabulary_must_exist(dao):
-    with pytest.raises(ValueError, match="main.concept does not exist"):
-        check_vocabulary(dao, SCHEMA)
-    dao.create_table(SCHEMA, "concept", column_types("achilles_analysis", dao.dialect == "trex"))
-    dao.create_table(SCHEMA, "concept_ancestor", column_types("achilles_analysis", dao.dialect == "trex"))
-    check_vocabulary(dao, SCHEMA)
+def test_the_first_readable_vocabulary_is_used(dao):
+    with pytest.raises(ValueError, match="No readable vocabulary in gone, main"):
+        find_vocabulary(dao, ["gone", SCHEMA], logger)
+    for table in ("concept", "concept_ancestor"):
+        dao.create_table(SCHEMA, table, column_types("achilles_analysis", dao.dialect))
+    with pytest.raises(ValueError):  # still being built
+        find_vocabulary(dao, [SCHEMA], logger)
+    for table in ("concept", "concept_ancestor"):
+        insert_rows(dao, SCHEMA, table, ["analysis_id"], [(1,)])
+    assert find_vocabulary(dao, ["gone", SCHEMA], logger) == SCHEMA
+
+
+def test_bigquery_gets_its_own_types_and_a_load_job():
+    from sqlalchemy_bigquery import BigQueryDialect
+
+    for table in ACHILLES_TABLES:
+        columns = [sa.Column(n, t) for n, t in column_types(table, "bigquery").items()]
+        ddl = str(sa.schema.CreateTable(sa.Table(table, sa.MetaData(), *columns)).compile(dialect=BigQueryDialect()))
+        assert "DOUBLE" not in ddl
+    dao = MagicMock(dialect="bigquery")
+    client = dao.engine.raw_connection().driver_connection._client
+    client.get_table.return_value.schema = []
+    insert_rows(dao, "s", "t", ["a", "b"], [(1, None), (2, "x")])
+    assert client.load_table_from_json.call_args.args == ([{"a": 1, "b": None}, {"a": 2, "b": "x"}], "s.t")
+    client.load_table_from_json.return_value.result.assert_called_once()
+
+
+def test_finds_zip_entries_named_without_the_utf8_flag(tmp_path):
+    path = tmp_path / "a.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("R__sultats/a.csv", "old")
+        archive.writestr("Résultats/b.csv", "new")
+    # A tool that writes UTF-8 names without saying so.
+    path.write_bytes(path.read_bytes().replace(b"R__sultats", "Résultats".encode()))
+    with zipfile.ZipFile(path) as archive:
+        assert archive.read(find_entry(archive, "Résultats".encode().decode("latin-1") + "/a.csv")) == b"old"
+        assert archive.read(find_entry(archive, "Résultats/b.csv")) == b"new"
+
+
+def test_a_load_waits_for_earlier_ones_only():
+    def run(id, created):
+        return SimpleNamespace(id=id, created=created)
+
+    client = MagicMock()
+    client.read_flow_run.return_value = run("me", 5)
+    client.read_flow_runs.side_effect = [[run("me", 5), run("old", 1)], [run("me", 5), run("new", 9)]]
+    module = "data_characterization_plugin.upload"
+    with patch(f"{module}.get_client", return_value=client), patch(f"{module}.time.sleep") as sleep:
+        wait_for_earlier_loads("me", "ds", logger)
+    assert sleep.call_count == 1
+    used = client.read_flow_runs.call_args.kwargs["flow_run_filter"]
+    assert (used.name.any_, used.state.type.any_) == (["DC_upload_ds"], ACTIVE_STATES)
 
 
 def test_steps_after_the_load_keep_the_uploaded_tables():

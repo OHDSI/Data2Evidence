@@ -3,7 +3,7 @@ import { assertEquals, assertRejects } from '@std/assert'
 import { NoCdmResultsService } from './no-cdm-results.service.ts'
 import {
   findOrphanedNoCdmSources,
-  findSharedVocabulary,
+  findSharedVocabularies,
   vocabularyLocation,
 } from '../webapi/no-cdm-source.ts'
 
@@ -72,8 +72,11 @@ describe('shared vocabulary', () => {
   })
 
   it('is the highest priority, the first on a tie, and never a No CDM dataset', () => {
-    assertEquals(findSharedVocabulary([noCdm('x.y'), direct('a', 0), direct('b', 1), direct('c', 1)]), 'b.cdm')
-    assertEquals(findSharedVocabulary([noCdm('x.y')]), null)
+    assertEquals(
+      findSharedVocabularies([noCdm('x.y'), direct('a', 0), direct('b', 1), direct('c', 1)]),
+      ['b.cdm', 'c.cdm', 'a.cdm'],
+    )
+    assertEquals(findSharedVocabularies([noCdm('x.y')]), [])
   })
 
   it('is missing for a No CDM dataset once no source has it', () => {
@@ -86,7 +89,7 @@ describe('NoCdmResultsService', () => {
   it('prepares the cache and returns where to load', async () => {
     const { service, calls } = setup([direct('a', 1)])
     assertEquals(await service.prepare(NO_CDM), {
-      cacheId: NO_CDM_CACHE, resultsSchema: 'dc_results', vocabSchemaName: 'a.cdm',
+      cacheId: NO_CDM_CACHE, resultsSchema: 'dc_results', vocabSchemaName: 'a.cdm', fallbackVocabSchemas: [],
     })
     assertEquals(calls, [['createCache', NO_CDM_CACHE]])
   })
@@ -116,6 +119,14 @@ describe('NoCdmResultsService', () => {
     const { service, calls } = setup([noCdm('a.cdm')])
     await service.register(NO_CDM, 'b.cdm')
     assertEquals(calls[0].slice(0, 2), ['update', 7])
+  })
+
+  it('moves on when the vocabulary was deleted during the load', async () => {
+    // What WebAPI lists after the registration; another orphan is left alone.
+    const other = { ...noCdm('gone.cdm'), sourceKey: 'other' }
+    const { service, calls } = setup([noCdm('gone.cdm'), other, direct('a', 1)])
+    await service.register(NO_CDM, 'gone.cdm')
+    assertEquals(calls.map((c) => c.slice(0, 2)), [['update', 7], ['role', NO_CDM], ['rebuild', NO_CDM]])
   })
 
   it('refuses a malformed vocabulary', async () => {

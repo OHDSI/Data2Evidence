@@ -49,6 +49,8 @@ class DCUploadOptionsType(BaseModel):
     resultsSchema: str
     # With trex, "<catalog>.<schema>": it can be another dataset's cache.
     vocabSchemaName: str
+    # Used in this order when that one can't be read.
+    fallbackVocabSchemas: list[str] = []
     # Empty for a dataset without a CDM, which only has a cache.
     databaseCode: str = ""
     isNoCdm: bool = False

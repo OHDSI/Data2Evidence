@@ -100,11 +100,10 @@ export class DataCharacterizationService {
       prefectApi
     );
 
-    if (flowRuns.length === 0) {
-      return null;
-    }
-
-    return flowRuns[0];
+    // An unfinished or failed upload leaves the results of the run before it.
+    return flowRuns.find(
+      (run) => !("upload" in run.parameters.options) || run.state_type === "COMPLETED"
+    ) ?? null;
   }
 
   public async getReleaseFlowRun(

@@ -6,7 +6,7 @@ import { UserMgmtService } from '../user-mgmt/user-mgmt.service.ts'
 import { JobPluginsApi } from '../webapi/jobplugins.api.ts'
 import {
   findOrphanedNoCdmSources,
-  findSharedVocabulary,
+  findSharedVocabularies,
   NO_CDM_RESULTS_SCHEMA,
   noCdmSourceRequest,
 } from '../webapi/no-cdm-source.ts'
@@ -40,11 +40,13 @@ export class NoCdmResultsService {
   /** Creates the cache if needed and says where the results and the vocabulary are. */
   async prepare(datasetId: string) {
     await this.getNoCdmDataset(datasetId)
-    const vocabSchemaName = findSharedVocabulary(await this.webApiSourceApi.getSources(this.token()))
+    const [vocabSchemaName, ...fallbackVocabSchemas] = findSharedVocabularies(
+      await this.webApiSourceApi.getSources(this.token()),
+    )
     if (!vocabSchemaName) throw new HttpException(409, 'No shared vocabulary is available')
     const cacheId = sanitizeIdForCacheId(datasetId)
     await this.trexApiService.createCache(cacheId)
-    return { cacheId, resultsSchema: NO_CDM_RESULTS_SCHEMA, vocabSchemaName }
+    return { cacheId, resultsSchema: NO_CDM_RESULTS_SCHEMA, vocabSchemaName, fallbackVocabSchemas }
   }
 
   /** Called once the results are loaded, so Atlas never lists a dataset with empty reports. */
@@ -72,6 +74,9 @@ export class NoCdmResultsService {
         .ensureDatasetRole(datasetId, dataset.tokenDatasetCode)
         .catch((err) => this.logger.error(`Dataset role sync failed for ${datasetId}: ${err}`))
     }
+    // The vocabulary's dataset may have been deleted during the load.
+    await this.replaceMissingVocabulary(datasetId)
+      .catch((err) => this.logger.error(`Vocabulary check failed for ${datasetId}: ${err}`))
     return { sourceKey: datasetId }
   }
 
@@ -81,11 +86,12 @@ export class NoCdmResultsService {
   }
 
   /** After a dataset is deleted: move the No CDM datasets that used its vocabulary to the next one. */
-  async replaceMissingVocabulary() {
+  async replaceMissingVocabulary(onlyDatasetId?: string) {
     const sources = await this.webApiSourceApi.getSources(this.token())
     const orphaned = findOrphanedNoCdmSources(sources)
+      .filter((id) => !onlyDatasetId || id === onlyDatasetId)
     if (orphaned.length === 0) return
-    if (!findSharedVocabulary(sources)) {
+    if (findSharedVocabularies(sources).length === 0) {
       this.logger.warn(`No shared vocabulary left for No CDM datasets ${orphaned.join(', ')}`)
       return
     }

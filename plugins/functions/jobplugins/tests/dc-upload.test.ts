@@ -7,6 +7,7 @@ import { findHandlerChain } from "../../_shared/testing/router-helpers.ts";
 import { PortalServerAPI } from "../src/api/PortalServerAPI.ts";
 import { PrefectAPI } from "../src/api/PrefectAPI.ts";
 import { DataCharacterizationController } from "../src/controllers/DataCharacterizationController.ts";
+import { DataCharacterizationService } from "../src/services/DataCharacterizationService.ts";
 import { DcUploadError, maxDcUploadBytes } from "../src/services/DcUploadFiles.ts";
 import { DcUploadService } from "../src/services/DcUploadService.ts";
 
@@ -37,7 +38,7 @@ function fakes(over: Record<string, (...args: Any[]) => Any> = {}) {
   const calls: [string, ...Any[]][] = [];
   const defaults: Record<string, (...args: Any[]) => Any> = {
     getDataset: () => NO_CDM,
-    prepareNoCdmResults: () => ({ cacheId: "_ds", resultsSchema: "dc_results", vocabSchemaName: "_v.cdm" }),
+    prepareNoCdmResults: () => ({ cacheId: "_ds", resultsSchema: "dc_results", vocabSchemaName: "_v.cdm", fallbackVocabSchemas: ["_w.cdm"] }),
     uploadFile: () => ({}),
     deleteFile: () => ({}),
     getFlowRunsByDataset: () => [{ state_type: "COMPLETED" }],
@@ -76,7 +77,7 @@ test("a No CDM upload is stored under safe names and loaded into its own cache",
   const [name, , , { options }, , tags] = f.named("createFlowRun")[0];
   assertEquals([name, tags], [`DC_upload_${DATASET}`, [`dataset_id:${DATASET}`]]);
   assertEquals(options, {
-    datasetId: DATASET, cacheId: "_ds", resultsSchema: "dc_results", vocabSchemaName: "_v.cdm", databaseCode: "",
+    datasetId: DATASET, cacheId: "_ds", resultsSchema: "dc_results", vocabSchemaName: "_v.cdm", fallbackVocabSchemas: ["_w.cdm"], databaseCode: "",
     isNoCdm: true, useSourceConnection: false, webapiSourceKey: DATASET, uploadedBy: "alex",
     fileNames: ["a file.csv", "a file.csv", "a file.csv"],
     upload: {
@@ -98,6 +99,27 @@ test("with a CDM the results go where a normal run writes", async () => {
     useSourceConnection: true, webapiSourceKey: DATASET, uploadedBy: "alex",
   });
   assertEquals(f.named("prepareNoCdmResults"), []);
+});
+
+test("on the cache the vocabulary is in the CDM schema", async () => {
+  using f = fakes({ getDataset: () => ({ ...WITH_CDM, dialect: "databricks", schemaName: "cdm" }) });
+  await service().upload(DATASET, files(), "alex", "t");
+  const { useSourceConnection, vocabSchemaName } = f.named("createFlowRun")[0][3].options;
+  assertEquals([useSourceConnection, vocabSchemaName], [false, "_c.cdm"]);
+});
+
+test("an upload counts as the latest run only once it has completed", async () => {
+  const run = (id: string, state_type: string, options = {}) => ({ id, state_type, parameters: { options } });
+  const latest = async (...runs: Any[]) => {
+    using _f = fakes({ getFlowRunsByDataset: () => runs });
+    return (await new DataCharacterizationService().getLatestDataCharacterizationFlowRun(DATASET, "t"))?.id;
+  };
+  const old = run("old", "COMPLETED");
+  assertEquals(await latest(run("up", "FAILED", { upload: {} }), old), "old");
+  assertEquals(await latest(run("up", "RUNNING", { upload: null }), old), "old");
+  assertEquals(await latest(run("up", "COMPLETED", { upload: {} }), old), "up");
+  assertEquals(await latest(run("dc", "FAILED"), old), "dc");
+  assertEquals(await latest(), undefined);
 });
 
 test("nothing is stored or prepared when the upload is refused", async () => {

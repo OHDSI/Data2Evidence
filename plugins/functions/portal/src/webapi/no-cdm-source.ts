@@ -25,16 +25,15 @@ export function vocabularyLocation(source: ISourceInfo): string | null {
   return `${catalog ?? sanitizeIdForCacheId(source.sourceKey)}.${cacheSchema}`
 }
 
-/** Atlas's default vocabulary: the highest priority, and the first in the list on a tie. */
-export function findSharedVocabulary(sources: ISourceInfo[]): string | null {
-  let best: { location: string; priority: number } | null = null
-  for (const source of sources) {
-    const location = isNoCdmSource(source) ? null : vocabularyLocation(source)
-    if (!location) continue
-    const priority = source.daimons!.find((d) => d.daimonType === 'Vocabulary')!.priority ?? 0
-    if (!best || priority > best.priority) best = { location, priority }
-  }
-  return best?.location ?? null
+/** Every shared vocabulary in Atlas's order: the highest priority, then the first in the list. */
+export function findSharedVocabularies(sources: ISourceInfo[]): string[] {
+  const priority = (source: ISourceInfo) =>
+    source.daimons!.find((d) => d.daimonType === 'Vocabulary')!.priority ?? 0
+  const locations = sources
+    .filter((source) => !isNoCdmSource(source) && vocabularyLocation(source))
+    .sort((a, b) => priority(b) - priority(a))
+    .map((source) => vocabularyLocation(source)!)
+  return [...new Set(locations)]
 }
 
 /** No CDM datasets whose vocabulary no longer belongs to any source. */
