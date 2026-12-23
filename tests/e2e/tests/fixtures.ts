@@ -355,6 +355,24 @@ export async function finishConceptSetCreate(page: Page, card: Locator, conceptS
   await expect(chip).toBeVisible()
 }
 
+/** Deletes the concept set with this name, if a failed earlier try left one behind. */
+export async function deleteConceptSetIfExists(page: Page, name: string) {
+  await acceptAtlasLicense(page)
+  const listed = page.waitForResponse(
+    (response) => response.request().method() === 'GET' && response.url().endsWith('/WebAPI/conceptset')
+  )
+  await page.getByRole('link', { name: 'Concepts' }).click()
+  await page.getByRole('tab', { name: 'Concept Sets' }).click()
+  const response = await listed
+  const { authorization } = await response.request().allHeaders()
+  const conceptSets = (await response.json()) as { id: number; name: string }[]
+  // Delete by id: the table has pages, so the row may not be visible.
+  for (const { id } of conceptSets.filter((conceptSet) => conceptSet.name === name)) {
+    const deleted = await page.request.delete(`/WebAPI/conceptset/${id}`, { headers: { authorization } })
+    expect(deleted.ok(), `delete concept set "${name}"`).toBeTruthy()
+  }
+}
+
 export async function cleanupTestDataflows(page: Page, namePatterns: RegExp[]) {
   const cookieToken = (await page.context().cookies()).find(cookie => cookie.name === 'bearerToken')?.value
   const storageToken = await page.evaluate(() => {
