@@ -12,18 +12,12 @@ describe('toCardId', () => {
     expect(toCardId(card({ cohortDefinition: { id: '7' } }))).toBe('cohort:7')
   })
 
-  it('namespaces an atlas id', () => {
-    expect(toCardId(card({ atlasCohortDefinition: { id: '9' } }))).toBe('atlas:9')
-  })
-
   it('falls back to the display name when no id is available', () => {
     expect(toCardId(card({ displayName: 'unsaved' }))).toBe('name:unsaved')
   })
 
-  it('prefers the bookmark id over a cohort or atlas id', () => {
-    expect(
-      toCardId(card({ bookmark: { id: '1' }, cohortDefinition: { id: '2' }, atlasCohortDefinition: { id: '3' } })),
-    ).toBe('bookmark:1')
+  it('prefers the bookmark id over a cohort id', () => {
+    expect(toCardId(card({ bookmark: { id: '1' }, cohortDefinition: { id: '2' } }))).toBe('bookmark:1')
   })
 })
 
@@ -31,16 +25,12 @@ describe('lastUpdatedMs', () => {
   it('prefers the bookmark dateModified', () => {
     const c = card({
       bookmark: { dateModified: '2026-03-01T00:00:00Z' },
-      atlasCohortDefinition: { updatedOn: '2020-01-01T00:00:00Z' },
       cohortDefinition: { createdOn: '2019-01-01T00:00:00Z' },
     })
     expect(lastUpdatedMs(c)).toBe(new Date('2026-03-01T00:00:00Z').getTime())
   })
 
-  it('falls back to the atlas updatedOn, then the cohort createdOn', () => {
-    const atlas = card({ atlasCohortDefinition: { updatedOn: '2021-05-05T00:00:00Z' } })
-    expect(lastUpdatedMs(atlas)).toBe(new Date('2021-05-05T00:00:00Z').getTime())
-
+  it('falls back to the cohort createdOn', () => {
     const cohort = card({ cohortDefinition: { createdOn: '2022-06-06T00:00:00Z' } })
     expect(lastUpdatedMs(cohort)).toBe(new Date('2022-06-06T00:00:00Z').getTime())
   })
@@ -59,19 +49,16 @@ describe('scoreCard', () => {
   it('scores an id match 100', () => {
     expect(scoreCard(card({ bookmark: { id: '4242' } }), '4242')).toBe(100)
     expect(scoreCard(card({ cohortDefinition: { id: '4242' } }), '4242')).toBe(100)
-    expect(scoreCard(card({ atlasCohortDefinition: { id: '4242' } }), '4242')).toBe(100)
   })
 
   it('scores a name match 50', () => {
     expect(scoreCard(card({ displayName: 'Diabetes cohort' }), 'diabetes')).toBe(50)
     expect(scoreCard(card({ cohortDefinition: { cohortDefinitionName: 'Diabetes' } }), 'diabetes')).toBe(50)
-    expect(scoreCard(card({ atlasCohortDefinition: { name: 'Diabetes' } }), 'diabetes')).toBe(50)
   })
 
   it('scores a description match 25 and an author match 10', () => {
     expect(scoreCard(card({ cohortDefinition: { description: 'first cut' } }), 'first cut')).toBe(25)
     expect(scoreCard(card({ bookmark: { username: 'alice' } }), 'alice')).toBe(10)
-    expect(scoreCard(card({ atlasCohortDefinition: { username: 'alice' } }), 'alice')).toBe(10)
   })
 
   it('scores a miss 0 and is case-insensitive', () => {

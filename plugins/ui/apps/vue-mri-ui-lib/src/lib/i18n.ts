@@ -436,7 +436,6 @@ export const i18n = {
     MRI_PA_BUTTON_YES_DELETE: 'Yes, delete',
     MRI_PA_BUTTON_MATERIALIZE: 'Materialize',
     MRI_PA_BUTTON_REMATERIALIZE: 'Re-materialize',
-    MRI_PA_COLL_CONFIRM_MATERIALIZE: 'Materialize this cohort?',
     MRI_PA_EXPLORATIONS_TITLE: 'Data Exploration',
     MRI_PA_EXPLORATIONS_TAB_TITLE: 'Data exploration',
     MRI_PA_EXPLORATIONS_DESCRIPTION:
@@ -467,7 +466,6 @@ export const i18n = {
     MRI_PA_EXPLORATIONS_SORT_NAME_ASC: 'Name A-Z',
     MRI_PA_EXPLORATIONS_SORT_NAME_DESC: 'Name Z-A',
     MRI_PA_EXPLORATIONS_ID_LABEL: 'Exploration ID',
-    MRI_PA_EXPLORATIONS_COHORT_ID_LABEL: 'Cohort ID',
     MRI_PA_EXPLORATIONS_LAST_MATERIALISED: 'Last Materialised on',
     MRI_PA_EXPLORATIONS_DESCRIPTION_LABEL: 'Description',
     MRI_PA_EXPLORATIONS_CREATED_BY: 'Created by',
@@ -770,7 +768,6 @@ export const i18n = {
     MRI_PA_RENAME_BMK_SUCCESS: 'Saved filter renamed.',
     MRI_PA_DELETE_BMK_ERROR: "Couldn't delete the saved filter.",
     MRI_PA_DELETE_BMK_SUCCESS: 'Saved filter deleted.',
-    MRI_PA_CHECK_MATERIALIZE_COHORT_ERROR: 'An error occurred while checking if dataset can materialize cohorts',
     MRI_PA_CONFIG_ERROR_ATTRIBUTEID_NOT_UNIQUE_AFTER_TRANSFORMATION:
       'The attribute IDs specified for the interaction are not unique in the configuration:',
     MRI_PA_CONFIG_ERROR_INTERACTIONID_NOT_UNIQUE_AFTER_TRANSFORMATION:
@@ -1109,13 +1106,10 @@ export const i18n = {
     MRI_PA_FILTER_SUMMARY_CREATE_ATLAS_COHORT_DEFINITION: 'Create ATLAS cohort definition',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION: 'Create cohort definition',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION_WARNING:
-      'Note that conversion to cohort definition is an approximation, and currently does not support "datetime" and "text" types and advanced time filtering. Your cohort definition will be available as an "Atlas Cohort Definition" in the Cohorts overview screen.',
+      'Note that conversion to cohort definition is an approximation, and currently does not support "datetime" and "text" types and advanced time filtering. Your cohort definition will be available in Atlas under "Cohort Definitions".',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION_DOWNLOAD: 'Create',
     MRI_PA_FILTERCARD_CLEAR_ALL_BTN: 'Clear All',
-    MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_SUCCESS: 'ATLAS cohort definition created successfully and added to Cohorts.',
     MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_ERROR: 'An error occurred while creating the ATLAS cohort definition.',
-    MRI_PA_UPDATE_ATLAS_COHORT_DEFINITION_SUCCESS: 'ATLAS cohort definition updated successfully.',
-    MRI_PA_UPDATE_ATLAS_COHORT_DEFINITION_ERROR: 'An error occurred while updating the ATLAS cohort definition.',
     MRI_PA_IMPORT_ATLAS_COHORT_DEFINITION_JSON_TEXT: 'Paste Atlas Cohort Definition JSON here..',
     MRI_PA_BMK_COMPATIBLE_ERROR: 'Saved filter incompatible',
     MRI_PA_BMK_CONVERSION_ERROR: "Bookmark couldn't be converted",
@@ -1603,7 +1597,6 @@ export const i18n = {
     MRI_PA_BUTTON_YES_DELETE: 'Ja, löschen',
     MRI_PA_BUTTON_MATERIALIZE: 'Materialisieren',
     MRI_PA_BUTTON_REMATERIALIZE: 'Erneut materialisieren',
-    MRI_PA_COLL_CONFIRM_MATERIALIZE: 'Diese Kohorte materialisieren?',
     MRI_PA_EXPLORATIONS_TITLE: 'Datenerkundung',
     MRI_PA_EXPLORATIONS_TAB_TITLE: 'Datenerkundung',
     MRI_PA_EXPLORATIONS_DESCRIPTION:
@@ -1640,7 +1633,6 @@ export const i18n = {
     MRI_PA_EXPLORATIONS_SORT_NAME_ASC: 'Name A-Z',
     MRI_PA_EXPLORATIONS_SORT_NAME_DESC: 'Name Z-A',
     MRI_PA_EXPLORATIONS_ID_LABEL: 'Explorations-ID',
-    MRI_PA_EXPLORATIONS_COHORT_ID_LABEL: 'Kohorten-ID',
     MRI_PA_EXPLORATIONS_LAST_MATERIALISED: 'Zuletzt materialisiert am',
     MRI_PA_EXPLORATIONS_DESCRIPTION_LABEL: 'Beschreibung',
     MRI_PA_EXPLORATIONS_CREATED_BY: 'Erstellt von',
@@ -2305,11 +2297,9 @@ export const i18n = {
     MRI_PA_FILTER_SUMMARY_CREATE_ATLAS_COHORT_DEFINITION: 'ATLAS-Kohortendefinition erstellen',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION: 'Kohortendefinition erstellen',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION_WARNING:
-      'Beachten Sie, dass die Konvertierung in die Kohortendefinition eine Näherung ist und derzeit weder die Datentypen „Datum/Uhrzeit“ und „Text“ noch erweiterte Zeitfilter unterstützt. Ihre Kohortendefinition wird als „Atlas-Kohortendefinition“ in der Kohortenübersicht verfügbar sein.',
+      'Beachten Sie, dass die Konvertierung in die Kohortendefinition eine Näherung ist und derzeit weder die Datentypen „Datum/Uhrzeit“ und „Text“ noch erweiterte Zeitfilter unterstützt. Ihre Kohortendefinition wird in Atlas unter „Kohortendefinitionen“ verfügbar sein.',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION_DOWNLOAD: 'Erstellen',
     MRI_PA_FILTERCARD_CLEAR_ALL_BTN: 'Alle löschen',
-    MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_SUCCESS:
-      'ATLAS-Kohortendefinition erfolgreich erstellt und zu Kohorten hinzugefügt.',
     MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_ERROR:
       'Beim Erstellen der ATLAS-Kohortendefinition ist ein Fehler aufgetreten.',
     MRI_PA_IMPORT_ATLAS_COHORT_DEFINITION_JSON_TEXT: 'Fügen Sie hier die Atlas-Kohortendefinition im JSON-Format ein.',
@@ -2756,7 +2746,6 @@ export const i18n = {
     MRI_PA_BUTTON_YES_DELETE: '是，删除',
     MRI_PA_BUTTON_MATERIALIZE: '物化',
     MRI_PA_BUTTON_REMATERIALIZE: '重新物化',
-    MRI_PA_COLL_CONFIRM_MATERIALIZE: '物化此队列？',
     MRI_PA_EXPLORATIONS_TITLE: '数据探索',
     MRI_PA_EXPLORATIONS_TAB_TITLE: '数据探索',
     MRI_PA_EXPLORATIONS_DESCRIPTION:
@@ -2791,7 +2780,6 @@ export const i18n = {
     MRI_PA_EXPLORATIONS_SORT_NAME_ASC: '名称 A-Z',
     MRI_PA_EXPLORATIONS_SORT_NAME_DESC: '名称 Z-A',
     MRI_PA_EXPLORATIONS_ID_LABEL: '探索 ID',
-    MRI_PA_EXPLORATIONS_COHORT_ID_LABEL: '队列 ID',
     MRI_PA_EXPLORATIONS_LAST_MATERIALISED: '最近物化时间',
     MRI_PA_EXPLORATIONS_DESCRIPTION_LABEL: '描述',
     MRI_PA_EXPLORATIONS_CREATED_BY: '创建者',
@@ -3399,10 +3387,9 @@ export const i18n = {
     MRI_PA_FILTER_SUMMARY_CREATE_ATLAS_COHORT_DEFINITION: '创建 ATLAS 群组定义',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION: '创建群组定义',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION_WARNING:
-      '请注意，转换为同类群组定义是一种近似值，目前不支持“日期时间”和“文本”类型以及高级时间过滤功能。您的同类群组定义将以“Atlas 同类群组定义”的形式显示在同类群组概览屏幕中。',
+      '请注意，转换为同类群组定义是一种近似值，目前不支持“日期时间”和“文本”类型以及高级时间过滤功能。您的同类群组定义将显示在 Atlas 的“同类群组定义”中。',
     MRI_PA_FILTER_SUMMARY_CREATE_COHORT_DEFINITION_DOWNLOAD: '下载',
     MRI_PA_FILTERCARD_CLEAR_ALL_BTN: '全部清除',
-    MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_SUCCESS: 'ATLAS 群组定义已成功创建并添加到群组。',
     MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_ERROR: '创建 ATLAS 群组定义时发生错误。',
     MRI_PA_IMPORT_ATLAS_COHORT_DEFINITION_JSON_TEXT: '将 Atlas Cohort Definition JSON 粘贴到这里..',
     MRI_PA_BMK_COMPATIBLE_ERROR: '保存的过滤器不兼容',

@@ -1,6 +1,12 @@
 import { D2eExplorationCardStatus } from '@d2e/ui'
 import { BookmarkSchema } from '@/schema/bookmarksSchema'
-import { canModifyBookmark, formatBookmark, isBookmarkSaveSuccess, processBookmarksData } from '../BookmarkUtils'
+import {
+  canModifyBookmark,
+  formatBookmark,
+  getBookmarkType,
+  isBookmarkSaveSuccess,
+  processExplorationList,
+} from '../BookmarkUtils'
 
 describe('BookmarkUtils - canModifyBookmark', () => {
   describe('canModifyBookmark', () => {
@@ -101,12 +107,6 @@ describe('BookmarkUtils - canModifyBookmark', () => {
 
       expect(canModifyBookmark(bookmark, currentUsername)).toBe(false)
     })
-
-    it('works with AtlasCohortDefinition structure', () => {
-      const atlasCohortDef = { username: 'alice', id: 123, name: 'Test Cohort' }
-      expect(canModifyBookmark(atlasCohortDef, 'alice')).toBe(true)
-      expect(canModifyBookmark(atlasCohortDef, 'bob')).toBe(false)
-    })
   })
 })
 
@@ -155,16 +155,99 @@ describe('BookmarkUtils - materializationStatus', () => {
     expect(formatBookmark(rawBookmark()).materializationStatus).toBeUndefined()
   })
 
-  it('processBookmarksData keeps the status on the bookmark', () => {
-    const item: IBookmark = { ...rawBookmark(D2eExplorationCardStatus.STALE), version: 2, paConfigId: 'pa-1' }
-    const { bookmarks } = processBookmarksData([item], 'pa-1')
-    expect(bookmarks[0].materializationStatus).toBe(D2eExplorationCardStatus.STALE)
-  })
-
   it('BookmarkSchema accepts an unknown or null status, so the bookmark stays in the list', () => {
     for (const materializationStatus of ['archived', null, 3]) {
       const item = { ...rawBookmark(), version: 2, materializationStatus }
       expect(BookmarkSchema.safeParse(item).success).toBe(true)
     }
+  })
+})
+
+const validBookmark = (): IBookmark => ({
+  bmkId: 'bmk-1',
+  bookmarkname: 'SNRI Users',
+  bookmark: JSON.stringify({ filter: { cards: { content: [] } }, chartType: 'stacked' }),
+  viewname: null,
+  modified: '2026-10-20T10:00:00.000Z',
+  version: 2,
+  user_id: 'alice',
+  shared: false,
+  paConfigId: 'pa-1',
+})
+
+const validCohort = () => ({
+  id: 3,
+  patientCount: 10,
+  cohortDefinitionName: 'c',
+  createdOn: '2026-01-01',
+  description: '',
+})
+
+describe('BookmarkUtils - getBookmarkType', () => {
+  it("returns 'D' for a bookmark", () => {
+    expect(getBookmarkType({ displayName: 'x', bookmark: { id: 'b1' } } as any)).toBe('D')
+  })
+
+  it("returns 'M' for a cohort with no bookmark", () => {
+    expect(getBookmarkType({ displayName: 'x', cohortDefinition: { id: 3 } } as any)).toBe('M')
+  })
+
+  it("returns 'D+M' for a bookmark with its cohort", () => {
+    expect(getBookmarkType({ displayName: 'x', bookmark: { id: 'b1' }, cohortDefinition: { id: 3 } } as any)).toBe(
+      'D+M'
+    )
+  })
+
+  it('returns undefined for a record with an atlasCohortDefinition only', () => {
+    expect(getBookmarkType({ displayName: 'x', atlasCohortDefinition: { id: 1 } } as any)).toBeUndefined()
+  })
+})
+
+const exploration = (
+  bookmark: IBookmark,
+  materializedCohort: IMaterializedCohort | null = null
+): IExplorationListItem => ({ ...bookmark, materializedCohort })
+
+describe('BookmarkUtils - processExplorationList', () => {
+  it('keeps the bookmarks of the PA config, without the materializedCohort field', () => {
+    const otherConfig = { ...validBookmark(), bmkId: 'bmk-2', paConfigId: 'pa-2' }
+    const { bookmarks } = processExplorationList(
+      { canMaterialize: true, explorations: [exploration(validBookmark(), validCohort()), exploration(otherConfig)] },
+      'pa-1'
+    )
+    expect(bookmarks).toEqual([validBookmark()])
+  })
+
+  it('keeps the cohort of every exploration, sorted by id', () => {
+    const otherConfig = { ...validBookmark(), bmkId: 'bmk-2', paConfigId: 'pa-2' }
+    const { materializedCohorts } = processExplorationList(
+      {
+        canMaterialize: true,
+        explorations: [
+          exploration(validBookmark(), { ...validCohort(), id: 9 }),
+          exploration(otherConfig, { ...validCohort(), id: 5 }),
+          exploration({ ...validBookmark(), bmkId: 'bmk-3' }),
+        ],
+      },
+      'pa-1'
+    )
+    expect(materializedCohorts.map(c => c.id)).toEqual([5, 9])
+  })
+
+  it('keeps the materializationStatus on the bookmark', () => {
+    const item = { ...validBookmark(), materializationStatus: D2eExplorationCardStatus.STALE }
+    const { bookmarks } = processExplorationList({ canMaterialize: true, explorations: [exploration(item)] }, 'pa-1')
+    expect(bookmarks[0].materializationStatus).toBe(D2eExplorationCardStatus.STALE)
+  })
+
+  it('reads canMaterialize, and is false when the response has none', () => {
+    expect(processExplorationList({ canMaterialize: true, explorations: [] }, 'pa-1').canMaterialize).toBe(true)
+    expect(processExplorationList({ explorations: [] } as any, 'pa-1').canMaterialize).toBe(false)
+  })
+
+  it('returns empty lists and false for a null or empty body', () => {
+    const empty = { bookmarks: [], materializedCohorts: [], canMaterialize: false }
+    expect(processExplorationList(null as any, 'pa-1')).toEqual(empty)
+    expect(processExplorationList({} as any, 'pa-1')).toEqual(empty)
   })
 })

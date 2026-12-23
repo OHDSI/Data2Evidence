@@ -1,5 +1,5 @@
 import DateUtils from './DateUtils'
-import { BookmarkSchema, AtlasCohortDefinitionSchema, MaterializedCohortSchema } from '@/schema/bookmarksSchema'
+import { BookmarkSchema, MaterializedCohortSchema } from '@/schema/bookmarksSchema'
 
 export function formatBookmark(bookmark: FormattedBookmark) {
   if (!bookmark) {
@@ -32,18 +32,6 @@ export function formatBookmark(bookmark: FormattedBookmark) {
   }
 }
 
-export function formatAtlasCohortDefinition(atlasCD: FormattedAtlasCohortDefinition) {
-  if (!atlasCD) {
-    return null
-  }
-
-  return {
-    ...atlasCD,
-    createdOnFormatted: DateUtils.displayBookmarkDateFormat(atlasCD.createdOn),
-    updatedOnFormatted: DateUtils.displayBookmarkDateFormat(atlasCD.updatedOn),
-  }
-}
-
 export function formatCohortDefinition(cohortDefinition: FormattedMaterializedCohort) {
   return {
     id: cohortDefinition.id,
@@ -56,81 +44,32 @@ export function formatCohortDefinition(cohortDefinition: FormattedMaterializedCo
 }
 
 /**
- * Determines the type of bookmark based on the properties of the BookmarkDisplay object.
- *
- * @param {BookmarkDisplay} obj - The BookmarkDisplay object to analyze.
- * @returns {'A' | 'D' | 'M' | 'A+M' | 'D+M'} The type of bookmark:
- *   - 'A': Atlas Cohort Definition
- *   - 'D': D2E Cohort Definition
- *   - 'M': Materialized Cohort
- *   - 'A+M': Atlas Cohort Definition + Materialized Cohort
- *   - 'D+M': D2E Cohort Definition + Materialized Cohort
- 
- * @example
- * const bookmark = {
- *   cohortDefinition: true,
- *   atlasCohortDefinition: true
- * };
- * const type = getBookmarkType(bookmark); // Returns 'A+M'
+ * The type of a Data Exploration record:
+ *   - 'D': D2E exploration (bookmark)
+ *   - 'M': materialized cohort with no bookmark in the list
+ *   - 'D+M': D2E exploration with its materialized cohort
+ * Returns undefined when the record has neither.
  */
-export function getBookmarkType(obj: BookmarkDisplay): BookmarkType {
+export function getBookmarkType(obj: BookmarkDisplay): BookmarkType | undefined {
   if (obj.cohortDefinition) {
-    if (obj.atlasCohortDefinition) {
-      return 'A+M'
-    }
-    if (obj.bookmark) {
-      return 'D+M'
-    }
-    return 'M'
-  }
-  if (obj.atlasCohortDefinition) {
-    return 'A'
+    return obj.bookmark ? 'D+M' : 'M'
   }
   if (obj.bookmark) {
     return 'D'
   }
+  return undefined
 }
 
-export const processBookmarksData = (data: ICombinedCohortDefnitionListItem[], paConfigId: string) => {
-  const filterBookmarkByConfigId = (bookmark: IBookmark, paConfigId: string) => {
-    if (bookmark.paConfigId === paConfigId) {
-      return bookmark
-    }
-  }
-
-  const formatRawAtlasCohortDefinition = (acd: ICohortDefinition) => {
-    return {
-      id: acd.id,
-      name: acd.name,
-      createdOn: new Date(acd.createdDate).toISOString(),
-      updatedOn: new Date(acd.modifiedDate || acd.createdDate).toISOString(),
-      ...(acd.createdBy && { username: acd.createdBy }),
-      ...(acd.cohortDefinitionId && { cohortDefinitionId: acd.cohortDefinitionId }),
-    }
-  }
-
-  const formattedBookmarks = {
-    bookmarks: [],
-    atlasCohortDefinitions: [],
-    materializedCohorts: [],
-  }
-
-  data.forEach(item => {
-    if (BookmarkSchema.safeParse(item).success) {
-      const filtered = filterBookmarkByConfigId(item as IBookmark, paConfigId)
-      if (filtered !== undefined) {
-        formattedBookmarks.bookmarks.push(filtered)
-      }
-    }
-    if (AtlasCohortDefinitionSchema.safeParse(item).success) {
-      formattedBookmarks.atlasCohortDefinitions.push(formatRawAtlasCohortDefinition(item as ICohortDefinition))
-    }
-    if (MaterializedCohortSchema.safeParse(item).success) {
-      formattedBookmarks.materializedCohorts.push(item as IMaterializedCohort)
-    }
-  })
-
-  return formattedBookmarks
+export const processExplorationList = (data: IExplorationListResponse, paConfigId: string) => {
+  const explorations = Array.isArray(data?.explorations) ? data.explorations : []
+  const bookmarks: IBookmark[] = explorations
+    .filter(item => BookmarkSchema.safeParse(item).success && item.paConfigId === paConfigId)
+    .map(({ materializedCohort, ...bookmark }) => bookmark)
+  const materializedCohorts: IMaterializedCohort[] = explorations
+    .map(item => item?.materializedCohort)
+    .filter(cohort => MaterializedCohortSchema.safeParse(cohort).success)
+    .sort((x, y) => x.id - y.id)
+  return { bookmarks, materializedCohorts, canMaterialize: data?.canMaterialize === true }
 }
 
 /**
@@ -148,7 +87,6 @@ type BookmarkOwnerInfo = {
  *
  * NOTE: Checks both 'username' and 'user_id' fields because:
  * - Bookmark type uses 'username' (set by formatBookmark() from raw 'user_id')
- * - AtlasCohortDefinition type uses 'username' directly
  * - Raw bookmark data may still have 'user_id' in some contexts
  *
  * @param bookmark - The bookmark object containing username or user_id
