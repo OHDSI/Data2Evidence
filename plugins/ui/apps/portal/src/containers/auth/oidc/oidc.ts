@@ -100,7 +100,8 @@ export const oidcLogout = async (): Promise<void> => {
 // e.g. after an idle logout from Atlas; without it /logout would fall through to /login.
 export const logoutWithoutTokens = (endSessionEndpoint: string | undefined, clientId: string | undefined): void => {
   // Atlas signs in as the same client, so its id token lets trex skip the logout confirmation.
-  const idTokenHint = localStorage.getItem("atlas_id_token");
+  // Atlas's idle guard also keeps it in this tab, as a portal tab may have cleared localStorage meanwhile.
+  const idTokenHint = localStorage.getItem("atlas_id_token") ?? sessionStorage.getItem("d2e.logout.idTokenHint");
   localStorage.clear();
   sessionStorage.clear();
   clearAllCookies();

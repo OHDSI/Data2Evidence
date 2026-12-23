@@ -11,6 +11,7 @@
   var REFRESH_TOKEN_KEY = "atlas_refresh_token";
   var LOGOUT_URL = "/d2e/portal/logout";
   var HOME_URL = "/d2e/portal";
+  var LOGOUT_HINT_KEY = "d2e.logout.idTokenHint";
   var EVENTS = ["mousedown", "mousemove", "keydown", "scroll", "touchstart", "wheel"];
   var THROTTLE_MS = 5000;
   var MAX_WARNING_MS = 2 * 60 * 1000;
@@ -57,6 +58,14 @@
     var restoreFocus = null;
     var expired = false;
 
+    // A portal tab timing out at the same moment clears localStorage before this tab's logout reads it.
+    function keepLogoutHint() {
+      try {
+        var hint = localStorage.getItem("atlas_id_token");
+        if (hint) sessionStorage.setItem(LOGOUT_HINT_KEY, hint);
+      } catch (e) { /* ignore */ }
+    }
+
     function expire() {
       if (expired) return;
       expired = true;
@@ -69,6 +78,7 @@
         localStorage.removeItem(REFRESH_TOKEN_KEY);
         // The next user in this tab must not inherit the disclaimer acceptance.
         sessionStorage.clear();
+        keepLogoutHint();
       } catch (e) { /* ignore */ }
       eachWindow(window, function (w) {
         var registry = w.__d2eUnsavedChangesRegistry;
@@ -136,6 +146,7 @@
       countdown = dialog.querySelector("[data-countdown]");
       stay = dialog.querySelector("[data-stay]");
       dialog.querySelector("[data-logout]").addEventListener("click", function () {
+        keepLogoutHint();
         location.assign(LOGOUT_URL);
       });
       stay.addEventListener("click", record);

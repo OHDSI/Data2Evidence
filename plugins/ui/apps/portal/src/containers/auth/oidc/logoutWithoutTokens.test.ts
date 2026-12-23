@@ -39,6 +39,13 @@ describe("logoutWithoutTokens", () => {
     expect(localStorage.getItem("atlas_id_token")).toBeNull();
   });
 
+  it("uses the hint Atlas kept in this tab when another tab already cleared localStorage", () => {
+    sessionStorage.setItem("d2e.logout.idTokenHint", "kept-id-token");
+    logoutWithoutTokens("https://localhost:41100/trex/oidc/oauth2/end-session", "d2e-webapi");
+    expect(new URL(replace.mock.calls[0][0]).searchParams.get("id_token_hint")).toBe("kept-id-token");
+    expect(sessionStorage.getItem("d2e.logout.idTokenHint")).toBeNull();
+  });
+
   it("goes to the portal home when there is no end-session endpoint", () => {
     logoutWithoutTokens(undefined, "d2e-webapi");
     expect(replace).toHaveBeenCalledWith("https://localhost:41100/d2e/portal");
