@@ -23,10 +23,11 @@ describe("TypeaheadField.vue", () => {
   let wrapper: VueWrapper | undefined;
   const user = userEvent.setup();
 
-  const mountField = (props: Record<string, unknown> = {}) => {
+  const mountField = (props: Record<string, unknown> = {}, errorHandler?: (error: unknown) => void) => {
     wrapper = mount(TypeaheadField, {
       props: { fieldId: "gender", label: "Gender", configPath: PATH, configMeta: META, datasetId: "ds-1", ...props },
       attachTo: document.body,
+      global: { config: { errorHandler } },
     });
     return wrapper;
   };
@@ -106,6 +107,38 @@ describe("TypeaheadField.vue", () => {
     expect(lastEmitted("update:modelValue")).toEqual(["8532"]);
     expect(lastEmitted("update:displayValue")).toEqual(["Female"]);
     expect(lastEmitted("update:state")).toEqual([{ inputText: "Female (8532)", hasSelection: true }]);
+  });
+
+  it("ignores Enter when nothing matches", async () => {
+    const errorHandler = vi.fn();
+    mountField({ allowFreeText: true }, errorHandler);
+    await user.click(input());
+    await user.type(input(), "zzz");
+    await waitFor(() => expect(listbox()!.textContent).toContain("No results"));
+    await user.keyboard("{ArrowUp}{Enter}");
+    expect(errorHandler).not.toHaveBeenCalled();
+    expect(input().value).toBe("zzz");
+    expect(lastEmitted("update:modelValue")).toEqual(["zzz"]);
+  });
+
+  it.each([
+    ["nothing matches", "zzz", "No results"],
+    ["other options match", "male", "Male (8507)"],
+  ])("drops a highlight made before the results arrive when %s", async (_case, text, shown) => {
+    const errorHandler = vi.fn();
+    mountField({ allowFreeText: true }, errorHandler);
+    await user.click(input());
+    await waitFor(() => expect(optionTexts()).toHaveLength(2));
+    await user.type(input(), text);
+    await user.keyboard("{ArrowDown}");
+    expect(input().getAttribute("aria-activedescendant")).toBe("gender-option-0");
+    await waitFor(() => expect(queries()).toContain(text));
+    await waitFor(() => expect(listbox()!.textContent).toContain(shown));
+    expect(input().hasAttribute("aria-activedescendant")).toBe(false);
+    await user.keyboard("{Enter}");
+    expect(errorHandler).not.toHaveBeenCalled();
+    expect(input().value).toBe(text);
+    expect(lastEmitted("update:modelValue")).toEqual([text]);
   });
 
   describe("reports the new input state before the new value, so the form validates against it", () => {

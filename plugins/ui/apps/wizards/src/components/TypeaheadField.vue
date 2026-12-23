@@ -74,6 +74,7 @@ async function fetchOptions(query: string) {
     options.value = [];
   } finally {
     loading.value = false;
+    highlightIndex.value = -1;
   }
 }
 
@@ -124,7 +125,8 @@ function onKeydown(event: KeyboardEvent) {
     highlightIndex.value = Math.max(highlightIndex.value - 1, 0);
   } else if (event.key === "Enter" && highlightIndex.value >= 0) {
     event.preventDefault();
-    select(options.value[highlightIndex.value]);
+    const option = options.value[highlightIndex.value];
+    if (option) select(option);
   } else if (event.key === "Escape") {
     isOpen.value = false;
   }
