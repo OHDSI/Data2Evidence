@@ -8,13 +8,13 @@
     "jsr:@std/testing@1": "1.0.20",
     "npm:@types/node@*": "24.2.0",
     "npm:async@*": "3.2.6",
-    "npm:axios@~0.21.2": "0.21.4",
     "npm:bcryptjs@*": "3.0.3",
     "npm:dayjs@^1.11.9": "1.11.19",
     "npm:dotenv@^16.3.1": "16.6.1",
     "npm:express-validator@^7.2.0": "7.2.1",
     "npm:express@*": "4.22.1",
     "npm:express@^4.19.2": "4.22.1",
+    "npm:fflate@~0.8.2": "0.8.4",
     "npm:isomorphic-git@1.27.1": "1.27.1",
     "npm:jsonwebtoken@^9.0.2": "9.0.3",
     "npm:multer@^1.4.5-lts.1": "1.4.5-lts.2",
@@ -132,12 +132,6 @@
       "integrity": "sha512-wvUjBtSGN7+7SjNpq/9M2Tg350UZD3q62IFZLbRAR1bSMlCo1ZaeW+BJ+D090e4hIIZLBcTDWe4Mh4jvUDajzQ==",
       "dependencies": [
         "possible-typed-array-names"
-      ]
-    },
-    "axios@0.21.4": {
-      "integrity": "sha512-ut5vewkiu8jjGBdqpM44XxjuCjq9LAKeHVmoVfHVzy8eHgxxq8SbAVQNovDA8mVi05kP0Ea/n/UzcSHcTJQfNg==",
-      "dependencies": [
-        "follow-redirects"
       ]
     },
     "balanced-match@1.0.2": {
@@ -442,6 +436,9 @@
     "fecha@4.2.3": {
       "integrity": "sha512-OP2IUU6HeYKJi3i0z4A19kHMQoLVs4Hc+DPqqxI2h/DPZHTm/vjsfC6P0b4jCMy14XizLBqvndQ+UilD7707Jw=="
     },
+    "fflate@0.8.4": {
+      "integrity": "sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ=="
+    },
     "finalhandler@1.3.2": {
       "integrity": "sha512-aA4RyPcd3badbdABGDuTXCMTtOneUCAYH/gxoYRTZlIJdF0YPWuGqiAsIrhNnnqdXGswYk6dGujem4w80UJFhg==",
       "dependencies": [
@@ -456,9 +453,6 @@
     },
     "fn.name@1.1.0": {
       "integrity": "sha512-GRnmB5gPyJpAhTQdSZTSp9uaPSvl09KoYcMQtsB9rQoOmzs9dH6ffeccH+Z+cv6P68Hu5bC6JjRh4Ah/mHSNRw=="
-    },
-    "follow-redirects@1.15.11": {
-      "integrity": "sha512-deG2P0JfjrTxl50XGCDyfI97ZGVCxIpfKYmfyrQ54n5FO/0gfIES8C/Psl6kWVDolizcaaxZJnTS0QSMxvnsBQ=="
     },
     "for-each@0.3.5": {
       "integrity": "sha512-dKx12eRCVIzqCxFGplyFKJMPvLEWgmNtUrpTiJIR5u97zEhRG8ySrtboPHZXx7daLxQVrl643cTzbab2tkQjxg==",
@@ -1289,12 +1283,12 @@
       "jsr:@std/assert@1",
       "jsr:@std/testing@1",
       "npm:async@*",
-      "npm:axios@~0.21.2",
       "npm:bcryptjs@*",
       "npm:dayjs@^1.11.9",
       "npm:dotenv@^16.3.1",
       "npm:express-validator@^7.2.0",
       "npm:express@^4.19.2",
+      "npm:fflate@~0.8.2",
       "npm:isomorphic-git@1.27.1",
       "npm:jsonwebtoken@^9.0.2",
       "npm:multer@^1.4.5-lts.1",
