@@ -166,7 +166,11 @@ export class MemberService {
     try {
       await this.userService.deleteUser(userId, trx)
       if (user.idpUserId) {
-        if (resolveRoleStore(env.IDP_ROLE_STORE) === 'trex') {
+        if (env.D2E_IDP_MODE === 'logto-federated') {
+          // trex first: if Logto then fails, the next Logto sign-in re-creates the trex identity and a retry finishes.
+          await this.trexIdpAPI.deleteUser(user.idpUserId)
+          await this.logtoApi.deleteUser(user.idpUserId)
+        } else if (resolveRoleStore(env.IDP_ROLE_STORE) === 'trex') {
           await this.trexIdpAPI.deleteUser(user.idpUserId)
         } else {
           await this.logtoApi.deleteUser(user.idpUserId)

@@ -1,5 +1,5 @@
 /**
- * Deletes one exploration record, taking the correct one of three paths.
+ * Deletes one exploration record, taking the correct one of two paths.
  *
  * Extracted from `DeleteExplorationDialog.confirm()` (moved unchanged) so the
  * single-delete dialog and the bulk-delete loop on `ExplorationsPage.vue`
@@ -14,19 +14,15 @@ import { getBookmarkType } from '../../utils/BookmarkUtils'
 export interface DeleteExplorationDeps {
   fireBookmarkQuery: (payload: unknown) => Promise<unknown>
   fireDeleteMaterializedCohortQuery: (id: string) => Promise<unknown>
-  fireDeleteAtlasCohortDefinitionQuery: (id: string) => Promise<unknown>
 }
 
 export async function deleteExploration(record: BookmarkDisplay, deps: DeleteExplorationDeps): Promise<void> {
   const bookmarkType = getBookmarkType(record)
   const isMaterializedCohort = bookmarkType === 'M'
-  const isAtlasCohortDefinition = bookmarkType === 'A' || bookmarkType === 'A+M'
   const isD2ECohortDefinition = bookmarkType === 'D' || bookmarkType === 'D+M'
 
   if (isMaterializedCohort) {
     await deps.fireDeleteMaterializedCohortQuery(record.cohortDefinition.id)
-  } else if (isAtlasCohortDefinition) {
-    await deps.fireDeleteAtlasCohortDefinitionQuery(record.atlasCohortDefinition.id)
   } else if (isD2ECohortDefinition) {
     await deps.fireBookmarkQuery({
       params: { cmd: 'delete' },
@@ -34,7 +30,7 @@ export async function deleteExploration(record: BookmarkDisplay, deps: DeleteExp
       bookmarkId: record.bookmark.id,
     })
   } else {
-    // `getBookmarkType` returns undefined when all three sub-records are
+    // `getBookmarkType` returns undefined when both sub-records are
     // absent. The single-delete dialog never hit this in practice, but the
     // bulk loop needs a real error to attribute a per-record failure to,
     // rather than silently doing nothing and reporting success.

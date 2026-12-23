@@ -80,11 +80,13 @@ test(TEST_NAME, async ({ page }) => {
     // away prompts the unsaved-changes dialog (#2636). Confirm leaving so nav proceeds.
     if (!(await page.getByRole('link', { name: 'Setup' }).isVisible())) {
       await page.getByRole('button', { name: 'admin', exact: true }).click()
-      await page.getByRole('button', { name: 'Switch to Admin portal' }).click()
+      await page.getByTestId('account-menu-plugin:account:my-account').click()
       await page
         .getByRole('button', { name: 'Leave without saving' })
         .click({ timeout: 3000 })
         .catch(() => {})
+      await page.getByRole('button', { name: 'Go to admin portal' }).click()
+      await page.getByRole('heading', { name: 'Users' }).waitFor({ state: 'visible' })
     }
     await setCohortEntryExit(page, false)
   }

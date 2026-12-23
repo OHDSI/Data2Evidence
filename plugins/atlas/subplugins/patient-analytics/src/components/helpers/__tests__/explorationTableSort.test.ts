@@ -5,7 +5,6 @@ const record = (overrides: Record<string, unknown> = {}) => ({
   displayName: 'Exploration',
   bookmark: null,
   cohortDefinition: null,
-  atlasCohortDefinition: null,
   ...overrides,
 })
 
@@ -84,22 +83,6 @@ describe('sortByColumn', () => {
       record({ displayName: 'twelve', cohortDefinition: { id: 12 } }),
     ]
     expect(names(sortByColumn(cards, [{ key: 'cohortId', order: 'asc' }]))).toEqual(['nine', 'twelve', 'forty'])
-  })
-
-  it('sorts bookmark created by, falling back to the Atlas author', () => {
-    const cards = [
-      record({ displayName: 'zed', bookmark: { username: 'zed' } }),
-      record({ displayName: 'amy', atlasCohortDefinition: { username: 'amy' } }),
-    ]
-    expect(names(sortByColumn(cards, [{ key: 'createdBy', order: 'asc' }]))).toEqual(['amy', 'zed'])
-  })
-
-  it('sorts bookmark last updated, falling back to the Atlas update time', () => {
-    const cards = [
-      record({ displayName: 'bookmark', bookmark: { dateModified: '2026-03-01T00:00:00.000Z' } }),
-      record({ displayName: 'atlas', atlasCohortDefinition: { updatedOn: '2026-02-01T00:00:00.000Z' } }),
-    ]
-    expect(names(sortByColumn(cards, [{ key: 'lastUpdated', order: 'asc' }]))).toEqual(['atlas', 'bookmark'])
   })
 
   it('keeps the incoming order for equal values', () => {

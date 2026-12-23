@@ -155,16 +155,13 @@ describe('runBulkDelete', () => {
 describe('canDeleteAll', () => {
   const owned = (username: string): BookmarkDisplay =>
     ({ displayName: 'd2e', bookmark: { username } } as unknown as BookmarkDisplay)
-  const ownedAtlas = (username: string): BookmarkDisplay =>
-    ({ displayName: 'atlas', atlasCohortDefinition: { username } } as unknown as BookmarkDisplay)
 
   it('allows deleting when every selected record is owned by the user', () => {
-    expect(canDeleteAll([owned('alice'), ownedAtlas('alice')], 'alice')).toBe(true)
+    expect(canDeleteAll([owned('alice'), owned('alice')], 'alice')).toBe(true)
   })
 
   it('refuses when the selection mixes owned and shared records', () => {
     expect(canDeleteAll([owned('alice'), owned('bob')], 'alice')).toBe(false)
-    expect(canDeleteAll([owned('alice'), ownedAtlas('bob')], 'alice')).toBe(false)
   })
 
   it('refuses when nothing is selected', () => {

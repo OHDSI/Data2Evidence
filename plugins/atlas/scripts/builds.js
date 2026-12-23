@@ -46,4 +46,12 @@ export const BUILDS = [
     entry: 'index.system.js',
     stage: 'datasource',
   },
+  {
+    name: 'account',
+    dir: 'subplugins/account',
+    install: ['install', '--legacy-peer-deps'],
+    scripts: ['build'],
+    out: 'dist',
+    entry: 'index.system.js',
+  },
 ];
