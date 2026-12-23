@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "useDefineForClassFields": true,
+    "module": "ESNext",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true,
+
+    "baseUrl": ".",
+    "paths": {
+      "@d2e/ui": ["../../libs/d2e-ui/src/index.ts"],
+      "@d2e/ui/tokens.css": ["../../libs/d2e-ui/src/tokens/tokens.css"],
+      "vue": ["./node_modules/vue"],
+      "vuetify": ["./node_modules/vuetify"],
+      "vuetify/*": ["./node_modules/vuetify/lib/*"]
+    },
+
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "preserve",
+
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue"],
+  "references": [{ "path": "./tsconfig.node.json" }]
+}

@@ -7,7 +7,7 @@
  *
  * Run: deno test --allow-env --no-check src/services/MemberService.test.ts
  */
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertRejects } from '@std/assert'
 
 // Must be set before the service modules are evaluated: env.ts captures
 // USER_MGMT__IDP_SUBJECT_PROP into a module-level const at import time.
@@ -99,4 +99,60 @@ Deno.test('activateUser stamps before syncing to the identity provider, and upda
 
   assertEquals(updates, [{ field: { id: USER_ID, active: false }, trx: stamped[0].trx }])
   assertEquals(activateCalls, [{ idpUserId: IDP_USER_ID, active: false }])
+})
+
+const { env } = await import('../env.ts')
+
+const installDeleteStubs = () => {
+  const deleted: string[] = []
+  const trx = makeTrx()
+  const service: any = Object.create(MemberService.prototype)
+  service.logger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} }
+  service.userService = {
+    getUser: () => Promise.resolve({ id: USER_ID, idpUserId: IDP_USER_ID }),
+    deleteUser: () => Promise.resolve()
+  }
+  service.logtoApi = { deleteUser: (id: string) => (deleted.push(`logto:${id}`), Promise.resolve()) }
+  service.trexIdpAPI = { deleteUser: (id: string) => (deleted.push(`trex:${id}`), Promise.resolve()) }
+  service.webApi = { deleteUserAccess: () => Promise.resolve() }
+  Container.set(CONTAINER_KEY.DB_CONNECTION, { transactionProvider: () => () => Promise.resolve(trx) })
+  Container.set(CONTAINER_KEY.AUTHORIZATION_HEADER, '')
+  return { service, deleted }
+}
+
+Deno.test('deleteUser removes the trex identity, then the Logto credential, when federated', async () => {
+  const mode = env.D2E_IDP_MODE
+  env.D2E_IDP_MODE = 'logto-federated'
+  try {
+    const { service, deleted } = installDeleteStubs()
+    await service.deleteUser({ userId: USER_ID })
+    assertEquals(deleted, [`trex:${IDP_USER_ID}`, `logto:${IDP_USER_ID}`])
+  } finally {
+    env.D2E_IDP_MODE = mode
+  }
+})
+
+Deno.test('deleteUser keeps the Logto credential when the trex delete fails', async () => {
+  const mode = env.D2E_IDP_MODE
+  env.D2E_IDP_MODE = 'logto-federated'
+  try {
+    const { service, deleted } = installDeleteStubs()
+    service.trexIdpAPI = { deleteUser: () => Promise.reject(new Error('trex down')) }
+    await assertRejects(() => service.deleteUser({ userId: USER_ID }), Error, 'trex down')
+    assertEquals(deleted, [])
+  } finally {
+    env.D2E_IDP_MODE = mode
+  }
+})
+
+Deno.test('deleteUser removes only the trex account when trex is the identity provider', async () => {
+  const mode = env.D2E_IDP_MODE
+  env.D2E_IDP_MODE = undefined
+  try {
+    const { service, deleted } = installDeleteStubs()
+    await service.deleteUser({ userId: USER_ID })
+    assertEquals(deleted, [`trex:${IDP_USER_ID}`])
+  } finally {
+    env.D2E_IDP_MODE = mode
+  }
 })

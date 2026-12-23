@@ -9,6 +9,8 @@
 
   // Atlas3 reads its bearer token from this localStorage key (initializeFromStorage).
   var TOKEN_KEY = "bearerToken";
+  // Kept for the account menu's Sign out, which ends the trex session with it.
+  var ID_TOKEN_KEY = "atlas_id_token";
   // Logto API resource → makes Logto issue a verifiable JWT access token (not opaque).
   // Only Logto's. trex's provider registers exactly ONE RFC 8707 resource — its
   // own issuer — and answers `requested resource ... is not configured` for any
@@ -111,6 +113,7 @@
       clientId: cfg.client_id,
       authorize: ac.authorization_endpoint,
       token: ac.token_endpoint,
+      endSession: ac.end_session_endpoint,
       scope: scope.trim(),
       resource: resourceFor(ac)
     };
@@ -204,6 +207,8 @@
       return;
     }
     localStorage.setItem(TOKEN_KEY, data.access_token);
+    if (data.id_token) localStorage.setItem(ID_TOKEN_KEY, data.id_token);
+    else localStorage.removeItem(ID_TOKEN_KEY);
     await syncUserRoles(data.access_token);
     // vue-mri matches the current user's own bookmarks and cohort definitions by
     // username, so this has to be the SAME STRING the services that store them
@@ -262,6 +267,7 @@
     localStorage.setItem("atlas_oidc_cfg", JSON.stringify({
       tokenEndpoint: cfg.token,
       clientId: cfg.clientId,
+      endSessionEndpoint: cfg.endSession,
       resource: cfg.resource,
       scope: cfg.scope
     }));

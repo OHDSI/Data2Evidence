@@ -28,4 +28,12 @@ export const BUILDS = [
     out: 'dist',
     entry: 'index.system.js',
   },
+  {
+    name: 'account',
+    dir: 'subplugins/account',
+    install: ['install', '--legacy-peer-deps'],
+    scripts: ['build'],
+    out: 'dist',
+    entry: 'index.system.js',
+  },
 ];

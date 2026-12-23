@@ -10,6 +10,8 @@ import D2eButton from "./D2eButton.vue";
         <D2eButton variant="secondary"> Secondary </D2eButton>
         <D2eButton variant="danger"> Danger </D2eButton>
         <D2eButton variant="ghost"> Ghost </D2eButton>
+        <D2eButton variant="danger-outlined"> Delete </D2eButton>
+        <D2eButton variant="positive-outlined"> Approve </D2eButton>
       </div>
     </Variant>
 
@@ -26,6 +28,7 @@ import D2eButton from "./D2eButton.vue";
         <D2eButton> Default </D2eButton>
         <D2eButton loading> Loading </D2eButton>
         <D2eButton disabled> Disabled </D2eButton>
+        <D2eButton variant="danger-outlined" disabled> Disabled </D2eButton>
       </div>
     </Variant>
 

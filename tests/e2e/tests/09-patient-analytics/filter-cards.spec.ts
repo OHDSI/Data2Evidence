@@ -139,9 +139,10 @@ test(TEST_NAME, async ({ browser }) => {
   await conditionOccConceptName.locator('div').nth(1).click()
   await conceptNameTextbox.fill('')
   await conceptNameTextbox.fill('abc')
-  await page.getByText('abc').click()
+  // exact: a random dataset id in the page can contain "abc" too
+  await page.getByText('abc', { exact: true }).click()
   const conditionOccuErrorBgcolor = await page
-    .getByText('abc')
+    .getByText('abc', { exact: true })
     .locator('..')
     .evaluate(el => window.getComputedStyle(el).backgroundColor)
   expect(conditionOccuErrorBgcolor).toBe('rgb(226, 49, 1)')

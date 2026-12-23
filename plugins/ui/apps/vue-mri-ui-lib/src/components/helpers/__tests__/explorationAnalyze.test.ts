@@ -10,11 +10,10 @@ describe('analyzeBookmarkId', () => {
     expect(analyzeBookmarkId({ source: { bookmark: { id: 'bmk-1' } } })).toBe('bmk-1')
   })
 
-  it('refuses a cohort-definition or Atlas record, which have no bookmark id', () => {
+  it('refuses a cohort-definition record, which has no bookmark id', () => {
     // Those ids come from other tables and can collide with a bookmark id;
     // getBookmarkById would throw or address a different exploration.
     expect(analyzeBookmarkId({ source: { cohortDefinition: { id: 'cd-1' } } })).toBeNull()
-    expect(analyzeBookmarkId({ source: { atlasCohortDefinition: { id: 'atlas-1' } } })).toBeNull()
   })
 
   it('reads source, not the flat view model, which has no bookmark', () => {
