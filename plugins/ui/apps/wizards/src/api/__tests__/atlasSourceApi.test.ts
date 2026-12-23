@@ -53,6 +53,22 @@ describe("Atlas source API", () => {
     await expect(listAtlasSources()).resolves.toEqual([source(1, "dataset-1"), source(3, "dataset-3")]);
   });
 
+  it("leaves out No CDM datasets that only have uploaded results", async () => {
+    const withDaimons = (id: number, key: string, cdm: string, results: string) => ({
+      ...source(id, key),
+      daimons: [
+        { daimonType: "CDM", tableQualifier: cdm },
+        { daimonType: "Results", tableQualifier: results },
+      ],
+    });
+    const cdm = withDaimons(1, "dataset-1", "_a.cdm", "_a.results");
+    mockResponses([cdm, withDaimons(2, "dataset-2", "_b.dc_results", "_b.dc_results")], {
+      datasetRoles: ["dataset-1", "dataset-2"].map((datasetId) => ({ datasetId, role: "STUDY_RESEARCHER" })),
+    });
+
+    await expect(listAtlasSources()).resolves.toEqual([cdm]);
+  });
+
   it("ignores dataset roles other than researcher", async () => {
     mockResponses([source(1, "dataset-1")], {
       datasetRoles: [{ datasetId: "dataset-1", role: "SOMETHING_ELSE" }],

@@ -1,5 +1,5 @@
 import { ref, computed, watch, type Ref } from 'vue'
-import { getDatasetList, getPublicDatasetList, getPublicDatasetIds, getPublicHeaderImage, getPublicOverviewDescription, isNoCdmDataset, type DatasetListItem } from '../api/systemPortal'
+import { getDatasetList, getPublicDatasetList, getPublicDatasetIds, getPublicHeaderImage, getPublicOverviewDescription, getReportSourceKeys, isNoCdmDataset, type DatasetListItem } from '../api/systemPortal'
 import { getUserGroupList, getMyStudyAccessRequests, STUDY_RESEARCHER_ROLE } from '../api/userMgmt'
 import { getIdpUserId } from '../utils/jwt'
 import type { AccessState } from './useDataSourceAccess'
@@ -52,7 +52,12 @@ export function resolveAccess(
   return d.studyDetail?.showRequestAccess ? 'no-access' : 'restricted'
 }
 
-export function toCardVM(d: DatasetListItem, access: AccessState, isPublic?: boolean): DataSourceCardVM {
+export function toCardVM(
+  d: DatasetListItem,
+  access: AccessState,
+  isPublic?: boolean,
+  reportKeys: Set<string> = new Set(),
+): DataSourceCardVM {
   const rawCount = attr(d, 'patient_count')
   const count = Number(rawCount)
   const created = attr(d, 'created_date')
@@ -71,7 +76,8 @@ export function toCardVM(d: DatasetListItem, access: AccessState, isPublic?: boo
     // derived from the public list; fall back to the field when present.
     isPublic: isPublic ?? d.visibilityStatus === 'PUBLIC',
     access,
-    canViewReports: access === 'approved' && !isNoCdmDataset(d),
+    // A No CDM dataset only has reports once results were uploaded.
+    canViewReports: access === 'approved' && (!isNoCdmDataset(d) || reportKeys.has(d.id)),
   }
 }
 
@@ -102,7 +108,10 @@ export async function fetchResearcherSources(token: string, idpUserId: string): 
   // visibilityStatus isn't on the researcher list, so a dataset is public
   // iff it also appears in the public list (by id).
   const publicSet = new Set(publicIds)
-  return datasets.map(d => toCardVM(d, resolveAccess(d, rSet, pSet, true), publicSet.has(d.id)))
+  const reportKeys = datasets.some(isNoCdmDataset)
+    ? await getReportSourceKeys(token).catch(() => new Set<string>())
+    : undefined
+  return datasets.map(d => toCardVM(d, resolveAccess(d, rSet, pSet, true), publicSet.has(d.id), reportKeys))
 }
 
 export function useDataSourceCatalog(getToken: () => string | null) {

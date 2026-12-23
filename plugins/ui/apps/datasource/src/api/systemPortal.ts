@@ -133,3 +133,9 @@ export function downloadResource(datasetId: string, filename: string, token: str
     { token },
   )
 }
+
+// The datasets that Atlas has reports for: WebAPI lists only sources the user can read.
+export async function getReportSourceKeys(token: string): Promise<Set<string>> {
+  const sources = await apiFetch<{ sourceKey: string }[]>('/source/sources', { token, baseUrl: '/WebAPI' })
+  return new Set(sources.map(s => s.sourceKey))
+}

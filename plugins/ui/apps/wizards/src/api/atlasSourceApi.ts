@@ -25,6 +25,15 @@ function isAtlasSource(value: unknown): value is AtlasSource {
   );
 }
 
+// A No CDM dataset with uploaded Achilles results names its results schema as CDM too.
+// Atlas' no-cdm-sources.js corrects this for fetch, but not for axios.
+function hasCdm(source: AtlasSource): boolean {
+  const { daimons } = source as { daimons?: { daimonType: string; tableQualifier: string }[] };
+  const qualifier = (type: string) => daimons?.find((daimon) => daimon.daimonType === type)?.tableQualifier;
+  const cdm = qualifier("CDM");
+  return !(cdm?.endsWith(".dc_results") && cdm === qualifier("Results"));
+}
+
 const STUDY_RESEARCHER_ROLE = "STUDY_RESEARCHER";
 
 function getResearcherDatasetIds(value: unknown): Set<string> {
@@ -54,7 +63,9 @@ export async function listAtlasSources(getToken?: () => Promise<string>): Promis
   }
 
   const researcherDatasetIds = getResearcherDatasetIds(rolesResponse.data);
-  return sourcesResponse.data.filter(isAtlasSource).filter((source) => researcherDatasetIds.has(source.sourceKey));
+  return sourcesResponse.data
+    .filter(isAtlasSource)
+    .filter((source) => hasCdm(source) && researcherDatasetIds.has(source.sourceKey));
 }
 
 export function resolveAtlasSourceKey(sources: AtlasSource[], selectedSourceKey?: string): string | undefined {

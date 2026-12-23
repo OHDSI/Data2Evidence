@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
-  resolveAccess, toCardVM, sortCards, filterCards, useDataSourceCatalog,
+  fetchResearcherSources, resolveAccess, toCardVM, sortCards, filterCards, useDataSourceCatalog,
   type DataSourceCardVM,
 } from './useDataSourceCatalog'
 import type { DatasetListItem } from '../api/systemPortal'
@@ -63,6 +63,12 @@ describe('toCardVM', () => {
     expect(systemPortal.isOverviewDataset(noCdm)).toBe(true)
     expect(toCardVM(noCdm, 'approved')).toMatchObject({ access: 'approved', canViewReports: false })
   })
+
+  it('offers reports for No CDM datasets once WebAPI has their uploaded results', () => {
+    const noCdm = { ...base, type: null, dataModel: null, schemaOption: 'no_cdm' }
+    expect(toCardVM(noCdm, 'approved', true, new Set(['a'])).canViewReports).toBe(true)
+    expect(toCardVM(noCdm, 'pending', true, new Set(['a'])).canViewReports).toBe(false)
+  })
 })
 
 it('does not infer No CDM from a missing type or an unrelated source type', () => {
@@ -89,6 +95,32 @@ describe('sortCards / filterCards', () => {
     expect(filterCards(list, 'ehr').map(x => x.id)).toEqual(['1'])
     expect(filterCards(list, 'ICU').map(x => x.id)).toEqual(['2'])
     expect(filterCards(list, '').map(x => x.id)).toEqual(['1', '2'])
+  })
+})
+
+describe('fetchResearcherSources', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    vi.spyOn(systemPortal, 'getPublicDatasetIds').mockResolvedValue([])
+    vi.spyOn(userMgmt, 'getUserGroupList').mockResolvedValue({ userId: 'u1', alp_role_study_researcher: ['a', 'n'] })
+    vi.spyOn(userMgmt, 'getMyStudyAccessRequests').mockResolvedValue([])
+  })
+  const noCdm = { ...base, id: 'n', type: null, schemaOption: 'no_cdm' }
+  const reports = async () => (await fetchResearcherSources('tok', 'idp')).filter(s => s.canViewReports).map(s => s.id)
+
+  it('asks WebAPI for reports only when there is a No CDM dataset', async () => {
+    const keys = vi.spyOn(systemPortal, 'getReportSourceKeys').mockResolvedValue(new Set(['n']))
+    const list = vi.spyOn(systemPortal, 'getDatasetList').mockResolvedValue([base])
+    expect(await reports()).toEqual(['a'])
+    expect(keys).not.toHaveBeenCalled()
+    list.mockResolvedValue([base, noCdm])
+    expect(await reports()).toEqual(['a', 'n'])
+  })
+
+  it('still lists the data sources when WebAPI does not answer', async () => {
+    vi.spyOn(systemPortal, 'getReportSourceKeys').mockRejectedValue(new Error('down'))
+    vi.spyOn(systemPortal, 'getDatasetList').mockResolvedValue([base, noCdm])
+    expect(await reports()).toEqual(['a'])
   })
 })
 

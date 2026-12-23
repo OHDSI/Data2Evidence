@@ -2,6 +2,7 @@ export interface ApiFetchOptions {
   method?: "GET" | "POST";
   body?: unknown;
   token: string | null;
+  baseUrl?: string;
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "/d2e";
@@ -14,7 +15,7 @@ export async function apiFetch<T>(
   if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
 
-  const url = `${API_BASE_URL}${path}`;
+  const url = `${opts.baseUrl ?? API_BASE_URL}${path}`;
   const response = await fetch(url, {
     method: opts.method ?? "GET",
     headers,
