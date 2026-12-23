@@ -689,7 +689,7 @@ export const i18nDefault = {
       "Please try again. To report the error, please send an email to your administrator.",
     FEATURE__ADMIN_ONLY_SHARING: "Admin-only sharing",
     FEATURE__ADMIN_ONLY_SHARING_DESCRIPTION:
-      "Restricts sharing of data exploration filter with other users. Only admin will be able to view the shared data explorations.",
+      "Restricts sharing of data exploration filters with other users. Only admins will be able to view the shared data explorations.",
     FEATURE__AI_CONFIG_MANAGEMENT: "AI Configuration management",
     FEATURE__AI_CONFIG_MANAGEMENT_DESCRIPTION:
       "Shows the AI configuration page in Admin Portal › Setup, where admins can connect and manage the AI providers used by the AI assistant.",
@@ -745,7 +745,7 @@ export const i18nDefault = {
     FEATURE__SIBYL_DESCRIPTION:
       "Enables the Notebook feature, giving users access to a code notebook environment for custom analysis.",
     FEATURE__STRATEGUS: "Analysis",
-    FEATURE__STRATEGUS_DESCRIPTION: "Enable user to view analysis page",
+    FEATURE__STRATEGUS_DESCRIPTION: "Enables users to view the Analysis page.",
     FEATURE__SUBTITLE: "Switch features on or off.",
     FEATURE__SUCCESS: "Changes saved",
     FEATURE__TERMINOLOGY: "Terminology",
