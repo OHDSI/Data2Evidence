@@ -28,6 +28,9 @@ jest.mock(
   }),
   { virtual: true }
 );
+jest.mock("./DataCharacterizationImportDialog", () => ({ files }: any) => (
+  <div data-testid="dc-dialog">{files.map((file: File) => file.name).join()}</div>
+));
 jest.mock("./DataQualityImportDialog", () => ({ file }: any) => <div data-testid="dqd-dialog">{file.name}</div>);
 
 const ctrl = {
@@ -46,6 +49,7 @@ it("shows the No CDM actions in the designed order and labels, upload first", ()
   show({ id: "d1", schemaOption: "no_cdm" });
   expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
     "ACTION_SELECTOR__UPLOAD_DATA_QUALITY",
+    "ACTION_SELECTOR__UPLOAD_DATA_CHARACTERIZATION",
     "STUDY_OVERVIEW__NO_CDM_UPDATE_DATA_SOURCE",
     "STUDY_OVERVIEW__NO_CDM_VIEW_SOURCE_INFO",
     "ACTION_SELECTOR__PERMISSIONS",
@@ -70,6 +74,7 @@ it("hides the upload from users who aren't system admins", () => {
   mockUser.isSystemAdmin = false;
   show({ id: "d1", schemaOption: "no_cdm" });
   expect(values()).not.toContain("upload-data-quality");
+  expect(values()).not.toContain("upload-data-characterization");
   expect(values()[0]).toBe("metadata");
 });
 
@@ -82,6 +87,17 @@ it("opens a JSON file picker, then the import dialog with the chosen file", () =
   expect(click).toHaveBeenCalledTimes(1);
   fireEvent.change(picker, { target: { files: [new File(["{}"], "dqd_results.json")] } });
   expect(screen.getByTestId("dqd-dialog").textContent).toBe("dqd_results.json");
+});
+
+it("opens a ZIP and CSV picker for several files, then the characterization import dialog", () => {
+  show({ id: "d1", schemaOption: "no_cdm" });
+  const picker = screen.getByTestId("dc-import-file-picker") as HTMLInputElement;
+  expect([picker.accept, picker.multiple]).toEqual([".zip,.csv", true]);
+  const click = jest.spyOn(picker, "click");
+  fireEvent.click(screen.getByText("ACTION_SELECTOR__UPLOAD_DATA_CHARACTERIZATION"));
+  expect(click).toHaveBeenCalledTimes(1);
+  fireEvent.change(picker, { target: { files: [new File(["a"], "a.csv"), new File(["b"], "b.csv")] } });
+  expect(screen.getByTestId("dc-dialog").textContent).toBe("a.csv,b.csv");
 });
 
 it("opens source info and the dashboard manager for a No CDM data source", () => {

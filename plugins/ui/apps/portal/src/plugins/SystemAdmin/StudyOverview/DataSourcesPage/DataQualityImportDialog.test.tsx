@@ -23,6 +23,7 @@ jest.mock(
   () => {
     const MockReact = require("react");
     return {
+      Alert: () => null,
       Button: (props: any) =>
         MockReact.createElement(
           "button",

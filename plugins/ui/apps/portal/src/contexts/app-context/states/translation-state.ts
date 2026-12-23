@@ -42,6 +42,7 @@ export const i18nDefault = {
     ACTION_SELECTOR__SOURCE_INFORMATION: "Source information",
     ACTION_SELECTOR__UPDATE_DATASET: "Edit data source",
     ACTION_SELECTOR__UPLOAD_DATA_QUALITY: "Upload data quality",
+    ACTION_SELECTOR__UPLOAD_DATA_CHARACTERIZATION: "Upload data characterization",
     ACTION_SELECTOR__UPDATE_SCHEMA: "Update schema",
     ACTION_SELECTOR__TRANSFORM_TO_WEBAPI: "Convert to WebAPI",
     ACTION_SELECTOR__UPLOAD_STRATEGUS_RESULTS: "Upload strategus results",
@@ -1102,6 +1103,26 @@ export const i18nDefault = {
     STUDY_OVERVIEW__NO_CDM_UPDATE_DATA_SOURCE: "Update data source",
     STUDY_OVERVIEW__NO_CDM_VIEW_SOURCE_INFO: "View source info",
     STUDY_OVERVIEW__NO_CDM_VIEW_RESOURCES: "View resources",
+    DC_IMPORT_DIALOG__TITLE: "Import data characterization",
+    DC_IMPORT_DIALOG__SUCCESS: "Data characterization results imported successfully for {0}",
+    DC_IMPORT_DIALOG__REPLACES_RUN: "This replaces the results of the last data characterization run.",
+    DC_IMPORT_DIALOG__LOADING:
+      "The files were uploaded and are being loaded. You can close this window, loading continues in the background.",
+    DC_IMPORT_DIALOG__ERROR_TYPE:
+      "This file type isn't supported. Only these file types can be added: ZIP and CSV. Choose one ZIP file, or up to three CSV files.",
+    DC_IMPORT_DIALOG__ERROR_UNPACKED_SIZE: "The content of this ZIP file is too large.",
+    DC_IMPORT_DIALOG__ERROR_EMPTY: "This file is empty. Choose a file that contains data characterization results.",
+    DC_IMPORT_DIALOG__ERROR_INVALID:
+      "This file doesn't contain data characterization results. Upload the results file exported from Achilles.",
+    DC_IMPORT_DIALOG__ERROR_MISSING:
+      "These Achilles tables are missing: {0}. Upload all three tables together, as CSV files or in one ZIP file.",
+    DC_IMPORT_DIALOG__ERROR_UNSUPPORTED:
+      "Data characterization results can't be uploaded for this type of data source.",
+    DC_IMPORT_DIALOG__ERROR_NO_VOCABULARY:
+      "There is no shared vocabulary yet. Add a data source with a vocabulary first, then try again.",
+    DC_IMPORT_DIALOG__ERROR_BUSY:
+      "Data characterization is still running for this data source. Try again when it has finished.",
+    DC_IMPORT_DIALOG__ERROR_LOAD_FAILED: "The results couldn't be loaded. Check the job's log and try again.",
     DQD_IMPORT_DIALOG__TITLE: "Import data quality",
     DQD_IMPORT_DIALOG__IMPORT: "Import",
     DQD_IMPORT_DIALOG__IMPORTING: "Importing…",

@@ -5,6 +5,7 @@ import { Study, ActionValue } from "../../../../types";
 import { useTranslation, useUser } from "../../../../contexts";
 import { useDataSourceController } from "../useDataSourceController";
 import { getAllowedDataSourceActions, isNoCdmDataSource, NO_CDM_ACTIONS } from "./dataSourceActions";
+import DataCharacterizationImportDialog from "./DataCharacterizationImportDialog";
 import DataQualityImportDialog from "./DataQualityImportDialog";
 
 interface DataSourceRowMenuProps {
@@ -18,6 +19,8 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
   const isUserAdmin = user.isUserAdmin;
   const filePicker = useRef<HTMLInputElement>(null);
   const [qualityFile, setQualityFile] = useState<File>();
+  const characterizationPicker = useRef<HTMLInputElement>(null);
+  const [characterizationFiles, setCharacterizationFiles] = useState<File[]>([]);
   const isSchemaUpdatable = ctrl.checkIfStudyIsUpdatable(dataset);
 
   const isDisabled = (actionVal: string) => {
@@ -37,6 +40,10 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
       { value: "data-quality", label: getText(i18nKeys.ACTION_SELECTOR__RUN_DATA_QUALITY) },
       { value: "upload-data-quality", label: getText(i18nKeys.ACTION_SELECTOR__UPLOAD_DATA_QUALITY) },
       { value: "data-characterization", label: getText(i18nKeys.ACTION_SELECTOR__RUN_DATA_CHARACTERIZATION) },
+      {
+        value: "upload-data-characterization",
+        label: getText(i18nKeys.ACTION_SELECTOR__UPLOAD_DATA_CHARACTERIZATION),
+      },
       { value: "version", label: getText(i18nKeys.ACTION_SELECTOR__CREATE_DATA_MART) },
       { value: "update", label: getText(i18nKeys.ACTION_SELECTOR__UPDATE_SCHEMA) },
       { value: "release", label: getText(i18nKeys.ACTION_SELECTOR__CREATE_RELEASE) },
@@ -64,7 +71,7 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
   const items: MenuItem[] = useMemo(() => {
     // Uploads are for system admins only, as the upload route is.
     const allowed = getAllowedDataSourceActions(dataset).filter(
-      (action) => action !== "upload-data-quality" || user.isSystemAdmin
+      (action) => !action.startsWith("upload-") || user.isSystemAdmin
     );
     const toItem = (action: { value: ActionValue; label: string }): MenuItem => ({
       label: action.label,
@@ -118,6 +125,8 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
         return ctrl.handleDataQuality(dataset);
       case "upload-data-quality":
         return filePicker.current?.click();
+      case "upload-data-characterization":
+        return characterizationPicker.current?.click();
       case "data-characterization":
         return ctrl.handleDataCharacterization(dataset);
       case "create-cache":
@@ -151,6 +160,25 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
       />
       {qualityFile && (
         <DataQualityImportDialog dataset={dataset} file={qualityFile} onClose={() => setQualityFile(undefined)} />
+      )}
+      <input
+        ref={characterizationPicker}
+        type="file"
+        accept=".zip,.csv"
+        multiple
+        hidden
+        data-testid="dc-import-file-picker"
+        onChange={(event) => {
+          setCharacterizationFiles(Array.from(event.target.files ?? []));
+          event.target.value = "";
+        }}
+      />
+      {characterizationFiles.length > 0 && (
+        <DataCharacterizationImportDialog
+          dataset={dataset}
+          files={characterizationFiles}
+          onClose={() => setCharacterizationFiles([])}
+        />
       )}
       <Menu
         items={items}

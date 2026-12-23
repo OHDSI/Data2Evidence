@@ -1,18 +1,12 @@
 import React, { FC, useEffect, useRef, useState } from "react";
-import Divider from "@mui/material/Divider";
-import FormControl from "@mui/material/FormControl";
-import FormLabel from "@mui/material/FormLabel";
-import Grid from "@mui/material/Grid";
-import { Button, Dialog, TermsOfUseIcon } from "@portal/components";
 import { api } from "../../../../axios/api";
 import { useFeedback, useTranslation } from "../../../../contexts";
 import { useResourceUploadConfig } from "../../../../hooks";
 import { Study } from "../../../../types";
-import { getFileExtension, getFileSizeDisplay } from "../../../../utils";
+import { getFileExtension } from "../../../../utils";
 import { formatMaxFileSize } from "../../../../utils/resourceUpload";
 import { withNames } from "../../../../utils/withNames";
-// Same file field and actions as the resource upload dialog, as in the design.
-import "../DatasetResourcesDialog/DatasetResourceUploadConfirmDialog/DatasetResourceUploadConfirmDialog.scss";
+import ResultsImportDialog, { RESULTS_FILE_NAME } from "./ResultsImportDialog";
 
 type ImportError =
   | "type"
@@ -26,14 +20,13 @@ type ImportError =
   | "failed";
 
 const SERVER_ERRORS: ImportError[] = ["type", "size", "empty", "name", "corrupt", "invalid", "blocked", "scan-unavailable"];
-const FILE_NAME = /^[A-Za-z0-9 ._-]+$/;
 
 // The design's browser checks, in its order; the server checks the same again.
 export const checkDataQualityFile = (file: File, maxFileSizeBytes?: number): ImportError | undefined => {
   if (getFileExtension(file.name).toLowerCase() !== "json" || !["", "application/json"].includes(file.type)) return "type";
   if (maxFileSizeBytes !== undefined && file.size > maxFileSizeBytes) return "size";
   if (file.size === 0) return "empty";
-  if (!FILE_NAME.test(file.name)) return "name";
+  if (!RESULTS_FILE_NAME.test(file.name)) return "name";
   return undefined;
 };
 
@@ -89,62 +82,16 @@ const DataQualityImportDialog: FC<DataQualityImportDialogProps> = ({ dataset, fi
   };
 
   return (
-    <Dialog
-      className="dataset-resource-upload-confirm-dialog"
+    <ResultsImportDialog
       title={getText(i18nKeys.DQD_IMPORT_DIALOG__TITLE)}
-      closable
-      open
+      files={[file]}
+      fileTestId="dqd-import-file"
+      error={error && messages[error]}
+      importing={loading}
+      disabled={loadingConfig}
+      onImport={handleImport}
       onClose={onClose}
-      feedback={error ? { type: "error", message: messages[error] } : undefined}
-    >
-      <Divider />
-      <div className="dataset-resource-upload-confirm-dialog__content">
-        <FormControl variant="standard" fullWidth>
-          <FormLabel>{getText(i18nKeys.DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__FILE)}</FormLabel>
-          <Grid
-            container
-            data-testid="dqd-import-file"
-            className={`dataset-resource-upload-confirm-dialog__file${
-              error ? " dataset-resource-upload-confirm-dialog__file--error" : ""
-            }`}
-          >
-            <Grid item xs={7} style={{ overflowWrap: "anywhere" }}>
-              <TermsOfUseIcon style={{ marginRight: 10 }} />
-              {file.name}
-            </Grid>
-            <Grid item xs={3} justifyContent="flex-end">
-              {getFileSizeDisplay(file.size)}
-            </Grid>
-            <Grid item xs={2} justifyContent="flex-end">
-              {getFileExtension(file.name).toUpperCase()}
-            </Grid>
-          </Grid>
-        </FormControl>
-      </div>
-      <Divider />
-      {/* After an error the design offers only Dismiss. */}
-      <div className={`button-group-actions${error ? " button-group-actions--single" : ""}`}>
-        {error ? (
-          <Button text={getText(i18nKeys.DQD_IMPORT_DIALOG__DISMISS)} onClick={onClose} variant="outlined" block />
-        ) : (
-          <>
-            <Button
-              text={getText(i18nKeys.DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__CANCEL)}
-              onClick={onClose}
-              variant="outlined"
-              block
-            />
-            <Button
-              text={getText(loading ? i18nKeys.DQD_IMPORT_DIALOG__IMPORTING : i18nKeys.DQD_IMPORT_DIALOG__IMPORT)}
-              onClick={handleImport}
-              block
-              loading={loading}
-              disabled={loadingConfig}
-            />
-          </>
-        )}
-      </div>
-    </Dialog>
+    />
   );
 };
 

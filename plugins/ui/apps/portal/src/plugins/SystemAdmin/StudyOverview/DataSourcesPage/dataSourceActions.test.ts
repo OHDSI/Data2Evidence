@@ -8,6 +8,7 @@ describe("getAllowedDataSourceActions", () => {
     expect(getAllowedDataSourceActions(dataset)).toEqual(NO_CDM_ACTIONS);
     expect(NO_CDM_ACTIONS).toEqual([
       "upload-data-quality",
+      "upload-data-characterization",
       "metadata",
       "info",
       "permissions",
@@ -22,5 +23,11 @@ describe("getAllowedDataSourceActions", () => {
   it("adds the upload where a CDM data source can run data quality", () => {
     expect(getAllowedDataSourceActions({ type: "omop" } as Study)).toContain("upload-data-quality");
     expect(getAllowedDataSourceActions({ type: "study" } as Study)).not.toContain("upload-data-quality");
+  });
+
+  it("adds the characterization upload only where Atlas shows the results", () => {
+    expect(getAllowedDataSourceActions({ type: "webapi" } as Study)).toContain("upload-data-characterization");
+    expect(getAllowedDataSourceActions({ type: "omop" } as Study)).not.toContain("upload-data-characterization");
+    expect(getAllowedDataSourceActions({ type: "hana__omop" } as Study)).not.toContain("upload-data-characterization");
   });
 });
