@@ -48,6 +48,12 @@ class CopyParameters:
     dry_run: bool = False
     # Results-schema pass only: WebAPI-written tables there survive a refresh.
     protect_webapi_results: bool = False
+    # Create every table as an empty shell and copy no rows. Tables that already
+    # exist are left as they are, rows included.
+    structure_only: bool = False
+    # Data mart CDM pass: copy the vocabulary tables even when the table filter
+    # leaves them out, so the data mart always has its own vocabulary.
+    include_vocab_tables: bool = False
 
 
 class DatamartTableConfig(BaseModel):
@@ -126,6 +132,22 @@ class CreateCacheOptions(BaseModel):
     )
 
     datasets: Optional[List[Dict]] = Field(default=None)
+
+    # Build the results schema as empty tables instead of copying the parent's
+    # results. Set for a data mart of a WebAPI dataset: Atlas, Data
+    # Characterization and Patient Analytics fill its results schema themselves.
+    results_structure_only: bool = Field(default=False, alias="resultsStructureOnly")
+
+    @property
+    def runs_results_pass(self) -> bool:
+        """Whether the results schema is built after the CDM schema.
+
+        A snapshot config, even an empty one, skips the results copy, unless
+        the results schema is built structure-only, which copies no rows.
+        """
+        if not self.results_schema_name or self.results_schema_name == self.schema_name:
+            return False
+        return self.results_structure_only or not self.snapshot_copy_config
 
     @property
     def target_schema_name(self) -> str:

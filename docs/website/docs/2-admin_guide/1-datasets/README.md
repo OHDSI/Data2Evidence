@@ -54,6 +54,23 @@ Accessible via the **"Select action"** dropdown for each dataset:
 
 ---
 
+## Data marts of WebAPI datasets
+
+A data mart of a WebAPI dataset is an OMOP dataset with its own cache. It is registered as its own WebAPI source, so it appears in Atlas as a separate data source.
+
+- **Which datasets:** only WebAPI datasets that are not on HANA. The WebAPI dataset must have its own results schema, set and different from its CDM schema.
+- **Filters:** the table, cohort (patient) and date filters are available in the **Create data mart** dialog, alone or together. The data mart's results tables always start empty, whichever filters are set.
+- **Vocabulary:** the vocabulary tables are always included in a data mart, whether or not the table filter lists them.
+- **Results schema:** the data mart's results tables start empty. Atlas cohort generation, Data Characterization and Patient Analytics fill them.
+- **If the build does not start:** the request fails, but the data mart row is kept. Delete it and create the data mart again.
+- **If the build starts but the WebAPI registration fails:** the data mart is created, but it does not appear in Atlas. Retry the registration with `POST /system-portal/dataset/<data mart id>/sync-webapi-source`.
+- **Rebuilding:** use **Create cache** on the data mart. Do not call `refresh-cache` on a data mart: it is refused and reports `success: false`.
+- **Dashboards:** run **Data characterization** on the data mart after its first build completes, to fill its Atlas dashboards. Run it again after each **Create cache** to refresh them.
+- **Deleting:** the **Delete dataset** dialog deletes the data marts first, then the WebAPI dataset. Delete the data marts before the WebAPI dataset if you use the API directly; deleting the WebAPI dataset alone leaves its data marts without a parent. A data mart left without a parent can still be deleted: deleting it also removes its WebAPI source and role.
+- **Upgrading:** data marts of WebAPI datasets created before this release should be deleted and created again.
+
+---
+
 ## Permissions
 
 - Only users with appropriate dataset or platform-level roles (e.g., `Admin`) can execute most actions.

@@ -1,4 +1,5 @@
 import { assertEquals, assertThrows } from "jsr:@std/assert";
+import { DATAMART_CASES } from "../../../_shared/testing/webapi-datamart-cases.ts";
 import { isTruthyVariable, resolveDcTarget, webapiCacheSourceKey } from "./dcTarget.ts";
 
 Deno.test("webapi + postgres runs on the source with the registered results schema", () => {
@@ -172,3 +173,66 @@ Deno.test("datasets without a WebAPI source have no cache to clear", () => {
   assertEquals(webapiCacheSourceKey({ id: "ds1", type: "cdm", dialect: "postgres" }), undefined);
   assertEquals(webapiCacheSourceKey({ id: "", type: "webapi", dialect: "postgres" }), undefined);
 });
+
+const DATAMART = {
+  id: "dm1",
+  type: "omop",
+  dialect: "postgres",
+  resultsSchemaName: "cdm_results",
+  ownsWebApiSource: true,
+};
+
+Deno.test("a data mart stays on trex and writes into its registered results schema", () => {
+  assertEquals(resolveDcTarget(DATAMART, "ignored_override"), {
+    useSourceConnection: false,
+    resultsSchema: "cdm_results",
+  });
+});
+
+Deno.test("a data mart ignores a request for the source connection", () => {
+  // The source database is the parent's; only trex holds the data mart's cache.
+  assertEquals(resolveDcTarget(DATAMART, undefined, true), {
+    useSourceConnection: false,
+    resultsSchema: "cdm_results",
+  });
+});
+
+Deno.test("a data mart without a results schema fails fast as a client error", () => {
+  const error = assertThrows(
+    () => resolveDcTarget({ ...DATAMART, resultsSchemaName: "" }, undefined),
+    Error,
+    "data mart dm1 has no results schema configured",
+  );
+  assertEquals((error as Error & { statusCode?: number }).statusCode, 400);
+});
+
+Deno.test("a data mart's DC run clears the cache of its own WebAPI source", () => {
+  assertEquals(webapiCacheSourceKey(DATAMART), "dm1");
+});
+
+Deno.test("an omop row that owns no WebAPI source keeps the default handling", () => {
+  const row = { ...DATAMART, ownsWebApiSource: false };
+  assertEquals(resolveDcTarget(row, undefined), { useSourceConnection: false, resultsSchema: null });
+  assertEquals(webapiCacheSourceKey(row), undefined);
+});
+
+// The flow is told to preserve the results schema exactly when it is a fixed one.
+for (const c of DATAMART_CASES) {
+  Deno.test(`shared case "${c.name}": fixed results schema only for webapi rows and data marts`, () => {
+    const dataset = {
+      id: c.dataset.id,
+      type: c.dataset.type,
+      dialect: "postgres",
+      resultsSchemaName: "cdm_results",
+      ownsWebApiSource: c.ownsWebApiSource,
+    };
+    const target = resolveDcTarget(dataset, undefined);
+    const fixed = c.isDatamart || c.dataset.type === "webapi";
+    assertEquals(target.resultsSchema !== null, fixed);
+    assertEquals(webapiCacheSourceKey(dataset), fixed ? c.dataset.id : undefined);
+    if (c.isDatamart) {
+      // Never the webapi branch: that one runs on the parent's database.
+      assertEquals(target.useSourceConnection, false);
+    }
+  });
+}

@@ -42,6 +42,22 @@ function buildHanaConnectionUrl(dbCredential: any): string {
     return `${scheme}://${user}:${password}@${host}:${port}/${db}?${params.join("&")}`;
 }
 
+/**
+ * A WebAPI data mart is an `omop` dataset built from a `webapi` parent.
+ * Its `__srcdb` is the parent's live database, so its cohorts
+ * must stay in its own cache. A `webapi` row itself is never a data mart.
+ */
+export function isWebApiDatamart(
+    datasetType: string,
+    parentType: string | null | undefined
+): boolean {
+    return datasetType === "omop" && parentType === "webapi";
+}
+
+// Data-mart cohort definition ids start above this, so they cannot clash with
+// Atlas cohort ids, which share the data mart's COHORT table.
+export const DATAMART_COHORT_DEFINITION_ID_FLOOR = 999999999;
+
 function extractSessionVars(dbCredential: any): Record<string, string> {
     const out: Record<string, string> = {};
     for (const key of Object.keys(dbCredential || {})) {
@@ -79,7 +95,8 @@ export class CohortEndpoint {
         public dialect: string,
         public databaseCode: string,
         public datasetType: string,
-        private sourceResultsSchemaName?: string
+        private sourceResultsSchemaName?: string,
+        private isDatamart: boolean = false
     ) {}
 
     // TO_NVARCHAR and TO_DATE are HANA built-ins. Every other dialect reaches
@@ -105,7 +122,8 @@ export class CohortEndpoint {
         authMode: string,
         databaseCode: string,
         datasetType: string,
-        sourceResultsSchemaName: string = ""
+        sourceResultsSchemaName: string = "",
+        isDatamart: boolean = false
     ): Promise<CohortEndpoint> {
         let cohortResultsSchemaName;
         if (dialect === ANALYTICS_DB_DIALECTS.HANA && authMode === "JWT") {
@@ -158,7 +176,8 @@ export class CohortEndpoint {
             dialect,
             databaseCode,
             datasetType,
-            sourceResultsSchemaName
+            sourceResultsSchemaName,
+            isDatamart
         );
     }
 
@@ -244,7 +263,8 @@ export class CohortEndpoint {
                 );
             }
 
-            if (isWriteAction) {
+            // A data mart's __srcdb is its parent's database: write only to the cache.
+            if (isWriteAction && !this.isDatamart) {
                 // Additionally execute query on sourcedb
                 // Clone and manipulate query to execute on srcdb so that original query is unaffected
                 // Read from cache and insert into source in the same query execution
@@ -498,7 +518,11 @@ export class CohortEndpoint {
             SUBJECT_CONCEPT_ID
             )
         VALUES (
-            (SELECT COALESCE(MAX(COHORT_DEFINITION_ID),0)+1 FROM ${this.schemaName}.COHORT_DEFINITION),
+            (SELECT ${
+                this.isDatamart
+                    ? `GREATEST(MAX(COHORT_DEFINITION_ID), ${DATAMART_COHORT_DEFINITION_ID_FLOOR})+1`
+                    : "COALESCE(MAX(COHORT_DEFINITION_ID),0)+1"
+            } FROM ${this.schemaName}.COHORT_DEFINITION),
             %s, %s, %s, %s, %s, %s
             )`;
 

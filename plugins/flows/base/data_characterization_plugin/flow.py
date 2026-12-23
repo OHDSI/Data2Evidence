@@ -70,9 +70,7 @@ def data_characterization_plugin(options: DCOptionsType):
     # HANA-aware SQL (SYS.* catalogs, upper-case identifiers) instead of DuckDB's.
     dbdao.is_hana = is_hana
     use_trex_connection = options.use_trex_connection
-    # A webapi dataset's results schema holds WebAPI's cohorts, also in the cache
-    # (databricks): DC drops only its own tables there, never the schema.
-    owns_results_schema = use_trex_connection and not options.webapiSourceKey
+    owns_results_schema = options.owns_results_schema
 
     cdm_source = get_cdm_source(
         dbdao,
@@ -115,12 +113,16 @@ def data_characterization_plugin(options: DCOptionsType):
         achilles_params.schemaName = f"{catalog}.{options.schemaName}"
         achilles_params.vocabSchemaName = achilles_params.schemaName
 
-    if not use_trex_connection:
+    if not owns_results_schema:
         logger.info(
-            f"Source-connection run: results schema '{achilles_params.resultsSchema}' is the "
-            "dataset's registered WebAPI Results schema. Drop-schema-on-failure hooks are "
+            f"Results schema '{achilles_params.resultsSchema}' is shared with Atlas "
+            f"(source connection: {not use_trex_connection}). Drop-schema-on-failure hooks are "
             "DISABLED and only DC-owned tables are cleared."
         )
+
+    if options.checks_cache_catalog:
+        assert_cache_catalog(dbdao, options.cacheId)
+        logger.info(f"Confirmed the trex connection is on cache catalog '{options.cacheId}'")
 
     dc_schema = create_results_schema(
         achilles_params.resultsSchema,
@@ -128,7 +130,6 @@ def data_characterization_plugin(options: DCOptionsType):
         dbdao,
         logger,
         is_hana=is_hana,
-        use_trex_connection=use_trex_connection,
         owns_results_schema=owns_results_schema,
     )
 
@@ -257,16 +258,16 @@ def invalidate_trex_source_cache(options: DCOptionsType, dialect: str, logger):
         )
 
 
-def with_drop_schema_on_failure(task_obj, dbdao, results_schema: str, use_trex_connection: bool):
+def with_drop_schema_on_failure(task_obj, dbdao, results_schema: str, owns_results_schema: bool):
     """
-    Attach the DROP SCHEMA CASCADE failure hook, but ONLY for legacy trex runs.
+    Attach the DROP SCHEMA CASCADE failure hook, but ONLY for runs that own the schema.
 
-    Legacy runs create a throwaway per-run results schema, so dropping it on failure
-    is the correct cleanup. Source-connection runs write into the dataset's registered
-    WebAPI Results daimon schema — a live customer schema holding Atlas artifacts —
-    so a failed task must never drop it.
+    Legacy trex runs create a throwaway per-run results schema, so dropping it on
+    failure is the correct cleanup. Other runs write into a results schema that
+    holds Atlas artifacts (a webapi dataset's registered WebAPI Results daimon
+    schema, or a data mart's), so a failed task must never drop it.
     """
-    if not use_trex_connection:
+    if not owns_results_schema:
         return task_obj
     return task_obj.with_options(
         on_failure=[
@@ -281,7 +282,6 @@ def create_results_schema(
     dbdao,
     logger,
     is_hana: bool = False,
-    use_trex_connection: bool = True,
     owns_results_schema: bool = True,
 ):
     try:
@@ -337,18 +337,18 @@ def create_results_schema(
 
             enable_audit_policies_wo(dbdao, results_schema)
 
-        if use_trex_connection:
+        if owns_results_schema:
             create_and_assign_roles_wo = with_drop_schema_on_failure(
                 create_and_assign_roles_task, dbdao, results_schema, owns_results_schema
             )
 
             create_and_assign_roles_wo(dbdao, results_schema)
         else:
-            # Source-connection mode targets the customer's own database; DC must not
-            # create roles/users there or grant on their live Results schema.
+            # A source-connection run targets the customer's own database, and a
+            # shared results schema is not this run's to grant on.
             logger.info(
-                "Skipping create_and_assign_roles for source-connection run: "
-                f"'{results_schema}' is a customer-managed WebAPI Results schema "
+                "Skipping create_and_assign_roles: "
+                f"'{results_schema}' is a results schema shared with Atlas "
                 f"(dialect={dbdao.dialect})."
             )
 
@@ -466,6 +466,9 @@ def execute_achilles(achilles_params: AchillesParams, flow_run_id: str):
                     # the R side overrides the connection's `dbms` attribute to this value.
                     translateDialect="hana" if achilles_params.is_hana else "",
                     tempEmulationSchema=achilles_params.tempEmulationSchema,
+                    # A fixed results schema must not be written into the wrong
+                    # catalog, so a failed `USE` on any Achilles connection stops it.
+                    stopOnFailedUse=bool(achilles_params.preserveResultsSchema),
                 )
 
         run_achilles(achilles_params.outputFolder, achilles_params.excludeAnalysisIds)
@@ -591,15 +594,15 @@ def execute_achilles(achilles_params: AchillesParams, flow_run_id: str):
 
 
 @task(log_prints=True, task_run_name="drop_existing_achilles_tables_{results_schema}")
-def drop_existing_achilles_tables(results_schema: str, dbdao, use_trex_connection: bool = True):
+def drop_existing_achilles_tables(results_schema: str, dbdao, owns_results_schema: bool = True):
     logger = get_run_logger()
-    tables = tables_to_drop(use_trex_connection)
+    tables = tables_to_drop(owns_results_schema)
 
-    if not use_trex_connection:
+    if not owns_results_schema:
         logger.info(
-            f"Source-connection run: limiting the pre-run cleanup of '{results_schema}' to "
-            "DC-owned tables so Atlas artifacts (cohorts, IR analyses, pathways, heracles) "
-            "in the live WebAPI Results schema are preserved."
+            f"Limiting the pre-run cleanup of '{results_schema}' to DC-owned tables so "
+            "Atlas artifacts (cohorts, IR analyses, pathways, heracles) in the shared "
+            "results schema are preserved."
         )
 
     logger.info(f"Dropping existing Achilles tables in schema '{results_schema}': {tables}")

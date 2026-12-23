@@ -3,6 +3,7 @@ import { param, validationResult } from "express-validator";
 import { validateCreateCachedbFileFlowRunDto } from "../middlewares/CachedbValidatorMiddlewares.ts";
 import { CachedbService } from "../services/CachedbService.ts";
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
+import { getSnapshotConfigError } from "../../../_shared/webapi-datamart-config.ts";
 import { resolveCacheWriteTarget } from "../utils/cacheWriteTarget.ts";
 
 export class CachedbController {
@@ -68,9 +69,35 @@ export class CachedbController {
       let snapshotSchemaName;
       let cacheDataset;
 
+      // A data mart's cache is built from its parent (datasetId = parent,
+      // cacheDatasetId = data mart). Built on its own id it would get a copy of
+      // the parent's results data. The portal response names the parent
+      // sourceStudyId, not sourceDatasetId.
+      if (!cacheDatasetId && dataset.sourceStudyId) {
+        return res.status(400).json({
+          message:
+            "This dataset is a data mart. Rebuild it with Create cache, which builds it from its source dataset.",
+        });
+      }
+
       if (cacheDatasetId) {
         cacheDataset = await portalServerApi.getDataset(cacheDatasetId);
         snapshotSchemaName = cacheDataset.schemaName;
+      }
+
+      // A data mart of a WebAPI dataset gets the parent's results tables empty:
+      // Atlas, Data Characterization and Patient Analytics fill them, and a
+      // rebuild must keep what they wrote.
+      const resultsStructureOnly =
+        !!cacheDataset &&
+        cacheDataset.id !== dataset.id &&
+        dataset.type === "webapi";
+
+      const configError = resultsStructureOnly
+        ? getSnapshotConfigError(params.snapshotCopyConfig)
+        : null;
+      if (configError) {
+        return res.status(400).json({ message: configError });
       }
 
       // params.cacheId, when present, overrides the derived write target. Portal sends it
@@ -96,7 +123,8 @@ export class CachedbController {
           resultsSchemaName,
           snapshotSchemaName,
           snapshotCopyConfig,
-          vocabSchemaName
+          vocabSchemaName,
+          resultsStructureOnly,
         },
         token
       );

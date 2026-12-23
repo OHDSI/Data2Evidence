@@ -20,7 +20,7 @@ describe('useDataSourceOptions', () => {
   })
 
   it('lists public datasets as no-access when signed out', async () => {
-    getPublicDatasetList.mockResolvedValue([{ id: 'p1', type: 'webapi', visibilityStatus: '', dataModel: 'omop', studyDetail: { name: 'Public one' } }])
+    getPublicDatasetList.mockResolvedValue([{ id: 'p1', type: 'webapi', ownsWebApiSource: true, visibilityStatus: '', dataModel: 'omop', studyDetail: { name: 'Public one' } }])
     const opts = useDataSourceOptions(() => null)
     await flushPromises()
     expect(fetchResearcherSources).not.toHaveBeenCalled()

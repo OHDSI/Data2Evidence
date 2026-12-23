@@ -39,6 +39,9 @@ export interface IDataset {
   tenant?: ITenant;
   fhirDatasetId?: string;
   flowParameters?: DatasetFlowParameters | null;
+  // True when the dataset is registered as its own WebAPI source: a webapi or
+  // hana__omop row, or a data mart (an omop row whose parent is webapi).
+  ownsWebApiSource?: boolean;
 }
 
 // TODO: Remove when we switch from study to dataset entirely
@@ -183,6 +186,7 @@ export interface IDatasetResponseDto {
   plugin: string;
   fhirDatasetId?: string;
   flowParameters?: DatasetFlowParameters | null;
+  ownsWebApiSource?: boolean;
 }
 
 export interface IDatasetSearchDto {

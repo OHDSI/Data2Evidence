@@ -651,3 +651,67 @@ describe('WebApiSourceService.resyncAllSources', () => {
     assertEquals(keys, ['ok-1', 'ok-2'])
   })
 })
+
+// A data mart's cache is built only by the data-mart flow. A sync that also
+// started a WebAPI cache build would rebuild it as a plain copy.
+describe('WebApiSourceService — sync without a cache build', () => {
+  it('registers the source but starts no cache build', async () => {
+    const { api, jobPlugins, methods } = createApiStub()
+    const service = new WebApiSourceService(api as never, jobPlugins as never)
+
+    await service.syncSourceForDataset(datasetWithDialect('postgres'), detail, credentials, 'tok', false)
+
+    assertEquals(methods().includes('createSource'), true)
+    assertEquals(methods().includes('createCacheFlowRun'), false)
+  })
+
+  it('starts no cache build when the source registration fails', async () => {
+    const { api, jobPlugins, methods } = createApiStub()
+    api.createSource = () => Promise.reject(new Error('500 boom'))
+    const service = new WebApiSourceService(api as never, jobPlugins as never)
+
+    await assertRejects(
+      () => service.syncSourceForDataset(datasetWithDialect('postgres'), detail, credentials, 'tok', false),
+      Error,
+      '500 boom',
+    )
+    assertEquals(methods().includes('createCacheFlowRun'), false)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+
+  it('starts no cache build when the dialect is unsupported', async () => {
+    const { api, jobPlugins, methods } = createApiStub()
+    const service = new WebApiSourceService(api as never, jobPlugins as never)
+
+    await service.syncSourceForDataset(datasetWithDialect('duckdb'), detail, credentials, 'tok', false)
+
+    assertEquals(methods().includes('createCacheFlowRun'), false)
+  })
+
+  it('still starts the cache build by default', async () => {
+    const { api, jobPlugins, methods } = createApiStub()
+    const service = new WebApiSourceService(api as never, jobPlugins as never)
+
+    await service.syncSourceForDataset(datasetWithDialect('postgres'), detail, credentials)
+
+    assertEquals(methods().includes('createCacheFlowRun'), true)
+  })
+
+  it('resyncAllSources builds no cache for a target marked startCacheBuild=false', async () => {
+    const { api, jobPlugins, calls } = createApiStub()
+    const targets = [
+      { dataset: { ...datasetWithDialect('postgres'), id: 'webapi-1' }, detail, credentials, startCacheBuild: true },
+      { dataset: { ...datasetWithDialect('postgres'), id: 'datamart-1' }, detail, credentials, startCacheBuild: false },
+    ]
+    const loader = { listSyncTargets: () => Promise.resolve(targets) }
+    const service = new WebApiSourceService(api as never, jobPlugins as never, loader as never)
+
+    const result = await service.resyncAllSources('tok')
+
+    assertEquals(result.synced, ['webapi-1', 'datamart-1'])
+    const registered = calls.filter((c) => c.method === 'createSource').map((c) => (c.args[0] as { key: string }).key)
+    assertEquals(registered, ['webapi-1', 'datamart-1'])
+    const built = calls.filter((c) => c.method === 'createCacheFlowRun').map((c) => c.args[0])
+    assertEquals(built, ['webapi-1'])
+  })
+})

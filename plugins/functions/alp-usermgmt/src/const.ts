@@ -15,6 +15,12 @@ export const LOGTO_TO_INTERNAL_ROLES: Record<string, string> = Object.fromEntrie
   Object.entries(LOGTO_ROLE_NAMES).map(([internal, logto]) => [logto, internal])
 )
 
+// The dataset type a researcher role is built for. A data mart is an `omop` row
+// that the portal reports as owning a WebAPI source; its role needs the same
+// per-source scope as a `webapi` dataset.
+export const roleDatasetType = (dataset: { type?: string; ownsWebApiSource?: boolean }): string | undefined =>
+  dataset.type === 'omop' && dataset.ownsWebApiSource ? 'webapi' : dataset.type
+
 export const GROUP_NAME_PARTS = {
   TID: 'TID',
   STUDYID: 'SID',
