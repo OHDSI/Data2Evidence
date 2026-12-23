@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getCheckResults, getDataQualityOverview, getLatestDataQualityFlowRun } from './dqd';
+import { getCheckResults, getDataQualityOverview, getLatestDataQualityFlowRun, uploadInfoOf } from './dqd';
 
 const token = 'access-token';
 
@@ -164,5 +164,21 @@ describe('getCheckResults', () => {
     await expect(getCheckResults('run-1', 'dataset-1', token)).rejects.toThrow(
       'Unable to load data quality results. Please try again.',
     );
+  });
+});
+
+describe('uploadInfoOf', () => {
+  it('reads the uploader and upload time from an uploaded run, and nothing from a real run', () => {
+    const run = { id: 'r', state: { type: 'COMPLETED' as const } };
+    expect(uploadInfoOf(null)).toBeUndefined();
+    expect(uploadInfoOf(run)).toBeUndefined();
+    expect(uploadInfoOf({ ...run, parameters: { options: { uploadedBy: '' } } })).toBeUndefined();
+    expect(
+      uploadInfoOf({
+        ...run,
+        expected_start_time: '2026-12-23T08:29:15Z',
+        parameters: { options: { uploadedBy: 'alex' } },
+      }),
+    ).toEqual({ uploadedBy: 'alex', uploadedAt: '2026-12-23T08:29:15Z' });
   });
 });

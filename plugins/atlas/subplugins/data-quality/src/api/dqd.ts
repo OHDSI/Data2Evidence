@@ -44,6 +44,21 @@ export type FlowRunStateType =
 export interface FlowRun {
   id: string;
   state: { type: FlowRunStateType };
+  /** Prefect's creation time; for an uploaded result, the upload time. */
+  expected_start_time?: string | null;
+  parameters?: { options?: { uploadedBy?: string } };
+}
+
+/** Who uploaded a result and when; undefined for a result from a real run. */
+export interface UploadInfo {
+  uploadedBy: string;
+  uploadedAt?: string;
+}
+
+export function uploadInfoOf(run: FlowRun | null | undefined): UploadInfo | undefined {
+  const uploadedBy = run?.parameters?.options?.uploadedBy;
+  if (typeof uploadedBy !== 'string' || !uploadedBy) return undefined;
+  return { uploadedBy, uploadedAt: run?.expected_start_time ?? undefined };
 }
 
 export interface OverviewCategoryRow {

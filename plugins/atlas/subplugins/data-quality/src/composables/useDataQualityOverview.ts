@@ -3,6 +3,7 @@ import {
   getDataQualityOverview,
   type FlowRunStateType,
   type OverviewResults,
+  type UploadInfo,
 } from '../api/dqd';
 import { useLatestFlowRun } from './useLatestFlowRun';
 
@@ -18,6 +19,8 @@ export interface UseDataQualityOverview {
   status: Ref<DataQualityStatus>;
   overview: Ref<OverviewResults | null>;
   flowRunStateType: Ref<FlowRunStateType | undefined>;
+  /** Set when the latest result was uploaded rather than run. */
+  upload: Ref<UploadInfo | undefined>;
   /** Only meaningful while `status` is 'error'. */
   errorMessage: Ref<string>;
   /** Re-runs the load behind the error state's Retry button. */
@@ -39,6 +42,7 @@ export function useDataQualityOverview(
     status: run.status,
     overview: run.result,
     flowRunStateType: run.flowRunStateType,
+    upload: run.upload,
     errorMessage: run.errorMessage,
     retry: run.retry,
   };
