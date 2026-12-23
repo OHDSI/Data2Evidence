@@ -41,15 +41,59 @@
   padding: 0;
 }
 
+// A main feature and its sub-features form one block: dividers only between blocks.
+.feature__item + .feature__item {
+  border-top: 1px solid var(--d2e-color-neutral-lighter);
+}
+
+.feature__sub-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  &[hidden] {
+    display: none;
+  }
+
+  .feature__item + .feature__item {
+    border-top: none;
+  }
+}
+
 .feature__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--d2e-spacing-m);
   padding: var(--d2e-spacing-s) var(--d2e-spacing-m);
+}
 
-  & + & {
-    border-top: 1px solid var(--d2e-color-neutral-lighter);
+// Sub-features are indented under their main feature.
+.feature__item--sub > .feature__row {
+  padding-left: calc(var(--d2e-spacing-m) + 40px);
+}
+
+.feature__title {
+  display: flex;
+  align-items: center;
+  gap: var(--d2e-spacing-xs);
+}
+
+.feature__expand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: var(--d2e-radius-sm);
+  background: none;
+  color: var(--d2e-color-neutral-black);
+  font-size: 18px;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--d2e-color-primary);
+    outline-offset: 1px;
   }
 }
 

@@ -685,6 +685,7 @@
   "FEATURE__SAVE": "Änderungen speichern",
   "FEATURE__STRATEGUS": "Analyse",
   "FEATURE__STRATEGUS_DESCRIPTION": "Ermöglicht Benutzern, die Analyseseite anzusehen.",
+  "FEATURE__SUB_FEATURES_OF": "Unterfunktionen von {0}",
   "FEATURE__SUBTITLE": "Funktionen ein- oder ausschalten.",
   "FEATURE__SUCCESS": "Änderungen gespeichert",
   "FEATURE__TERMINOLOGY": "Terminologie",

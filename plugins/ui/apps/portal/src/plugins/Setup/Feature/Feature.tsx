@@ -1,5 +1,7 @@
 import React, { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { ThemeProvider } from "@mui/material";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Button, PageHeader, Spinner, Switch, buildMuiTheme } from "ui-react";
 import "ui-react/tokens.css";
 import "ui-react/style.css";
@@ -8,7 +10,7 @@ import { useFeedback, useTranslation } from "../../../contexts";
 import { LanguageMappings } from "../../../contexts/app-context/hooks/use-translation";
 import { api } from "../../../axios/api";
 import { IFeature } from "../../../types";
-import { FEATURE_GROUPS } from "./featureLayout";
+import { FEATURE_GROUPS, FeatureRow, allLayoutRows } from "./featureLayout";
 import "./Feature.scss";
 
 const d2eTheme = buildMuiTheme();
@@ -19,6 +21,8 @@ interface ShownRow {
   feature: string;
   name: string;
   description?: string;
+  /** Shown indented under this row. Empty for a sub-feature and for a flag without any. */
+  subFeatures: ShownRow[];
 }
 
 interface ShownGroup {
@@ -59,24 +63,28 @@ export const Feature: FC = () => {
 
   const groups = useMemo((): ShownGroup[] => {
     const returned = new Set(features.map((f) => f.feature));
-    const listed = new Set(FEATURE_GROUPS.flatMap((g) => g.rows.map((r) => r.feature)));
+    const listed = new Set(allLayoutRows().map((r) => r.feature));
+    const toShown = (row: FeatureRow, subFeatures: ShownRow[] = []): ShownRow => ({
+      feature: row.feature,
+      name: getText(row.nameKey),
+      description: row.descriptionKey ? getText(row.descriptionKey) : undefined,
+      subFeatures,
+    });
 
     const shown: ShownGroup[] = FEATURE_GROUPS.map((group) => ({
       id: group.id,
       title: getText(group.titleKey),
       // A listed flag the backend did not return (e.g. its plugin is not installed) is left out.
-      rows: group.rows
-        .filter((row) => returned.has(row.feature))
-        .map((row) => ({
-          feature: row.feature,
-          name: getText(row.nameKey),
-          description: row.descriptionKey ? getText(row.descriptionKey) : undefined,
-        })),
+      // If that is a main feature, its sub-features that were returned are shown as plain rows.
+      rows: group.rows.flatMap((row) => {
+        const subFeatures = (row.subFeatures ?? []).filter((sub) => returned.has(sub.feature)).map((sub) => toShown(sub));
+        return returned.has(row.feature) ? [toShown(row, subFeatures)] : subFeatures;
+      }),
     })).filter((group) => group.rows.length > 0);
 
     const others = features
       .filter((f) => !listed.has(f.feature))
-      .map((f) => ({ feature: f.feature, name: getFeatureLabel(f) }))
+      .map((f) => ({ feature: f.feature, name: getFeatureLabel(f), subFeatures: [] }))
       .sort((a, b) => a.name.localeCompare(b.name));
     if (others.length > 0) {
       shown.push({ id: "other", title: getText(i18nKeys.FEATURE__GROUP_OTHER), rows: others });
@@ -84,12 +92,62 @@ export const Feature: FC = () => {
     return shown;
   }, [features, getText, getFeatureLabel, i18nKeys]);
 
+  // Main feature -> its shown sub-features, and sub-feature -> its main feature.
+  const { subFeaturesOf, mainFeatureOf } = useMemo(() => {
+    const subs: Record<string, string[]> = {};
+    const main: Record<string, string> = {};
+    groups.forEach((group) =>
+      group.rows.forEach((row) => {
+        if (row.subFeatures.length === 0) return;
+        subs[row.feature] = row.subFeatures.map((sub) => sub.feature);
+        row.subFeatures.forEach((sub) => (main[sub.feature] = row.feature));
+      })
+    );
+    return { subFeaturesOf: subs, mainFeatureOf: main };
+  }, [groups]);
+
+  // Main features whose sub-features are hidden. All are expanded at first.
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+
+  const toggleCollapsed = useCallback((feature: string) => {
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(feature)) next.delete(feature);
+      else next.add(feature);
+      return next;
+    });
+  }, []);
+
   const changed = useMemo(() => Object.keys(draft).filter((key) => draft[key] !== saved[key]), [draft, saved]);
   const hasChanges = changed.length > 0;
 
-  const handleToggle = useCallback((feature: string, isEnabled: boolean) => {
-    setDraft((current) => ({ ...current, [feature]: isEnabled }));
-  }, []);
+  // Toggle rules for main and sub-features. They only act on a click: saved
+  // values are shown as they are, even where a sub-feature is on and its main
+  // feature is off.
+  const handleToggle = useCallback(
+    (feature: string, isEnabled: boolean) => {
+      const subFeatures = subFeaturesOf[feature] ?? [];
+      const mainFeature = mainFeatureOf[feature];
+      setDraft((current) => {
+        const next = { ...current, [feature]: isEnabled };
+        // A main feature takes all its sub-features with it, on or off.
+        subFeatures.forEach((sub) => (next[sub] = isEnabled));
+        // A sub-feature can't work without its main feature, so turning it on turns that on too.
+        if (isEnabled && mainFeature) next[mainFeature] = true;
+        return next;
+      });
+      // Show the sub-features that were just turned on.
+      if (isEnabled && subFeatures.length > 0) {
+        setCollapsed((current) => {
+          if (!current.has(feature)) return current;
+          const next = new Set(current);
+          next.delete(feature);
+          return next;
+        });
+      }
+    },
+    [subFeaturesOf, mainFeatureOf]
+  );
 
   const handleDiscard = useCallback(() => setDraft(saved), [saved]);
 
@@ -122,6 +180,24 @@ export const Feature: FC = () => {
 
   if (error) console.error(error.message);
 
+  const renderRow = (row: ShownRow, expandButton?: React.ReactNode) => (
+    <div className="feature__row" data-testid={`feature-row-${row.feature}`}>
+      <div className="feature__text">
+        <div className="feature__title">
+          <span className="feature__name">{row.name}</span>
+          {expandButton}
+        </div>
+        {row.description && <p className="feature__description">{row.description}</p>}
+      </div>
+      <Switch
+        checked={draft[row.feature] ?? false}
+        ariaLabel={row.name}
+        disabled={saving}
+        onChange={(isEnabled) => handleToggle(row.feature, isEnabled)}
+      />
+    </div>
+  );
+
   return (
     <ThemeProvider theme={d2eTheme}>
       <div className="feature">
@@ -151,20 +227,38 @@ export const Feature: FC = () => {
                     {group.title}
                   </h2>
                   <ul className="feature__list">
-                    {group.rows.map((row) => (
-                      <li key={row.feature} className="feature__row" data-testid={`feature-row-${row.feature}`}>
-                        <div className="feature__text">
-                          <span className="feature__name">{row.name}</span>
-                          {row.description && <p className="feature__description">{row.description}</p>}
-                        </div>
-                        <Switch
-                          checked={draft[row.feature] ?? false}
-                          ariaLabel={row.name}
-                          disabled={saving}
-                          onChange={(isEnabled) => handleToggle(row.feature, isEnabled)}
-                        />
-                      </li>
-                    ))}
+                    {group.rows.map((row) => {
+                      const isExpanded = !collapsed.has(row.feature);
+                      const subListId = `feature-sub-features-${row.feature}`;
+                      return (
+                        <li key={row.feature} className="feature__item">
+                          {renderRow(
+                            row,
+                            row.subFeatures.length > 0 && (
+                              <button
+                                type="button"
+                                className="feature__expand"
+                                aria-expanded={isExpanded}
+                                aria-controls={subListId}
+                                aria-label={getText(i18nKeys.FEATURE__SUB_FEATURES_OF, [row.name])}
+                                onClick={() => toggleCollapsed(row.feature)}
+                              >
+                                {isExpanded ? <ExpandLessIcon fontSize="inherit" /> : <ExpandMoreIcon fontSize="inherit" />}
+                              </button>
+                            )
+                          )}
+                          {row.subFeatures.length > 0 && (
+                            <ul id={subListId} className="feature__sub-list" hidden={!isExpanded}>
+                              {row.subFeatures.map((sub) => (
+                                <li key={sub.feature} className="feature__item feature__item--sub">
+                                  {renderRow(sub)}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               ))}

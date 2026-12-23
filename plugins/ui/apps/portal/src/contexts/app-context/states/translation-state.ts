@@ -746,6 +746,7 @@ export const i18nDefault = {
       "Enables the Notebook feature, giving users access to a code notebook environment for custom analysis.",
     FEATURE__STRATEGUS: "Analysis",
     FEATURE__STRATEGUS_DESCRIPTION: "Enables users to view the Analysis page.",
+    FEATURE__SUB_FEATURES_OF: "Sub-features of {0}",
     FEATURE__SUBTITLE: "Switch features on or off.",
     FEATURE__SUCCESS: "Changes saved",
     FEATURE__TERMINOLOGY: "Terminology",

@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Feature } from "./Feature";
-import { FEATURE_GROUPS } from "./featureLayout";
+import { FEATURE_GROUPS, allLayoutRows } from "./featureLayout";
 import { api } from "../../../axios/api";
 import { i18nDefault } from "../../../contexts/app-context/states/translation-state";
 import de from "../../../../public/translations/de.json";
@@ -22,7 +22,11 @@ jest.mock("../../../hooks", () => ({
 const mockSetFeedback = jest.fn();
 // Every key resolves to its English text, so the page is asserted as admins read it.
 const mockTranslation = {
-  getText: (key: string) => (i18nDefault.default as Record<string, string>)[key] ?? key,
+  getText: (key: string, params: string[] = []) =>
+    params.reduce(
+      (text, param, i) => text.replace(`{${i}}`, param),
+      (i18nDefault.default as Record<string, string>)[key] ?? key
+    ),
   i18nKeys: new Proxy(
     {},
     { get: (_t, key) => key, has: (_t, key) => key in (i18nDefault.default as Record<string, string>) }
@@ -35,12 +39,15 @@ jest.mock("../../../contexts", () => ({
 
 const setFeatures = api.systemPortal.setFeatures as jest.Mock;
 
-const allFlags = (isEnabled: boolean): IFeature[] =>
-  FEATURE_GROUPS.flatMap((g) => g.rows.map((r) => ({ feature: r.feature, isEnabled })));
+const allFlags = (isEnabled: boolean): IFeature[] => allLayoutRows().map((r) => ({ feature: r.feature, isEnabled }));
+// All flags on, except the ones given.
+const flagsOffFor = (...off: string[]): IFeature[] =>
+  allFlags(true).map((f) => (off.includes(f.feature) ? { ...f, isEnabled: false } : f));
 
 const toggle = (name: string) => screen.getByRole("switch", { name });
 const saveButton = () => screen.getByRole("button", { name: "Save changes" });
 const discardButton = () => screen.getByRole("button", { name: "Discard changes" });
+const expandButton = (mainName: string) => screen.getByRole("button", { name: `Sub-features of ${mainName}` });
 
 beforeEach(() => {
   mockFeatures = allFlags(true);
@@ -179,12 +186,163 @@ describe("Feature flags page", () => {
   });
 });
 
+describe("Feature flags page: main and sub-features", () => {
+  const subFeatureNames = (mainFeature: string) =>
+    Array.from(
+      screen
+        .getByTestId(`feature-row-${mainFeature}`)
+        .closest("li")!
+        .querySelectorAll(".feature__item--sub .feature__name")
+    ).map((el) => el.textContent);
+
+  it("shows each main feature's sub-features indented under it", () => {
+    render(<Feature />);
+
+    expect(subFeatureNames("conceptSets")).toEqual(["Concept record counts"]);
+    expect(subFeatureNames("dataExploration")).toEqual(["Admin-only sharing"]);
+    expect(subFeatureNames("strategus")).toEqual(["Wizard", "Dashboard"]);
+    // Flags without sub-features have no chevron.
+    expect(screen.queryByRole("button", { name: "Sub-features of Studies" })).toBeNull();
+  });
+
+  it("collapses and expands the sub-features with the chevron, starting expanded", async () => {
+    render(<Feature />);
+    expect(expandButton("Analysis")).toHaveAttribute("aria-expanded", "true");
+    expect(toggle("Wizard")).toBeInTheDocument();
+
+    await userEvent.click(expandButton("Analysis"));
+    expect(expandButton("Analysis")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("switch", { name: "Wizard" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Dashboard" })).toBeNull();
+    // Other main features stay expanded.
+    expect(toggle("Admin-only sharing")).toBeInTheDocument();
+
+    await userEvent.click(expandButton("Analysis"));
+    expect(expandButton("Analysis")).toHaveAttribute("aria-expanded", "true");
+    expect(toggle("Wizard")).toBeInTheDocument();
+  });
+
+  it("turns all sub-features off when their main feature is turned off", async () => {
+    setFeatures.mockResolvedValue([]);
+    render(<Feature />);
+
+    await userEvent.click(toggle("Analysis"));
+
+    expect(toggle("Analysis")).not.toBeChecked();
+    expect(toggle("Wizard")).not.toBeChecked();
+    expect(toggle("Dashboard")).not.toBeChecked();
+    // Unrelated flags are left alone.
+    expect(toggle("Admin-only sharing")).toBeChecked();
+
+    await userEvent.click(saveButton());
+    await waitFor(() => expect(setFeatures).toHaveBeenCalledTimes(1));
+    expect(setFeatures.mock.calls[0][0]).toEqual(
+      expect.arrayContaining([
+        { feature: "strategus", isEnabled: false },
+        { feature: "wizards", isEnabled: false },
+        { feature: "shinyLive", isEnabled: false },
+      ])
+    );
+    expect(setFeatures.mock.calls[0][0]).toHaveLength(3);
+  });
+
+  it("turns all sub-features on when their main feature is turned on, and they can then be turned off one by one", async () => {
+    mockFeatures = flagsOffFor("strategus", "wizards", "shinyLive");
+    render(<Feature />);
+
+    await userEvent.click(toggle("Analysis"));
+    expect(toggle("Analysis")).toBeChecked();
+    expect(toggle("Wizard")).toBeChecked();
+    expect(toggle("Dashboard")).toBeChecked();
+
+    await userEvent.click(toggle("Dashboard"));
+    expect(toggle("Dashboard")).not.toBeChecked();
+    expect(toggle("Wizard")).toBeChecked();
+    expect(toggle("Analysis")).toBeChecked();
+  });
+
+  it("expands a collapsed main feature when it is turned on, showing its sub-features turned on", async () => {
+    mockFeatures = flagsOffFor("dataExploration", "adminOnlySharing");
+    render(<Feature />);
+    await userEvent.click(expandButton("Data exploration"));
+    expect(screen.queryByRole("switch", { name: "Admin-only sharing" })).toBeNull();
+
+    await userEvent.click(toggle("Data exploration"));
+
+    expect(expandButton("Data exploration")).toHaveAttribute("aria-expanded", "true");
+    expect(toggle("Admin-only sharing")).toBeChecked();
+  });
+
+  it("keeps a collapsed main feature collapsed when it is turned off", async () => {
+    render(<Feature />);
+    await userEvent.click(expandButton("Concept"));
+
+    await userEvent.click(toggle("Concept"));
+
+    expect(expandButton("Concept")).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("turns the main feature on when a sub-feature is turned on while it is off", async () => {
+    mockFeatures = flagsOffFor("strategus", "wizards", "shinyLive");
+    render(<Feature />);
+
+    await userEvent.click(toggle("Wizard"));
+
+    expect(toggle("Wizard")).toBeChecked();
+    expect(toggle("Analysis")).toBeChecked();
+    // Only the main feature follows; the other sub-feature stays off.
+    expect(toggle("Dashboard")).not.toBeChecked();
+  });
+
+  it("leaves the main feature on when a sub-feature is turned off", async () => {
+    render(<Feature />);
+
+    await userEvent.click(toggle("Concept record counts"));
+
+    expect(toggle("Concept record counts")).not.toBeChecked();
+    expect(toggle("Concept")).toBeChecked();
+  });
+
+  it("shows saved values as they are, even a sub-feature on under a main feature that is off", () => {
+    mockFeatures = flagsOffFor("conceptSets");
+    render(<Feature />);
+
+    expect(toggle("Concept")).not.toBeChecked();
+    expect(toggle("Concept record counts")).toBeChecked();
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("puts back the sub-features a main feature changed on Discard", async () => {
+    render(<Feature />);
+    await userEvent.click(toggle("Analysis"));
+
+    await userEvent.click(discardButton());
+
+    expect(toggle("Analysis")).toBeChecked();
+    expect(toggle("Wizard")).toBeChecked();
+    expect(toggle("Dashboard")).toBeChecked();
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("shows sub-features as plain rows when the backend does not return their main feature", async () => {
+    mockFeatures = allFlags(true).filter((f) => f.feature !== "strategus");
+    render(<Feature />);
+
+    expect(screen.queryByRole("switch", { name: "Analysis" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sub-features of Analysis" })).toBeNull();
+    expect(screen.getByTestId("feature-row-wizards").closest("li")).not.toHaveClass("feature__item--sub");
+
+    // Without a main feature, turning one off affects nothing else.
+    await userEvent.click(toggle("Wizard"));
+    expect(toggle("Dashboard")).toBeChecked();
+  });
+});
+
 // Every text key the page shows: the layout's, plus the header, buttons and messages.
 const PAGE_KEYS = [
-  ...FEATURE_GROUPS.flatMap((g) => [
-    g.titleKey,
-    ...g.rows.flatMap((r) => [r.nameKey, ...(r.descriptionKey ? [r.descriptionKey] : [])]),
-  ]),
+  ...FEATURE_GROUPS.map((g) => g.titleKey),
+  ...allLayoutRows().flatMap((r) => [r.nameKey, ...(r.descriptionKey ? [r.descriptionKey] : [])]),
+  "FEATURE__SUB_FEATURES_OF",
   "FEATURE__EYEBROW",
   "FEATURE__FEATURE_FLAGS",
   "FEATURE__SUBTITLE",
