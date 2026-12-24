@@ -2,9 +2,25 @@ import { ActionSelectorMap } from "../../../../constant";
 import { ActionValue, DatasetType, Study } from "../../../../types";
 import { DataSourceCategory, getDataSourceCategory } from "../dataSourceCategory";
 
-export const NO_CDM_ACTIONS: ActionValue[] = ["metadata", "permissions", "resources", "manage-metadata", "delete"];
+// In menu order, as designed for the No CDM tab.
+export const NO_CDM_ACTIONS: ActionValue[] = [
+  "upload-data-quality",
+  "metadata",
+  "info",
+  "permissions",
+  "resources",
+  "manage-dashboard",
+  "delete",
+];
 
-export const getAllowedDataSourceActions = (dataset: Study): ActionValue[] =>
-  getDataSourceCategory(dataset) === DataSourceCategory.NO_CDM
-    ? NO_CDM_ACTIONS
-    : ActionSelectorMap[dataset.type as DatasetType] ?? [];
+export const isNoCdmDataSource = (dataset: Study): boolean =>
+  getDataSourceCategory(dataset) === DataSourceCategory.NO_CDM;
+
+// Only types Atlas lists can show an uploaded result; omop (source + cache) is not one of them.
+const UPLOAD_TYPES: string[] = ["webapi", "hana__omop", "hana__non_omop"];
+
+export const getAllowedDataSourceActions = (dataset: Study): ActionValue[] => {
+  if (isNoCdmDataSource(dataset)) return NO_CDM_ACTIONS;
+  const actions = ActionSelectorMap[dataset.type as DatasetType] ?? [];
+  return UPLOAD_TYPES.includes(dataset.type ?? "") ? [...actions, "upload-data-quality"] : actions;
+};

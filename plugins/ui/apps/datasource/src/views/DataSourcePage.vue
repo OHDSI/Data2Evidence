@@ -29,7 +29,7 @@
               :key="item.id"
               :prepend-icon="item.icon"
               :title="item.label"
-              :active="item.id === DESCRIPTION_REPORT"
+              :active="item.id === activeReport"
               :data-testid="`d2e-datasource-sidebar-${item.id}`"
               rounded="0"
               class="ds-source-page__item"
@@ -49,7 +49,13 @@
           />
         </div>
         <AtlasCard padding="md">
+          <DataQualityParcel
+            v-if="activeReport !== DESCRIPTION_REPORT"
+            :source-key="sourceKey"
+            :item-id="dataQualityItemId(activeReport)"
+          />
           <DataSourceDescription
+            v-else
             :source-key="sourceKey"
             :token="token"
           />
@@ -64,13 +70,16 @@ import { computed } from 'vue'
 import { AtlasCard, AtlasList, AtlasListItem, AtlasPageShell } from '@ohdsi/atlas-ui'
 import DataSourceDescription from './DataSourceDescription.vue'
 import DataSourcePicker from '../components/DataSourcePicker.vue'
+import DataQualityParcel from '../components/DataQualityParcel.vue'
 import { useDataSourceOptions } from '../composables/useDataSourceOptions'
 import type { DataSourceCardVM } from '../composables/useDataSourceCatalog'
 import { useSidebarGroups } from '../composables/useSidebarGroups'
-import { DESCRIPTION_REPORT, atlasSourceHash, pluginSourceHash } from '../utils/routes'
+import { DESCRIPTION_REPORT, dataQualityItemId, isDataQualityItem, reportHash, sourceTargetHash } from '../utils/routes'
+import { visibleSidebar } from '../utils/sidebar'
 
 const props = defineProps<{
   sourceKey: string
+  report?: string | null
   token: string | null
   hasPermission?: (permission: string) => boolean
 }>()
@@ -79,20 +88,31 @@ const opts = useDataSourceOptions(() => props.token)
 const sidebar = useSidebarGroups(props.hasPermission)
 
 const current = computed(() => opts.sources.value.find(s => s.id === props.sourceKey) ?? null)
-const subtitle = computed(() => (current.value ? `${current.value.name} — Description` : ''))
 
-const groups = computed(() => {
-  if (current.value?.canViewReports) return sidebar.value
-  const description = sidebar.value.flatMap(g => g.items).find(i => i.id === DESCRIPTION_REPORT)
-  return description ? [{ label: 'Overview', items: [description] }] : []
+// Only data quality of a source without a WebAPI source is shown here; anything else falls back to Description.
+const activeReport = computed(() => {
+  const source = current.value
+  const report = props.report
+  return report && isDataQualityItem(report) && source?.canViewDataQuality && !source.hasWebApiSource
+    ? report
+    : DESCRIPTION_REPORT
 })
 
+const activeLabel = computed(() =>
+  sidebar.value.flatMap(g => g.items).find(i => i.id === activeReport.value)?.label ?? 'Description')
+const subtitle = computed(() => (current.value ? `${current.value.name} — ${activeLabel.value}` : ''))
+
+const groups = computed(() => visibleSidebar(sidebar.value, {
+  canViewReports: !!current.value?.canViewReports,
+  canViewDataQuality: !!current.value?.canViewDataQuality,
+}))
+
 function openReport(id: string): void {
-  if (id !== DESCRIPTION_REPORT) window.location.hash = atlasSourceHash(props.sourceKey, id)
+  if (current.value) window.location.hash = reportHash(current.value, id)
 }
 
 function onSelect(source: DataSourceCardVM): void {
-  window.location.hash = pluginSourceHash(source.id)
+  window.location.hash = sourceTargetHash(source, window.location.hash)
 }
 </script>
 

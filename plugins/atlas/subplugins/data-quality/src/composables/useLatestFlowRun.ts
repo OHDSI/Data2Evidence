@@ -2,7 +2,9 @@ import { computed, onUnmounted, ref, shallowRef, watch, type Ref } from 'vue';
 import {
   LOAD_FAILED_MESSAGE,
   getLatestDataQualityFlowRun,
+  uploadInfoOf,
   type FlowRunStateType,
+  type UploadInfo,
 } from '../api/dqd';
 
 /**
@@ -103,6 +105,8 @@ export interface UseLatestFlowRun<T> {
   /** The latest run's id, once one has been found. */
   flowRunId: Ref<string | undefined>;
   flowRunStateType: Ref<FlowRunStateType | undefined>;
+  /** Set when the latest result was uploaded rather than run. */
+  upload: Ref<UploadInfo | undefined>;
   /** Only meaningful while `status` is 'error'. */
   errorMessage: Ref<string>;
   /**
@@ -122,6 +126,7 @@ export function useLatestFlowRun<T>(
 ): UseLatestFlowRun<T> {
   const flowRunStateType = ref<FlowRunStateType | undefined>(undefined);
   const flowRunId = ref<string | undefined>(undefined);
+  const upload = ref<UploadInfo | undefined>(undefined);
   // Replaced wholesale on every load, never mutated, so shallow is enough.
   const result = shallowRef<T | null>(null);
   /**
@@ -174,6 +179,7 @@ export function useLatestFlowRun<T>(
     authAttempts = 0;
     flowRunStateType.value = undefined;
     flowRunId.value = undefined;
+    upload.value = undefined;
     result.value = null;
     loadError.value = null;
   }
@@ -247,6 +253,7 @@ export function useLatestFlowRun<T>(
       if (signal.aborted) return;
       flowRunStateType.value = latest?.state?.type;
       flowRunId.value = latest?.id;
+      upload.value = uploadInfoOf(latest);
       result.value = loaded;
       loadError.value = null;
       pollFailures = 0;
@@ -318,6 +325,7 @@ export function useLatestFlowRun<T>(
     result,
     flowRunId,
     flowRunStateType,
+    upload,
     // The api layer already turns every failure into this sentence; the fallback
     // covers a throw from anywhere else.
     errorMessage: computed(() => loadError.value?.message || LOAD_FAILED_MESSAGE),

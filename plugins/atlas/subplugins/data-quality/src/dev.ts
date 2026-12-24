@@ -9,6 +9,7 @@
  *
  * Scenarios, by query string:
  *   /                    completed run with results
+ *   /?state=uploaded     uploaded result, with uploader and upload time
  *   /?state=RUNNING      job in progress (also SCHEDULED, PENDING, PAUSED)
  *   /?state=FAILED       failed run (also CRASHED, CANCELLED, CANCELLING)
  *   /?state=none         no run recorded for this dataset (404)
@@ -114,6 +115,14 @@ window.fetch = (async (input: RequestInfo | URL) => {
   }
   if (String(input).includes('/results')) {
     return json(scenario === 'empty' ? null : RESULTS);
+  }
+  if (scenario === 'uploaded') {
+    return json({
+      id: 'dev-upload',
+      state: { type: 'COMPLETED' },
+      expected_start_time: '2026-12-23T08:29:15Z',
+      parameters: { options: { datasetId: 'dev', uploadedBy: 'alex' } },
+    });
   }
   const stateType = scenario === 'empty' ? 'COMPLETED' : scenario;
   return json({ id: 'dev-flow-run', state: { type: stateType } });

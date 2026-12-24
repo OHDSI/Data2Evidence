@@ -37,7 +37,7 @@ import { useHostContext } from '../composables/useHostContext';
 import { formatDuration, formatRunTimestamp } from '../utils/format';
 
 const ctx = useHostContext();
-const { status, overview, flowRunStateType, errorMessage, retry } = useDataQualityOverview(
+const { status, overview, flowRunStateType, upload, errorMessage, retry } = useDataQualityOverview(
   ctx.datasetId,
   ctx.getToken,
   ctx.cohortDefinitionId,
@@ -52,6 +52,7 @@ const generatedOn = computed(() => {
 });
 const duration = computed(() => formatDuration(overview.value?.timing));
 const dqdVersion = computed(() => overview.value?.dqdVersion ?? '');
+const uploadedOn = computed(() => formatRunTimestamp(upload.value?.uploadedAt));
 </script>
 
 <template>
@@ -69,9 +70,12 @@ const dqdVersion = computed(() => overview.value?.dqdVersion ?? '');
       <OverviewSummary :data="overview" />
       <div class="dq-dashboard__results">
         <OverviewTable :data="overview" />
-        <div v-if="generatedOn || dqdVersion" class="dq-dashboard__footer">
+        <div v-if="generatedOn || upload || dqdVersion" class="dq-dashboard__footer">
           <p v-if="generatedOn">
             Generated on {{ generatedOn }}<template v-if="duration"> in {{ duration }}</template>
+          </p>
+          <p v-if="upload" data-testid="dq-uploaded">
+            Uploaded<template v-if="uploadedOn"> on {{ uploadedOn }}</template> by {{ upload.uploadedBy }}
           </p>
           <p v-if="dqdVersion">Data quality dashboard version: {{ dqdVersion }}</p>
         </div>

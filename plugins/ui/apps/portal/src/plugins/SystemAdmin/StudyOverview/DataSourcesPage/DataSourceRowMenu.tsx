@@ -1,10 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { IconButton, Menu, type MenuItem } from "ui-react";
 import { Study, ActionValue } from "../../../../types";
 import { useTranslation, useUser } from "../../../../contexts";
 import { useDataSourceController } from "../useDataSourceController";
-import { getAllowedDataSourceActions } from "./dataSourceActions";
+import { getAllowedDataSourceActions, isNoCdmDataSource, NO_CDM_ACTIONS } from "./dataSourceActions";
+import DataQualityImportDialog from "./DataQualityImportDialog";
 
 interface DataSourceRowMenuProps {
   dataset: Study;
@@ -15,6 +16,8 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
   const { getText, i18nKeys } = useTranslation();
   const { user } = useUser();
   const isUserAdmin = user.isUserAdmin;
+  const filePicker = useRef<HTMLInputElement>(null);
+  const [qualityFile, setQualityFile] = useState<File>();
   const isSchemaUpdatable = ctrl.checkIfStudyIsUpdatable(dataset);
 
   const isDisabled = (actionVal: string) => {
@@ -32,6 +35,7 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
   const operationActions = useMemo(
     (): { value: ActionValue; label: string }[] => [
       { value: "data-quality", label: getText(i18nKeys.ACTION_SELECTOR__RUN_DATA_QUALITY) },
+      { value: "upload-data-quality", label: getText(i18nKeys.ACTION_SELECTOR__UPLOAD_DATA_QUALITY) },
       { value: "data-characterization", label: getText(i18nKeys.ACTION_SELECTOR__RUN_DATA_CHARACTERIZATION) },
       { value: "version", label: getText(i18nKeys.ACTION_SELECTOR__CREATE_DATA_MART) },
       { value: "update", label: getText(i18nKeys.ACTION_SELECTOR__UPDATE_SCHEMA) },
@@ -58,23 +62,37 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
   );
 
   const items: MenuItem[] = useMemo(() => {
-    const allowed = getAllowedDataSourceActions(dataset);
+    // Uploads are for system admins only, as the upload route is.
+    const allowed = getAllowedDataSourceActions(dataset).filter(
+      (action) => action !== "upload-data-quality" || user.isSystemAdmin
+    );
+    const toItem = (action: { value: ActionValue; label: string }): MenuItem => ({
+      label: action.label,
+      value: action.value,
+      disabled: isDisabled(action.value),
+      danger: action.value === "delete",
+    });
     const toItems = (group: { value: ActionValue; label: string }[]): MenuItem[] =>
-      group
-        .filter((action) => allowed.includes(action.value))
-        .map((action) => ({
-          label: action.label,
-          value: action.value,
-          disabled: isDisabled(action.value),
-          danger: action.value === "delete",
-        }));
+      group.filter((action) => allowed.includes(action.value)).map(toItem);
+    if (isNoCdmDataSource(dataset)) {
+      // The No CDM design has its own order and labels.
+      const noCdmLabels: Partial<Record<ActionValue, string>> = {
+        metadata: getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_UPDATE_DATA_SOURCE),
+        info: getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_VIEW_SOURCE_INFO),
+        resources: getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_VIEW_RESOURCES),
+      };
+      return NO_CDM_ACTIONS.filter((value) => allowed.includes(value)).flatMap((value) => {
+        const action = [...operationActions, ...manageActions].find((a) => a.value === value);
+        return action ? [toItem({ value, label: noCdmLabels[value] ?? action.label })] : [];
+      });
+    }
     const operations = toItems(operationActions);
     const manage = toItems(manageActions);
     if (operations.length && manage.length) {
       return [...operations, { value: "__divider", label: "", divider: true }, ...manage];
     }
     return [...operations, ...manage];
-  }, [operationActions, manageActions, dataset]);
+  }, [operationActions, manageActions, dataset, user.isSystemAdmin, getText, i18nKeys]);
 
   const handleSelect = (value: string) => {
     switch (value) {
@@ -98,6 +116,8 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
         return ctrl.handleRelease(dataset);
       case "data-quality":
         return ctrl.handleDataQuality(dataset);
+      case "upload-data-quality":
+        return filePicker.current?.click();
       case "data-characterization":
         return ctrl.handleDataCharacterization(dataset);
       case "create-cache":
@@ -116,19 +136,36 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
   };
 
   return (
-    <Menu
-      items={items}
-      width={260}
-      onSelect={handleSelect}
-      activator={({ open }) => (
-        <IconButton
-          category="no-stroke"
-          icon={<MoreVertIcon />}
-          ariaLabel={getText(i18nKeys.STUDY_OVERVIEW__ACTIONS)}
-          onClick={open}
-        />
+    <>
+      {/* The design opens the device's file browser, limited to JSON, straight from the menu. */}
+      <input
+        ref={filePicker}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        data-testid="dqd-import-file-picker"
+        onChange={(event) => {
+          setQualityFile(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
+      {qualityFile && (
+        <DataQualityImportDialog dataset={dataset} file={qualityFile} onClose={() => setQualityFile(undefined)} />
       )}
-    />
+      <Menu
+        items={items}
+        width={260}
+        onSelect={handleSelect}
+        activator={({ open }) => (
+          <IconButton
+            category="no-stroke"
+            icon={<MoreVertIcon />}
+            ariaLabel={getText(i18nKeys.STUDY_OVERVIEW__ACTIONS)}
+            onClick={open}
+          />
+        )}
+      />
+    </>
   );
 }
 

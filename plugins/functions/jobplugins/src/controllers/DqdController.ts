@@ -1,21 +1,54 @@
 import { Request, Response, Router } from "express";
 import { param, validationResult } from "express-validator";
+import { decode, JwtPayload } from "jsonwebtoken";
+import multer from "multer";
 import {
   validateDataQualityDatasetId,
   validateDataQualityFlowRunDto,
 } from "../middlewares/DqdRequestValidatorMiddlewares.ts";
 import { DqdService } from "../services/DqdService.ts";
+import {
+  DQD_UPLOAD_ERRORS,
+  DqdUploadError,
+  DqdUploadService,
+  maxDqdUploadBytes,
+} from "../services/DqdUploadService.ts";
 
 export class DqdController {
   private dqdService: DqdService;
   public router = Router();
 
-  constructor() {
+  constructor(private dqdUploadService = new DqdUploadService()) {
     this.registerRoutes();
     this.dqdService = new DqdService();
   }
 
   private registerRoutes() {
+    // POST /data-quality/upload?datasetId=${datasetId}, multipart field "file".
+    // System admins only: the gateway's ^/jobplugins(.*) rule needs the jobplugins scope.
+    const receiveFile = multer({
+      storage: multer.memoryStorage(),
+      limits: { fileSize: maxDqdUploadBytes, files: 1 },
+    }).single("file");
+    this.router.post(
+      "/upload",
+      validateDataQualityDatasetId(),
+      (req: Request, res: Response) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+          return res.status(400).json({ errors: errors.array() });
+        }
+        receiveFile(req, res, async (error: unknown) => {
+          if (error) {
+            // deno-lint-ignore no-explicit-any
+            const code = (error as any)?.code === "LIMIT_FILE_SIZE" ? "size" : "type";
+            return this.sendUploadError(res, new DqdUploadError(code));
+          }
+          await this.uploadDataQualityResult(req, res);
+        });
+      }
+    );
+
     // GET /data-quality/flow-run/:flowRunId/results
     this.router.get(
       "/flow-run/:flowRunId/results",
@@ -147,6 +180,31 @@ export class DqdController {
         await this.getDatasetDomainContinuity(req, res);
       }
     );
+  }
+
+  private async uploadDataQualityResult(req: Request, res: Response) {
+    const token = req.headers.authorization;
+    const claims = token ? (decode(token.replace(/^bearer /i, "")) as JwtPayload | null) : null;
+    if (!token || !req.username || !claims?.sub) {
+      return res.status(401).send("Authorization required");
+    }
+    try {
+      const flowRunId = await this.dqdUploadService.upload(
+        req.query.datasetId as string,
+        req.file,
+        { username: req.username, id: claims.sub },
+        token
+      );
+      res.status(201).json({ flowRunId });
+    } catch (error) {
+      if (error instanceof DqdUploadError) return this.sendUploadError(res, error);
+      console.error(`Error uploading DQD result: ${error}`);
+      res.status(500).send("Error uploading DQD result");
+    }
+  }
+
+  private sendUploadError(res: Response, error: DqdUploadError) {
+    return res.status(error.status).json({ code: error.code, message: DQD_UPLOAD_ERRORS[error.code] });
   }
 
   private async getDataQualityResults(req: Request, res: Response) {

@@ -12,6 +12,7 @@
     <DataSourcePage
       v-else-if="pluginSourceKey && tokenReady"
       :source-key="pluginSourceKey"
+      :report="pluginReport"
       :token="catalogToken"
       :has-permission="authContext?.hasPermission"
     />
@@ -29,7 +30,7 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
 import DataSourceDescription from './views/DataSourceDescription.vue'
 import DataSourceCatalog from './views/DataSourceCatalog.vue'
 import DataSourcePage from './views/DataSourcePage.vue'
-import { DESCRIPTION_REPORT, parseAtlasReportType, parsePluginSourceKey, pluginSourceHash } from './utils/routes'
+import { DESCRIPTION_REPORT, parseAtlasReportType, parsePluginReportType, parsePluginSourceKey, pluginSourceHash } from './utils/routes'
 
 interface AuthContext {
   isAuthenticated: boolean
@@ -55,11 +56,14 @@ const props = defineProps<{
 const catalogToken = ref<string | null>(props.authContext?.token ?? null)
 const tokenReady = ref(!props.getToken)
 const pluginSourceKey = ref<string | null>(parsePluginSourceKey(window.location.hash))
+const pluginReport = ref<string | null>(parsePluginReportType(window.location.hash))
 
 function syncRoute(): void {
   const key = parsePluginSourceKey(window.location.hash)
-  if (key === pluginSourceKey.value) return
+  const report = parsePluginReportType(window.location.hash)
+  if (key === pluginSourceKey.value && report === pluginReport.value) return
   pluginSourceKey.value = key
+  pluginReport.value = report
   window.scrollTo(0, 0)
 }
 

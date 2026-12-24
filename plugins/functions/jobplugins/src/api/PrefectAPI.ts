@@ -12,7 +12,11 @@ interface FlowRunParams {
   flowName: string;
   parameters: object;
   schedule?: string | null;
+  tags?: string[];
 }
+
+export const datasetIdTag = (datasetId: string) => `dataset_id:${datasetId}`;
+
 export class PrefectAPI {
   private readonly baseURL: string;
   private readonly token: string;
@@ -132,35 +136,56 @@ export class PrefectAPI {
     }
   }
 
+  /** A dataset's runs, newest first: tagged + old-name runs, kept by `options.datasetId`. */
   async getFlowRunsByDataset(
-    databaseCode: string,
-    dataset: string,
-    tags: string[] = [],
-    prefix: string,
+    datasetId: string,
+    typeTags: string[],
+    legacyFlowRunName: string,
   ) {
-    const errorMessage = "Error while getting flow runs by dataset";
-    try {
-      const url = `${this.baseURL}/flow_runs/filter`;
+    const [tagged, legacy] = await Promise.all([
+      this.filterFlowRuns(
+        { tags: { operator: "and_", all_: [...typeTags, datasetIdTag(datasetId)] } },
+        "Error while getting flow runs by dataset id",
+      ),
+      this.filterFlowRuns(
+        {
+          name: { any_: [legacyFlowRunName] },
+          tags: { operator: "and_", all_: typeTags },
+        },
+        "Error while getting flow runs by dataset",
+      ),
+    ]);
 
+    const byId = new Map<string, any>();
+    for (const run of [...tagged, ...legacy]) {
+      if (String(run.parameters?.options?.datasetId) === String(datasetId)) {
+        byId.set(run.id, run);
+      }
+    }
+    // Matches Prefect's START_TIME_DESC.
+    const startOf = (run: any) =>
+      Date.parse(run.start_time ?? run.expected_start_time ?? "") || 0;
+    return [...byId.values()].sort((a, b) => startOf(b) - startOf(a));
+  }
+
+  private async filterFlowRuns(filter: object, errorMessage: string) {
+    try {
       const data = {
         sort: "START_TIME_DESC",
         flow_runs: {
           operator: "and_",
-          name: { any_: [`${prefix}_${databaseCode}.${dataset}`] },
-          tags: { operator: "and_", all_: tags },
+          ...filter,
           state: { type: { not_any_: ["CANCELLED", "CANCELLING"] } },
         },
       };
-
-      const options = this.createOptions("POST", data);
-      const response = await fetch(url, options);
-
+      const response = await fetch(
+        `${this.baseURL}/flow_runs/filter`,
+        this.createOptions("POST", data),
+      );
       if (!response.ok) {
         throw new Error(`${errorMessage}: ${response.statusText}`);
       }
-
-      const result = await response.json();
-      return result;
+      return (await response.json()) as any[];
     } catch (error) {
       console.error(`${errorMessage}: ${error}`);
       throw error;
@@ -202,6 +227,7 @@ export class PrefectAPI {
     flowName: string,
     parameters: object,
     schedule = null,
+    tags: string[] = [],
   ) {
     console.log(`Executing flow run ${name}...`);
     const message = `Flow run '${name}' has started from trex function`;
@@ -212,6 +238,7 @@ export class PrefectAPI {
       flowName,
       parameters,
       schedule,
+      tags,
     });
   }
 
@@ -222,6 +249,7 @@ export class PrefectAPI {
     flowName,
     parameters,
     schedule = null,
+    tags = [],
   }: FlowRunParams) {
     const errorMessage = "Error while executing flow run";
     const { deploymentId, infrastructureDocId, workPoolName, workQueueName } =
@@ -237,6 +265,8 @@ export class PrefectAPI {
       },
       name,
       parameters,
+      // Prefect adds the deployment's tags to these.
+      ...(tags.length > 0 ? { tags } : {}),
       infrastructure_document_id: infrastructureDocId,
       empirical_policy: {
         retries: 0,
@@ -391,6 +421,63 @@ export class PrefectAPI {
       deployments,
       work_pools: workPools,
     };
+  }
+
+  /**
+   * Stores a result made outside Prefect as a completed run with one completed
+   * task and its artifact, the same shape a real run leaves, so every reader
+   * finds it. Nothing executes. On failure, removes what was created.
+   */
+  async createCompletedRunWithArtifact(run: {
+    flowName: string;
+    name: string;
+    tags: string[];
+    parameters: object;
+    taskName: string;
+    artifactKeySuffix: string;
+    artifactData: string;
+    artifactDescription: string;
+  }): Promise<string> {
+    const completed = { type: "COMPLETED", name: "Completed" };
+    const flow = await this.post("/flows/", { name: run.flowName });
+    const flowRun = await this.post("/flow_runs/", {
+      flow_id: flow.id,
+      name: run.name,
+      tags: run.tags,
+      parameters: run.parameters,
+      state: completed,
+    });
+    try {
+      const taskRun = await this.post("/task_runs/", {
+        flow_run_id: flowRun.id,
+        name: run.taskName,
+        task_key: run.taskName,
+        dynamic_key: flowRun.id,
+        state: completed,
+      });
+      // Last step, so a failure never leaves an artifact behind.
+      await this.post("/artifacts/", {
+        key: `${flowRun.id}-${run.artifactKeySuffix}`,
+        type: "markdown",
+        data: run.artifactData,
+        description: run.artifactDescription,
+        flow_run_id: flowRun.id,
+        task_run_id: taskRun.id,
+      });
+      return flowRun.id;
+    } catch (error) {
+      // Also deletes the task run.
+      await fetch(`${this.baseURL}/flow_runs/${flowRun.id}`, this.createOptions("DELETE")).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  private async post(path: string, data: object) {
+    const response = await fetch(`${this.baseURL}${path}`, this.createOptions("POST", data));
+    if (!response.ok) {
+      throw new Error(`Prefect POST ${path} failed: ${response.status} ${await response.text()}`);
+    }
+    return await response.json();
   }
 
   private createOptions(method: string, data?: object): RequestInit {

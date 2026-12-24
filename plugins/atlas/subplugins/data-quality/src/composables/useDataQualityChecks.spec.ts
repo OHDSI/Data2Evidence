@@ -3,10 +3,11 @@ import { effectScope, nextTick, ref, type EffectScope } from 'vue';
 import { getCheckResults, getLatestDataQualityFlowRun } from '../api/dqd';
 import { useDataQualityChecks } from './useDataQualityChecks';
 
-vi.mock('../api/dqd', () => ({
+vi.mock('../api/dqd', async (importOriginal) => ({
   getLatestDataQualityFlowRun: vi.fn(),
   getCheckResults: vi.fn(),
   LOAD_FAILED_MESSAGE: 'Unable to load data quality results. Please try again.',
+  uploadInfoOf: (await importOriginal<typeof import('../api/dqd')>()).uploadInfoOf,
 }));
 
 let scope: EffectScope;
