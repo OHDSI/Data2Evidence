@@ -60,6 +60,11 @@ export function isNoCdmDataset(d: DatasetListItem): boolean {
   return d.schemaOption === 'no_cdm'
 }
 
+// The portal registers a WebAPI source only for these types (portal WEBAPI_SOURCE_DATASET_TYPES).
+export function hasWebApiSource(d: DatasetListItem): boolean {
+  return !isNoCdmDataset(d) && (d.type === 'webapi' || d.type === 'hana__omop')
+}
+
 // The Data Sources overview shows only WebAPI ("webapi"), HANA
 // ("hana__omop" / "hana__non_omop") and No CDM datasets — not source/fhir/study/etc.
 export function isOverviewDataset(d: DatasetListItem): boolean {

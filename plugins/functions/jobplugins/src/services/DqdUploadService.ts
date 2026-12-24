@@ -61,6 +61,13 @@ const JSON_TYPES = ["application/json", "application/octet-stream", ""];
 const CATEGORIES = ["Plausibility", "Conformance", "Completeness"];
 const CONTEXTS = ["Verification", "Validation"];
 const isFlag = (value: unknown) => value === 0 || value === 1;
+// Read by the history endpoints (DqdService), always as `[n]`.
+const OVERVIEW_COUNTS = [
+  "countOverallFailed",
+  "countFailedCompleteness",
+  "countFailedConformance",
+  "countFailedPlausibility",
+];
 
 // Checked in the design's order, so a file only gets its first error.
 export function checkDqdFile(file: UploadedFile | undefined) {
@@ -91,7 +98,7 @@ function isDqdResult(data: any): boolean {
   const metadata = data?.Metadata?.[0];
   if (
     !Array.isArray(data?.CheckResults) || data.CheckResults.length === 0 ||
-    typeof data.Overview !== "object" || data.Overview === null || Array.isArray(data.Overview) ||
+    !OVERVIEW_COUNTS.every((key) => Number.isFinite(data.Overview?.[key]?.[0]) && Array.isArray(data.Overview[key])) ||
     typeof metadata?.cdmReleaseDate !== "string" || Number.isNaN(Date.parse(metadata.cdmReleaseDate)) ||
     (metadata.dqdVersion != null && typeof metadata.dqdVersion !== "string")
   ) {

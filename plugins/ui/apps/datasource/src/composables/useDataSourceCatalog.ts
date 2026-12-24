@@ -1,5 +1,5 @@
 import { ref, computed, watch, type Ref } from 'vue'
-import { getDatasetList, getPublicDatasetList, getPublicDatasetIds, getPublicHeaderImage, getPublicOverviewDescription, getReportSourceKeys, isNoCdmDataset, type DatasetListItem } from '../api/systemPortal'
+import { getDatasetList, getPublicDatasetList, getPublicDatasetIds, getPublicHeaderImage, getPublicOverviewDescription, getReportSourceKeys, hasWebApiSource, isNoCdmDataset, type DatasetListItem } from '../api/systemPortal'
 import { getUserGroupList, getMyStudyAccessRequests, STUDY_RESEARCHER_ROLE } from '../api/userMgmt'
 import { getIdpUserId } from '../utils/jwt'
 import type { AccessState } from './useDataSourceAccess'
@@ -17,6 +17,8 @@ export interface DataSourceCardVM {
   isPublic: boolean
   access: AccessState
   canViewReports: boolean
+  canViewDataQuality: boolean
+  hasWebApiSource: boolean
 }
 
 export interface BannerConfig {
@@ -76,8 +78,11 @@ export function toCardVM(
     // derived from the public list; fall back to the field when present.
     isPublic: isPublic ?? d.visibilityStatus === 'PUBLIC',
     access,
-    // A No CDM dataset only has reports once results were uploaded.
+    // A No CDM dataset only has a WebAPI source, and so reports, once results were uploaded.
     canViewReports: access === 'approved' && (!isNoCdmDataset(d) || reportKeys.has(d.id)),
+    // Data quality needs no CDM: results can be uploaded for any dataset.
+    canViewDataQuality: access === 'approved',
+    hasWebApiSource: hasWebApiSource(d) || reportKeys.has(d.id),
   }
 }
 
