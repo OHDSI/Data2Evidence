@@ -15,7 +15,7 @@ const SCORE_NONE = 0
 export type ExplorationSortKey = 'lastUpdated' | 'nameAsc' | 'nameDesc'
 
 /**
- * The namespaced card id: `bookmark:<id>`, `cohort:<id>`, `atlas:<id>` or
+ * The namespaced card id: `bookmark:<id>`, `cohort:<id>` or
  * `name:<displayName>`. A bookmark id and a cohort-definition id come from
  * different tables and can collide, and two never-materialized records can
  * share a displayName — either collision would make one checkbox select two
@@ -25,10 +25,8 @@ export type ExplorationSortKey = 'lastUpdated' | 'nameAsc' | 'nameDesc'
 export function toCardId(card): string {
   const bookmark = card?.bookmark
   const cohortDefinition = card?.cohortDefinition
-  const atlas = card?.atlasCohortDefinition
   if (bookmark?.id) return `bookmark:${bookmark.id}`
   if (cohortDefinition?.id) return `cohort:${cohortDefinition.id}`
-  if (atlas?.id) return `atlas:${atlas.id}`
   return `name:${card?.displayName}`
 }
 
@@ -50,11 +48,7 @@ const toMs = (value: unknown): number => {
  * `cohortDefinition` does not throw.
  */
 export function lastUpdatedMs(card): number {
-  return (
-    toMs(card?.bookmark?.dateModified) ||
-    toMs(card?.atlasCohortDefinition?.updatedOn) ||
-    toMs(card?.cohortDefinition?.createdOn)
-  )
+  return toMs(card?.bookmark?.dateModified) || toMs(card?.cohortDefinition?.createdOn)
 }
 
 /** Scored relevance: id 100, name 50, description 25, username 10, else 0. */
@@ -62,27 +56,16 @@ export function scoreCard(card, query: string): number {
   const q = query.trim().toLowerCase()
   if (!q) return SCORE_NONE
 
-  if (
-    includes(card?.bookmark?.id, q) ||
-    includes(card?.cohortDefinition?.id, q) ||
-    includes(card?.atlasCohortDefinition?.id, q)
-  ) {
+  if (includes(card?.bookmark?.id, q) || includes(card?.cohortDefinition?.id, q)) {
     return SCORE_ID
   }
-
-  if (
-    includes(card?.displayName, q) ||
-    includes(card?.cohortDefinition?.cohortDefinitionName, q) ||
-    includes(card?.atlasCohortDefinition?.name, q)
-  ) {
+  if (includes(card?.displayName, q) || includes(card?.cohortDefinition?.cohortDefinitionName, q)) {
     return SCORE_NAME
   }
-
-  if (includes(card?.cohortDefinition?.description, q) || includes(card?.atlasCohortDefinition?.description, q)) {
+  if (includes(card?.cohortDefinition?.description, q)) {
     return SCORE_DESCRIPTION
   }
-
-  if (includes(card?.bookmark?.username, q) || includes(card?.atlasCohortDefinition?.username, q)) {
+  if (includes(card?.bookmark?.username, q)) {
     return SCORE_USERNAME
   }
 

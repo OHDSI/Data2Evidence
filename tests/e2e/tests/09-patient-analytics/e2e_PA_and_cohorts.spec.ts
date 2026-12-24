@@ -1,4 +1,11 @@
-import { test, expect, openAdminPortalFromAtlas, openAtlasDataExploration, resetPortalSession } from '../fixtures'
+import {
+  test,
+  expect,
+  openAdminPortalFromAtlas,
+  openAtlasDataExploration,
+  resetPortalSession,
+  signOut
+} from '../fixtures'
 import { confirmExplorationDialog, explorationCard, explorationMenuAction } from '../explorations'
 
 const TEST_NAME = 'e2e PA and Cohorts'
@@ -22,8 +29,7 @@ async function loginAs(page, username) {
 // After Logout, Atlas keeps the previous user's tokens in localStorage, and the next
 // sign-in can land on a logged-out Atlas page. Start the next sign-in from a clean session.
 async function logout(page) {
-  await page.getByRole('button', { name: RESEARCHER_1, exact: true }).click()
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
   await resetPortalSession(page)
 }
 
@@ -115,8 +121,7 @@ test(TEST_NAME, async ({ page }) => {
   await grantDatasetAccess(page, RESEARCHER_2)
 
   // Logout admin
-  await page.getByRole('link', { name: 'Account' }).click()
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
   await resetPortalSession(page)
 
   // === TEST: Researcher 1 creates cohorts ===

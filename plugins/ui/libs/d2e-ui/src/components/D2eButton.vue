@@ -1,6 +1,6 @@
 <template>
   <v-btn
-    class="d2e-button"
+    :class="['d2e-button', `d2e-button--${variant}`]"
     :variant="resolvedVariant.variant"
     :color="resolvedVariant.color"
     :size="resolvedSize"
@@ -63,5 +63,35 @@ const sizeStyle = computed(() => ({
   line-height: var(--d2e-font-button-line-height);
   letter-spacing: var(--d2e-font-button-letter-spacing);
   text-transform: none;
+
+  // Hover ~2.5% tint, pressed 10% fill with an 80% border.
+  &--danger-outlined,
+  &--positive-outlined {
+    :deep(.v-btn__overlay) {
+      opacity: 0;
+    }
+  }
+
+  &--danger-outlined {
+    &:hover {
+      background: color-mix(in srgb, var(--d2e-color-alarm) 2.5%, white);
+    }
+
+    &:active {
+      background: color-mix(in srgb, var(--d2e-color-alarm) 10%, white);
+      border-color: color-mix(in srgb, var(--d2e-color-alarm) 80%, white);
+    }
+  }
+
+  &--positive-outlined {
+    &:hover {
+      background: color-mix(in srgb, var(--d2e-color-success) 2.5%, white);
+    }
+
+    &:active {
+      background: color-mix(in srgb, var(--d2e-color-success) 10%, white);
+      border-color: color-mix(in srgb, var(--d2e-color-success) 80%, white);
+    }
+  }
 }
 </style>
