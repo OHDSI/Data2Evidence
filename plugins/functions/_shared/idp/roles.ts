@@ -47,11 +47,12 @@ export const sourceUserScopeName = (datasetId: string) => `source-user-${dataset
 // Cohort and concept-set scopes apply to every dataset type: those objects live in
 // WebAPI whatever the dataset's own type, so a researcher on a hana__omop or omop
 // dataset needs them to create a concept set as much as one on a webapi dataset.
-// Only the per-source "Source user" scope stays webapi-only, because the WebAPI
-// source role it maps to exists only for webapi-type datasets.
+// Only the per-source "Source user" scope depends on the type: its WebAPI source
+// exists for webapi datasets, and for No CDM datasets (which have no type) once
+// Achilles results are uploaded. Until then the scope maps to nothing.
 export const datasetResearcherScopes = (roleName: string, datasetId: string, type?: string): string[] => {
   const scopes = [roleName, `role.researcher.${datasetId}`]
-  if (type === 'webapi') {
+  if (!type || type === 'webapi') {
     scopes.push(sourceUserScopeName(datasetId))
   }
   scopes.push(...WEBAPI_RESEARCHER_SCOPES)

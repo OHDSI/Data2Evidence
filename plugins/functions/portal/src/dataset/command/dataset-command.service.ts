@@ -20,6 +20,7 @@ import {
 import { UserMgmtService } from "../../user-mgmt/user-mgmt.service.ts";
 import { WebApiSourceService } from "../../webapi/webapi-source.service.ts";
 import { ownsWebApiSource, resolveCacheId, sanitizeIdForCacheId } from "../entity/dataset.entity.ts";
+import { keepsUploadedResultsInCache } from "../../../../_shared/no-cdm.ts";
 import {
   Dataset,
   DatasetAttribute,
@@ -38,6 +39,7 @@ import {
   DatasetTagRepository,
 } from "../repository/index.ts";
 import { TrexApiService } from "../trex-api.service.ts";
+import { NoCdmResultsService } from "../no-cdm-results.service.ts";
 
 const SWAP_TO = {
   STUDY: ["dataset", "study"],
@@ -82,6 +84,7 @@ export class DatasetCommandService {
     private readonly webApiSourceService: WebApiSourceService,
     private readonly trexApiService: TrexApiService,
     private readonly userMgmtService: UserMgmtService,
+    private readonly noCdmResultsService: NoCdmResultsService,
   ) {
     this.userId = this.requestContextService.getAuthToken()?.sub;
   }
@@ -300,8 +303,16 @@ export class DatasetCommandService {
     if (authToken && dataset && ownsWebApiSource(dataset)) {
       this.webApiSourceService
         .deleteSourceForDataset(id, authToken)
+        .then(() => this.noCdmResultsService.replaceMissingVocabulary())
         .catch((err) =>
           this.logger.error(`WebAPI delete failed for ${id}: ${err}`),
+        );
+    }
+    if (authToken && keepsUploadedResultsInCache(dataset)) {
+      this.noCdmResultsService
+        .remove(id)
+        .catch((err) =>
+          this.logger.error(`Uploaded results delete failed for ${id}: ${err}`),
         );
     }
 

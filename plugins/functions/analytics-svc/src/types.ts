@@ -398,6 +398,7 @@ export interface StudyDbMetadata {
     dialect: string;
     databaseCode: string;
     type: string;
+    schemaOption?: string;
     cacheId?: string | null;
     sourceStudyId: string | null;
 }

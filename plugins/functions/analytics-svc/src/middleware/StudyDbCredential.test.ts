@@ -239,3 +239,81 @@ Deno.test("keeps a broken CDM dataset apart from one without a CDM", async () =>
     assertEquals(err.statusCode, undefined);
     assertStringIncludes(err.message, "schemaName is empty");
 });
+
+const NO_CDM_ID = "aa00de1c-6e41-47a7-b7be-bd161ec6d80d";
+const NO_CDM_CACHE = "aa00de1c_6e41_47a7_b7be_bd161ec6d80d";
+const SERVICES = "/analytics-svc/api/services";
+const RESULTS = `${SERVICES}/data-characterization/${NO_CDM_CACHE}/_v.demo_cdm/dc_results`;
+
+const noCdmReq = (path: string, method = "GET") => {
+    const url = `${path}?datasetId=${NO_CDM_ID}`;
+    const req = makeReq({
+        url,
+        originalUrl: url,
+        method,
+        query: { datasetId: NO_CDM_ID },
+    });
+    req.studiesDbMetadata.studies.push({
+        id: NO_CDM_ID,
+        schemaOption: "no_cdm",
+        databaseName: null,
+        schemaName: null,
+    });
+    return req;
+};
+
+for (const path of [`${RESULTS}/person`, `${RESULTS}/condition/40481087`]) {
+    Deno.test(`a No CDM dataset can read its uploaded results: ${path}`, async () => {
+        await withPortalStub(async (urls) => {
+            const req = noCdmReq(path);
+
+            assertEquals(await run(req), undefined);
+            assertEquals(
+                req.dbCredentials.studyAnalyticsCredential.cacheId,
+                NO_CDM_CACHE
+            );
+            assertEquals(urls.length, 0);
+        });
+    });
+}
+
+Deno.test("a non-OMOP HANA dataset reads uploads from its cache and the rest from HANA", async () => {
+    await withPortalStub(async () => {
+        const read = async (path: string) => {
+            const req = noCdmReq(path);
+            Object.assign(req.studiesDbMetadata.studies.at(-1), {
+                schemaOption: "existing_cdm",
+                type: "hana__non_omop",
+                databaseName: "db",
+                databaseCode: "db",
+                schemaName: "s",
+            });
+            assertEquals(await run(req), undefined);
+            return req.dbCredentials.studyAnalyticsCredential.cacheId;
+        };
+        assertEquals(await read(`${RESULTS}/person`), NO_CDM_CACHE);
+        assertEquals(await read(`${SERVICES}/cohort`), "db");
+    });
+});
+
+for (const [method, path] of [
+    ["GET", `${SERVICES}/cohort`],
+    ["POST", `${SERVICES}/cohort`],
+    ["GET", `${SERVICES}/cohort-definition`],
+    ["GET", `${SERVICES}/userStudies`],
+    ["GET", `${SERVICES}/population/json/patientcount`],
+    ["GET", `${SERVICES}/dataset-filter/filter-scopes`],
+    ["POST", `${RESULTS}/person`],
+    ["GET", `${RESULTS}/person/../../../../../cohort`],
+    ["GET", `${RESULTS}/condition/1%20or%201=1`],
+    ["GET", `${SERVICES}/data-characterization/${NO_CDM_CACHE}/v/demo_cdm/person`],
+    ["GET", `${SERVICES}/data-characterization/other_cache/v/dc_results/person`],
+]) {
+    Deno.test(`a No CDM dataset is refused: ${method} ${path}`, async () => {
+        const req = noCdmReq(path, method);
+        const err = (await run(req)) as { statusCode?: number };
+
+        assertEquals(err?.statusCode, 400);
+        assertEquals(req.dbCredentials.studyAnalyticsCredential, undefined);
+    });
+}

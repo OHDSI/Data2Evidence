@@ -132,6 +132,20 @@ export class Dataflow {
     });
   }
 
+  // Starts loading Achilles results: one zip, or the CSV of each of the three tables.
+  public uploadDataCharacterization(datasetId: string, files: File[], signal?: AbortSignal) {
+    const data = new FormData();
+    files.forEach((file) => data.append("files", file));
+    return requestNoCache<{ flowRunId: string }>({
+      baseURL: JOBPLUGIN_URL,
+      url: "dqd/data-characterization/upload",
+      method: "POST",
+      params: { datasetId },
+      data,
+      signal,
+    });
+  }
+
   public getDatasetLatestFlowRun(jobType: string, datasetId: string) {
     return request({
       baseURL: JOBPLUGIN_URL,
@@ -310,7 +324,7 @@ export class Dataflow {
   }
 
   public getFlowRunState(flowId: string) {
-    return request({
+    return requestNoCache({
       baseURL: JOBPLUGIN_URL,
       url: `prefect/flow-run/${flowId}/state`,
       method: "GET",

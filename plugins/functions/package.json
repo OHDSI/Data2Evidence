@@ -1605,6 +1605,15 @@
           ]
         },
         {
+          "path": "^/system-portal/no-cdm-results/(prepare|register)$",
+          "scopes": [
+            "portal.dataset.update"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
           "path": "^/system-portal/webapi/resync-sources$",
           "scopes": [
             "portal.dataset.update"

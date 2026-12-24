@@ -71,6 +71,13 @@ export class JobPluginsApi {
     return await res.json()
   }
 
+  /** Rebuilds a No CDM dataset's concept hierarchy from the current shared vocabulary. */
+  async rebuildDcVocabulary(datasetId: string, authToken?: string): Promise<void> {
+    const url = `${this.baseUrl}/dqd/data-characterization/upload/vocabulary?datasetId=${datasetId}`
+    const res = await fetch(url, { method: 'POST', headers: this.headers(authToken) })
+    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`)
+  }
+
   async getFlowRunState(
     flowRunId: string,
     authToken?: string,

@@ -5,7 +5,7 @@ import CreateLogger = Logger.CreateLogger;
 import { DataCharacterizationEndpoint } from "../../mri/endpoint/DataCharacterizationEndpoint";
 import * as DC_RESULTS_CONFIG from "../../const/dcResultsSqlConfig";
 import * as DC_RESULTS_DRILLDOWN_CONFIG from "../../const/dcResultsDrilldownSqlConfig";
-import { resolveDcResultsSchema } from "../../utils/dcResultsSchema";
+import { resolveDcResultsSchema, resolveDcVocabSchema } from "../../utils/dcResultsSchema";
 
 let logger = CreateLogger("analytics-log");
 const language = "en";
@@ -132,22 +132,6 @@ const mapDcResultKeysToUppercase = (data: unknown[]) => {
 };
 
 /**
- * Append databaseCode infront of schemaName if connection is a TrexConnection
- * This is required as TrexConnection holds multiple connections to different databases
- */
-const resolveSchemaValue = (
-    connection: Connection.ConnectionInterface,
-    databaseCode: string,
-    schemaName: string
-): string => {
-    if (connection.constructor.name === "TrexConnection") {
-        return `${databaseCode}.${schemaName}`;
-    } else {
-        return schemaName;
-    }
-};
-
-/**
  * The path's databaseCode segment carries the cache alias, so the source catalog
  * prefix has to come from the resolved credential instead.
  */
@@ -183,8 +167,8 @@ export async function getDataCharacterizationResult(req: IMRIRequest, res) {
                 analyticsConnection,
                 resultsSchema
             ),
-            vocab_database_schema: resolveSchemaValue(
-                analyticsConnection,
+            vocab_database_schema: resolveDcVocabSchema(
+                analyticsConnection.constructor.name === "TrexConnection",
                 databaseCode,
                 vocabSchema
             ),
@@ -254,8 +238,8 @@ export async function getDataCharacterizationDrilldownResult(
                 analyticsConnection,
                 resultsSchema
             ),
-            vocab_database_schema: resolveSchemaValue(
-                analyticsConnection,
+            vocab_database_schema: resolveDcVocabSchema(
+                analyticsConnection.constructor.name === "TrexConnection",
                 databaseCode,
                 vocabSchema
             ),

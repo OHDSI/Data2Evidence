@@ -37,7 +37,13 @@ async function firstReadableSourceKey(token: string): Promise<string> {
     if (!res.ok) return '';
     const sources = await res.json();
     if (!Array.isArray(sources)) return '';
-    const first = sources.find((s: { sourceKey?: string }) => typeof s?.sourceKey === 'string' && s.sourceKey);
+    // no-cdm-sources.js leaves a No CDM source without a CDM daimon; there are no patients to show for it.
+    const first = sources.find(
+      (s: { sourceKey?: string; daimons?: { daimonType?: string }[] }) =>
+        typeof s?.sourceKey === 'string' &&
+        s.sourceKey &&
+        (!Array.isArray(s.daimons) || s.daimons.some((d) => d.daimonType === 'CDM')),
+    );
     return first?.sourceKey ?? '';
   } catch {
     return '';

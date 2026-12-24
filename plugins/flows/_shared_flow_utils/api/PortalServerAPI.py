@@ -94,6 +94,19 @@ class PortalServerAPI(BaseAPI):
         else:
             return True
 
+    def register_no_cdm_results(self, dataset_id: str, vocab_schema: str) -> None:
+        """Make Atlas list a No CDM dataset's uploaded results, or update its vocabulary."""
+        result = requests.post(
+            f"{self.url}no-cdm-results/register?datasetId={dataset_id}",
+            headers=self.get_options(),
+            verify=self.get_verify_value(),
+            json={"vocabSchemaName": vocab_schema},
+        )
+        if result.status_code >= 400:
+            raise Exception(
+                f"[{result.status_code}] PortalServerAPI - Failed to register the uploaded "
+                f"results of dataset '{dataset_id}': {result.text}")
+
     def upload_dataset_file(self, datasetId: str, file_path: str, content_type: str = 'application/zip', file_name: str = None) -> dict:
         """
         Upload a file to a dataset.

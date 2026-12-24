@@ -3,14 +3,9 @@ import { CDM_SCHEMA_OPTION } from '../../common/const.ts'
 import { Audit } from '../../common/entity/audit.entity.ts'
 import { type CdmSchemaOption, type DatabaseDialect } from '../../types.d.ts'
 import { DatasetAttribute, DatasetDashboard, DatasetDetail, DatasetTag } from '../entity/index.ts'
+import { sanitizeIdForCacheId } from '../../../../_shared/cache-id.ts'
 
-// Convert a UUID into a valid SQL/DuckDB identifier:
-//   * hyphens -> underscores
-//   * leading digit -> underscore prefix
-export function sanitizeIdForCacheId(id: string): string {
-  const cleaned = id.replace(/-/g, '_')
-  return /^[0-9]/.test(cleaned) ? `_${cleaned}` : cleaned
-}
+export { sanitizeIdForCacheId }
 
 // A dataset row of this type is queried straight against its source database: the cache
 // for a `source` dataset is built on its *child* cache dataset (see createDatasetSnapshot),

@@ -27,6 +27,38 @@ class DCOptionsType(BaseModel):
         return not self.useSourceConnection
 
 
+class AchillesTableLocation(BaseModel):
+    file: str
+    # The CSV inside the file, when that is a zip.
+    entry: Optional[str] = None
+
+
+class DCUploadType(BaseModel):
+    # Storage folder of the uploaded files; jobplugins has scanned and checked them.
+    nodeId: str
+    files: list[str]
+    tables: dict[str, AchillesTableLocation]
+
+
+class DCUploadOptionsType(BaseModel):
+    """Load uploaded Achilles results instead of running Achilles."""
+
+    # None only rebuilds what depends on the vocabulary, after that has moved.
+    upload: Optional[DCUploadType]
+    datasetId: str
+    resultsSchema: str
+    # With trex, "<catalog>.<schema>": it can be another dataset's cache.
+    vocabSchemaName: str
+    # Used in this order when that one can't be read.
+    fallbackVocabSchemas: list[str] = []
+    # Empty for a dataset without a CDM, which only has a cache.
+    databaseCode: str = ""
+    isNoCdm: bool = False
+    cacheId: Optional[str] = None
+    useSourceConnection: bool = False
+    webapiSourceKey: str
+
+
 class AchillesParams(DCOptionsType):
     # Achilles-specific parameters with defaults
     outputFolder: str = "achilles_output"

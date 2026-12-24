@@ -60,6 +60,11 @@ export function isNoCdmDataset(d: DatasetListItem): boolean {
   return d.schemaOption === 'no_cdm'
 }
 
+// These get a WebAPI source, and so reports, only once results were uploaded.
+export function needsUploadedReports(d: DatasetListItem): boolean {
+  return isNoCdmDataset(d) || d.type === 'hana__non_omop'
+}
+
 // The portal registers a WebAPI source only for these types (portal WEBAPI_SOURCE_DATASET_TYPES).
 export function hasWebApiSource(d: DatasetListItem): boolean {
   return !isNoCdmDataset(d) && (d.type === 'webapi' || d.type === 'hana__omop')
@@ -137,4 +142,10 @@ export function downloadResource(datasetId: string, filename: string, token: str
     `/system-portal/dataset/resource/${encodeURIComponent(filename)}/download?datasetId=${encodeURIComponent(datasetId)}`,
     { token },
   )
+}
+
+// The datasets that Atlas has reports for: WebAPI lists only sources the user can read.
+export async function getReportSourceKeys(token: string): Promise<Set<string>> {
+  const sources = await apiFetch<{ sourceKey: string }[]>('/source/sources', { token, baseUrl: '/WebAPI' })
+  return new Set(sources.map(s => s.sourceKey))
 }

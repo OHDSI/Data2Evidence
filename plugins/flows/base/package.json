@@ -508,7 +508,14 @@
             "type": "object",
             "properties": {
               "options": {
-                "$ref": "#/definitions/DCOptionsType",
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/DCOptionsType"
+                  },
+                  {
+                    "$ref": "#/definitions/DCUploadOptionsType"
+                  }
+                ],
                 "position": 0,
                 "title": "options"
               }
@@ -565,6 +572,81 @@
                   "resultsSchema"
                 ],
                 "title": "DCOptionsType",
+                "type": "object"
+              },
+              "DCUploadOptionsType": {
+                "properties": {
+                  "upload": {
+                    "anyOf": [
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Upload"
+                  },
+                  "isNoCdm": {
+                    "default": false,
+                    "title": "Isnocdm",
+                    "type": "boolean"
+                  },
+                  "datasetId": {
+                    "title": "Datasetid",
+                    "type": "string"
+                  },
+                  "resultsSchema": {
+                    "title": "Resultsschema",
+                    "type": "string"
+                  },
+                  "vocabSchemaName": {
+                    "title": "Vocabschemaname",
+                    "type": "string"
+                  },
+                  "fallbackVocabSchemas": {
+                    "default": [],
+                    "items": {
+                      "type": "string"
+                    },
+                    "title": "Fallbackvocabschemas",
+                    "type": "array"
+                  },
+                  "databaseCode": {
+                    "default": "",
+                    "title": "Databasecode",
+                    "type": "string"
+                  },
+                  "cacheId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Cacheid"
+                  },
+                  "useSourceConnection": {
+                    "default": false,
+                    "title": "Usesourceconnection",
+                    "type": "boolean"
+                  },
+                  "webapiSourceKey": {
+                    "title": "Webapisourcekey",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "upload",
+                  "datasetId",
+                  "resultsSchema",
+                  "vocabSchemaName",
+                  "webapiSourceKey"
+                ],
+                "title": "DCUploadOptionsType",
                 "type": "object"
               }
             }

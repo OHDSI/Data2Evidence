@@ -1,18 +1,61 @@
 import { Request, Response, Router } from "express";
 import { param, query, validationResult } from "express-validator";
 import { validateDataCharacterizationFlowRunDto } from "../middlewares/DataCharacterizationValidatorMiddlewares.ts";
+import multer from "multer";
 import { DataCharacterizationService } from "../services/DataCharacterizationService.ts";
+import { DcUploadError, maxDcUploadBytes } from "../services/DcUploadFiles.ts";
+import { DcUploadService } from "../services/DcUploadService.ts";
 
 export class DataCharacterizationController {
   private datacharacterizationService: DataCharacterizationService;
   public router = Router();
 
-  constructor() {
+  constructor(private dcUploadService = new DcUploadService()) {
     this.registerRoutes();
     this.datacharacterizationService = new DataCharacterizationService();
   }
 
   private registerRoutes() {
+    // POST /data-characterization/upload?datasetId=${datasetId}, multipart field "files".
+    // System admins only: the gateway's ^/jobplugins(.*) rule needs the jobplugins scope.
+    const receiveFiles = multer({
+      storage: multer.memoryStorage(),
+      limits: { fileSize: maxDcUploadBytes, files: 3 },
+    }).array("files");
+    this.router.post(
+      "/upload",
+      query("datasetId").isUUID(),
+      (req: Request, res: Response) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+          return res.status(400).json({ errors: errors.array() });
+        }
+        receiveFiles(req, res, async (error: unknown) => {
+          if (error) {
+            // deno-lint-ignore no-explicit-any
+            const code = (error as any)?.code === "LIMIT_FILE_SIZE" ? "size" : "type";
+            return this.sendUploadError(res, new DcUploadError(code));
+          }
+          await this.runUpload(req, res, (datasetId, token) =>
+            this.dcUploadService.upload(datasetId, req.files, req.username, token));
+        });
+      }
+    );
+
+    // POST /data-characterization/upload/vocabulary?datasetId=${datasetId}
+    this.router.post(
+      "/upload/vocabulary",
+      query("datasetId").isUUID(),
+      async (req: Request, res: Response) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+          return res.status(400).json({ errors: errors.array() });
+        }
+        await this.runUpload(req, res, (datasetId, token) =>
+          this.dcUploadService.rebuildVocabulary(datasetId, token));
+      }
+    );
+
     // GET /data-characterization/flow-run/:flowRunId/results/:sourceKey
     this.router.get(
       "/flow-run/:flowRunId/results/:sourceKey",
@@ -89,6 +132,29 @@ export class DataCharacterizationController {
         await this.getSchemaMappingList(req, res);
       }
     );
+  }
+
+  private async runUpload(
+    req: Request,
+    res: Response,
+    start: (datasetId: string, token: string) => Promise<string>
+  ) {
+    const token = req.headers.authorization;
+    if (!token || !req.username) {
+      return res.status(401).send("Authorization required");
+    }
+    try {
+      const flowRunId = await start(req.query.datasetId as string, token);
+      res.status(201).json({ flowRunId });
+    } catch (error) {
+      if (error instanceof DcUploadError) return this.sendUploadError(res, error);
+      console.error(`Error uploading DC results: ${error}`);
+      res.status(500).send("Error uploading DC results");
+    }
+  }
+
+  private sendUploadError(res: Response, error: DcUploadError) {
+    return res.status(error.status).json({ code: error.code, message: error.message, missing: error.missing });
   }
 
   private async getDataCharacterizationResults(req: Request, res: Response) {

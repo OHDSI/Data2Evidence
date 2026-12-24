@@ -131,6 +131,15 @@ export class WebApiSourceService {
     }
   }
 
+  trexsqlConnection() {
+    return {
+      dialect: 'trexdb',
+      connectionString: TREXSQL_CONNECTION_STRING,
+      username: '',
+      password: this.trexsqlToken(),
+    }
+  }
+
   private trexsqlToken(): string {
     if (!env.TREX__SQL_TOKEN) throw new Error('TREX__SQL_TOKEN is not set')
     return env.TREX__SQL_TOKEN

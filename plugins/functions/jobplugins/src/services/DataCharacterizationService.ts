@@ -21,6 +21,12 @@ import {
   webapiCacheSourceKey,
 } from "./dcTarget.ts";
 
+// An uploaded result may use another vocabulary than the first choice in the parameters;
+// the flow saves which one as a label (upload.py).
+// deno-lint-ignore no-explicit-any
+const usedVocabulary = (run: any): string =>
+  run.labels?.["d2e.vocabSchemaName"] ?? run.parameters.options.vocabSchemaName;
+
 export class DataCharacterizationService {
   private flowRunNamePrefix: string = "DC";
 
@@ -38,10 +44,10 @@ export class DataCharacterizationService {
       resultsSchema,
       databaseCode,
       cacheId,
-      vocabSchemaName,
       datasetId,
       useSourceConnection,
     } = dcFlowRunOptions;
+    const vocabSchemaName = usedVocabulary(dcFlowRun);
 
     return await analyticsSvcApi.getDataCharacterizationResults(
       cacheId ?? databaseCode,
@@ -69,10 +75,10 @@ export class DataCharacterizationService {
       resultsSchema,
       databaseCode,
       cacheId,
-      vocabSchemaName,
       datasetId,
       useSourceConnection,
     } = dcFlowRunOptions;
+    const vocabSchemaName = usedVocabulary(dcFlowRun);
 
     return await analyticsSvcApi.getDataCharacterizationResultsDrilldown(
       cacheId ?? databaseCode,
@@ -100,11 +106,10 @@ export class DataCharacterizationService {
       prefectApi
     );
 
-    if (flowRuns.length === 0) {
-      return null;
-    }
-
-    return flowRuns[0];
+    // An unfinished or failed upload leaves the results of the run before it.
+    return flowRuns.find(
+      (run) => !("upload" in run.parameters.options) || run.state_type === "COMPLETED"
+    ) ?? null;
   }
 
   public async getReleaseFlowRun(
@@ -257,7 +262,10 @@ export class DataCharacterizationService {
 
     // Filter out the completed flow runs
     const completedDcFlowRuns = dcFlowRuns.filter(
-      (flowRun) => flowRun.state_type === FLOW_RUN_STATE_TYPES.COMPLETED
+      (flowRun) =>
+        flowRun.state_type === FLOW_RUN_STATE_TYPES.COMPLETED &&
+        // Uploads don't read a CDM schema.
+        flowRun.parameters.options.schemaName
     );
 
     // Get unique flow runs by schemaName using reduce
