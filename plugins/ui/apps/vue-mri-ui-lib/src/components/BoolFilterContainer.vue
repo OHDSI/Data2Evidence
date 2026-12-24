@@ -1,7 +1,19 @@
 <template>
   <div class="boolfiltercontainer" v-bind:class="{ exclusion: showExclusion, hidden: !nonBasicCards.length }">
     <div class v-if="showBooleanCondition">
-      <button class="btn btn-sm btn-boolean-toggle" @click="toggleBooleanCondition">
+      <span
+        v-if="showExclusion"
+        class="btn btn-sm btn-boolean-toggle btn-boolean-readonly"
+        data-testid="pa-boolean-condition-readonly"
+      >
+        {{ getText('MRI_PA_AND') }}
+      </span>
+      <button
+        v-else
+        class="btn btn-sm btn-boolean-toggle"
+        data-testid="pa-boolean-condition-toggle"
+        @click="toggleBooleanCondition"
+      >
         {{ getText(boolConditionText) }}
         <appIcon icon="synchronize"></appIcon>
       </button>

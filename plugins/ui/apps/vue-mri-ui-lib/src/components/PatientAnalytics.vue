@@ -415,7 +415,6 @@ export default {
       'setActiveChart',
       'loadbookmarkToState',
       'setAddNewCohort',
-      'fireCheckIfDatasetCanMaterializeCohorts',
       'setRightPaneMounted',
       'loadValuesForAttributePath',
       'resetChart',
@@ -443,7 +442,6 @@ export default {
       return this.fireBookmarkQuery({ params, method: 'get' })
     },
     initializeBookmarks() {
-      this.fireCheckIfDatasetCanMaterializeCohorts()
       return this.loadAllBookmark().then(() => (this.querystring.bmkId = this.initBookmarkId))
     },
     loadAllSharedBookmark() {
