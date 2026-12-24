@@ -25,6 +25,7 @@
     "vuetify": "^3.5.0"
   },
   "devDependencies": {
+    "@d2e/ui": "file:../../libs/d2e-ui",
     "@mdi/font": "^7.4.47",
     "@vitejs/plugin-vue": "^5.2.4",
     "@vue/test-utils": "^2.4.6",
