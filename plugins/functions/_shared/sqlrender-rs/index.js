@@ -61,7 +61,9 @@ function swapIn() {
 export async function reinitialize() {
   if (!poisoned) return;
   await prepareSpare();
-  swapIn();
+  // D2E: concurrent callers await the same spare; only the first installs it (a second swapIn()
+  // would install null and break every later call).
+  if (poisoned && spareReady) swapIn();
 }
 
 export class SqlRenderError extends Error {
@@ -116,6 +118,14 @@ export function translate(sql, target, options) {
 
 export function translateFrom(sql, source, target, options) {
   return call("translateFromRaw", [sql, source, target, options]);
+}
+
+/**
+ * Translates `sql` from engine `from` into engine `to`; returns
+ * `{ statements, terminated, binds, columns, mode, admits }`.
+ */
+export function translateBetween(sql, from, to, options) {
+  return call("translateBetweenRaw", [sql, from, to, options]);
 }
 
 export function supportedDialects() {
