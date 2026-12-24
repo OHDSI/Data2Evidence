@@ -46,9 +46,10 @@ export function buildCsvSourceData(
   name: string,
   columns: string[],
   rows: Array<Record<string, any>>,
-  size?: number
+  size?: number,
+  stored?: boolean
 ): SourceData {
-  return { type: "csv", name, size, columns, rows };
+  return stored ? { type: "csv", name, size, columns, rows, stored } : { type: "csv", name, size, columns, rows };
 }
 
 // Bridge a SourceData into the mapping-table csvData that Step 3 (MappingTable,
