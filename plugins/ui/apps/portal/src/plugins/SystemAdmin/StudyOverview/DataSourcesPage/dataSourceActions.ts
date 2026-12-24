@@ -16,9 +16,13 @@ export const NO_CDM_ACTIONS: ActionValue[] = [
 export const isNoCdmDataSource = (dataset: Study): boolean =>
   getDataSourceCategory(dataset) === DataSourceCategory.NO_CDM;
 
-// A CDM data source that can run data quality can also have results uploaded.
+// hana__non_omop can't run data quality, but Atlas shows its uploaded results.
+const UPLOAD_ONLY_TYPES: string[] = ["hana__non_omop"];
+
+// Results can be uploaded where data quality can run, and where Atlas can show them.
 export const getAllowedDataSourceActions = (dataset: Study): ActionValue[] => {
   if (isNoCdmDataSource(dataset)) return NO_CDM_ACTIONS;
   const actions = ActionSelectorMap[dataset.type as DatasetType] ?? [];
-  return actions.includes("data-quality") ? [...actions, "upload-data-quality"] : actions;
+  const canUpload = actions.includes("data-quality") || UPLOAD_ONLY_TYPES.includes(dataset.type ?? "");
+  return canUpload ? [...actions, "upload-data-quality"] : actions;
 };

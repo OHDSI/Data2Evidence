@@ -19,8 +19,17 @@ describe("getAllowedDataSourceActions", () => {
     expect(getAllowedDataSourceActions(dataset)).not.toContain("data-characterization");
   });
 
-  it("adds the upload where a CDM data source can run data quality", () => {
-    expect(getAllowedDataSourceActions({ type: "omop" } as Study)).toContain("upload-data-quality");
-    expect(getAllowedDataSourceActions({ type: "study" } as Study)).not.toContain("upload-data-quality");
+  it.each(["omop", "hana__omop", "webapi"])("adds the upload where %s can run data quality", (type) => {
+    expect(getAllowedDataSourceActions({ type } as Study)).toEqual(expect.arrayContaining(["data-quality", "upload-data-quality"]));
+  });
+
+  it("adds only the upload for hana__non_omop, whose results Atlas shows", () => {
+    const actions = getAllowedDataSourceActions({ type: "hana__non_omop" } as Study);
+    expect(actions).toContain("upload-data-quality");
+    expect(actions).not.toContain("data-quality");
+  });
+
+  it.each(["source", "fhir", "non_omop", "study", "strategus_analysis", "i2b2"])("offers no upload for %s", (type) => {
+    expect(getAllowedDataSourceActions({ type } as Study)).not.toContain("upload-data-quality");
   });
 });
