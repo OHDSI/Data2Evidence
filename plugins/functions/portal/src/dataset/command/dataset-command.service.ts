@@ -20,6 +20,7 @@ import {
 import { UserMgmtService } from "../../user-mgmt/user-mgmt.service.ts";
 import { WebApiSourceService } from "../../webapi/webapi-source.service.ts";
 import { ownsWebApiSource, resolveCacheId, sanitizeIdForCacheId } from "../entity/dataset.entity.ts";
+import { keepsUploadedResultsInCache } from "../../../../_shared/no-cdm.ts";
 import {
   Dataset,
   DatasetAttribute,
@@ -307,7 +308,7 @@ export class DatasetCommandService {
           this.logger.error(`WebAPI delete failed for ${id}: ${err}`),
         );
     }
-    if (authToken && dataset?.schemaOption === CDM_SCHEMA_OPTION.NO_CDM) {
+    if (authToken && keepsUploadedResultsInCache(dataset)) {
       this.noCdmResultsService
         .remove(id)
         .catch((err) =>

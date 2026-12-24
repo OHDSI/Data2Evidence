@@ -14,6 +14,14 @@ export class NoCdmError extends Error {
   }
 }
 
+// These have no WebAPI source of their own, so uploaded Achilles results go into a
+// cache of the dataset. hana__non_omop has a schema, but not an OMOP one.
+export const keepsUploadedResultsInCache = (
+  dataset: { schemaOption?: string | null; type?: string | null } | null | undefined,
+): boolean =>
+  dataset?.schemaOption === CDM_SCHEMA_OPTION.NO_CDM ||
+  dataset?.type === "hana__non_omop";
+
 export const assertHasCdm = (dataset: any) => {
   if (dataset.schemaOption === CDM_SCHEMA_OPTION.NO_CDM) {
     throw new NoCdmError();

@@ -1,6 +1,7 @@
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
 import { datasetIdTag, PrefectAPI } from "../api/PrefectAPI.ts";
 import { PrefectDeploymentName, PrefectFlowName, PrefectTagNames } from "../const.ts";
+import { keepsUploadedResultsInCache } from "../../../_shared/no-cdm.ts";
 import { scanUpload, type ScanResult } from "../../../_shared/uploadScan.ts";
 import {
   checkDcFiles,
@@ -75,7 +76,7 @@ export class DcUploadService {
     const portal = new PortalServerAPI(token);
     const prefect = new PrefectAPI(token);
     const dataset = await this.getDataset(datasetId, portal);
-    if (dataset.schemaOption !== "no_cdm") throw new DcUploadError("unsupported");
+    if (!keepsUploadedResultsInCache(dataset)) throw new DcUploadError("unsupported");
     const target = await this.resolveTarget(dataset, portal);
     return await this.startFlow(datasetId, { ...target, upload: null }, prefect);
   }
@@ -90,7 +91,7 @@ export class DcUploadService {
     }
     if (!dataset) throw new DcUploadError("dataset-not-found");
     // Other types have no dashboard in Atlas.
-    if (dataset.schemaOption !== "no_cdm" && !CDM_TYPES.includes(dataset.type)) throw new DcUploadError("unsupported");
+    if (!keepsUploadedResultsInCache(dataset) && !CDM_TYPES.includes(dataset.type)) throw new DcUploadError("unsupported");
     return dataset;
   }
 
@@ -115,7 +116,7 @@ export class DcUploadService {
 
   // deno-lint-ignore no-explicit-any
   private async resolveTarget(dataset: any, portal: PortalServerAPI) {
-    if (dataset.schemaOption === "no_cdm") {
+    if (keepsUploadedResultsInCache(dataset)) {
       try {
         const prepared = await portal.prepareNoCdmResults(dataset.id);
         return { ...prepared, databaseCode: "", isNoCdm: true, useSourceConnection: false, webapiSourceKey: dataset.id };

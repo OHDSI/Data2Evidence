@@ -1,5 +1,5 @@
 import { HttpException, Injectable, SCOPE } from '@danet/core'
-import { CDM_SCHEMA_OPTION } from '../common/const.ts'
+import { keepsUploadedResultsInCache } from '../../../_shared/no-cdm.ts'
 import { RequestContextService } from '../common/request-context.service.ts'
 import { createLogger } from '../logger.ts'
 import { UserMgmtService } from '../user-mgmt/user-mgmt.service.ts'
@@ -16,8 +16,8 @@ import { sanitizeIdForCacheId } from './entity/dataset.entity.ts'
 import { DatasetDetailRepository, DatasetRepository } from './repository/index.ts'
 import { TrexApiService } from './trex-api.service.ts'
 
-// Uploaded Achilles results of a dataset without a CDM: its own cache holds them
-// and a WebAPI source makes Atlas show them. The dataset itself stays No CDM.
+// Uploaded Achilles results of a dataset without an OMOP CDM: its own cache holds them
+// and a WebAPI source makes Atlas show them. The dataset itself does not change.
 @Injectable({ scope: SCOPE.REQUEST })
 export class NoCdmResultsService {
   private readonly logger = createLogger(this.constructor.name)
@@ -113,7 +113,7 @@ export class NoCdmResultsService {
   private async getNoCdmDataset(datasetId: string) {
     const dataset = datasetId ? await this.datasetRepo.getDataset(datasetId) : null
     if (!dataset) throw new HttpException(404, `Dataset ${datasetId} not found`)
-    if (dataset.schemaOption !== CDM_SCHEMA_OPTION.NO_CDM) {
+    if (!keepsUploadedResultsInCache(dataset)) {
       throw new HttpException(400, `Dataset ${datasetId} has a CDM`)
     }
     return dataset

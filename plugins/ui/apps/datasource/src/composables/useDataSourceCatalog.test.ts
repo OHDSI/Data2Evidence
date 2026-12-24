@@ -126,6 +126,14 @@ describe('fetchResearcherSources', () => {
     expect((await fetchResearcherSources('tok', 'idp'))[0].hasWebApiSource).toBe(false)
   })
 
+  it('offers reports for hana__non_omop only once results were uploaded', async () => {
+    const keys = vi.spyOn(systemPortal, 'getReportSourceKeys').mockResolvedValue(new Set())
+    vi.spyOn(systemPortal, 'getDatasetList').mockResolvedValue([{ ...base, type: 'hana__non_omop' }])
+    expect((await fetchResearcherSources('tok', 'idp'))[0]).toMatchObject({ canViewReports: false, hasWebApiSource: false, canViewDataQuality: true })
+    keys.mockResolvedValue(new Set(['a']))
+    expect((await fetchResearcherSources('tok', 'idp'))[0]).toMatchObject({ canViewReports: true, hasWebApiSource: true })
+  })
+
   it('still lists the data sources when WebAPI does not answer', async () => {
     vi.spyOn(systemPortal, 'getReportSourceKeys').mockRejectedValue(new Error('down'))
     vi.spyOn(systemPortal, 'getDatasetList').mockResolvedValue([base, noCdm])

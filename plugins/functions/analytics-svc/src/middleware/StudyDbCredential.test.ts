@@ -277,6 +277,25 @@ for (const path of [`${RESULTS}/person`, `${RESULTS}/condition/40481087`]) {
     });
 }
 
+Deno.test("a non-OMOP HANA dataset reads uploads from its cache and the rest from HANA", async () => {
+    await withPortalStub(async () => {
+        const read = async (path: string) => {
+            const req = noCdmReq(path);
+            Object.assign(req.studiesDbMetadata.studies.at(-1), {
+                schemaOption: "existing_cdm",
+                type: "hana__non_omop",
+                databaseName: "db",
+                databaseCode: "db",
+                schemaName: "s",
+            });
+            assertEquals(await run(req), undefined);
+            return req.dbCredentials.studyAnalyticsCredential.cacheId;
+        };
+        assertEquals(await read(`${RESULTS}/person`), NO_CDM_CACHE);
+        assertEquals(await read(`${SERVICES}/cohort`), "db");
+    });
+});
+
 for (const [method, path] of [
     ["GET", `${SERVICES}/cohort`],
     ["POST", `${SERVICES}/cohort`],

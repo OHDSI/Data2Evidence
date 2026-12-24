@@ -94,6 +94,13 @@ describe('NoCdmResultsService', () => {
     assertEquals(calls, [['createCache', NO_CDM_CACHE]])
   })
 
+  it('also prepares a non-OMOP HANA dataset, but not one with an OMOP CDM', async () => {
+    const { service } = setup([direct('a', 1)], { schemaOption: 'existing_cdm', type: 'hana__non_omop' })
+    assertEquals((await service.prepare(NO_CDM)).cacheId, NO_CDM_CACHE)
+    const omop = setup([direct('a', 1)], { schemaOption: 'existing_cdm', type: 'hana__omop' })
+    await assertRejects(() => omop.service.prepare(NO_CDM), Error, 'has a CDM')
+  })
+
   it('creates nothing without a shared vocabulary or for a dataset with a CDM', async () => {
     const none = setup([])
     await assertRejects(() => none.service.prepare(NO_CDM), Error, 'No shared vocabulary')

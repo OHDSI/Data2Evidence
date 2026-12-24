@@ -38,5 +38,6 @@ describe("getAllowedDataSourceActions", () => {
     expect(getAllowedDataSourceActions({ type: "webapi" } as Study)).toContain("upload-data-characterization");
     expect(getAllowedDataSourceActions({ type: "omop" } as Study)).not.toContain("upload-data-characterization");
     expect(getAllowedDataSourceActions({ type: "hana__omop" } as Study)).toContain("upload-data-characterization");
+    expect(getAllowedDataSourceActions({ type: "hana__non_omop" } as Study)).toContain("upload-data-characterization");
   });
 });

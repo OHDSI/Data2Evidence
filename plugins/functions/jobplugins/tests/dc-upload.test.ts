@@ -91,6 +91,13 @@ test("a No CDM upload is stored under safe names and loaded into its own cache",
   assertEquals(f.named("deleteFile"), []);
 });
 
+test("a non-OMOP HANA upload is loaded into its own cache, not into HANA", async () => {
+  using f = fakes({ getDataset: () => ({ ...WITH_CDM, type: "hana__non_omop", dialect: "hana" }) });
+  await service().upload(DATASET, files(), "alex", "t");
+  const { cacheId, databaseCode, isNoCdm, useSourceConnection } = f.named("createFlowRun")[0][3].options;
+  assertEquals([cacheId, databaseCode, isNoCdm, useSourceConnection], ["_ds", "", true, false]);
+});
+
 test("with a CDM the results go where a normal run writes", async () => {
   using f = fakes({ getDataset: () => WITH_CDM });
   await service().upload(DATASET, files(), "alex", "t");

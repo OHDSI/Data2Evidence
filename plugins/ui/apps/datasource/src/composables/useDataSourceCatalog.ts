@@ -1,5 +1,5 @@
 import { ref, computed, watch, type Ref } from 'vue'
-import { getDatasetList, getPublicDatasetList, getPublicDatasetIds, getPublicHeaderImage, getPublicOverviewDescription, getReportSourceKeys, hasWebApiSource, isNoCdmDataset, type DatasetListItem } from '../api/systemPortal'
+import { getDatasetList, getPublicDatasetList, getPublicDatasetIds, getPublicHeaderImage, getPublicOverviewDescription, getReportSourceKeys, hasWebApiSource, needsUploadedReports, type DatasetListItem } from '../api/systemPortal'
 import { getUserGroupList, getMyStudyAccessRequests, STUDY_RESEARCHER_ROLE } from '../api/userMgmt'
 import { getIdpUserId } from '../utils/jwt'
 import type { AccessState } from './useDataSourceAccess'
@@ -78,8 +78,7 @@ export function toCardVM(
     // derived from the public list; fall back to the field when present.
     isPublic: isPublic ?? d.visibilityStatus === 'PUBLIC',
     access,
-    // A No CDM dataset only has a WebAPI source, and so reports, once results were uploaded.
-    canViewReports: access === 'approved' && (!isNoCdmDataset(d) || reportKeys.has(d.id)),
+    canViewReports: access === 'approved' && (!needsUploadedReports(d) || reportKeys.has(d.id)),
     // Data quality needs no CDM: results can be uploaded for any dataset.
     canViewDataQuality: access === 'approved',
     hasWebApiSource: hasWebApiSource(d) || reportKeys.has(d.id),
@@ -113,7 +112,7 @@ export async function fetchResearcherSources(token: string, idpUserId: string): 
   // visibilityStatus isn't on the researcher list, so a dataset is public
   // iff it also appears in the public list (by id).
   const publicSet = new Set(publicIds)
-  const reportKeys = datasets.some(isNoCdmDataset)
+  const reportKeys = datasets.some(needsUploadedReports)
     ? await getReportSourceKeys(token).catch(() => new Set<string>())
     : undefined
   return datasets.map(d => toCardVM(d, resolveAccess(d, rSet, pSet, true), publicSet.has(d.id), reportKeys))

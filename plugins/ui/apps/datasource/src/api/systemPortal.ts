@@ -60,6 +60,11 @@ export function isNoCdmDataset(d: DatasetListItem): boolean {
   return d.schemaOption === 'no_cdm'
 }
 
+// These get a WebAPI source, and so reports, only once results were uploaded.
+export function needsUploadedReports(d: DatasetListItem): boolean {
+  return isNoCdmDataset(d) || d.type === 'hana__non_omop'
+}
+
 // The portal registers a WebAPI source only for these types (portal WEBAPI_SOURCE_DATASET_TYPES).
 export function hasWebApiSource(d: DatasetListItem): boolean {
   return !isNoCdmDataset(d) && (d.type === 'webapi' || d.type === 'hana__omop')
