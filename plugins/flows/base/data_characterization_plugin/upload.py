@@ -5,9 +5,11 @@ import tempfile
 import time
 import zipfile
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 import sqlalchemy as sa
+from jwt import decode
 from prefect.client.orchestration import get_client
 from prefect.client.schemas.filters import (
     FlowRunFilter,
@@ -20,6 +22,7 @@ from prefect.client.schemas.objects import StateType
 from .types import AchillesTableLocation
 from .utils import is_safe_schema_name, run_sql_statements
 
+from _shared_flow_utils.api.PrefectAPI import GetAuthTokens
 from _shared_flow_utils.types import SupportedDatabaseDialects
 
 STRATA = [f"stratum_{n}" for n in range(1, 6)]
@@ -44,7 +47,14 @@ CHUNK_ROWS = 10_000
 
 ACTIVE_STATES = [StateType.SCHEDULED, StateType.PENDING, StateType.RUNNING, StateType.PAUSED]
 WAIT_POLL_SECONDS = 10
-WAIT_TIMEOUT_SECONDS = 60 * 60
+# Short, because a waiting load takes a worker slot and its user's token expires.
+WAIT_TIMEOUT_SECONDS = 10 * 60
+# A run whose worker was killed stays RUNNING. jobplugins' DcUploadService uses the same limit.
+DEAD_AFTER = timedelta(hours=2)
+# For the steps between the swap and showing the results in Atlas.
+MIN_TOKEN_SECONDS = 2 * 60
+# jobplugins reads it, as the run's parameters only have the vocabularies to try.
+VOCABULARY_LABEL = "d2e.vocabSchemaName"
 
 
 def wait_for_earlier_loads(flow_run_id: str, dataset_id: str, logger):
@@ -57,13 +67,33 @@ def wait_for_earlier_loads(flow_run_id: str, dataset_id: str, logger):
     )
     deadline = time.monotonic() + WAIT_TIMEOUT_SECONDS
     while any(
-        str(run.id) != str(flow_run_id) and run.created < created
+        str(run.id) != str(flow_run_id) and run.created < created and not is_dead(run)
         for run in client.read_flow_runs(flow_run_filter=active)
     ):
         if time.monotonic() > deadline:
             raise TimeoutError("An earlier load of this dataset is still running")
         logger.info("Waiting for an earlier load of this dataset")
         time.sleep(WAIT_POLL_SECONDS)
+
+
+def is_dead(run) -> bool:
+    return bool(run.start_time) and datetime.now(timezone.utc) - run.start_time > DEAD_AFTER
+
+
+def check_token_lasts():
+    """Stop while the old results are still there: Atlas can't be updated without a valid token."""
+    if GetAuthTokens.auth_token is None:  # development
+        return
+    token = GetAuthTokens.auth_token.get_secret_value().split()[-1]
+    expires = decode(token, options={"verify_signature": False}).get("exp")
+    if expires and expires - time.time() < MIN_TOKEN_SECONDS:
+        raise RuntimeError("The login of the user who uploaded has expired. Upload the files again.")
+
+
+def save_used_vocabulary(flow_run_id: str, vocab_schema: str):
+    get_client(sync_client=True).update_flow_run_labels(
+        flow_run_id, {VOCABULARY_LABEL: vocab_schema}
+    )
 
 
 def column_types(table: str, dialect: str) -> dict:
@@ -229,6 +259,7 @@ def load_achilles_tables(
                     insert_rows(dbdao, schema, staging, columns, rows)
                     count += len(rows)
             logger.info(f"Loaded {count} rows for {schema}.{table}")
+        check_token_lasts()
         existing = {t for t in ACHILLES_TABLES if dbdao.check_table_exists(schema, t)}
         statements = swap_statements(schema, existing, dbdao.dialect)
         if is_trex:

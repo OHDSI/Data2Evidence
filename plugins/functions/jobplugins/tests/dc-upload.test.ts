@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import { assertEquals, assertRejects } from "@std/assert";
 import { stub } from "@std/testing/mock";
 import { findHandlerChain } from "../../_shared/testing/router-helpers.ts";
+import { AnalyticsSvcAPI } from "../src/api/AnalyticsAPI.ts";
 import { PortalServerAPI } from "../src/api/PortalServerAPI.ts";
 import { PrefectAPI } from "../src/api/PrefectAPI.ts";
 import { DataCharacterizationController } from "../src/controllers/DataCharacterizationController.ts";
@@ -120,6 +121,24 @@ test("an upload counts as the latest run only once it has completed", async () =
   assertEquals(await latest(run("up", "COMPLETED", { upload: {} }), old), "up");
   assertEquals(await latest(run("dc", "FAILED"), old), "dc");
   assertEquals(await latest(), undefined);
+});
+
+test("a load whose worker was killed does not block uploads forever", async () => {
+  const start_time = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
+  using _f = fakes({ getFlowRunsByDataset: () => [{ state_type: "RUNNING", start_time }] });
+  assertEquals(await service().upload(DATASET, files(), "alex", "t"), "run-1");
+});
+
+test("the report charts use the vocabulary the flow chose", async () => {
+  const run = { parameters: { options: { cacheId: "_ds", resultsSchema: "dc_results", datasetId: DATASET, vocabSchemaName: "_v.cdm" } } };
+  const used = async (labels?: object) => {
+    using _run = stub(PrefectAPI.prototype as Any, "getFlowRun", () => Promise.resolve({ ...run, labels }));
+    using get = stub(AnalyticsSvcAPI.prototype as Any, "getDataCharacterizationResults", () => Promise.resolve([]));
+    await new DataCharacterizationService().getDataCharacterizationResults("run", "person", "t");
+    return get.calls[0].args[4];
+  };
+  assertEquals(await used({ "d2e.vocabSchemaName": "_w.cdm" }), "_w.cdm");
+  assertEquals(await used(), "_v.cdm");
 });
 
 test("nothing is stored or prepared when the upload is refused", async () => {

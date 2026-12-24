@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { resolveDcResultsSchema } from "./dcResultsSchema";
+import { resolveDcResultsSchema, resolveDcVocabSchema } from "./dcResultsSchema";
 
 const base = {
     isTrexConnection: true,
@@ -38,4 +38,10 @@ Deno.test("a missing database code cannot form a catalog prefix", () => {
         resolveDcResultsSchema({ ...base, databaseCode: undefined }),
         "demo_cdm_results"
     );
+});
+
+Deno.test("a vocabulary gets the cache name only when it has no catalog yet", () => {
+    assertEquals(resolveDcVocabSchema(true, "_c", "cdm"), "_c.cdm");
+    assertEquals(resolveDcVocabSchema(true, "_c", "_v.cdm"), "_v.cdm");
+    assertEquals(resolveDcVocabSchema(false, "_c", "cdm"), "cdm");
 });

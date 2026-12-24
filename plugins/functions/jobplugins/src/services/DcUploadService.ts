@@ -17,6 +17,8 @@ import {
 } from "./dcTarget.ts";
 
 const RUNNING_STATES = ["SCHEDULED", "PENDING", "RUNNING", "PAUSED"];
+// A run whose worker was killed stays RUNNING. The flow uses the same limit (upload.py).
+const DEAD_AFTER_MS = 2 * 60 * 60 * 1000;
 const AUTH_TOKEN_LIFETIME_MS = 5 * 60 * 1000;
 
 // deno-lint-ignore no-explicit-any
@@ -109,7 +111,9 @@ export class DcUploadService {
       PrefectTagNames.DATA_CHARACTERIZATION,
       `DC_upload_${datasetId}`,
     );
-    if (runs.some((run) => RUNNING_STATES.includes(run.state_type))) throw new DcUploadError("busy");
+    const isDead = (run: { start_time?: string }) =>
+      !!run.start_time && Date.now() - Date.parse(run.start_time) > DEAD_AFTER_MS;
+    if (runs.some((run) => RUNNING_STATES.includes(run.state_type) && !isDead(run))) throw new DcUploadError("busy");
   }
 
   // deno-lint-ignore no-explicit-any

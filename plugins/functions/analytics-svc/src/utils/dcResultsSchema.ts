@@ -21,3 +21,13 @@ export const resolveDcResultsSchema = ({
     }
     return `${databaseCode}__srcdb.${resultsSchema}`;
 };
+
+// An uploaded result can use another dataset's vocabulary, stored as `<catalog>.<schema>`.
+export const resolveDcVocabSchema = (
+    isTrexConnection: boolean,
+    cacheId: string,
+    vocabSchema: string
+): string =>
+    isTrexConnection && !vocabSchema.includes(".")
+        ? `${cacheId}.${vocabSchema}`
+        : vocabSchema;

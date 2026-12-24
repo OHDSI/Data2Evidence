@@ -1,10 +1,13 @@
 import logging
+import time
 import zipfile
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from contextlib import contextmanager
 
 import duckdb
+import jwt
 import pytest
 import sqlalchemy as sa
 
@@ -16,6 +19,7 @@ from data_characterization_plugin.types import (
 from data_characterization_plugin.upload import (
     ACHILLES_TABLES,
     ACTIVE_STATES,
+    check_token_lasts,
     column_types,
     downloaded_files,
     find_entry,
@@ -260,18 +264,42 @@ def test_finds_zip_entries_named_without_the_utf8_flag(tmp_path):
 
 
 def test_a_load_waits_for_earlier_ones_only():
-    def run(id, created):
-        return SimpleNamespace(id=id, created=created)
+    now = datetime.now(timezone.utc)
+
+    def run(id, created, start_time=None):
+        return SimpleNamespace(id=id, created=created, start_time=start_time)
+
+    dead = run("dead", 0, now - timedelta(hours=3))
 
     client = MagicMock()
     client.read_flow_run.return_value = run("me", 5)
-    client.read_flow_runs.side_effect = [[run("me", 5), run("old", 1)], [run("me", 5), run("new", 9)]]
+    client.read_flow_runs.side_effect = [
+        [run("me", 5), run("old", 1, now - timedelta(minutes=5)), dead],
+        [run("me", 5), run("new", 9), dead],
+    ]
     module = "data_characterization_plugin.upload"
     with patch(f"{module}.get_client", return_value=client), patch(f"{module}.time.sleep") as sleep:
         wait_for_earlier_loads("me", "ds", logger)
     assert sleep.call_count == 1
     used = client.read_flow_runs.call_args.kwargs["flow_run_filter"]
     assert (used.name.any_, used.state.type.any_) == (["DC_upload_ds"], ACTIVE_STATES)
+
+
+def test_an_expiring_login_keeps_the_old_results(dao, tmp_path):
+    def token(seconds):
+        value = jwt.encode({"exp": int(time.time()) + seconds}, "k" * 32)
+        return MagicMock(get_secret_value=lambda: f"Bearer {value}")
+
+    tokens = "data_characterization_plugin.upload.GetAuthTokens.auth_token"
+    with patch(tokens, token(3600)):
+        check_token_lasts()
+        write_files(tmp_path)
+        load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
+    write_files(tmp_path, results=RESULTS.replace("1e+05", "7"))
+    with patch(tokens, token(30)), pytest.raises(RuntimeError, match="login"):
+        load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
+    assert dao.query("SELECT count_value FROM achilles_results WHERE analysis_id = 1") == [(100000,)]
+    assert tables_in(dao) == list(ACHILLES_TABLES)
 
 
 def test_steps_after_the_load_keep_the_uploaded_tables():

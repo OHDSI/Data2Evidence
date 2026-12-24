@@ -20,6 +20,7 @@ from .upload import (
     downloaded_files,
     find_vocabulary,
     load_achilles_tables,
+    save_used_vocabulary,
     wait_for_earlier_loads,
 )
 from .output import achilles_output, prune_failed_output, retain_output
@@ -215,7 +216,6 @@ def data_characterization_plugin(options: DCOptionsType | DCUploadOptionsType):
 
 def load_uploaded_results(options: DCUploadOptionsType, flow_run_id: str, logger):
     preload_auth_tokens(flow_run_id)
-    wait_for_earlier_loads(flow_run_id, options.datasetId, logger)
     use_trex_connection = not options.useSourceConnection
     dbdao = (
         TrexDao(database_code=options.databaseCode, cache_id=options.cacheId)
@@ -229,13 +229,18 @@ def load_uploaded_results(options: DCUploadOptionsType, flow_run_id: str, logger
         with downloaded_files(
             SupabaseStorageAPI(), options.upload.nodeId, options.upload.files, logger
         ) as folder:
+            # In here, so the stored files are also deleted when the wait fails.
+            wait_for_earlier_loads(flow_run_id, options.datasetId, logger)
             # Before the swap: without a vocabulary the later steps fail, and the old results are gone.
             vocab_schema = find_vocabulary(dbdao, vocab_schemas, logger)
+            save_used_vocabulary(flow_run_id, vocab_schema)
             if not dbdao.check_schema_exists(schema):
                 create_schema_task(dbdao, schema)
             load_uploaded_tables(dbdao, schema, folder, options.upload.tables)
     else:
+        wait_for_earlier_loads(flow_run_id, options.datasetId, logger)
         vocab_schema = find_vocabulary(dbdao, vocab_schemas, logger)
+        save_used_vocabulary(flow_run_id, vocab_schema)
 
     # The schema also holds WebAPI's cohorts, so it is never dropped.
     create_results_schema(

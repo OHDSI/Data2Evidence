@@ -21,6 +21,12 @@ import {
   webapiCacheSourceKey,
 } from "./dcTarget.ts";
 
+// An uploaded result may use another vocabulary than the first choice in the parameters;
+// the flow saves which one as a label (upload.py).
+// deno-lint-ignore no-explicit-any
+const usedVocabulary = (run: any): string =>
+  run.labels?.["d2e.vocabSchemaName"] ?? run.parameters.options.vocabSchemaName;
+
 export class DataCharacterizationService {
   private flowRunNamePrefix: string = "DC";
 
@@ -38,10 +44,10 @@ export class DataCharacterizationService {
       resultsSchema,
       databaseCode,
       cacheId,
-      vocabSchemaName,
       datasetId,
       useSourceConnection,
     } = dcFlowRunOptions;
+    const vocabSchemaName = usedVocabulary(dcFlowRun);
 
     return await analyticsSvcApi.getDataCharacterizationResults(
       cacheId ?? databaseCode,
@@ -69,10 +75,10 @@ export class DataCharacterizationService {
       resultsSchema,
       databaseCode,
       cacheId,
-      vocabSchemaName,
       datasetId,
       useSourceConnection,
     } = dcFlowRunOptions;
+    const vocabSchemaName = usedVocabulary(dcFlowRun);
 
     return await analyticsSvcApi.getDataCharacterizationResultsDrilldown(
       cacheId ?? databaseCode,
