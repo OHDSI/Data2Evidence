@@ -102,6 +102,18 @@ test("with a CDM the results go where a normal run writes", async () => {
   assertEquals(f.named("prepareNoCdmResults"), []);
 });
 
+test("a HANA upload goes straight to the results schema that Atlas reads", async () => {
+  for (const type of ["hana__omop", "webapi"]) {
+    using f = fakes({
+      getDataset: () => ({ ...WITH_CDM, type, dialect: "hana", databaseCode: "H", cacheId: "H", resultsSchemaName: "CDM_RESULTS" }),
+      getVariableValue: () => "true",
+    });
+    await service().upload(DATASET, files(), "alex", "t");
+    const { resultsSchema, vocabSchemaName, useSourceConnection, webapiSourceKey } = f.named("createFlowRun")[0][3].options;
+    assertEquals([resultsSchema, vocabSchemaName, useSourceConnection, webapiSourceKey], ["CDM_RESULTS", "vocab", true, DATASET]);
+  }
+});
+
 test("on the cache the vocabulary is in the CDM schema", async () => {
   using f = fakes({ getDataset: () => ({ ...WITH_CDM, dialect: "databricks", schemaName: "cdm" }) });
   await service().upload(DATASET, files(), "alex", "t");
@@ -148,7 +160,7 @@ test("nothing is stored or prepared when the upload is refused", async () => {
     ["scan-unavailable", () => service("unavailable").upload(DATASET, files(), "a", "t"), {}],
     ["missing", () => service().upload(DATASET, files(["results"]), "a", "t"), {}],
     ["dataset-not-found", () => service().upload(DATASET, files(), "a", "t"), { getDataset: () => Promise.reject(httpError(404)) }],
-    ["unsupported", () => service().upload(DATASET, files(), "a", "t"), { getDataset: () => ({ ...WITH_CDM, type: "hana__omop" }) }],
+    ["unsupported", () => service().upload(DATASET, files(), "a", "t"), { getDataset: () => ({ ...WITH_CDM, type: "omop" }) }],
     ["busy", () => service().upload(DATASET, files(), "a", "t"), { getFlowRunsByDataset: () => [{ state_type: "RUNNING" }] }],
   ];
   for (const [code, run, over] of refused) {

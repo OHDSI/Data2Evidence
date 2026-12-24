@@ -37,6 +37,6 @@ describe("getAllowedDataSourceActions", () => {
   it("adds the characterization upload only where Atlas shows the results", () => {
     expect(getAllowedDataSourceActions({ type: "webapi" } as Study)).toContain("upload-data-characterization");
     expect(getAllowedDataSourceActions({ type: "omop" } as Study)).not.toContain("upload-data-characterization");
-    expect(getAllowedDataSourceActions({ type: "hana__omop" } as Study)).not.toContain("upload-data-characterization");
+    expect(getAllowedDataSourceActions({ type: "hana__omop" } as Study)).toContain("upload-data-characterization");
   });
 });

@@ -1,5 +1,5 @@
 import React from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import DataCharacterizationImportDialog, { checkDataCharacterizationFiles } from "./DataCharacterizationImportDialog";
 
 const mockUpload = jest.fn();
@@ -95,9 +95,12 @@ it("lists every file and offers Cancel / Import", () => {
   expect(screen.queryByTestId("info")).toBeNull();
 });
 
-it("warns that it replaces the last run only when the data source has a CDM", () => {
+it("warns that it replaces the last run only where a run writes to the same place", () => {
   show([file()], { id: "ds-2", type: "webapi", schemaOption: "existing_cdm" });
   expect(screen.getByTestId("info").textContent).toBe("DC_IMPORT_DIALOG__REPLACES_RUN");
+  cleanup();
+  show([file()], { id: "ds-3", type: "hana__omop", schemaOption: "existing_cdm" });
+  expect(screen.queryByTestId("info")).toBeNull();
 });
 
 it("reports success only after the results are loaded", async () => {
