@@ -19,7 +19,7 @@ describe("getAllowedDataSourceActions", () => {
     expect(getAllowedDataSourceActions(dataset)).not.toContain("data-characterization");
   });
 
-  it.each(["omop", "hana__omop", "webapi"])("adds the upload where %s can run data quality", (type) => {
+  it.each(["hana__omop", "webapi"])("adds the upload where %s can run data quality", (type) => {
     expect(getAllowedDataSourceActions({ type } as Study)).toEqual(expect.arrayContaining(["data-quality", "upload-data-quality"]));
   });
 
@@ -29,7 +29,7 @@ describe("getAllowedDataSourceActions", () => {
     expect(actions).not.toContain("data-quality");
   });
 
-  it.each(["source", "fhir", "non_omop", "study", "strategus_analysis", "i2b2"])("offers no upload for %s", (type) => {
+  it.each(["omop", "source", "fhir", "non_omop", "study", "strategus_analysis", "i2b2"])("offers no upload for %s", (type) => {
     expect(getAllowedDataSourceActions({ type } as Study)).not.toContain("upload-data-quality");
   });
 });

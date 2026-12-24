@@ -11,7 +11,7 @@ jest.mock("../../../../contexts", () => ({
   }),
 }));
 jest.mock("../../../../constant", () => ({
-  ActionSelectorMap: { omop: ["metadata", "delete", "data-quality"], study: ["metadata", "delete"] },
+  ActionSelectorMap: { webapi: ["metadata", "delete", "data-quality"], study: ["metadata", "delete"] },
 }));
 jest.mock(
   "ui-react",
@@ -57,11 +57,11 @@ it("shows the No CDM actions in the designed order and labels, upload first", ()
 });
 
 it("puts the upload right after Run data quality for a CDM data source", () => {
-  show({ id: "d1", type: "omop" });
+  show({ id: "d1", type: "webapi" });
   expect(values()).toEqual(["data-quality", "upload-data-quality", "metadata", "delete"]);
 });
 
-it("offers no upload where data quality can't run", () => {
+it("offers no upload on types Atlas doesn't list", () => {
   show({ id: "d1", type: "study" });
   expect(values()).not.toContain("upload-data-quality");
 });
