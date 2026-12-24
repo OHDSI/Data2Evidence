@@ -23,7 +23,7 @@ const ResultsDialog: FC<ResultsDialogProps> = ({ job, open, onClose }) => {
   return (
     <Dialog
       className="results-dialog"
-      title={getText(i18nKeys.RESULTS_DIALOG__RESULTS, [job?.schemaName, job?.createdAt])}
+      title={getText(i18nKeys.RESULTS_DIALOG__RESULTS, [job?.schemaName || job?.datasetId, job?.createdAt])}
       closable
       open={open}
       onClose={handleClose}
