@@ -36,7 +36,7 @@ export class SqlTranslationError extends Error {
     const marker = `[${MARKER} kind=${kind}${
       construct !== undefined ? ` construct=${JSON.stringify(construct)}` : ""
     }]`;
-    super(`SQL translation to ${target} failed ${marker}: ${redactStringLiterals(detail)}`);
+    super(`SQL translation to ${target} failed ${marker}: ${redactLiterals(detail)}`);
     this.name = "SqlTranslationError";
     this.kind = kind;
     if (construct !== undefined) this.construct = construct;
@@ -64,9 +64,11 @@ export function sqlTranslationErrorDetails(
 
 /**
  * Replaces the content of every single-quoted string literal with `?` (`''` inside a literal is
- * an escaped quote). Double-quoted identifiers are kept as written.
+ * an escaped quote) and every numeric literal with `?` (query-gen inlines numeric filter values,
+ * `%f`, into the SQL). Double-quoted identifiers, digits inside names (`t1`) and parameter markers
+ * (`$1`) are kept as written.
  */
-export function redactStringLiterals(sql: string): string {
+export function redactLiterals(sql: string): string {
   if (typeof sql !== "string") throw new TypeError("SQL must be a string");
   let out = "";
   let i = 0;
@@ -100,12 +102,40 @@ export function redactStringLiterals(sql: string): string {
       }
       out += "'?'";
       i = j + 1;
+    } else if (startsNumber(sql, i)) {
+      let j = i;
+      while (isDigit(sql[j])) j++;
+      if (sql[j] === ".") {
+        j++;
+        while (isDigit(sql[j])) j++;
+      }
+      if (sql[j] === "e" || sql[j] === "E") {
+        let k = j + 1;
+        if (sql[k] === "+" || sql[k] === "-") k++;
+        if (isDigit(sql[k])) {
+          j = k;
+          while (isDigit(sql[j])) j++;
+        }
+      }
+      out += "?";
+      i = j;
     } else {
       out += c;
       i++;
     }
   }
   return out;
+}
+
+function isDigit(ch: string | undefined): boolean {
+  return ch !== undefined && ch >= "0" && ch <= "9";
+}
+
+/** Whether a numeric literal starts at `i`: a digit, or `.` and a digit, not inside a name. */
+function startsNumber(sql: string, i: number): boolean {
+  if (!(isDigit(sql[i]) || (sql[i] === "." && isDigit(sql[i + 1])))) return false;
+  const prev = sql[i - 1];
+  return prev === undefined || !/[A-Za-z0-9_$#@.]/.test(prev);
 }
 
 let statementHashCalls = 0;
@@ -359,7 +389,7 @@ export function translateHana(
   }));
   const paramTypes = typesOnly.map((p) => p.type ?? "text");
   const eventBase = () => {
-    const statement = redactStringLiterals(sql);
+    const statement = redactLiterals(sql);
     return { mode, target, paramTypes, statement, statementHash: statementHash(statement) };
   };
 
@@ -391,7 +421,7 @@ export function translateHana(
         outcome: same ? "same" : "different",
         ...(same
           ? {}
-          : { legacy: redactStringLiterals(legacySql), sqlrenderRs: redactStringLiterals(translated) }),
+          : { legacy: redactLiterals(legacySql), sqlrenderRs: redactLiterals(translated) }),
       });
     } catch (err) {
       logTranslatorEvent({
