@@ -5,7 +5,7 @@ import {
   getSqlTranslatorMode,
   flushShadowWork,
   loadSqlRenderRs,
-  redactStringLiterals,
+  redactLiterals,
   setTranslatorLogSink,
   sqlRenderRsExecutes,
   sqlTranslationErrorDetails,
@@ -375,11 +375,19 @@ Deno.test("sqlrender-rs: QueryObject keeps a nativeSql statement native up to th
 
 Deno.test("string literals are redacted, identifiers and escapes kept", () => {
   assertEquals(
-    redactStringLiterals(`SELECT "it's" FROM t WHERE a = 'O''Brien' AND b LIKE_REGEXPR 'x' FLAG 'i'`),
+    redactLiterals(`SELECT "it's" FROM t WHERE a = 'O''Brien' AND b LIKE_REGEXPR 'x' FLAG 'i'`),
     `SELECT "it's" FROM t WHERE a = '?' AND b LIKE_REGEXPR '?' FLAG '?'`,
   );
-  assertEquals(redactStringLiterals(`a = 'unterminated`), `a = '?'`);
-  assertEquals(redactStringLiterals(`"a""b" = ''`), `"a""b" = '?'`);
+  assertEquals(redactLiterals(`a = 'unterminated`), `a = '?'`);
+  assertEquals(redactLiterals(`"a""b" = ''`), `"a""b" = '?'`);
+});
+
+Deno.test("numeric literals are redacted, names and parameter markers kept", () => {
+  assertEquals(
+    redactLiterals(`SELECT "c1", t2.x FROM t2 WHERE "age" >= 42 AND v < 3.5 AND w = .25 AND z > 1e-3 AND p = $1 AND q = ?`),
+    `SELECT "c1", t2.x FROM t2 WHERE "age" >= ? AND v < ? AND w = ? AND z > ? AND p = $1 AND q = ?`,
+  );
+  assertEquals(redactLiterals(`a IN (7,8) AND b=-9`), `a IN (?,?) AND b=-?`);
 });
 
 // DomainValuesSvc inlines the user's search text into LIKE_REGEXPR as a literal. The POSIX

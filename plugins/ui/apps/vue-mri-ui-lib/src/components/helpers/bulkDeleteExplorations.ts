@@ -69,5 +69,5 @@ export async function runBulkDelete(targets: readonly BookmarkDisplay[], deps: R
 
 export function canDeleteAll(records: readonly BookmarkDisplay[], username: string): boolean {
   if (records.length === 0) return false
-  return records.every(record => canModifyBookmark(record.bookmark ?? record.atlasCohortDefinition ?? null, username))
+  return records.every(record => canModifyBookmark(record.bookmark ?? null, username))
 }

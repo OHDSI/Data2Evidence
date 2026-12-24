@@ -38,7 +38,9 @@ Deno.env.set(
   }),
 );
 
-const { getCohortDefinitionList } = await import("./cohortdefinition.service.ts");
+const { getCohortDefinitionList, getExplorationList } = await import(
+  "./cohortdefinition.service.ts"
+);
 const { AnalyticsSvcAPI } = await import("../api/AnalyticsAPI.ts");
 const { BookmarksAPI } = await import("../api/BookmarksAPI.ts");
 const { CohortCacheShapeError } = await import(
@@ -52,6 +54,7 @@ const {
 const { CohortDefinitionListResponseDto } = await import(
   "../dto/cohortdefinition.ts"
 );
+const { ExplorationListResponseDto } = await import("../dto/explorations.ts");
 
 type IBookmark = import("../api/types.ts").IBookmark;
 type IBaseMaterializedCohort = import(
@@ -1049,4 +1052,83 @@ Deno.test("the server status replaces a status from the bookmark service", async
       ]);
     },
   );
+});
+
+const explorationHitStubs = () => ({
+  bookmarks: ["b1", "b2"].map((id) => makeBookmark(id)),
+  lookup: () =>
+    Promise.resolve({
+      entries: {
+        b1: positiveEntry(makeCohort(11, "b1", 111)),
+        b2: negativeEntry(),
+      },
+      missing: [],
+      stale: false,
+    }),
+});
+
+Deno.test("getExplorationList puts each cohort in its exploration and adds no cohort record", async () => {
+  await withStubs(explorationHitStubs(), async (calls) => {
+    const result = await getExplorationList(TOKEN, DATASET_ID);
+
+    assertEquals(result.canMaterialize, true);
+    assertEquals(result.explorations.length, 2);
+    const [b1, b2] = result.explorations;
+    assertEquals(b1.bmkId, "b1");
+    assertEquals(b1.materializedCohort?.id, 11);
+    assertEquals(b2.bmkId, "b2");
+    assertEquals(b2.materializedCohort, null);
+    assertEquals(calls.getFilteredCohorts, 0);
+    assertEquals(calls.canMaterializeCohort, 1);
+  });
+});
+
+Deno.test("getExplorationList on a cache miss queries the cohorts once and drops cohorts of no exploration", async () => {
+  await withStubs(
+    {
+      bookmarks: ["b1", "b2"].map((id) => makeBookmark(id)),
+      filteredCohorts: [makeCohort(11, "b1", 111), makeCohort(50, "other", 5)],
+    },
+    async (calls) => {
+      const result = await getExplorationList(TOKEN, DATASET_ID);
+
+      assertEquals(calls.getFilteredCohorts, 1);
+      const b1 = result.explorations.find((item) => item.bmkId === "b1");
+      assertEquals(b1?.materializedCohort?.id, 11);
+      assertEquals(JSON.stringify(result).includes('"id":50'), false);
+    },
+  );
+});
+
+Deno.test("getExplorationList returns canMaterialize false and no cohort when the dataset cannot materialize", async () => {
+  await withStubs(
+    {
+      bookmarks: ["b1", "b2"].map((id) => makeBookmark(id)),
+      canMaterializeCohort: false,
+    },
+    async (calls) => {
+      const result = await getExplorationList(TOKEN, DATASET_ID);
+
+      assertEquals(result.canMaterialize, false);
+      assertEquals(
+        result.explorations.map((item) => item.materializedCohort),
+        [null, null],
+      );
+      assertEquals(
+        result.explorations.map((item) => item.materializationStatus),
+        [
+          BookmarkMaterializedCohortStatus.NOT_RUN,
+          BookmarkMaterializedCohortStatus.NOT_RUN,
+        ],
+      );
+      assertEquals(calls.lookup.length, 0);
+    },
+  );
+});
+
+Deno.test("the getExplorationList result passes ExplorationListResponseDto", async () => {
+  await withStubs(explorationHitStubs(), async () => {
+    const result = await getExplorationList(TOKEN, DATASET_ID);
+    assertEquals(ExplorationListResponseDto.safeParse(result).success, true);
+  });
 });

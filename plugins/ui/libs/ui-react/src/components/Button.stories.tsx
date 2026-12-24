@@ -9,7 +9,7 @@ const meta = {
   argTypes: {
     variant: {
       control: "select",
-      options: ["primary", "secondary", "danger", "danger-solid", "positive", "ghost"],
+      options: ["primary", "secondary", "danger", "danger-solid", "danger-outlined", "positive", "positive-outlined", "ghost"],
     },
     size: { control: "inline-radio", options: ["xs", "sm", "md", "lg"] },
   },
@@ -23,7 +23,9 @@ const SHOWCASE_VARIANTS = [
   "secondary",
   "danger",
   "danger-solid",
+  "danger-outlined",
   "positive",
+  "positive-outlined",
   "ghost",
 ] as const;
 const SHOWCASE_SIZES = ["xs", "sm", "md", "lg"] as const;

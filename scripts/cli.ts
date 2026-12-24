@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { config as dotenvConfig } from "dotenv";
+import { config as dotenvConfig, parse as dotenvParse } from "dotenv";
 import { spawn } from "child_process";
 import { Command } from "commander";
 import * as crypto from "crypto";
@@ -28,6 +28,7 @@ import {
   backfillEnvKey,
   upgradeEnvForIdpMode,
 } from "./idp-mode-env";
+import { flowWorkerEnabled } from "./flow-workers";
 
 interface CliOptions {
   functionPath?: string;
@@ -43,7 +44,8 @@ interface CliOptions {
   hana?: boolean;
   pull?: boolean;
   ENVFILE?: string;
-  hades?: string;
+  studies?: boolean;
+  etl?: boolean;
 }
 
 /**
@@ -61,8 +63,8 @@ export function publicPortSuffix(port: string | undefined): string {
 
 class D2ECli {
   version: string;
-  LATEST_DOCKER_TAG_NAME: string = "0.19.0-beta"; // Update this as needed
-  default_version: string = "0.19.0"; // Update this as needed default/base version
+  LATEST_DOCKER_TAG_NAME: string = "1.0.0-alpha.4"; // Update this as needed
+  default_version: string = "1.0.0-alpha.4"; // Update this as needed default/base version
   CADDY__CONFIG: string;
   ENV_TYPE: string;
   DOCKER_LOG_LEVEL: string;
@@ -423,7 +425,14 @@ class D2ECli {
       )
       .option("-e, --demo", "Include demo database")
       .option("-h, --hana", "")
-      .option("--hades", "")
+      .option(
+        "--no-studies",
+        "Do not start the studies flow worker (HADES/Strategus, cohort discovery); or set D2E_STUDIES_WORKER=false",
+      )
+      .option(
+        "--no-etl",
+        "Do not start the ETL flow worker (data transformation, WhiteRabbit, NER); or set D2E_ETL_WORKER=false",
+      )
       .option(
         "-c, --composeFile <path>",
         "[PATH] is path to an additional docker compose file",
@@ -592,6 +601,13 @@ class D2ECli {
     return `${header}.${payload}.${signature}`;
   }
 
+  flow_worker_enabled(flag: boolean | undefined, envKey: string): boolean {
+    const envFile = fs.existsSync(this.ENVFILE)
+      ? dotenvParse(fs.readFileSync(this.ENVFILE, "utf-8"))
+      : {};
+    return flowWorkerEnabled(flag, envKey, process.env, envFile);
+  }
+
   build_docker_command(
     options: CliOptions,
     command: string,
@@ -615,6 +631,10 @@ class D2ECli {
     if (options.demo) dockerbasecmd.push("--profile", "demodb");
     if (options.hana) dockerbasecmd.push("--profile", "hana");
     if (options.minio) dockerbasecmd.push("--profile", "minio");
+    if (this.flow_worker_enabled(options.studies, "D2E_STUDIES_WORKER"))
+      dockerbasecmd.push("--profile", "studies");
+    if (this.flow_worker_enabled(options.etl, "D2E_ETL_WORKER"))
+      dockerbasecmd.push("--profile", "etl");
     if (options.functionPath) {
       const dev = `--file ${this.compose_dir}/docker-compose-local.yml`;
       dockerbasecmd.push(dev);

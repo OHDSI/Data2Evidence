@@ -15,6 +15,7 @@ import {
   AssignedConfigType,
 } from "../types";
 import { Buffer } from 'node:buffer';
+import { upsertUserDefaultConfigQuery } from "./userDefaultConfigQuery.ts";
 
 const log = logLib.CreateLogger("config-utils");
 
@@ -767,8 +768,7 @@ export class FFHConfig {
             and "ParentVersion" = %s`,
       CLEAR_DEFAULT:
         `DELETE FROM "ConfigDbModels_UserDefaultConfig" WHERE "User" = %s AND "ConfigType" = %s`,
-      SET_DEFAULT:
-        `UPSERT "ConfigDbModels_UserDefaultConfig" ("User", "ConfigType", "ConfigId", "ConfigVersion") VALUES (%s,%s,%s,%s) WITH PRIMARY KEY`,
+      SET_DEFAULT: upsertUserDefaultConfigQuery(this.conn?.dialect),
       GET_DEFAULT:
         `SELECT "ConfigId" as "ConfigId", "ConfigVersion" as "ConfigVersion"
         FROM "ConfigDbModels_UserDefaultConfig" WHERE "User" = %s AND "ConfigType" = %s`,
