@@ -10,7 +10,7 @@
   var RT_KEY = "atlas_refresh_token";
   var CFG_KEY = "atlas_oidc_cfg";
   var CHECK_MS = 60000;        // check once a minute
-  var REFRESH_BEFORE_S = 300;  // refresh when <5 min of validity remain
+  var REFRESH_BEFORE_S = 420;  // refresh when <7 min remain, ahead of Atlas3's 5-min expiry warning
 
   function decodeExp(jwt) {
     try {
@@ -52,12 +52,15 @@
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: body.toString(),
       });
+      // A logout or another user's sign-in replaced the session meanwhile; this answer belongs to the old one.
+      if (localStorage.getItem(RT_KEY) !== rt) return null;
       if (!resp.ok) {
         // Refresh token invalid/expired — drop it so the user is re-prompted to log in.
         localStorage.removeItem(RT_KEY);
         return null;
       }
       var data = await resp.json();
+      if (localStorage.getItem(RT_KEY) !== rt) return null;
       if (data.refresh_token) localStorage.setItem(RT_KEY, data.refresh_token); // rotating RTs
       if (data.id_token) localStorage.setItem("atlas_id_token", data.id_token);
       if (data.access_token) {

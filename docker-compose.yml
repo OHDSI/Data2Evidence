@@ -354,6 +354,9 @@ services:
       # is per address rather than per user, so everyone behind one gateway -
       # or a whole test run - shares the count.
       TREX_AUTH_RATE_LIMIT_MAX: ${TREX__AUTH_RATE_LIMIT_MAX:-2000}
+      # Unset keeps the previous limits. Recommended: 30 and 12 (idle >= 20).
+      SESSION_IDLE_TIMEOUT_MINUTES: ${TREX__SESSION_IDLE_TIMEOUT_MINUTES:-}
+      SESSION_MAX_LIFETIME_HOURS: ${TREX__SESSION_MAX_LIFETIME_HOURS:-}
       # The public origin: `iss` must name where the discovery document is
       # served. Server-side OIDC calls (d2e-compat's JWKS fetch and /oauth/token
       # proxy, trex-token) must not go through it: where the FQDN is `localhost`
