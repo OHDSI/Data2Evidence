@@ -14,7 +14,7 @@ function readManifest(relativePath: string): Record<string, any> {
 
 const library = readManifest("package.json");
 const explorer = readManifest("explorer/package.json");
-const app = readManifest("../../../ui/apps/vue-mri-ui-lib/package.json");
+const app = readManifest("../../subplugins/patient-analytics/package.json");
 
 const minorOf = (range: string): string =>
   range

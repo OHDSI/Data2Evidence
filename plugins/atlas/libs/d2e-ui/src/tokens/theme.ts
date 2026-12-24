@@ -7,7 +7,7 @@ import { tokens } from "./tokens";
  * The app owns the Vuetify instance (components, directives, defaults,
  * display). This function only contributes the `theme` block so the app and
  * Histoire render with the same palette. Values match the previous hand-written
- * `d2e` map in `apps/vue-mri-ui-lib/src/plugins/vuetify.ts` exactly; where a
+ * `d2e` map in `subplugins/patient-analytics/src/plugins/vuetify.ts` exactly; where a
  * value matches a design token it references `tokens`, otherwise the literal is
  * kept so no shipping screen changes colour.
  */

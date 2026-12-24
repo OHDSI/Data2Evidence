@@ -24,6 +24,7 @@ import '@ohdsi/atlas-ui/tokens.css';
 import '@mdi/font/css/materialdesignicons.css';
 import './style.css';
 import '@d2e/ui/tokens.css';
+import 'vuetify/components';
 import '@d2e/ui/style.css';
 import { createApp, h, ref } from 'vue';
 import { createVuetify } from 'vuetify';
