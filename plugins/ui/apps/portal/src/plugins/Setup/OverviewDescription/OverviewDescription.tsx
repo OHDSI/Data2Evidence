@@ -8,7 +8,7 @@ import { i18nKeys } from "../../../contexts/app-context/states";
 import { isEqual } from "lodash";
 import { ConfigTypes } from "../../../constant";
 import env from "../../../env";
-import { DisclaimerSource, resolveDisclaimerSource } from "../../../utils/disclaimerSource";
+import { DisclaimerSource, keepsAtlasDisclaimerSetting, resolveDisclaimerSource } from "../../../utils/disclaimerSource";
 import { DisclaimerSourceOptions } from "./DisclaimerSourceOptions";
 import { CustomFooterLinks, isValidFooterUrl, parseFooterLinks } from "./CustomFooterLinks";
 import "./OverviewDescription.scss";
@@ -113,12 +113,17 @@ export const OverviewDescription: FC = () => {
   const handleSave = useCallback(async () => {
     try {
       setLoading(true);
+      const keepAtlasSetting = keepsAtlasDisclaimerSetting(configs, formData, savedFormData);
       const parsedData = Object.keys(formData)
         .map((key) => ({
           type: key as ConfigTypes,
           value: String(formData[key as keyof FormData]),
         }))
-        .filter(({ type, value }) => type !== ConfigTypes.CUSTOM_FOOTER_LINKS || value !== "");
+        .filter(({ type, value }) => type !== ConfigTypes.CUSTOM_FOOTER_LINKS || value !== "")
+        .filter(
+          ({ type }) =>
+            !keepAtlasSetting || (type !== ConfigTypes.DISCLAIMER_SOURCE && type !== ConfigTypes.DISCLAIMER_DISPLAY),
+        );
       await api.systemPortal.insertOrUpdateConfigs(parsedData);
       setFeedback({
         type: "success",
@@ -135,7 +140,7 @@ export const OverviewDescription: FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [formData]);
+  }, [configs, formData, savedFormData]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
