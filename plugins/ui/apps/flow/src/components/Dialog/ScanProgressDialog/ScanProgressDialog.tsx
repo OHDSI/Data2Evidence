@@ -18,7 +18,8 @@ import "./ScanProgressDialog.scss";
 
 interface ScanProgressDialogProps {
   open: boolean;
-  onBack: () => void;
+  // Back to the Scan data dialog; `failed` says whether this scan failed (#3624).
+  onBack: (failed: boolean) => void;
   onClose?: (type: CloseDialogType) => void;
   nodeId: string;
   scanId: string;
@@ -136,9 +137,9 @@ export const ScanProgressDialog: FC<ScanProgressDialogProps> = ({
   }, [scanId]);
 
   const handleBack = useCallback(() => {
-    onBack();
+    onBack(scanFailed);
     handleClear();
-  }, []);
+  }, [onBack, scanFailed]);
 
   useEffect(() => {
     if (open && scanId !== "" && !scanCompleted) {
