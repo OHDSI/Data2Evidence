@@ -68,6 +68,7 @@ import { useDataSourceOptions } from '../composables/useDataSourceOptions'
 import type { DataSourceCardVM } from '../composables/useDataSourceCatalog'
 import { useSidebarGroups } from '../composables/useSidebarGroups'
 import { DESCRIPTION_REPORT, atlasSourceHash, pluginSourceHash } from '../utils/routes'
+import { visibleSidebar } from '../utils/sidebar'
 
 const props = defineProps<{
   sourceKey: string
@@ -81,11 +82,10 @@ const sidebar = useSidebarGroups(props.hasPermission)
 const current = computed(() => opts.sources.value.find(s => s.id === props.sourceKey) ?? null)
 const subtitle = computed(() => (current.value ? `${current.value.name} — Description` : ''))
 
-const groups = computed(() => {
-  if (current.value?.canViewReports) return sidebar.value
-  const description = sidebar.value.flatMap(g => g.items).find(i => i.id === DESCRIPTION_REPORT)
-  return description ? [{ label: 'Overview', items: [description] }] : []
-})
+const groups = computed(() => visibleSidebar(sidebar.value, {
+  canViewReports: !!current.value?.canViewReports,
+  canViewDataQuality: !!current.value?.canViewDataQuality,
+}))
 
 function openReport(id: string): void {
   if (id !== DESCRIPTION_REPORT) window.location.hash = atlasSourceHash(props.sourceKey, id)

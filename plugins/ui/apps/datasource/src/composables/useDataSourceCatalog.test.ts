@@ -52,16 +52,17 @@ describe('toCardVM', () => {
     expect(vm.isPublic).toBe(true)
     expect(vm.access).toBe('approved')
     expect(vm.canViewReports).toBe(true)
+    expect(vm.canViewDataQuality).toBe(true)
   })
 
   it.each(['pending', 'no-access', 'restricted'] as const)('hides reports for %s access', access => {
-    expect(toCardVM(base, access).canViewReports).toBe(false)
+    expect(toCardVM(base, access)).toMatchObject({ canViewReports: false, canViewDataQuality: false })
   })
 
-  it('preserves approved access without offering reports for No CDM datasets', () => {
+  it('offers only data quality for approved No CDM datasets', () => {
     const noCdm = { ...base, type: null, dataModel: null, schemaOption: 'no_cdm' }
     expect(systemPortal.isOverviewDataset(noCdm)).toBe(true)
-    expect(toCardVM(noCdm, 'approved')).toMatchObject({ access: 'approved', canViewReports: false })
+    expect(toCardVM(noCdm, 'approved')).toMatchObject({ access: 'approved', canViewReports: false, canViewDataQuality: true })
   })
 })
 

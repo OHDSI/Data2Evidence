@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSidebar, CORE_SIDEBAR, type PluginConfig } from './sidebar'
+import { buildSidebar, CORE_SIDEBAR, visibleSidebar, type PluginConfig } from './sidebar'
 
 const D2E_CONFIG: PluginConfig = {
   plugins: [
@@ -67,5 +67,26 @@ describe('buildSidebar', () => {
     }
     expect(buildSidebar(config)).toHaveLength(3)
     expect(ids(buildSidebar(config, p => p === 'admin:read'))[3]).toEqual(['Plugins', ['plugin:p:admin']])
+  })
+})
+
+describe('visibleSidebar', () => {
+  const groups = buildSidebar(D2E_CONFIG)
+
+  it('keeps every report when reports are allowed', () => {
+    expect(visibleSidebar(groups, { canViewReports: true, canViewDataQuality: true })).toBe(groups)
+  })
+
+  it('keeps Description and the data quality items for a source without reports', () => {
+    expect(ids(visibleSidebar(groups, { canViewReports: false, canViewDataQuality: true }))).toEqual([
+      ['Overview', ['plugin:datasources:description']],
+      ['Data quality', ['plugin:data-quality:dashboard', 'plugin:data-quality:checks']],
+    ])
+  })
+
+  it('keeps only Description without data quality access', () => {
+    expect(ids(visibleSidebar(groups, { canViewReports: false, canViewDataQuality: false }))).toEqual([
+      ['Overview', ['plugin:datasources:description']],
+    ])
   })
 })
