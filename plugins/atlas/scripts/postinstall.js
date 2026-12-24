@@ -141,11 +141,12 @@ if (existsSync(landingImageSrc)) {
 //    predates a role change (AUTHZ_STALE_TOKEN); must follow token-keeper.js,
 //    whose window.__atlasTokenKeeper.refresh it calls.
 //  - branding.js: keeps the browser tab title on the d2e portal's title.
+//  - idle-guard.js: applies the portal's idle timeout while the user is in Atlas3.
 //  - account-menu.js: replaces Atlas3's own Sign Out, which leaves the D2E
 //    session signed in, with the account plugin's "Sign out" in its position.
 // Injected in this order: each is appended before </head>, so the array order is
 // the execution order, and login-guard.js reads a global the first one sets.
-const headScripts = ['landing-redirect.js', 'login-guard.js', 'token-keeper.js', 'stale-token-guard.js', 'datasource-picker.js', 'branding.js', 'account-menu.js'];
+const headScripts = ['landing-redirect.js', 'login-guard.js', 'token-keeper.js', 'stale-token-guard.js', 'datasource-picker.js', 'branding.js', 'idle-guard.js', 'account-menu.js'];
 let indexHtml = readFileSync(join(resourcesDir, 'index.html'), 'utf8');
 let indexChanged = false;
 
