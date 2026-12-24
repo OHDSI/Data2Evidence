@@ -107,7 +107,6 @@ jobs:
             CANONICAL_TAG="${REL_SLUG}"
             PLUGINS_TAG=""
           elif [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            RUN_TAG="${{ github.event.inputs.release_tag }}-beta"
             # Version = release_tag, plus -<prerelease>[.<prerelease_number>] when a
             # pre-release channel is picked: 1.0.0 + alpha -> 1.0.0-alpha,
             # 1.0.0 + alpha + 1 -> 1.0.0-alpha.1. With prerelease=none a full
