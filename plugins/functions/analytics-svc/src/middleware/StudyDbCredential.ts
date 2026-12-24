@@ -9,6 +9,8 @@ import {
 import PortalServerAPI from "../api/PortalServerAPI";
 import { env } from "../env";
 import { assertHasCdm } from "../../../_shared/no-cdm.ts";
+import { CDM_SCHEMA_OPTION } from "../../../portal/src/common/const.ts";
+import { noCdmResultsCache } from "../utils/dcResultsSchema";
 const log = Logger.CreateLogger("analytics-log");
 
 export default async (req: IMRIRequest, res, next) => {
@@ -191,6 +193,27 @@ export default async (req: IMRIRequest, res, next) => {
         };
     };
 
+    // A No CDM dataset may only read its uploaded characterization results.
+    const useNoCdmResults = (studyMetadata: StudyDbMetadata): boolean => {
+        if (studyMetadata?.schemaOption !== CDM_SCHEMA_OPTION.NO_CDM) {
+            return false;
+        }
+        const cacheId = noCdmResultsCache(req, studyMetadata.id);
+        if (!cacheId) return false;
+        req.dbCredentials = {
+            ...req.dbCredentials,
+            studyAnalyticsCredential: {
+                dialect: ANALYTICS_DB_DIALECTS.POSTGRES,
+                code: cacheId,
+                cacheId,
+                schema: "dc_results",
+                vocabSchema: "dc_results",
+                resultsSchemaName: "dc_results",
+            } as StudyAnalyticsCredential,
+        };
+        return true;
+    };
+
     const getDbConnectionByStudyMetadata = (
         studyMetadata: StudyDbMetadata
     ): any => {
@@ -296,8 +319,10 @@ export default async (req: IMRIRequest, res, next) => {
                 if (!req.selectedstudyDbMetadata) {
                     req.selectedstudyDbMetadata = studyMetadata;
                 }
-                getDbConnectionByStudyMetadata(studyMetadata);
-                await addConfigMetadataToReq(datasetId);
+                if (!useNoCdmResults(studyMetadata)) {
+                    getDbConnectionByStudyMetadata(studyMetadata);
+                    await addConfigMetadataToReq(datasetId);
+                }
             } else {
                 getDefaultDbConnection();
             }
@@ -325,8 +350,10 @@ export default async (req: IMRIRequest, res, next) => {
             if (!req.selectedstudyDbMetadata) {
                 req.selectedstudyDbMetadata = studyMetadata;
             }
-            getDbConnectionByStudyMetadata(studyMetadata);
-            await addConfigMetadataToReq(datasetId);
+            if (!useNoCdmResults(studyMetadata)) {
+                getDbConnectionByStudyMetadata(studyMetadata);
+                await addConfigMetadataToReq(datasetId);
+            }
         }
         next();
     } catch (err) {
