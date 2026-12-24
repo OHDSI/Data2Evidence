@@ -51,12 +51,19 @@ export default {
     let cursor = mObject
     for (let i = 0; i < aPathSteps.length - 1; i += 1) {
       sKey = aPathSteps[i]
+      if (sKey === '__proto__' || sKey === 'constructor' || sKey === 'prototype') {
+        return
+      }
       if (!cursor.hasOwnProperty(sKey)) {
         cursor[sKey] = {}
       }
       cursor = cursor[sKey]
     }
-    cursor[aPathSteps[aPathSteps.length - 1]] = vValue
+    sKey = aPathSteps[aPathSteps.length - 1]
+    if (sKey === '__proto__' || sKey === 'constructor' || sKey === 'prototype') {
+      return
+    }
+    cursor[sKey] = vValue
   },
 
   /**

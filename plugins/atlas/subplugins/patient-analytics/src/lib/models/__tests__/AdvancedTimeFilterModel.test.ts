@@ -174,6 +174,29 @@ describe('AdvancedTimeFilterModel.getRequest', () => {
     expect(filter.filter[0].and).toEqual([{ op: '<', value: -5 }])
   })
 
+  it.each([
+    ['< 5', '>'],
+    ['>= 5', '<='],
+    ['<= 5', '>='],
+    ['= 5', '='],
+  ])('reverses operator days %s for after_startdate', (days, op) => {
+    const layout = makeAdvancedTimeLayout([makeTimeFilter({ targetSelection: 'after_startdate', days })])
+    const result = AdvancedTimeFilterModel.getRequest(layout)
+    expect(result[0].and[0].filter[0].and).toEqual([{ op, value: -5 }])
+  })
+
+  it.each([
+    ['[2-30]', '<=', '>='],
+    [']2-30[', '<', '>'],
+  ])('reverses range days %s for after_enddate', (days, op1, op2) => {
+    const layout = makeAdvancedTimeLayout([makeTimeFilter({ targetSelection: 'after_enddate', days })])
+    const result = AdvancedTimeFilterModel.getRequest(layout)
+    expect(result[0].and[0].filter[0].and).toEqual([
+      { op: op1, value: -2 },
+      { op: op2, value: -30 },
+    ])
+  })
+
   it('does not reverse operators for before_startdate', () => {
     const layout = makeAdvancedTimeLayout([
       makeTimeFilter({ targetSelection: 'before_startdate', days: '> 5' }),

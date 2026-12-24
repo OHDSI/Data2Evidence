@@ -249,8 +249,8 @@ export default class AdvancedTimeFilterModel {
             let operator2 = rangeOp[4] === '[' ? '<' : '<='
             let value2 = parseInt(rangeOp[3], 10)
             if (data.targetSelection === 'after_startdate' || data.targetSelection === 'after_enddate') {
-              operator1 = operator1.replace('>', '<')
-              operator2 = operator2.replace('<', '>')
+              operator1 = operator1.replace(/>/g, '<')
+              operator2 = operator2.replace(/</g, '>')
               value1 *= -1
               value2 *= -1
             }
@@ -268,9 +268,9 @@ export default class AdvancedTimeFilterModel {
             let operator1 = opOp[1]
             let value1 = parseInt(opOp[2], 10)
             if (data.targetSelection === 'after_startdate' || data.targetSelection === 'after_enddate') {
-              operator1 = operator1.replace('>', '*')
-              operator1 = operator1.replace('<', '>')
-              operator1 = operator1.replace('*', '<')
+              operator1 = operator1.replace(/>/g, '*')
+              operator1 = operator1.replace(/</g, '>')
+              operator1 = operator1.replace(/\*/g, '<')
               value1 *= -1
             }
             filterObj.and.push({
