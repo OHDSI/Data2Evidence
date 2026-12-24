@@ -5,7 +5,7 @@ import { SystemAdminPageMetadata } from "@portal/plugin";
 import { App, AppProps } from "./App.tsx";
 import { ConceptMappingState } from "./types/concept-mapping.ts";
 import { initialState } from "./Context/ConceptMappingContext.tsx";
-import { SourceNodeDTO } from "./types/source";
+import { AutoSaveResult, SourceNodeDTO } from "./types/source";
 
 export interface MappingMetadataParams {
   locale?: string;
@@ -21,6 +21,12 @@ export interface MappingMetadataParams {
   onSaveAndClose?: () => void;
   dataflowId?: string;
   nodeId?: string;
+  // Saves the dataflow straight away with this node data, as the CSV and File
+  // nodes do after an upload or delete (#3624). Wired up by the flow app's
+  // ConceptMappingDrawer; hosts without it (e.g. the local dev harness) simply omit it.
+  // Resolves to how the save went (true/false also accepted); a host that returns
+  // nothing counts as saved.
+  onRequestAutoSave?: (data: Partial<ConceptMappingState>) => Promise<AutoSaveResult | boolean | void> | void;
 }
 
 const mockMetadata: SystemAdminPageMetadata<MappingMetadataParams> = {
