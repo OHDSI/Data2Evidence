@@ -13,7 +13,18 @@ export function panicForTests(): void;
 export function supportedDialects(): string[];
 
 /**
- * Translates `sql` written in `source` (`"sql server"` or `"hana"`) into `target`.
+ * Translates `sql` from engine `from` into engine `to` (`options.mode`: `"compatible"` by
+ * default, `"preserving"` or `"exact"`); throws `{ kind, message, construct? }`. Returns
+ * `{ statements, terminated, binds, columns, mode, admits }`; no parameter value is ever read
+ * or returned.
+ */
+export function translateBetweenRaw(sql: string, from: string, to: string, options: any): any;
+
+/**
+ * Translates `sql` written in `source` (`"sql server"`, `"hana"`, `"duckdb"`, `"postgresql"` or
+ * `"oracle"`) into `target`. `"duckdb"`, `"postgresql"` and `"oracle"` input throws
+ * `Unsupported` for every known target: their translations are Exact, which needs the target's
+ * catalog (the Rust API's `translate_duckdb_to_hana`, `translate_between`).
  */
 export function translateFromRaw(sql: string, source: string, target: string, options: any): string;
 
@@ -34,6 +45,7 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly panicForTests: () => void;
     readonly supportedDialects: () => [number, number];
+    readonly translateBetweenRaw: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => [number, number, number];
     readonly translateFromRaw: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => [number, number, number, number];
     readonly translateRaw: (a: number, b: number, c: number, d: number, e: any) => [number, number, number, number];
     readonly translateUncheckedForTests: (a: number, b: number, c: number, d: number, e: any) => [number, number, number, number];
