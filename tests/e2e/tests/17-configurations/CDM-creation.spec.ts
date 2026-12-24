@@ -1,5 +1,11 @@
-import { Locator } from 'playwright/test'
-import { test, expect as baseExpect, openAdminPortalFromAtlas, openAtlasPortalFromAdmin } from '../fixtures'
+import { Locator, Page } from 'playwright/test'
+import {
+  test,
+  expect as baseExpect,
+  getBearerToken,
+  openAdminPortalFromAtlas,
+  openAtlasPortalFromAdmin
+} from '../fixtures'
 
 // Configure expect with 1 minute timeout for this file
 const expect = baseExpect.configure({ timeout: 60000 })
@@ -11,6 +17,32 @@ const TEST_NAME = 'CDM configuration creation'
 const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
 test.describe.configure({ retries: 3 }) // Re-try up to 3 times for flaky tests
+
+async function demoDatasetConfigName(page: Page): Promise<string> {
+  const headers = { authorization: `Bearer ${await getBearerToken(page)}` }
+  const datasets = await page.request.get('/d2e/system-portal/dataset/list?role=researcher', { headers })
+  expect(datasets.ok(), `dataset list returned ${datasets.status()}`).toBe(true)
+  const demo = ((await datasets.json()) as { studyDetail?: { name?: string }; paConfigId?: string }[]).find(
+    dataset => dataset.studyDetail?.name === 'Demo dataset'
+  )
+  const configs = await page.request.get('/d2e/system-portal/pa-config/metadata/list', { headers })
+  expect(configs.ok(), `data exploration configuration list returned ${configs.status()}`).toBe(true)
+  const config = ((await configs.json()) as { configId: string; configName: string }[]).find(
+    item => item.configId === demo?.paConfigId
+  )
+  expect(config, 'the Demo dataset has a data exploration configuration').toBeDefined()
+  return config!.configName
+}
+
+async function setDemoDatasetConfig(page: Page, configName: string) {
+  await page.reload()
+  await page.getByRole('link', { name: 'Data sources' }).click()
+  await page.getByRole('row').filter({ hasText: 'Demo dataset' }).getByRole('button', { name: 'Actions' }).click()
+  await page.getByRole('menuitem', { name: 'Edit data source' }).click()
+  await page.getByRole('combobox', { name: 'Data exploration configuration' }).click()
+  await page.getByRole('option', { name: configName, exact: true }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+}
 
 test(TEST_NAME, async ({ page }, testInfo) => {
   test.setTimeout(300 * 1000) // Set timeout to 5 minutes
@@ -457,18 +489,15 @@ test(TEST_NAME, async ({ page }, testInfo) => {
     await expect(page.getByText('Configuration saved.')).toBeVisible()
   })
 
+  let demoConfigName: string | undefined
+
   await test.step('Update dataset', async () => {
     const configLoadError = page.getByText('There was a problem with loading the configurations.')
     await page.addLocatorHandler(configLoadError, async () => {
       await page.getByRole('button', { name: 'Close', exact: true }).click()
     })
-    await page.reload()
-    await page.getByRole('link', { name: 'Data sources' }).click()
-    await page.getByRole('row').filter({ hasText: 'Demo dataset' }).getByRole('button', { name: 'Actions' }).click()
-    await page.getByRole('menuitem', { name: 'Edit data source' }).click()
-    await page.getByRole('combobox', { name: 'Data exploration configuration' }).click()
-    await page.getByRole('option', { name: 'CDM-Test101-PA' }).click()
-    await page.getByRole('button', { name: 'Save' }).click()
+    demoConfigName = await demoDatasetConfigName(page)
+    await setDemoDatasetConfig(page, 'CDM-Test101-PA')
   })
 
   await test.step('Create duplication of interaction', async () => {
@@ -675,6 +704,16 @@ test(TEST_NAME, async ({ page }, testInfo) => {
   })
 
   await test.step('Post Cleanup', async () => {
+    if (demoConfigName && demoConfigName !== 'CDM-Test101-PA') {
+      await setDemoDatasetConfig(page, demoConfigName)
+      await expect.poll(() => demoDatasetConfigName(page)).toBe(demoConfigName)
+      await page.getByRole('link', { name: 'Setup' }).click()
+      await page
+        .locator('div')
+        .filter({ hasText: /^CDM configurationConfigure CDMConfigure$/ })
+        .getByTestId('button')
+        .click()
+    }
     await page.reload()
     await clearTestConfigIfExists('TestConfig101')
     await clearTestConfigIfExists('TestConfig102')

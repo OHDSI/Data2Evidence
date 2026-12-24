@@ -6,6 +6,10 @@ This guide explains how to configure and customize wizards for different CDW (Cl
 
 Wizards use `configPath` values to map to CDW config attribute names. The default `wizards-config.json` is based on standard OMOP CDW configurations, but different systems (like HANA Lean) may use different attribute names.
 
+## Dashboards
+
+Atlas lists a wizard only when the data source has a dashboard of type **Cohort** whose name is the wizard's `id`, for example `calculate-incidence`. Add it in the admin portal: **Data sources** > **Actions** > **Manage dashboard**.
+
 ## Pre-built Config Examples
 
 - **`wizards-config.json`** - Standard OMOP configuration (default)

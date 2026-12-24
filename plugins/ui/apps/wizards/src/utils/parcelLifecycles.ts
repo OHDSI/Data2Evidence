@@ -15,7 +15,7 @@ interface ParcelLifecycles<P> {
  * Atlas3 updates its plugin outlets with `{ hostContext }` only. Without this,
  * the first update removes `isAtlas`, `getToken`, `appId` and `authContext`, so
  * the Wizard falls back to the portal layout and loses its data source.
- * Props are kept per parcel `name`, the key single-spa-react also uses.
+ * Props are kept per parcel `name`, the key single-spa uses for parcels.
  */
 export function keepMountPropsOnUpdate<P extends LifecycleProps>(
   lifecycles: ParcelLifecycles<P>,
