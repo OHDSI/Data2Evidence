@@ -1,4 +1,3 @@
-// The tinted page with one rounded white card (Figma 1676:221311).
 @mixin page-shell {
   height: 100%;
   padding: var(--d2e-spacing-m);
@@ -17,9 +16,6 @@
 
   &__header {
     padding: var(--d2e-spacing-m);
-    // Never shrink: the card is clamped to viewport height, and only the content
-    // below the header (with `min-height: 0`) is meant to absorb a shortfall by
-    // scrolling. Without this, a very short viewport would squeeze the header.
     flex-shrink: 0;
   }
 }
