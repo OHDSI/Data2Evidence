@@ -152,3 +152,41 @@ Deno.test("updateCohortDefinitionToDb with updateInitiationDate sets COHORT_INIT
         { value: cohortDefinition.id, type: "text" },
     ]);
 });
+
+const createEndpointWithIdSequence = (next: () => Promise<number>) => {
+    const { endpoint, executed } = createEndpoint();
+    // deno-lint-ignore no-explicit-any
+    (endpoint as any).cohortIdSequence = { next };
+    return { endpoint, executed };
+};
+
+Deno.test("saveCohortDefinitionToDb inserts and returns the id from the sequence", async () => {
+    const { endpoint, executed } = createEndpointWithIdSequence(() =>
+        Promise.resolve(61)
+    );
+
+    const id = await endpoint.saveCohortDefinitionToDb(cohortDefinition);
+
+    assert.assertEquals(id, 61);
+    assert.assertEquals(executed.length, 1);
+    assert.assertEquals(executed[0].isWriteAction, true);
+    const insert = normalize(executed[0].query);
+    assert.assertStringIncludes(
+        insert.queryString,
+        `INSERT INTO ${SCHEMA}.COHORT_DEFINITION`
+    );
+    assert.assertEquals(insert.parameters[0].value, 61);
+});
+
+Deno.test("saveCohortDefinitionToDb writes nothing when the sequence fails", async () => {
+    const { endpoint, executed } = createEndpointWithIdSequence(() =>
+        Promise.reject(new Error("permission denied"))
+    );
+
+    await assert.assertRejects(
+        () => endpoint.saveCohortDefinitionToDb(cohortDefinition),
+        Error,
+        "permission denied"
+    );
+    assert.assertEquals(executed.length, 0);
+});
