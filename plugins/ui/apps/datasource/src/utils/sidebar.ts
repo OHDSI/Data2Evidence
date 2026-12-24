@@ -1,4 +1,4 @@
-import { DESCRIPTION_REPORT } from './routes'
+import { DESCRIPTION_REPORT, isDataQualityItem } from './routes'
 
 export interface MountPoint {
   id: string
@@ -63,12 +63,6 @@ export const CORE_SIDEBAR: SidebarGroup[] = [
 
 export function mountKey(pluginId: string, itemId: string): string {
   return `plugin:${pluginId}:${itemId}`
-}
-
-const DATA_QUALITY_PREFIX = mountKey('data-quality', '')
-
-export function isDataQualityItem(id: string): boolean {
-  return id.startsWith(DATA_QUALITY_PREFIX)
 }
 
 // Without reports a source keeps Description, plus the data quality items when allowed.

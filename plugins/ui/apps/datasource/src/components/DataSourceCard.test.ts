@@ -19,6 +19,7 @@ const vm: DataSourceCardVM = {
   access: 'approved',
   canViewReports: true,
   canViewDataQuality: true,
+  hasWebApiSource: true,
 }
 
 const mountCard = (over: Partial<DataSourceCardVM> = {}) =>

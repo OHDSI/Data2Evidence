@@ -6,7 +6,10 @@ import { useDataSourceOptions } from './useDataSourceOptions'
 const getPublicDatasetList = vi.fn()
 const fetchResearcherSources = vi.fn()
 
-vi.mock('../api/systemPortal', () => ({ getPublicDatasetList: () => getPublicDatasetList() }))
+vi.mock('../api/systemPortal', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/systemPortal')>()),
+  getPublicDatasetList: () => getPublicDatasetList(),
+}))
 vi.mock('./useDataSourceCatalog', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./useDataSourceCatalog')>()),
   fetchResearcherSources: (...args: unknown[]) => fetchResearcherSources(...args),

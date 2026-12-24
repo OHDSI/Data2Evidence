@@ -27,6 +27,7 @@ const source = (id: string, access: DataSourceCardVM['access']): DataSourceCardV
   access,
   canViewReports: access === 'approved',
   canViewDataQuality: access === 'approved',
+  hasWebApiSource: true,
 })
 
 function mountHost(currentKey: string) {
@@ -92,5 +93,15 @@ describe('DataSourcePickerHost', () => {
     loading.value = false
     await flushPromises()
     expect(onUnavailable).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }))
+  })
+
+  it('reports data quality of a source without a WebAPI source', async () => {
+    window.location.hash = '#/datasources/a/plugin:data-quality:dashboard'
+    const { onUnavailable } = mountHost('a')
+    sources.value = [{ ...source('a', 'approved'), hasWebApiSource: false }]
+    loading.value = false
+    await flushPromises()
+    expect(onUnavailable).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }))
+    window.location.hash = ''
   })
 })

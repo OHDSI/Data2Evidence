@@ -12,6 +12,7 @@ import { computed, watch } from 'vue'
 import DataSourcePicker from './DataSourcePicker.vue'
 import { useDataSourceOptions } from '../composables/useDataSourceOptions'
 import type { DataSourceCardVM } from '../composables/useDataSourceCatalog'
+import { isDataQualityItem, parseAtlasReportType } from '../utils/routes'
 
 const props = defineProps<{
   currentKey: string | null
@@ -24,8 +25,14 @@ const props = defineProps<{
 const opts = useDataSourceOptions(() => props.token)
 
 const current = computed(() => opts.sources.value.find(s => s.id === props.currentKey) ?? null)
+// Atlas3's report route can't show this source's report: no reports, or data quality without a WebAPI source.
+const isUnavailable = (source: DataSourceCardVM): boolean => {
+  const report = parseAtlasReportType(window.location.hash)
+  return !source.canViewReports || (!!report && isDataQualityItem(report) && !source.hasWebApiSource)
+}
+
 watch(current, source => {
-  if (source && !source.canViewReports) props.onUnavailable?.(source)
+  if (source && isUnavailable(source)) props.onUnavailable?.(source)
 }, { immediate: true })
 
 watch([opts.loading, current], ([loading, source]) => {
