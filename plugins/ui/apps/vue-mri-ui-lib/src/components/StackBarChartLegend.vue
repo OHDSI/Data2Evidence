@@ -132,9 +132,11 @@ const legendItems = computed(() => {
   flex-shrink: 0;
   padding: 8px 12px;
   border-radius: 4px;
-  max-height: 100%;
+  box-sizing: border-box;
+  height: 0;
+  min-height: 100%;
   overflow-y: auto;
-  align-self: flex-start;
+  align-self: stretch;
 }
 .stackbar-legend-entries {
   list-style: none;

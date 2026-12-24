@@ -97,6 +97,33 @@ export function getPublicOverviewDescription(): Promise<PublicConfigValue> {
   return apiFetch<PublicConfigValue>('/system-portal/config/public/overview-description', { token: null })
 }
 
+export interface FooterLink {
+  show: boolean
+  text: string
+  url: string
+}
+
+// Admin-set footer links (Setup > Platform content), stored as a JSON array.
+// Read via public/types because that route is already token-free in trex.
+// Returns null when the admin has never saved the setting.
+export async function getPublicFooterLinks(): Promise<FooterLink[] | null> {
+  const types = encodeURIComponent(JSON.stringify(['custom-footer-links']))
+  const configs = await apiFetch<Record<string, string>>(`/system-portal/config/public/types?types=${types}`, {
+    token: null,
+  })
+  const raw = configs?.['custom-footer-links']
+  if (!raw) return null
+  const parsed = JSON.parse(raw)
+  if (!Array.isArray(parsed)) return []
+  if (!parsed.every(isFooterLink)) throw new Error('Malformed custom-footer-links config')
+  return parsed
+}
+
+function isFooterLink(link: unknown): link is FooterLink {
+  const { show, text, url } = (link ?? {}) as Partial<Record<keyof FooterLink, unknown>>
+  return typeof show === 'boolean' && typeof text === 'string' && typeof url === 'string'
+}
+
 // --- Resources (files attached to a dataset) --------------------------------
 
 export interface DatasetResource {
