@@ -1,6 +1,7 @@
 <template>
   <div class="shiny-iframe-wrapper">
     <div v-if="loading" class="iframe-loading">
+      <h2 class="iframe-loading__title">{{ getText('MRI_PA_CREATING_DASHBOARD') }}</h2>
       <div class="spinner"></div>
       <p>{{ getText('MRI_PA_LOADING_DASHBOARD') }}</p>
     </div>
@@ -198,10 +199,28 @@ function handleIframeLoad() {
   z-index: 1;
 }
 
+.iframe-loading {
+  box-sizing: border-box;
+  gap: 24px;
+  padding: 40px;
+  color: var(--d2e-color-primary, #000080);
+  text-align: center;
+}
+
+.iframe-loading__title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 28.8px;
+  letter-spacing: -0.48px;
+}
+
 .spinner {
-  width: 48px;
-  height: 48px;
-  border: 4px solid var(--color-ui-light-border, #dddddd);
+  width: 140px;
+  height: 140px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border: 8px solid rgba(0, 0, 128, 0.15);
   border-top-color: var(--d2e-color-primary, #000080);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -214,9 +233,10 @@ function handleIframeLoad() {
 }
 
 .iframe-loading p {
-  margin-top: 16px;
+  margin: 0;
   font-size: 16px;
-  color: var(--color-neutral, #595757);
+  font-weight: 400;
+  line-height: 24px;
 }
 
 .iframe-error {

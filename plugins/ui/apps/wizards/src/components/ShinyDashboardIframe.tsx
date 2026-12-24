@@ -131,8 +131,9 @@ export function ShinyDashboardIframe({
     <div className={styles.wrapper}>
       {!isReady && !error && (
         <div className={styles.overlay} aria-live="polite">
+          <h2 className={styles.title}>Creating your dashboard</h2>
           <span className={styles.spinner} aria-hidden="true" />
-          <p>Loading dashboard…</p>
+          <p className={styles.message}>Preparing dashboard...</p>
         </div>
       )}
       {error && (
