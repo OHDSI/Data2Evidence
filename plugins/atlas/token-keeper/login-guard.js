@@ -153,25 +153,31 @@
 
   // Decide before Atlas reads the manifest, including on direct links into a plugin.
   // A previous portal acceptance suppresses both prompts for this session.
+  // Resolves to the showLicenseAgreement override, or null to keep Atlas's setting.
   async function usePortalDisclaimer(token) {
-    if (!token) return false;
+    if (!token) return null;
     try {
-      var types = encodeURIComponent(JSON.stringify(["disclaimer-display", "disclaimer"]));
+      var types = encodeURIComponent(JSON.stringify(["disclaimer-display", "disclaimer", "disclaimer-source"]));
       var response = await fetch("/d2e/system-portal/config/types?types=" + types, {
         headers: { Authorization: "Bearer " + token },
         signal: AbortSignal.timeout(5000)
       });
-      if (!response.ok) return false;
+      if (!response.ok) return null;
       var config = await response.json();
-      if (config["disclaimer-display"] !== "1" || !config.disclaimer?.trim()) return false;
-      if (sessionStorage.getItem("disclaimer-accepted") !== "true") {
+      var display = config["disclaimer-display"] === "1";
+      var text = config.disclaimer?.trim();
+      // Saved before the source choice existed: a displayed text was the custom disclaimer.
+      var source = config["disclaimer-source"] || (display && text ? "custom" : null);
+      if (source === "atlas") return display;
+      if (source !== "custom" || (display && !text)) return null;
+      if (display && text && sessionStorage.getItem("disclaimer-accepted") !== "true") {
         var dialog = await import("./disclaimer.js");
         await dialog.showDisclaimer(config.disclaimer);
       }
-      return true;
+      return false;
     } catch (error) {
       console.warn("Could not load D2E disclaimer, retaining Atlas license agreement", error);
-      return false;
+      return null;
     }
   }
 
@@ -204,7 +210,7 @@
       var url = String(typeof input === "string" ? input : (input && input.url) || "");
       var res = origFetch.apply(this, arguments);
       if (!/config\/plugins\.json(\?|$)/.test(url)) return res;
-      return Promise.all([res, flags, portalDisclaimer]).then(function ([r, list, usingPortalDisclaimer]) {
+      return Promise.all([res, flags, portalDisclaimer]).then(function ([r, list, showLicenseAgreement]) {
         if (!r.ok) return r;
         return r
           .clone()
@@ -221,8 +227,8 @@
               return true;
             });
             var body = Array.isArray(manifest) ? kept : Object.assign({}, manifest, { plugins: kept });
-            if (usingPortalDisclaimer && !Array.isArray(body)) {
-              body.settings = Object.assign({}, body.settings, { showLicenseAgreement: false });
+            if (typeof showLicenseAgreement === "boolean" && !Array.isArray(body)) {
+              body.settings = Object.assign({}, body.settings, { showLicenseAgreement: showLicenseAgreement });
             }
             return new Response(JSON.stringify(body), {
               status: r.status,
