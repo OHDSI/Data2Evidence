@@ -78,8 +78,8 @@ into `plugins/atlas/resources/atlas/plugins/datasource/`.
 folder first (or `npm run build` in `plugins/atlas`).
 
 For local dev without a full image rebuild, `docker-compose-local.yml`
-bind-mounts this app's build output straight into the running `alp-trex`
-container.
+bind-mounts `plugins/atlas` into the trex container. The container serves
+`resources/`, so the copy step above must run after each build of this app.
 
 ## Tests
 

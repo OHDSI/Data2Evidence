@@ -6,7 +6,6 @@ import { ConfigModule } from "./config/config.module.ts";
 import { DatabaseModule } from "./database/module.ts";
 import { DatasetModule } from "./dataset/dataset.module.ts";
 import { FeatureModule } from "./feature/feature.module.ts";
-import { GitStudiesModule } from "./git-studies/git-studies.module.ts";
 import { NotebookModule } from "./notebook/notebook.module.ts";
 import { PaConfigModule } from "./pa-config/pa-config.module.ts";
 import { SystemModule } from "./system/system.module.ts";
@@ -33,7 +32,6 @@ import { GitDashboardModule } from "./git-dashboards/git-dashboards.module.ts";
     NotebookModule,
     PaConfigModule,
     SupabaseStorageModule,
-    GitStudiesModule,
     GitDashboardModule,
   ],
   injectables: [RequestContextMiddleware],

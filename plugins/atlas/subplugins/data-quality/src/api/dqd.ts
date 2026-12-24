@@ -12,7 +12,7 @@
  * instead of firing an unauthenticated request and reporting the 401.
  *
  * The prefix is root-absolute on purpose: Atlas serves the shell from /atlas/,
- * so a relative base would resolve underneath it. patient-analytics's dqd store
+ * so a relative base would resolve underneath it. Patient Analytics' dqd store
  * module reaches the same service through the same root prefix.
  */
 import { parseCheckResults } from '../checks/parse';
@@ -106,7 +106,7 @@ async function getJson<T>(
   });
 
   // 404 means "nothing recorded for this dataset yet", not a failure — the same
-  // reading patient-analytics's dqd store applies to the flow-run endpoint.
+  // reading Patient Analytics' dqd store applies to the flow-run endpoint.
   if (response.status === 404) return null;
   if (!response.ok) {
     throw new Error(`${response.status} ${response.statusText || 'request failed'}`);

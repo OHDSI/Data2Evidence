@@ -3,7 +3,7 @@
 //   1. plugins/functions/d2e-webapi/src/utils/conceptSetRef.ts (backend, canonical)
 //   2. plugins/ui/apps/concept-sets/src/utils/conceptSetRef.ts (concept-sets frontend mirror)
 //
-// This is the THIRD mirror (patient-analytics). Keep all
+// This is the THIRD mirror (Patient Analytics). Keep all
 // three modules in lockstep (behaviour, error messages, regex sources). The
 // Zod schemas in the backend are intentionally NOT mirrored here; this
 // frontend mirror exposes the runtime parser/formatter/predicate surface only.
