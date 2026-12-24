@@ -36,19 +36,21 @@ export function pluginBaseUrl(pluginId: string, uiFilesUrl?: string, baseURI: st
 }
 
 // Same id as Atlas3's parcelLoader, so the two never add the stylesheet twice.
-export function injectPluginStyle(pluginId: string, href: string): Promise<void> {
+// Its link has no load flag, so a link that already has a sheet counts as loaded.
+export function injectPluginStyle(pluginId: string, href: string, timeoutMs = 5000): Promise<void> {
   const id = `plugin-style-${pluginId}`
   const existing = document.getElementById(id) as HTMLLinkElement | null
-  if (existing?.dataset.loaded === 'true') return Promise.resolve()
+  if (existing && (existing.dataset.loaded === 'true' || existing.sheet)) return Promise.resolve()
   const link = existing ?? Object.assign(document.createElement('link'), { id, rel: 'stylesheet', href })
   return new Promise<void>(resolve => {
-    // Resolve on error too: an unstyled report beats one that never mounts.
+    // Resolve on error or timeout too: an unstyled report beats one that never mounts.
     const settle = () => {
       link.dataset.loaded = 'true'
       resolve()
     }
     link.addEventListener('load', settle, { once: true })
     link.addEventListener('error', settle, { once: true })
+    setTimeout(settle, timeoutMs)
     if (!existing) document.head.appendChild(link)
   })
 }

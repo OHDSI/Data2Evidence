@@ -35,6 +35,8 @@ const host = ref<HTMLElement | null>(null)
 const status = ref<'loading' | 'mounted' | 'error'>('loading')
 let parcel: ParcelHandle | null = null
 let disposed = false
+// Serialises updates and unmount, so none lands while the parcel is mid-mount or mid-update.
+let queue: Promise<unknown> = Promise.resolve()
 
 const parcelProps = (el: HTMLElement) => dataQualityParcelProps({ sourceKey: props.sourceKey, itemId: props.itemId, getToken }, el)
 
@@ -44,30 +46,40 @@ onMounted(async () => {
     const base = pluginBaseUrl(DATA_QUALITY_PLUGIN, pluginProps.uiFilesUrl)
     await injectPluginStyle(DATA_QUALITY_PLUGIN, `${base}style.css`)
     if (disposed) return
-    parcel = pluginProps.mountParcel(loadPlugin(base), parcelProps(host.value))
-    await parcel.mountPromise
+    const handle = pluginProps.mountParcel(loadPlugin(base), parcelProps(host.value))
+    parcel = handle
+    await handle.mountPromise
+    if (disposed) return
     status.value = 'mounted'
-    if (disposed) await unmountParcel()
+    // Props may have changed while it was mounting.
+    sendUpdate()
   } catch (e) {
     console.error('[datasource] Could not mount data quality', e)
-    status.value = 'error'
+    if (!disposed) status.value = 'error'
   }
 })
 
 // Dashboard ↔ checks and source switches go through update(), as in Atlas3.
-watch(() => [props.sourceKey, props.itemId], () => {
-  if (parcel?.getStatus() === 'MOUNTED' && host.value) void parcel.update?.(parcelProps(host.value))
-})
-
-async function unmountParcel(): Promise<void> {
-  const current = parcel
-  parcel = null
-  if (current?.getStatus() === 'MOUNTED') await current.unmount().catch(() => {})
+function sendUpdate(): void {
+  queue = queue.then(() => {
+    const handle = parcel
+    if (disposed || !handle || !host.value || handle.getStatus() !== 'MOUNTED') return
+    return handle.update?.(parcelProps(host.value))
+  }).catch(e => console.error('[datasource] Could not update data quality', e))
 }
+
+watch(() => [props.sourceKey, props.itemId], sendUpdate)
 
 onBeforeUnmount(() => {
   disposed = true
-  void unmountParcel()
+  const handle = parcel
+  parcel = null
+  if (!handle) return
+  // Wait for a mount still in flight, so it can't outlive this component.
+  queue = queue
+    .then(() => handle.mountPromise)
+    .then(() => (handle.getStatus() === 'MOUNTED' ? handle.unmount() : undefined))
+    .catch(() => {})
 })
 </script>
 

@@ -104,4 +104,18 @@ describe('DataSourcePickerHost', () => {
     expect(onUnavailable).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }))
     window.location.hash = ''
   })
+
+  it('redirects when the report changes to data quality of a source without a WebAPI source', async () => {
+    window.location.hash = '#/datasources/a/person'
+    const { onUnavailable } = mountHost('a')
+    sources.value = [{ ...source('a', 'approved'), hasWebApiSource: false }]
+    loading.value = false
+    await flushPromises()
+    expect(onUnavailable).not.toHaveBeenCalled()
+    window.location.hash = '#/datasources/a/plugin:data-quality:dashboard'
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    await flushPromises()
+    expect(onUnavailable).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }))
+    window.location.hash = ''
+  })
 })
