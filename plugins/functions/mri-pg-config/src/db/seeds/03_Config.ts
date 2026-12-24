@@ -13547,7 +13547,6 @@ const paConfig = {
         "calcViewAccessPoint": true,
         "externalAccessPoints": true,
         "cohortEntryExit": false,
-        "atlasCohortDefinition": false,
         "inclusionReport": false,
         "intersectViewInclusionReport": false,
     }
@@ -27637,7 +27636,6 @@ const paConfigDuckdb = {
         "calcViewAccessPoint": true,
         "externalAccessPoints": true,
         "cohortEntryExit": false,
-        "atlasCohortDefinition": false,
         "inclusionReport": true,
         "intersectViewInclusionReport": false,
     }
@@ -35116,7 +35114,6 @@ const pajsonfhirConfigDuckdb = {
         "calcViewAccessPoint": true,
         "externalAccessPoints": true,
         "cohortEntryExit": false,
-        "atlasCohortDefinition": true,
         "inclusionReport": false,
         "intersectViewInclusionReport": false,
     }
@@ -38749,7 +38746,6 @@ const omopHanaLeanPAConfig = {
         "calcViewAccessPoint": true,
         "externalAccessPoints": true,
         "cohortEntryExit": false,
-        "atlasCohortDefinition": false,
         "inclusionReport": false,
         "intersectViewInclusionReport": false,
     }
