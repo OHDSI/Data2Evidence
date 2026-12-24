@@ -1,6 +1,7 @@
 import React, { FC, useCallback, useEffect, useMemo, useRef, useState, ChangeEvent } from "react";
 import { Button, Title, Checkbox, Loader } from "@portal/components";
 import SimpleMdeReact from "react-simplemde-editor";
+import ReactMarkdown from "react-markdown";
 import { useConfigsByTypes } from "../../../hooks";
 import { api } from "../../../axios/api";
 import { useFeedback, useTranslation } from "../../../contexts";
@@ -174,7 +175,9 @@ export const OverviewDescription: FC = () => {
             <div className="overview_description__banner-preview-text">
               <div className="overview_description__banner-preview-title">Data2Evidence</div>
               <div className="overview_description__banner-preview-description">
-                {formData[ConfigTypes.OVERVIEW_DESCRIPTION] || getText(i18nKeys.HEADER_IMAGE__PLACEHOLDER_DESCRIPTION)}
+                <ReactMarkdown>
+                  {formData[ConfigTypes.OVERVIEW_DESCRIPTION] || getText(i18nKeys.HEADER_IMAGE__PLACEHOLDER_DESCRIPTION)}
+                </ReactMarkdown>
               </div>
             </div>
           </div>
