@@ -118,6 +118,7 @@ const main = () => {
 
     await app.listen({
       port: PORT,
+      host: "0.0.0.0",
     });
 
     console.log(
