@@ -79,6 +79,7 @@ async function run(setup: Setup, body: (endpoint: CohortEndpoint) => Promise<unk
             setup.datasetType,
             SOURCE_SCHEMA
         );
+        endpoint.cohortIdSequence = { next: () => Promise.resolve(42) };
         const execute = endpoint.executeCohortQuery.bind(endpoint);
         endpoint.executeCohortQuery = (query: { queryString: string }, isWriteAction = false) => {
             given.push({ sql: query.queryString, isWriteAction });
@@ -111,7 +112,6 @@ const endpointCalls: [string, (e: CohortEndpoint) => Promise<unknown>][] = [
     ["deleteCohortDefinitionFromDb", (e) => e.deleteCohortDefinitionFromDb(1)],
     ["deleteCohortFromDb", (e) => e.deleteCohortFromDb(1)],
     ["queryPatientIds", (e) => e.queryPatientIds("1")],
-    ["queryCohortDefinitionId", (e) => e.queryCohortDefinitionId(definition)],
 ];
 
 for (const setup of setups) {

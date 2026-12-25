@@ -23,6 +23,7 @@ import { BookmarksAPI } from "../api/BookmarksAPI.ts";
 import {
   ConceptSetExpressionError,
   ConceptSetInUseError,
+  ConceptSetNotFoundError,
   ConceptSetValidationError,
 } from "../errors/ConceptSetErrors.ts";
 import { getConceptsFromIdentifiers } from "./vocabulary.service.ts";
@@ -391,6 +392,9 @@ export const getConceptSetExpression = async (
     try {
       items = await webApiConceptSetApi.getConceptSetItems(ref.externalId);
     } catch (error) {
+      if (error instanceof ConceptSetNotFoundError) {
+        throw error;
+      }
       console.error(
         "[ConceptSetExpression] Failed to fetch items for WebAPI concept set %s",
         ref.externalId,
@@ -662,6 +666,9 @@ const getWebApiIncludedConcepts = async (
       externalIds.map((id) => webApiConceptSetApi.getConceptSetItems(id)),
     );
   } catch (error) {
+    if (error instanceof ConceptSetNotFoundError) {
+      throw error;
+    }
     console.error(
       "[getIncludedConcepts] Failed to fetch items for WebAPI concept sets %s",
       externalIds,

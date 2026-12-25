@@ -36,8 +36,6 @@ The navigation bar on top has multiple options:
 - **Concepts:** See the various concept sets available for the
     datasets or create a new concept set.
 
-- **Cohort:** View the list of cohorts and access the cohort browser.
-
 - **Notebooks:** Start the interactive notebook function.
 
 - **Analysis:** Access pre-configured analysis pipelines
