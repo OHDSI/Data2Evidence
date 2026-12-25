@@ -277,6 +277,13 @@ into the Trex container so you can test without publishing anything.
   existing provisioned environment; dependency changes still need provisioning.
   Repeat staging and copying after code edits. After copying, clean the staging
   files with `bash ../build/stage_package.sh clean` from `plugins/flows/base`.
+  This global overlay is copied onto the worker's plugin dir before every run
+  of that plugin. To test code for one run only, put the files under
+  `/usr/src/flows-dev/runs/<id>/<plugin>/` instead and create the flow run with
+  `job_variables: {"env": {"D2E_FLOWS_RUN_OVERLAY": "runs/<id>"}}`; that run
+  then executes from a private copy with the files applied, and the shared
+  plugin dir is left unchanged (see `run-flow.sh`). The devx `run-flow.mjs
+  --serve-from` helper does this.
 - To load changes to `plugins/flows/base/package.json`, add the bind mount
   `./plugins/flows/base/package.json:/usr/src/bundled-plugins/d2e-flows/package.json`
   to the `trex` service in `docker-compose-local.yml`, then recreate `trex`.
