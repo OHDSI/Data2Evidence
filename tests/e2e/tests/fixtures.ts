@@ -1,6 +1,7 @@
 import { test as base, expect, Page, BrowserContext, Locator } from '@playwright/test'
 import * as fs from 'fs'
 import * as path from 'path'
+import { target as defaultTarget, type Target } from './target'
 
 function passedFirstTry(testInfo: { status?: string; retry: number }) {
   return testInfo.status === 'passed' && testInfo.retry === 0
@@ -8,9 +9,11 @@ function passedFirstTry(testInfo: { status?: string; retry: number }) {
 
 // Extend the base test to capture console logs, errors, and HAR
 export const test = base.extend<{
+  target: Target
   context: BrowserContext
   page: Page
 }>({
+  target: [defaultTarget, { option: true }],
   context: async ({ browser }, use, testInfo) => {
     const isGitHubActions = process.env.GITHUB_ACTIONS === 'true'
     const harPath = path.join(testInfo.outputDir, 'network.har')
@@ -183,7 +186,10 @@ export async function openPortalUserMenu(page: Page) {
 
 export async function openAtlasAccount(page: Page, username: string | RegExp = /admin/i) {
   const portalUser = page.locator('.d2e-nav-user').last()
-  await portalUser.or(page.getByRole('button', { name: username })).first().waitFor({ state: 'visible' })
+  await portalUser
+    .or(page.getByRole('button', { name: username }))
+    .first()
+    .waitFor({ state: 'visible' })
   if (await portalUser.isVisible()) {
     // Admin users may land directly in the portal shell after login.
     await portalUser.click()
@@ -229,12 +235,39 @@ export async function signOut(page: Page) {
   await page.goto('/d2e/portal/logout')
 }
 
+/**
+ * On the Data exploration configuration page, selects the target's data model and waits until its
+ * configuration has loaded. Before that, the form shows every switch as off.
+ */
+export async function selectDataModelConfig(page: Page) {
+  const loaded = page.waitForResponse(
+    async (response) =>
+      response.url().endsWith('/pa-config-svc/services/config.xsjs') &&
+      !!response.request().postData()?.includes('"getAdminConfig"') &&
+      (await response.json()).meta?.configName === defaultTarget.paConfigName,
+    { timeout: 30000 }
+  )
+  await page.locator('[id="__xmlview0--dataModelConfigurationsCombo-arrow"]').click()
+  await page.getByRole('option', { name: defaultTarget.dataModelConfigName, exact: true }).click()
+  await loaded
+}
+
+/** In the Add data source dialog, selects the target's demo database; a HANA database also needs Type OMOP. */
+export async function selectDemoDatabase(page: Page) {
+  await page.getByRole('combobox', { name: 'Databases' }).click()
+  await page.getByRole('option', { name: `${defaultTarget.databaseCode}-${defaultTarget.name}`, exact: true }).click()
+  if (defaultTarget.name === 'hana') {
+    await page.getByRole('combobox', { name: 'Type', exact: true }).click()
+    await page.getByRole('option', { name: 'OMOP', exact: true }).click()
+  }
+}
+
 export async function openAtlasDataset(page: Page, datasetName = 'Demo dataset') {
   await acceptAtlasLicense(page)
 
   const escapedName = datasetName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const dataset = page.getByRole('button', {
-    name: new RegExp(`^${escapedName}\\s+Have access.*Data source type:\\s+omop5-4`, 'i')
+    name: new RegExp(`^${escapedName}\\s+Have access.*Data source type:\\s+${defaultTarget.dataSourceType}`, 'i')
   })
 
   await dataset.waitFor({ state: 'visible' })
@@ -320,6 +353,24 @@ export async function finishConceptSetCreate(page: Page, card: Locator, conceptS
       .click()
   }
   await expect(chip).toBeVisible()
+}
+
+/** Deletes the concept set with this name, if a failed earlier try left one behind. */
+export async function deleteConceptSetIfExists(page: Page, name: string) {
+  await acceptAtlasLicense(page)
+  const listed = page.waitForResponse(
+    (response) => response.request().method() === 'GET' && response.url().endsWith('/WebAPI/conceptset')
+  )
+  await page.getByRole('link', { name: 'Concepts' }).click()
+  await page.getByRole('tab', { name: 'Concept Sets' }).click()
+  const response = await listed
+  const { authorization } = await response.request().allHeaders()
+  const conceptSets = (await response.json()) as { id: number; name: string }[]
+  // Delete by id: the table has pages, so the row may not be visible.
+  for (const { id } of conceptSets.filter((conceptSet) => conceptSet.name === name)) {
+    const deleted = await page.request.delete(`/WebAPI/conceptset/${id}`, { headers: { authorization } })
+    expect(deleted.ok(), `delete concept set "${name}"`).toBeTruthy()
+  }
 }
 
 export async function cleanupTestDataflows(page: Page, namePatterns: RegExp[]) {

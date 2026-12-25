@@ -4,7 +4,8 @@ import {
   expect,
   openAdminPortalFromAtlas,
   openAtlasDataExploration,
-  openAtlasPortalFromAdmin
+  openAtlasPortalFromAdmin,
+  selectDataModelConfig
 } from '../fixtures'
 
 const TEST_NAME = 'patient-analytics-cohort-entry-and-exit'
@@ -19,8 +20,7 @@ async function openPaConfigAppTab(page: Page) {
     .filter({ hasText: /^Data exploration configurationConfigure data explorationConfigure$/ })
     .getByTestId('button')
     .click()
-  await page.locator('[id="__xmlview0--dataModelConfigurationsCombo-arrow"]').click()
-  await page.getByRole('option', { name: 'OMOP_DM' }).click()
+  await selectDataModelConfig(page)
   await page.locator('[id="__filter1-tab"]').click()
   await page.waitForTimeout(1000) // Wait is required for pa config to populate the buttons with selected data model
 }

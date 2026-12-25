@@ -27,9 +27,10 @@ test(TEST_NAME, async ({ page }) => {
     await page.getByText('Condition Source Concept Code').click()
     await page.getByTitle('Condition Source Concept Code', { exact: true }).click()
     await page.getByTitle('Condition Occurrence A - Condition Source Concept Code').locator('div').nth(1).click()
-    await page.getByTitle('Condition Occurrence A -').getByPlaceholder('Enter search term').fill('Alzhiemer')
-    await expect(page.getByText("Alzheimer's disease")).toBeVisible({ timeout: 10000 })
-    await page.getByText("Alzheimer's disease").click()
+    await page.getByTitle('Condition Occurrence A -').getByPlaceholder('Enter search term').fill('Alzheimer')
+    // The search can list more than one Alzheimer's concept; take the first.
+    await expect(page.getByText("Alzheimer's disease").first()).toBeVisible({ timeout: 10000 })
+    await page.getByText("Alzheimer's disease").first().click()
     await expect(page.locator('.loading-animation-component')).not.toBeVisible()
   })
 
