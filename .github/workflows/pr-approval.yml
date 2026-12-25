@@ -124,7 +124,7 @@ jobs:
                 console.log('✅ Only rfcs/ changed: D2E EPs need no votes');
                 process.exit(0);
               }
-              
+
               // Get reactions on the PR body (initial comment)
               const { data: reactions } = await octokit.rest.reactions.listForIssue({
                 owner,
