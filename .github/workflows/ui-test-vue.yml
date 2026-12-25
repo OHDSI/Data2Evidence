@@ -52,22 +52,23 @@ jobs:
       id: check_vue_files_changed
       with:
         filters: |
-          vue_mri_ui_lib_changed:
+          atlas_ui_changed:
             - 'plugins/atlas/subplugins/patient-analytics/**'
             - 'plugins/atlas/subplugins/datasource/**'
+            - 'plugins/atlas/subplugins/wizards/**'
             - 'plugins/atlas/libs/d2e-ui/**'
             - 'plugins/atlas/subplugins/data-quality/**'
             - 'plugins/atlas/plugins.standalone.json'
             - '.github/workflows/ui-test-vue.yml'
 
     - name: Setup Node
-      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
+      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.atlas_ui_changed == 'true'
       uses: actions/setup-node@v4
       with:
         node-version: "22.x"
 
     - name: Run @d2e/ui library checks
-      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
+      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.atlas_ui_changed == 'true'
       working-directory: ./plugins/atlas/libs/d2e-ui
       run: |
         npm ci
@@ -79,7 +80,7 @@ jobs:
         npm run verify:dist
 
     - name: Run data-quality unit tests
-      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
+      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.atlas_ui_changed == 'true'
       working-directory: ./plugins/atlas/subplugins/data-quality
       env:
         NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -87,17 +88,24 @@ jobs:
         npm install
         npm test
     - name: Run patient-analytics unit tests
-      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
+      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.atlas_ui_changed == 'true'
       working-directory: ./plugins/atlas/subplugins/patient-analytics
       run: |
         npm ci --legacy-peer-deps
         npm run test:ci
 
     - name: Run datasource unit tests
-      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.vue_mri_ui_lib_changed == 'true'
+      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.atlas_ui_changed == 'true'
       working-directory: ./plugins/atlas/subplugins/datasource
       env:
         NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         npm ci --legacy-peer-deps
         npm run test:unit
+
+    - name: Run wizards unit tests
+      if: github.ref_name == 'develop' || github.event_name == 'merge_group' || steps.check_vue_files_changed.outputs.atlas_ui_changed == 'true'
+      working-directory: ./plugins/atlas/subplugins/wizards
+      run: |
+        npm ci --legacy-peer-deps
+        npm test

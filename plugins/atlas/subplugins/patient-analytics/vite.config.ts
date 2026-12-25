@@ -98,7 +98,7 @@ export default defineConfig(({ command, mode }) => {
       }),
       !isBuild &&
         basicSsl({
-          name: 'vue-mri-ui-lib-localhost',
+          name: 'patient-analytics-localhost',
           domains: ['localhost'],
           certDir: './.devServer/cert',
         }),

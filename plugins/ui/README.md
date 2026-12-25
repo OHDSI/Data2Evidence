@@ -24,12 +24,13 @@ export GITHUB_TOKEN=<GITHUB_PERSONAL_ACCESS_TOKEN>
 - Run `nx build @portal/components` to build components used by portal
 - Run `nx start portal` to start portal, and visit `https://localhost:4000/portal`
 
-## Patient Analytics and datasource
+## Apps moved to Atlas
 
 These apps moved to the Atlas UI plugin (#3674):
 
 - Patient Analytics: `plugins/atlas/subplugins/patient-analytics`
 - Data Sources: `plugins/atlas/subplugins/datasource`
+- Wizards: `plugins/atlas/subplugins/wizards`
 - `@d2e/ui`: `plugins/atlas/libs/d2e-ui`
 
 Build them with `scripts/build-atlas.sh`. They use npm, not bun.

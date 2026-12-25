@@ -31,7 +31,7 @@ You should customize the wizards configuration when:
 
 ### Method 1: Browser Dev Tools
 
-1. Open the portal and navigate to **Analytics**
+1. Open Atlas and navigate to **Data Exploration**
 2. Open browser developer tools (F12)
 3. Go to the **Network** tab and filter for `analytics.xsjs`
 4. Look for the `getMyConfig` request and click on it
@@ -161,7 +161,7 @@ curl -X POST "https://your-domain/pa-config-svc/wizards/config?datasetId=YOUR_DA
 
 After uploading the configuration:
 
-1. Open **Analytics** → **Wizards** tab
+1. Open Atlas, then open **Wizard** (an analysis tab, or a top-level menu item in Helm deployments)
 2. Verify wizard cards load without errors
 3. Check the browser console - there should be no red error messages
 4. Click into a wizard and verify fields render correctly

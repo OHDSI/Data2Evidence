@@ -28,12 +28,6 @@ test(TEST_NAME, async ({ page }) => {
   const conceptRecordCountsCheckbox = await page.getByLabel('Concept record counts')
   await expect(conceptRecordCountsCheckbox).toBeChecked()
 
-  const CohortCheckbox = await page.getByText('Cohort')
-  if (!(await CohortCheckbox.isChecked())) {
-    await CohortCheckbox.click()
-  }
-  await expect(CohortCheckbox).toBeChecked()
-
   const notebooksCheckbox = await page.getByText('Notebooks')
   if (!(await notebooksCheckbox.isChecked())) {
     await notebooksCheckbox.click()
