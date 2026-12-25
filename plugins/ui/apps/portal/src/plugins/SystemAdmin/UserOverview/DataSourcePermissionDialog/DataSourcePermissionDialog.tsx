@@ -25,7 +25,7 @@ import {
 import { UserWithRolesInfoExt } from "../../../../types";
 import { useFeedback, useTranslation } from "../../../../contexts";
 import { AddDataSourceMenu } from "./AddDataSourceMenu";
-import { ConfirmActionDialog } from "../ConfirmActionDialog";
+import { ConfirmActionDialog } from "../../../../components/ConfirmActionDialog/ConfirmActionDialog";
 import { DataSourcePermissionRow, useUserDataSourcePermissions } from "./useUserDataSourcePermissions";
 import "./DataSourcePermissionDialog.scss";
 
