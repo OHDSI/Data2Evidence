@@ -1,4 +1,8 @@
-import { ConceptSetNameConflictError } from "../errors/ConceptSetErrors.ts";
+import {
+  ConceptSetNameConflictError,
+  ConceptSetNotFoundError,
+} from "../errors/ConceptSetErrors.ts";
+import { formatConceptSetRef } from "../utils/conceptSetRef.ts";
 
 const DEFAULT_WEBAPI_URL = "http://localhost:33001/WebAPI";
 
@@ -121,6 +125,17 @@ const buildHeaders = (token: string, contentType?: string) => {
   return headers;
 };
 
+// WebAPI answers 404 for an id it does not hold. Report it as a missing
+// concept set so the route returns 404 rather than a generic 500.
+const throwIfNotFound = (response: Response, id: number): void => {
+  if (response.status === 404) {
+    void response.body?.cancel().catch(() => {});
+    throw new ConceptSetNotFoundError(
+      formatConceptSetRef({ source: "webapi", externalId: id }),
+    );
+  }
+};
+
 export class WebApiConceptSetAPI {
   private readonly baseUrl: string;
   private readonly token: string;
@@ -172,6 +187,7 @@ export class WebApiConceptSetAPI {
     );
 
     if (!response.ok) {
+      throwIfNotFound(response, validatedId);
       throw new Error(
         `Failed to fetch WebAPI concept set ${validatedId}: ${response.status}`,
       );
@@ -192,6 +208,7 @@ export class WebApiConceptSetAPI {
     );
 
     if (!response.ok) {
+      throwIfNotFound(response, validatedId);
       throw new Error(
         `Failed to fetch WebAPI concept set items ${validatedId}: ${response.status}`,
       );
@@ -261,6 +278,7 @@ export class WebApiConceptSetAPI {
       if (response.status === 409) {
         throw new ConceptSetNameConflictError(payload.name);
       }
+      throwIfNotFound(response, validatedId);
       throw new Error(
         `Failed to update WebAPI concept set ${validatedId}: ${response.status}`,
       );
@@ -295,6 +313,7 @@ export class WebApiConceptSetAPI {
     );
 
     if (!response.ok) {
+      throwIfNotFound(response, validatedId);
       throw new Error(
         `Failed to update WebAPI concept set items ${validatedId}: ${response.status}`,
       );
@@ -315,6 +334,7 @@ export class WebApiConceptSetAPI {
     );
 
     if (!response.ok) {
+      throwIfNotFound(response, validatedId);
       throw new Error(
         `Failed to delete WebAPI concept set ${validatedId}: ${response.status}`,
       );

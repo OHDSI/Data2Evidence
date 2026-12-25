@@ -613,51 +613,9 @@ jobs:
           CI: ${{ matrix.NPM != 'bun' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # Atlas3 sub-plugins (network/notebook-plugin/strategus/studies) live in the
-      # trex-notebook submodule at plugins/atlas/trex-notebook and are unpublished;
-      # build them from source so plugins/atlas's file: deps resolve during its
-      # install/postinstall. This is a second checkout of trex-notebook, pinned to the
-      # restructured monorepo; plugins/ui/libs/react-notebook stays on the older
-      # single-package commit that the portal's webr-notebook builds against.
-      # results-viewer is NOT built here: it is consumed prebuilt from GitHub
-      # Packages (@ohdsi/results-viewer) with its WebR/shinylive runtime included,
-      # so no R toolchain is needed on this runner.
-      - name: Build Atlas sub-plugins (trex-notebook submodule)
-        if: ${{ matrix.ATLAS }}
-        env:
-          CI: "true"
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          SUB=plugins/atlas/trex-notebook/plugins
-          # notebook-plugin bundles the notebook app's source, which imports webr.
-          ( cd "$SUB/notebook" && npm install )
-          # Prefer build:pkg (targets dist/); the plain build targets the sibyl dev host.
-          for p in network notebook-plugin strategus studies; do
-            ( cd "$SUB/$p" && npm install \
-              && npm run "$(node -e "process.stdout.write(require('./package.json').scripts['build:pkg'] ? 'build:pkg' : 'build')")" )
-          done
-          # data-quality lives in this repo (plugins/atlas/subplugins), not the
-          # submodule, but is a file: dep of plugins/atlas — so unlike
-          # patient-analytics it must be built BEFORE the atlas install, whose
-          # postinstall stages its dist/. Mirrors scripts/build-atlas.sh.
-          DQ_DIR=plugins/atlas/subplugins/data-quality
-          ( cd "$DQ_DIR" && npm install && npm run build )
-          if [ ! -f "$DQ_DIR/dist/index.system.js" ]; then
-            echo "::error::data-quality did not produce dist/index.system.js"
-            exit 1
-          fi
-          AC_DIR=plugins/atlas/subplugins/account
-          ( cd "$AC_DIR" && npm install --legacy-peer-deps && npm run build )
-          if [ ! -f "$AC_DIR/dist/index.system.js" ]; then
-            echo "::error::account did not produce dist/index.system.js"
-            exit 1
-          fi
-      # Atlas plugin: postinstall bakes Atlas3 + the Pythia UI into resources/,
-      # which is the whole of what gets packed (see package.json "files"), so
-      # npm install is the build. This ran `npm run build:portal` until the
-      # portal-embedded Atlas was removed; that script built only the iframe
-      # wrapper, and no other entry was ever built here.
+      # `npm run build` (plugins/atlas/scripts/build.js) builds the @d2e/ui library and
+      # each in-repo sub-plugin in scripts/builds.js, then runs npm install, whose
+      # postinstall stages Atlas3 and each bundle into resources/.
       - name: Build Atlas plugin
         if: ${{ matrix.ATLAS }}
         working-directory: ${{ matrix.PKGPATH }}
@@ -666,53 +624,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npm install
-      # Patient Analytics (Data Exploration) is an Atlas3 sub-plugin too, but it lives
-      # in the UI monorepo instead of the trex-notebook submodule, so it is built and
-      # staged here rather than by the atlas postinstall — and it has to run AFTER the
-      # step above, whose postinstall recreates resources/atlas from scratch.
-      # --workspaces=false keeps npm out of the surrounding bun-managed monorepo.
-      # Mirrors the same steps in scripts/build-atlas.sh; keep the two in sync.
-      - name: Build Atlas sub-plugin (patient-analytics)
-        if: ${{ matrix.ATLAS }}
-        env:
-          CI: "true"
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          PA_DIR=plugins/ui/apps/vue-mri-ui-lib
-          ( cd "$PA_DIR" && npm install --workspaces=false --legacy-peer-deps && npm run build:atlas-native )
-          if [ ! -f "$PA_DIR/dist-atlas-native/index.system.js" ]; then
-            echo "::error::patient-analytics did not produce dist-atlas-native/index.system.js"
-            exit 1
-          fi
-          PA_DEST=plugins/atlas/resources/atlas/plugins/patient-analytics
-          rm -rf "$PA_DEST"
-          mkdir -p "$PA_DEST"
-          cp -r "$PA_DIR/dist-atlas-native/." "$PA_DEST/"
-          echo "Staged patient-analytics at /atlas/plugins/patient-analytics"
-      # Datasources is a third UI-monorepo Atlas3 sub-plugin, staged the same way as
-      # patient-analytics above. Mirrors the same steps in scripts/build-atlas.sh;
-      # keep the two in sync.
-      - name: Build Atlas sub-plugin (datasource)
-        if: ${{ matrix.ATLAS }}
-        env:
-          CI: "true"
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          DS_DIR=plugins/ui/apps/datasource
-          DS_OUT=$DS_DIR/dist-atlas
-          ( cd "$DS_DIR" && npm install --workspaces=false --legacy-peer-deps && npm run build )
-          if [ ! -f "$DS_OUT/index.system.js" ]; then
-            echo "::error::datasource did not produce $DS_OUT/index.system.js"
-            exit 1
-          fi
-          DS_DEST=plugins/atlas/resources/atlas/plugins/datasource
-          rm -rf "$DS_DEST"
-          mkdir -p "$DS_DEST"
-          cp -r "$DS_OUT/." "$DS_DEST/"
-          echo "Staged datasource at /atlas/plugins/datasource"
+          npm run build
       - name: Patch Package
         if: ${{ matrix.NPM }}
         working-directory: ${{ matrix.PKGPATH }}
@@ -924,7 +836,7 @@ jobs:
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
             PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.47.g1daa83a
-            TREXSQL_REF=sha-54f536f2a0258d9398b7842213bc0a68ef6b7fa1@sha256:ce709bc58f6470139337c893d0cda20d3f9ef2a77e1e0bfa039d332565e0e1ff
+            TREXSQL_REF=sha-c2e6364c78801b01ba448d184efcf4788ed99323@sha256:62a20875d456a778c227eff78484b511c11d6674ee6e5d310fd9dc5ffd6f1a06
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
             "github_token=${{ secrets.GITHUB_TOKEN }}"
