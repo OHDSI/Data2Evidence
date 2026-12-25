@@ -10,6 +10,10 @@ dataflowWorker.<queue>.enabled is true. */}}
 {{- $workers = append $workers (dict "queue" "etl" "suffix" "-etl" "image" "d2e-dataflow-gen-worker-etl") }}
 {{- end }}
 {{- range $w := $workers }}
+{{- $image := printf "ghcr.io/ohdsi/%s:%s" $w.image $.Values.global.image.tag }}
+{{- if and (eq $w.queue "studies") $.Values.sibylStudiesWorkerImage }}
+{{- $image = $.Values.sibylStudiesWorkerImage }}
+{{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -50,7 +54,7 @@ spec:
           # --no-check-certificate bypass. The worker image is already pulled for
           # this pod and ships curl (see its Dockerfile), which verifies chain and
           # hostname by default.
-          image: ghcr.io/ohdsi/{{ $w.image }}:{{ $.Values.global.image.tag }}
+          image: {{ $image | quote }}
           command:
             [
               "sh",
@@ -377,7 +381,7 @@ spec:
               --work-queue {{ $w.queue }}
               --name prefect-${WORKPOOL_TYPE:-process}-worker-{{ $w.queue }} --with-healthcheck
               --limit {{ $.Values.dataflowWorker.flowRunLimit | default 3 }}
-          image: ghcr.io/ohdsi/{{ $w.image }}:{{ $.Values.global.image.tag }}
+          image: {{ $image | quote }}
           imagePullPolicy: Always
           volumeMounts:
             - mountPath: /opt/prefect/libs/baseJobTemplate.json
