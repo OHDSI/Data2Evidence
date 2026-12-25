@@ -1,15 +1,21 @@
-import React, { FC, useCallback, useEffect, useMemo } from "react";
+import React, { FC, useCallback, useEffect, useMemo, useRef } from "react";
 import { IconButton } from "@mui/material";
 import ArrowBackOutlinedIcon from "@mui/icons-material/ArrowBackOutlined";
 import { Node, NodeProps } from "reactflow";
 import { useSelector, shallowEqual } from "react-redux";
 import { useFormData } from "~/features/flow/hooks";
-import { NodeState, NodeDataState } from "~/features/flow/types";
-import { selectSourceNodes } from "~/features/flow/selectors";
+import { NodeState, NodeDataState, SaveDataflowDto } from "~/features/flow/types";
+import { selectFlowNodes, selectSourceNodes } from "~/features/flow/selectors";
+import {
+  httpStatusOf,
+  useGetLatestDataflowByIdQuery,
+  useSaveDataflowMutation,
+} from "~/features/flow/slices/dataflow-slice";
 import { dispatch, RootState } from "~/store";
 import { pluginMetadata } from "~/FlowApp";
 import {
   markStatusAsDraft,
+  markStatusAsSaved,
   replaceEdges,
   selectEdges,
   selectNodeById,
@@ -53,6 +59,57 @@ export const ConceptMappingDrawer: FC<ConceptMappingDrawerProps> = ({
   const upstream = sourceNodes[0];
   const edges = useSelector(selectEdges);
   const dataflowId = useSelector((state: RootState) => state.flow.dataflowId);
+  const nodes = useSelector(selectFlowNodes);
+  // The flow settings as edited now, not as last saved: an auto-save mustn't undo an Apply (#3624).
+  const variables = useSelector((state: RootState) => state.flow.variables);
+  const importLibs = useSelector((state: RootState) => state.flow.importLibs);
+  const databases = useSelector((state: RootState) => state.flow.databases);
+  const schemas = useSelector((state: RootState) => state.flow.schemas);
+  const [saveDataflow] = useSaveDataflowMutation();
+  const { data: dataflow } = useGetLatestDataflowByIdQuery(dataflowId, {
+    skip: !dataflowId,
+  });
+
+  // Auto-save (#3624): after the plugin stores or deletes the source CSV, it hands over the
+  // node data to save, as the CSV and File nodes save the dataflow after an upload or delete.
+  // Resolves to how the save went, so the plugin can undo a source the flow can't hold and
+  // say why: "too-large" when the server rejects the save for its size (HTTP 413). The node on the canvas only changes once the
+  // save worked. The latest values are read from a ref so the callback stays stable.
+  const latest = useRef({ formData, nodeState, nodes, edges, dataflow, dataflowId, variables, importLibs, databases, schemas });
+  latest.current = { formData, nodeState, nodes, edges, dataflow, dataflowId, variables, importLibs, databases, schemas };
+  const onRequestAutoSave = useCallback(
+    async (data: ConceptMappingNodeData["data"]): Promise<"saved" | "too-large" | "failed"> => {
+      const { formData, nodeState, nodes, edges, dataflow, dataflowId, variables, importLibs, databases, schemas } =
+        latest.current;
+      const updated: NodeState<ConceptMappingNodeData> = {
+        ...nodeState,
+        data: { ...formData, data },
+      };
+      const dataflowData: SaveDataflowDto = {
+        id: dataflowId,
+        name: dataflow?.canvas?.name,
+        dataflow: {
+          ...dataflow?.flow,
+          nodes: nodes.map((n) => (n.id === updated.id ? updated : n)),
+          edges,
+          variables,
+          importLibs,
+          databases,
+          schemas,
+          comment: "Auto-saved after concept mapping source file change",
+        },
+      };
+      const result = await saveDataflow(dataflowData);
+      if ("error" in result) {
+        console.error("Concept mapping auto-save failed:", result.error);
+        return httpStatusOf(result.error) === 413 ? "too-large" : "failed";
+      }
+      dispatch(setNode(updated));
+      dispatch(markStatusAsSaved());
+      return "saved";
+    },
+    [saveDataflow]
+  );
 
   // Disconnects this Concept Mapping node from its upstream source by removing every edge
   // whose target is this node (its incoming connection) - triggered from the plugin's
@@ -122,6 +179,7 @@ export const ConceptMappingDrawer: FC<ConceptMappingDrawerProps> = ({
       onSaveAndClose: saveAndClose,
       dataflowId,
       nodeId: node.id,
+      onRequestAutoSave,
     };
   }, [
     node.data.data,
@@ -131,6 +189,7 @@ export const ConceptMappingDrawer: FC<ConceptMappingDrawerProps> = ({
     saveAndClose,
     dataflowId,
     node.id,
+    onRequestAutoSave,
   ]);
 
   // The wizard's current step lives inside the plugin, but it streams back here via the

@@ -1,0 +1,118 @@
+import * as types from '../mutation-types'
+import QueryString from '@/utils/QueryString'
+import { useNotificationStore } from '../../stores/notifications'
+
+const state = {
+  response: {},
+}
+
+const getters = {
+  getCohortDefinitionResponse: modulestate => () => modulestate.response,
+}
+
+const actions = {
+  clearCohortDefinitionResponse({ commit }) {
+    commit(types.COHORT_DEFINITION_RESPONSE_SET, { response: {} })
+  },
+  cancelCohortDefinitionQuery() {
+    // Callers are responsible for cancelling their own requests via cancelToken.
+  },
+  fireCreateAtlasCohortDefinitionQuery({ commit, dispatch, getters, rootGetters }, { cancelToken, content }) {
+    const params = JSON.stringify(content)
+
+    return dispatch('ajaxAuth', {
+      url: '/d2e-webapi/cohortdefinition',
+      params,
+      cancelToken,
+      datasetId: rootGetters.getSelectedDataset.id,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    })
+      .then(response => {
+        if (response.data.noDataReason) {
+          response.data.noDataReason = getters.getText(response.data.noDataReason)
+        }
+        commit(types.COHORT_DEFINITION_RESPONSE_SET, { response: { data: response.data } })
+        return response.data
+      })
+      .catch(error => {
+        commit(types.COHORT_DEFINITION_RESPONSE_SET, {
+          response: {
+            data: 'An error occurred',
+          },
+        })
+        useNotificationStore().setAlertMessage({
+          message: rootGetters.getText('MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_ERROR'),
+        })
+        throw error
+      })
+  },
+  fireRenameMaterializedCohortQuery({ commit, dispatch, getters, rootGetters }, { cancelToken,  cohortDefinitionId, newName }) {
+
+    const params = {
+      datasetId: rootGetters.getSelectedDataset.id,
+      cohortDefinitionId: cohortDefinitionId,
+      name: newName,
+    }
+
+    return dispatch('ajaxAuth', {
+      url: '/analytics-svc/api/services/cohort-definition',
+      method: 'put',
+      params,
+      cancelToken,
+    })
+      .then(({ data }) => {
+        useNotificationStore().setToastMessage({
+          text: rootGetters.getText('MRI_PA_RENAME_BMK_SUCCESS'),
+        })
+        return data
+      })
+      .catch(error => {
+        useNotificationStore().setAlertMessage({
+          message: rootGetters.getText('MRI_PA_RENAME_BMK_ERROR'),
+        })
+      })
+  },
+  fireDeleteMaterializedCohortQuery({ commit, dispatch, getters, rootGetters }, cohortDefinitionId) {
+    const datasetId = rootGetters.getSelectedDataset.id
+
+    let url = QueryString({
+      url: '/analytics-svc/api/services/cohort',
+      queryString: {
+        datasetId,
+        cohortId: cohortDefinitionId,
+      },
+      compress: [],
+    })
+
+    return dispatch('ajaxAuth', {
+      url,
+      method: 'DELETE',
+    })
+      .then(({ data }) => {
+        useNotificationStore().setToastMessage({
+          text: rootGetters.getText('MRI_PA_DELETE_BMK_SUCCESS'),
+        })
+      })
+      .catch(error => {
+        useNotificationStore().setAlertMessage({
+          message: rootGetters.getText('MRI_PA_DELETE_BMK_ERROR'),
+        })
+        throw error
+      })
+  },
+}
+
+const mutations = {
+  [types.COHORT_DEFINITION_RESPONSE_SET](modulestate, { response }) {
+    modulestate.response = { ...modulestate.response, ...response }
+  },
+}
+
+export default {
+  state,
+  getters,
+  actions,
+  mutations,
+}

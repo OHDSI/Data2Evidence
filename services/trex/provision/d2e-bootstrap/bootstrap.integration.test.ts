@@ -95,6 +95,51 @@ Deno.test({
   },
 });
 
+// analytics-svc takes cohort IDs from WebAPI's sequence as the write user.
+// WebAPI creates the sequence after the bootstrap on a new database, and before
+// it on a database that is older than this grant.
+for (const [name, sequenceFirst] of [["new", false], ["existing", true]] as const) {
+  Deno.test({
+    name: `the writer can take cohort IDs from WebAPI's sequence on ${name} databases`,
+    ignore: !url,
+    fn: async () => {
+      const su = new Pool({ connectionString: url });
+      const writerUrl = new URL(url!);
+      writerUrl.username = "it_seq_writer";
+      writerUrl.password = "w-pass";
+      const writer = new Pool({ connectionString: writerUrl.toString() });
+      const cfg: BootstrapConfig = {
+        manageConfig: { databases: { "+postgres": {} } },
+        manageUsers: { postgres: { writer: "it_seq_writer", writerPassword: "w-pass" } },
+        grantRolesUsers: {},
+      };
+      const createWebApi = async () => {
+        await su.query("CREATE SCHEMA IF NOT EXISTS webapi");
+        await su.query("CREATE SEQUENCE webapi.cohort_definition_sequence");
+        await su.query("CREATE TABLE webapi.cohort_definition (id int)");
+      };
+      const fails = async (sql: string) =>
+        await writer.query(sql).then(() => undefined, (e: { code?: string }) => e.code);
+      try {
+        await su.query("DROP SCHEMA IF EXISTS webapi CASCADE");
+        if (sequenceFirst) await createWebApi();
+        await runBootstrapStatements((sql) => su.query(sql), cfg);
+        if (!sequenceFirst) await createWebApi();
+
+        const ids = await writer.query("SELECT nextval('webapi.cohort_definition_sequence') AS id");
+        assertEquals(ids.rows, [{ id: "1" }]);
+        const denied = "42501";
+        assertEquals(await fails("SELECT setval('webapi.cohort_definition_sequence', 1)"), denied);
+        assertEquals(await fails("SELECT * FROM webapi.cohort_definition"), denied);
+      } finally {
+        await writer.end();
+        await su.query("DROP SCHEMA IF EXISTS webapi CASCADE");
+        await su.end();
+      }
+    },
+  });
+}
+
 // Managed Postgres (Azure Flexible Server): the bootstrap role is a
 // non-superuser CREATEROLE admin that inherits the manage roles. Once the
 // migrations have created tables owned by both manage roles, the bulk

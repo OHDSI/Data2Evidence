@@ -161,6 +161,27 @@ function manageGrantsForSchema(
   return out;
 }
 
+/** Lets the writer call nextval on WebAPI's cohort ID sequence. analytics-svc
+ *  takes the IDs of D2E cohorts from it, because D2E and WebAPI write to the
+ *  same results cohort table.
+ *
+ *  WebAPI's Flyway creates the sequence after this bootstrap has run, as the
+ *  same role. On a new database the default privilege covers it, on an existing
+ *  one the direct grant does. The writer gets no access to WebAPI's tables. */
+function cohortIdSequenceGrants(writer: string): string[] {
+  const w = quoteIdent(writer);
+  const sequence = "webapi.cohort_definition_sequence";
+  return [
+    `CREATE SCHEMA IF NOT EXISTS webapi`,
+    `GRANT USAGE ON SCHEMA webapi TO ${w}`,
+    `ALTER DEFAULT PRIVILEGES IN SCHEMA webapi GRANT USAGE ON SEQUENCES TO ${w}`,
+    doBlock(
+      `BEGIN IF to_regclass('${sequence}') IS NOT NULL THEN ` +
+        `GRANT USAGE ON SEQUENCE ${sequence} TO ${w}; END IF; END`,
+    ),
+  ];
+}
+
 /** Mirrors PGUserDAO.grantReadPrivilegesForSchema: SELECT on tables, EXECUTE on
  *  functions and sequence read access, for current and future objects. */
 function readGrantsForSchema(s: string, user: string, forRole: string): string[] {
@@ -340,6 +361,8 @@ export function buildBootstrapStatements(cfg: BootstrapConfig): string[] {
         out.push(...readGrantsForSchema(s, users.reader, forRole));
       }
     }
+
+    if (users.writer) out.push(...cohortIdSequenceGrants(users.writer));
   }
 
   // ── Extra role→user grants from POSTGRES_MANAGE_ROLES_USERS ───────────────

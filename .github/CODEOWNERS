@@ -48,15 +48,17 @@
 /services/trex                                       @p-hoffmann
 /tests                                               @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/ui                                                  @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
+/plugins/atlas/libs/d2e-ui                                   @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/ui/alp-libs                                         @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/ui/apps/mri-pa-ui                                   @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
-/plugins/ui/apps/vue-mri-ui-lib                              @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
+/plugins/atlas/subplugins/patient-analytics                  @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
+/plugins/atlas/subplugins/datasource                         @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/ui/apps/portal/src/components/Charts                @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/ui/apps/portal/src/plugins/mri                      @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/ui/apps/portal/src/plugins/Researcher/ConceptSets   @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/ui/apps/portal/src/plugins/Researcher/Terminology   @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/ui/apps/concept-sets                                @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
-/plugins/ui/apps/wizards                                              @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
+/plugins/atlas/subplugins/wizards                                     @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /tests/e2e/tests/02-users                                     @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /tests/e2e/tests/03-researcher                                @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /tests/e2e/tests/04-attribute                                 @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann

@@ -47,7 +47,7 @@
       "id": "wizards",
       "name": "Wizard",
       "version": "1.0.0",
-      "entryPoint": "/resources/wizards/lifecycles.js",
+      "entryPoint": "wizards/index.system.js",
       "menuItems": [
         {
           "id": "wizards.main",
@@ -161,6 +161,18 @@
         { "id": "description", "surface": "datasource-sidebar", "name": "Description", "icon": "mdi-file-document-outline", "group": "Overview", "order": 5, "insertBefore": "dashboard" }
       ],
       "metadata": { "author": "D2E", "description": "Data source catalog and description screens, replacing the researcher portal's dataset views" }
+    },
+    {
+      "id": "account",
+      "name": "Account",
+      "version": "0.0.1",
+      "entryPoint": "account/index.system.js",
+      "menuItems": [],
+      "mountPoints": [
+        { "id": "my-account", "surface": "account-menu", "name": "My account", "icon": "mdi-account-circle", "path": "details", "order": 10 },
+        { "id": "sign-out", "surface": "account-menu", "name": "Sign out", "icon": "mdi-logout", "path": "sign-out", "order": 40 }
+      ],
+      "metadata": { "author": "D2E", "description": "Account page (details, password, legal texts, links to the D2E portals) and the account-menu sign-out" }
     }
   ],
   "settings": {

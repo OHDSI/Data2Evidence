@@ -35,9 +35,11 @@ const {
   mapWebApiConceptSetToFacadeConceptSet,
 } = await import("./conceptset.service.ts");
 
-const { ConceptSetExpressionError, ConceptSetNameConflictError } = await import(
-  "../errors/ConceptSetErrors.ts"
-);
+const {
+  ConceptSetExpressionError,
+  ConceptSetNameConflictError,
+  ConceptSetNotFoundError,
+} = await import("../errors/ConceptSetErrors.ts");
 const { WebApiConceptSetAPI } = await import("../api/WebApiConceptSetAPI.ts");
 const { PortalServerAPI } = await import("../api/PortalServerAPI.ts");
 const { BookmarksAPI } = await import("../api/BookmarksAPI.ts");
@@ -404,6 +406,44 @@ Deno.test("WebAPI concept set expression wraps item fetch failures", async () =>
   } finally {
     WebApiConceptSetAPI.prototype.getConceptSetItems =
       originalGetConceptSetItems;
+  }
+});
+
+Deno.test("WebAPI concept set expression passes a missing concept set through unwrapped", async () => {
+  const originalGetConceptSetItems =
+    WebApiConceptSetAPI.prototype.getConceptSetItems;
+
+  try {
+    WebApiConceptSetAPI.prototype.getConceptSetItems = () =>
+      Promise.reject(new ConceptSetNotFoundError("webapi:1"));
+
+    const error = await assertRejects(
+      () => getConceptSetExpression("token", "dataset-1", "webapi:1"),
+      ConceptSetNotFoundError,
+    );
+    assertEquals(error.statusCode, 404);
+    assertEquals(error.message, "Concept set webapi:1 was not found");
+  } finally {
+    WebApiConceptSetAPI.prototype.getConceptSetItems =
+      originalGetConceptSetItems;
+  }
+});
+
+Deno.test("getConceptSet reports a WebAPI 404 as a missing concept set", async () => {
+  const originalFetch = globalThis.fetch;
+
+  try {
+    globalThis.fetch = (() =>
+      Promise.resolve(new Response(null, { status: 404 }))) as typeof fetch;
+
+    const error = await assertRejects(
+      () => getConceptSet("token", "dataset-1", "webapi:42"),
+      ConceptSetNotFoundError,
+    );
+    assertEquals(error.statusCode, 404);
+    assertEquals(error.conceptSetId, "webapi:42");
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });
 

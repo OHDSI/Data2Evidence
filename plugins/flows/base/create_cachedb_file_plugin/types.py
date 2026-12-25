@@ -17,6 +17,7 @@ class QueryColumns:
     columns_to_copy: Set[str]
     patient_filter_col: str | None
     timestamp_filter_col: str | None
+    utc_timestamp_columns: tuple[str, ...] = ()
 
 
 @dataclass

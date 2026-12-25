@@ -6,6 +6,9 @@ import { theme } from "./theme/theme";
 import { MappingMetadataParams } from "./main";
 import { Overview } from "./Overview/Overview";
 import "./App.css";
+// Design-system components (#3624): the file upload cards in Step 1.
+import "ui-react/tokens.css";
+import "ui-react/style.css";
 
 export interface AppProps extends PageProps<SystemAdminPageMetadata<MappingMetadataParams>> {}
 

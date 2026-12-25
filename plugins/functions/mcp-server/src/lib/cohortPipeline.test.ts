@@ -288,7 +288,7 @@ Deno.test(
     let parser: any;
     try {
       parser =
-        await import("../../../../ui/apps/vue-mri-ui-lib/src/lib/bookmarks/BMv2Parser.ts");
+        await import("../../../../atlas/subplugins/patient-analytics/src/lib/bookmarks/BMv2Parser.ts");
     } catch (e) {
       console.warn(
         "  [skip] real BMv2Parser not importable here:",
