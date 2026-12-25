@@ -25,6 +25,29 @@ const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
 test.describe.configure({ retries: 1 }) // Re-try for flaky long-running flow
 
+// Opens Admin › Setup › Feature flags and sets the Dashboard and Wizard flags.
+// Save is only enabled when a toggle changed, so it is clicked only then.
+async function setDashboardAndWizardFlags(page: Page, enabled: boolean) {
+  await page.getByRole('link', { name: 'Setup' }).click()
+  await page
+    .locator('div')
+    .filter({ hasText: /^Feature flagsEnable \/ disable featureConfigure$/ })
+    .getByTestId('button')
+    .click()
+  let changed = false
+  for (const name of ['Dashboard', 'Wizard']) {
+    const toggle = page.getByRole('switch', { name, exact: true })
+    if ((await toggle.isChecked()) !== enabled) {
+      await toggle.click()
+      changed = true
+    }
+  }
+  if (changed) {
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByTestId('snackbar-message')).toContainText('Changes saved')
+  }
+}
+
 async function getDialogMonacoValue(page: Page) {
   return page.evaluate(() => {
     const dialog = document.querySelector('.manage-viewer-dialog')
@@ -215,16 +238,7 @@ test(TEST_NAME, async ({ page }) => {
     }).toPass({ timeout: 60000 })
 
     // Check dashboard wizard is accessible and can be opened
-    await page.getByRole('link', { name: 'Setup' }).click()
-    await page.getByTestId('button').nth(2).click()
-    // check if Dashboard and Wizards are checked
-    if (!(await page.getByText('Dashboards').isChecked())) {
-      await page.getByText('Dashboards').click()
-    }
-    if (!(await page.getByText('Wizards').isChecked())) {
-      await page.getByText('Wizards').click()
-    }
-    await page.getByTestId('button').click()
+    await setDashboardAndWizardFlags(page, true)
   })
 
   // Edit Wizard in Data exploration configuration card
@@ -988,10 +1002,6 @@ test(TEST_NAME, async ({ page }) => {
     await page.getByRole('menuitem', { name: 'Delete data source' }).click()
     await page.getByRole('textbox', { name: 'Enter dataset name to confirm' }).fill('wizardE2E')
     await page.getByRole('button', { name: 'Yes, delete' }).click()
-    await page.getByRole('link', { name: 'Setup' }).click()
-    await page.getByTestId('button').nth(2).click()
-    await page.getByText('Dashboards').click()
-    await page.getByText('Wizards').click()
-    await page.getByTestId('button').click()
+    await setDashboardAndWizardFlags(page, false)
   })
 })

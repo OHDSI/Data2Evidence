@@ -236,8 +236,6 @@
           {
             "visible": true,
             "type": "app",
-            "featureFlag": "notebook",
-            "defaultEnabled": true,
             "name": "Notebooks",
             "nameI18nKey": "UI_PLUGIN_WEBR_NOTEBOOKS",
             "pluginPath": "/resources/notebook/lifecycles.js",

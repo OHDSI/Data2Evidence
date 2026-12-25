@@ -74,6 +74,5 @@ export const FEATURE_DATASET_SEARCH = "datasetSearch";
 export const FEATURE_FHIR_SERVER = "fhirServer";
 export const FEATURE_MAPPING_SUGGESTION = "mappingSuggestion";
 export const FEATURE_ADMIN_ONLY_SHARING = "adminOnlySharing";
-export const FEATURE_AI_ASSISTANT = "aiAssistant";
 
 export * from "./FeatureGate";

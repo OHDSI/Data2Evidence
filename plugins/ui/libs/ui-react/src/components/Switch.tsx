@@ -32,7 +32,8 @@ export function Switch({
       disabled={disabled}
       color="primary"
       size={spec.mui}
-      inputProps={{ "aria-label": ariaLabel }}
+      // role="switch" so screen readers announce a switch (on/off), not a checkbox.
+      inputProps={{ role: "switch", "aria-label": ariaLabel }}
       onChange={(event) => onChange?.(event.target.checked)}
     />
   );
