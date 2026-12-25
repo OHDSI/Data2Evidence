@@ -11,6 +11,15 @@
 #      -> ensure that artifact is provisioned locally, run from its dir.
 #   2. No artifact ref -> newest provisioned dir in the local cache
 #      (baked release plugins land there at image build).
+#
+# Dev stacks only (inert unless D2E_FLOWS_DEV_DIR is set):
+#   - Global overlay: $D2E_FLOWS_DEV_DIR/<plugin>/ is copied over the plugin dir
+#     before EVERY run of that plugin (mutates the shared dir).
+#   - Per-run overlay: a flow run whose env carries D2E_FLOWS_RUN_OVERLAY=runs/<id>
+#     (set through the run's job_variables.env) runs from a private copy of the
+#     plugin dir with $D2E_FLOWS_DEV_DIR/runs/<id>/<plugin>/ applied on top. The
+#     copy reuses the provisioned pixi env and is removed when the run ends; the
+#     shared plugin dir is never modified.
 set -uo pipefail
 
 name="${1:?usage: run-flow.sh <plugin-short-name> [environment]}"
@@ -20,6 +29,33 @@ cache_root="${D2E_FLOWS_CACHE:-/var/lib/d2e-flows}"
 dev_src=""
 if [ -n "${D2E_FLOWS_DEV_DIR:-}" ] && [ -d "${D2E_FLOWS_DEV_DIR}/$name" ]; then
   dev_src="${D2E_FLOWS_DEV_DIR}/$name"
+fi
+
+# Per-run overlay request: validated up front, so a malformed or missing
+# overlay fails the run instead of silently running the deployed code (which a
+# test would mistake for its own edit).
+run_id=""
+run_src=""
+if [ -n "${D2E_FLOWS_RUN_OVERLAY:-}" ]; then
+  if [ -z "${D2E_FLOWS_DEV_DIR:-}" ]; then
+    echo "ERROR: D2E_FLOWS_RUN_OVERLAY is set but this worker has no D2E_FLOWS_DEV_DIR (run overlays are dev-only)" >&2
+    exit 1
+  fi
+  case "$D2E_FLOWS_RUN_OVERLAY" in
+    runs/*) run_id="${D2E_FLOWS_RUN_OVERLAY#runs/}" ;;
+  esac
+  case "$run_id" in
+    ""|.|*..*|*[!A-Za-z0-9._-]*) run_id="" ;;
+  esac
+  if [ -z "$run_id" ] || [ "${#run_id}" -gt 64 ]; then
+    echo "ERROR: invalid D2E_FLOWS_RUN_OVERLAY (expected runs/<id>, id of 1-64 chars [A-Za-z0-9._-], no '..')" >&2
+    exit 1
+  fi
+  run_src="${D2E_FLOWS_DEV_DIR}/runs/$run_id/$name"
+  if [ ! -d "$run_src" ] || [ -L "$run_src" ]; then
+    echo "ERROR: run overlay runs/$run_id has no directory for plugin '$name' under $D2E_FLOWS_DEV_DIR" >&2
+    exit 1
+  fi
 fi
 
 plugin_dir=""
@@ -89,10 +125,58 @@ if [ -n "$dev_src" ]; then
   fi || { echo "ERROR: dev overlay from $dev_src failed" >&2; exit 1; }
 fi
 
+# --frozen re-checks the env against the lockfile (a no-op once provisioned).
+pixi_mode="--frozen"
+
+if [ -n "$run_src" ]; then
+  # Private copy of the plugin dir on the cache filesystem. Source files are
+  # copied (at most tens of MB); the heavy pixi env is not: the copy gets its
+  # own .pixi/ whose envs/ is a symlink to the provisioned envs, and pixi runs
+  # with --as-is (--frozen --no-install) so it never installs into, or
+  # re-validates, the shared env through that link. Files pixi writes into
+  # .pixi/ itself (.gitignore etc.) land in the private copy.
+  runs_tmp="${D2E_FLOWS_RUN_TMP:-$cache_root/.runs}"
+  mkdir -p "$runs_tmp" || { echo "ERROR: cannot create $runs_tmp" >&2; exit 1; }
+  # Copies of runs whose launcher was killed outright (container stop) are not
+  # reaped; drop any not touched for two days (live ones are touched below).
+  find "$runs_tmp" -mindepth 1 -maxdepth 1 -mmin +2880 -exec rm -rf {} + 2>/dev/null || true
+  run_root="$(mktemp -d "$runs_tmp/$run_id.XXXXXX")" || {
+    echo "ERROR: cannot create a run directory under $runs_tmp" >&2; exit 1; }
+  run_dir="$run_root/$name"
+  run_fail() { echo "ERROR: $*" >&2; rm -rf "$run_root"; exit 1; }
+  mkdir "$run_dir" || run_fail "cannot create $run_dir"
+  (cd "$plugin_dir" && tar -cf - --exclude=./.pixi --exclude=./.d2e-env-ready \
+      --exclude=./.d2e-provision.lock --exclude=__pycache__ .) | (cd "$run_dir" && tar -xf -) \
+    || run_fail "copying $plugin_dir for the run overlay failed"
+  mkdir "$run_dir/.pixi" && ln -s "$plugin_dir/.pixi/envs" "$run_dir/.pixi/envs" \
+    || run_fail "linking the pixi env of $plugin_dir failed"
+  # Source only: the manifest and lockfile stay those of the provisioned env.
+  (cd "$run_src" && tar -cf - --exclude=./.pixi --exclude=./.d2e-env-ready \
+      --exclude=./.d2e-provision.lock --exclude=./pyproject.toml --exclude=./pixi.lock .) \
+    | (cd "$run_dir" && tar -xf -) \
+    || run_fail "applying run overlay $run_src failed"
+  echo "run-flow: RUN OVERLAY runs/$run_id applied to a private copy of $plugin_dir at $run_dir" >&2
+  # The flow still runs via exec below, so its pid, signals and exit status are
+  # exactly those of a normal run (the worker kills this pid on cancellation,
+  # escalating to SIGKILL). A detached watcher removes the copy once that pid
+  # is gone, which also covers SIGKILL.
+  launcher_pid=$$
+  (
+    trap '' HUP INT TERM
+    while kill -0 "$launcher_pid" 2>/dev/null; do
+      touch "$run_root" 2>/dev/null
+      sleep 5
+    done
+    rm -rf "$run_root"
+  ) </dev/null >/dev/null 2>&1 &
+  plugin_dir="$run_dir"
+  pixi_mode="--as-is"
+fi
+
 manifest="$plugin_dir/pyproject.toml"
 # HANA support lives inside the default env (provision-envs pip-installs the
 # driver there); named env overrides (e.g. ner) come from the deployment command.
 env_name="${env_override:-default}"
 
 cd "$plugin_dir"
-exec pixi run --frozen -e "$env_name" --manifest-path "$manifest" prefect flow-run execute
+exec pixi run $pixi_mode -e "$env_name" --manifest-path "$manifest" prefect flow-run execute
