@@ -1,6 +1,6 @@
 import { AnalyticsSvcAPI } from "../api/AnalyticsAPI.ts";
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
-import { PrefectAPI } from "../api/PrefectAPI.ts";
+import { datasetIdTag, PrefectAPI } from "../api/PrefectAPI.ts";
 import {
   FLOW_RUN_STATE_TYPES,
   PrefectDeploymentName,
@@ -13,6 +13,7 @@ import {
 } from "../types.ts";
 import { parseCdmVersionForOhdsi } from "../utils/OhdsiParser.ts";
 import { assertDatasetPrerequisites } from "../utils/datasetPrerequisites.ts";
+import { getDatasetFlowRuns } from "../utils/datasetFlowRuns.ts";
 import {
   DC_DIRECT_DIALECTS_USE_TREX_VARIABLE,
   isTruthyVariable,
@@ -91,15 +92,12 @@ export class DataCharacterizationService {
   ) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
-    const { schemaName, databaseCode } = await portalServerApi.getDataset(
-      datasetId
-    );
-
-    const flowRuns = await prefectApi.getFlowRunsByDataset(
-      databaseCode,
-      schemaName,
+    const flowRuns = await getDatasetFlowRuns(
+      datasetId,
+      this.flowRunNamePrefix,
       PrefectTagNames.DATA_CHARACTERIZATION,
-      this.flowRunNamePrefix
+      portalServerApi,
+      prefectApi
     );
 
     if (flowRuns.length === 0) {
@@ -116,14 +114,12 @@ export class DataCharacterizationService {
   ) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
-    const { schemaName, databaseCode } = await portalServerApi.getDataset(
-      datasetId
-    );
-    const flowRuns = await prefectApi.getFlowRunsByDataset(
-      databaseCode,
-      schemaName,
+    const flowRuns = await getDatasetFlowRuns(
+      datasetId,
+      this.flowRunNamePrefix,
       PrefectTagNames.DATA_CHARACTERIZATION,
-      this.flowRunNamePrefix
+      portalServerApi,
+      prefectApi
     );
     return flowRuns.find(
       (run) => run.parameters.options.releaseId === releaseId.toString()
@@ -227,7 +223,9 @@ export class DataCharacterizationService {
       name,
       PrefectDeploymentName.DATA_CHARACTERIZATION,
       PrefectFlowName.DATA_CHARACTERIZATION,
-      parameters
+      parameters,
+      null,
+      [datasetIdTag(datasetId)]
     );
 
     await prefectApi.createInputAuthToken(flowRunId);
