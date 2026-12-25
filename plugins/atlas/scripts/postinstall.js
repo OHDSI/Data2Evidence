@@ -8,6 +8,7 @@
 import { cpSync, mkdirSync, rmSync, existsSync, copyFileSync, readFileSync, writeFileSync, readdirSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { BUILDS } from './builds.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -141,11 +142,12 @@ if (existsSync(landingImageSrc)) {
 //    predates a role change (AUTHZ_STALE_TOKEN); must follow token-keeper.js,
 //    whose window.__atlasTokenKeeper.refresh it calls.
 //  - branding.js: keeps the browser tab title on the d2e portal's title.
+//  - idle-guard.js: applies the portal's idle timeout while the user is in Atlas3.
 //  - account-menu.js: replaces Atlas3's own Sign Out, which leaves the D2E
 //    session signed in, with the account plugin's "Sign out" in its position.
 // Injected in this order: each is appended before </head>, so the array order is
 // the execution order, and login-guard.js reads a global the first one sets.
-const headScripts = ['landing-redirect.js', 'login-guard.js', 'token-keeper.js', 'stale-token-guard.js', 'datasource-picker.js', 'branding.js', 'account-menu.js'];
+const headScripts = ['landing-redirect.js', 'login-guard.js', 'token-keeper.js', 'stale-token-guard.js', 'datasource-picker.js', 'branding.js', 'idle-guard.js', 'account-menu.js'];
 let indexHtml = readFileSync(join(resourcesDir, 'index.html'), 'utf8');
 let indexChanged = false;
 
@@ -204,12 +206,13 @@ const PLUGINS = [
   { pkg: '@data2evidence/atlas-account', id: 'account', repoints: [] },
 ];
 
-for (const { pkg, id, repoints } of PLUGINS) {
-  const src = join(rootDir, 'node_modules', ...pkg.split('/'), 'dist');
+const LOCAL_PLUGINS = BUILDS.filter((b) => b.stage).map((b) => ({ dir: join(b.dir, b.out), id: b.stage }));
+
+function stagePlugin(src, id, repoints, label) {
   const dest = join(resourcesDir, 'plugins', id);
   if (!existsSync(src)) {
-    console.warn(`[postinstall] WARN: ${pkg} dist not found at ${src}; skipping ${id}`);
-    continue;
+    console.warn(`[postinstall] WARN: ${label} dist not found at ${src}; skipping ${id}`);
+    return;
   }
   rmSync(dest, { recursive: true, force: true });
   mkdirSync(dest, { recursive: true });
@@ -227,6 +230,13 @@ for (const { pkg, id, repoints } of PLUGINS) {
     }
   }
   console.log(`[postinstall] Served ${id} at /atlas/plugins/${id}`);
+}
+
+for (const { pkg, id, repoints } of PLUGINS) {
+  stagePlugin(join(rootDir, 'node_modules', ...pkg.split('/'), 'dist'), id, repoints, pkg);
+}
+for (const { dir, id } of LOCAL_PLUGINS) {
+  stagePlugin(join(rootDir, dir), id, [], dir);
 }
 
 console.log('[postinstall] Atlas3 plugin setup complete!');

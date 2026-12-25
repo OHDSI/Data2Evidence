@@ -52,9 +52,11 @@ Deno.test("every generated statement is idempotent", () => {
 Deno.test("creates each configured schema exactly once", () => {
   const stmts = buildBootstrapStatements(CFG);
   const created = stmts.filter((s) => s.startsWith("CREATE SCHEMA IF NOT EXISTS"));
-  assertEquals(created.length, 2);
-  assertEquals(created[0], 'CREATE SCHEMA IF NOT EXISTS "portal"');
-  assertEquals(created[1], 'CREATE SCHEMA IF NOT EXISTS "usermgmt"');
+  assertEquals(created, [
+    'CREATE SCHEMA IF NOT EXISTS "portal"',
+    'CREATE SCHEMA IF NOT EXISTS "usermgmt"',
+    "CREATE SCHEMA IF NOT EXISTS webapi",
+  ]);
 });
 
 Deno.test("grants service_role USAGE on the storage schema only", () => {
