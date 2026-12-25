@@ -128,6 +128,9 @@ export class DBDAO {
                     case ANALYTICS_DB_DIALECTS.BIGQUERY:
                         sql = nativeSql("CALL bigquery_clear_cache();");
                         break;
+                    case ANALYTICS_DB_DIALECTS.DATABRICKS:
+                        sql = "CALL databricks_clear_cache();";
+                        break;
                     case ANALYTICS_DB_DIALECTS.HANA:
                         // HANA has no Trex ATTACH cache to clear.
                         return resolve(true);
@@ -261,7 +264,7 @@ export class DBDAO {
 
             // Return early
             if (tables.length === 0) {
-                resolve(snapshotSchemaMetadata);
+                return resolve(snapshotSchemaMetadata);
             }
 
             const { sql, params: sqlParams } = tableColumnMetadataQuery(

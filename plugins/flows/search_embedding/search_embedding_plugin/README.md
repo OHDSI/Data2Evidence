@@ -1,8 +1,9 @@
 # Search Embedding Flow
 
 Generates `Supabase/gte-small` embeddings (384-dim, cosine-normalised) for every row in
-`{schema}.concept.concept_name` and stores them in a `FLOAT[384]` column backed by a DuckDB
-HNSW index. Required before hybrid search works in the terminology service.
+`{schema}.concept.concept_name` and stores them as `FLOAT[384]` vectors in
+`{schema}.concept_name_embeddings`. No HNSW index is kept (see `drop_embedding_index` in
+`utils.py`). Required before hybrid search works in the terminology service.
 
 ---
 
@@ -21,48 +22,34 @@ Declared in `pyproject.toml`. Requires **Python 3.12.\***.
 
 | Package | Version | Role |
 |---------|---------|------|
-| `torch` | 2.6.0 | Model inference (CPU or CUDA) |
-| `transformers` | 4.44.2 | `AutoTokenizer` / `AutoModel` for gte-small |
+| `onnxruntime` | 1.32.0 | gte-small inference (CPU) |
+| `tokenizers` | 0.22.2 | gte-small tokenizer (`tokenizer.json`) |
+| `huggingface-hub` | 0.36.2 | Downloads the model files on first run |
+| `numpy` | — | Mean pooling and normalisation |
 | `pandas` | 2.2.2 | In-memory batch handling |
-| `duckdb` | 2.0.0 | Direct DuckDB connection path (non-Trex) |
-| `prefect[docker,shell]` | 3.0.3 | Flow orchestration |
-| `psycopg2-binary` | 2.9.6 | Trex DAO SQL parameterisation |
+| `prefect[docker,shell]` | 3.6.10 | Flow orchestration |
+| `psycopg2-binary` | 2.9.9 | Trex DAO SQL parameterisation |
 | `pydantic` | 2.10.6 | Flow parameter validation |
 | `sqlalchemy` | 2.0.38 | DBDao internals |
 
-The `vss` DuckDB extension must be available in the container at
-`/app/duckdb_extensions/vss.duckdb_extension` (Trex path) or pre-installed in the DuckDB
-build (direct-connect path). It is loaded — not installed — at runtime.
+The model is `Supabase/gte-small` at a pinned revision: `onnx/model.onnx` and
+`tokenizer.json`, downloaded from Hugging Face on first run. Its outputs match the
+PyTorch weights to ~1e-7, so embeddings stay comparable with the query embeddings
+terminology-svc computes (trex's built-in `gte-small`).
+
+Embeddings are written through trex's SQL endpoint, which owns the cache file and
+ships the `vss` extension; the flow loads it with `LOAD vss` and bundles no DuckDB
+extensions of its own.
 
 ---
 
 ## CPU thread configuration
 
-The flow auto-tunes PyTorch threads at startup (line 23 of `flow.py`):
+ONNX Runtime runs on the CPU with 80% of the logical CPU count as intra-op threads
+(`flow.py`), leaving the rest for the OS and the concurrent insert thread.
 
-```python
-torch.set_num_threads(max(1, (os.cpu_count() or 1) // 2))
-```
-
-Half the logical CPU count is reserved for the OS and the concurrent insert thread.
-A GPU is used automatically if CUDA is available; otherwise CPU is used. 
-
-### Effect of CPU core count on throughput
-
-The benchmark below was measured on a 20-core CPU (10 PyTorch threads) against a ~9,000-concept demo vocab, with embed and insert running concurrently
-
-Each iteration's wall time = `embed_time + wait_for_insert`. The insert runs concurrently and costs `~2 s` per `1,024-row` batch.
-
-Approximate throughput by CPU allocation (scaling embed time linearly with thread count,
-holding insert cost fixed at ~2 s/batch):
-
-| Thread_num | Approximate time against 1024-row |
-|-----------|----------------|
-| 5 | ~6.9s |
-| 7 | ~6.2s |
-| 10 | ~6.3s |
-
-A standard OMOP vocabulary (~6 M concepts) is a long-running job on CPU. Schedule it during off-peak hours. GPU is the practical option for full-vocab deployments.
+A standard OMOP vocabulary (~6 M concepts) is a long-running job on CPU. Schedule
+it during off-peak hours.
 
 
 ## Disk space requirements

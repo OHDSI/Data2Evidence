@@ -20,7 +20,43 @@ export function supportedDialects() {
 }
 
 /**
- * Translates `sql` written in `source` (`"sql server"` or `"hana"`) into `target`.
+ * Translates `sql` from engine `from` into engine `to` (`options.mode`: `"compatible"` by
+ * default, `"preserving"` or `"exact"`); throws `{ kind, message, construct? }`. Returns
+ * `{ statements, terminated, binds, columns, mode, admits }`; no parameter value is ever read
+ * or returned.
+ * @param {string} sql
+ * @param {string} from
+ * @param {string} to
+ * @param {any} options
+ * @returns {any}
+ */
+export function translateBetweenRaw(sql, from, to, options) {
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passStringToWasm0(sql, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(from, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passStringToWasm0(to, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.translateBetweenRaw(ptr0, len0, ptr1, len1, ptr2, len2, options);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Translates `sql` written in `source` (`"sql server"`, `"hana"`, `"duckdb"`, `"postgresql"` or
+ * `"oracle"`) into `target`. `"duckdb"`, `"postgresql"` and `"oracle"` input throws
+ * `Unsupported` for every known target: their translations are Exact, which needs the target's
+ * catalog (the Rust API's `translate_duckdb_to_hana`, `translate_between`).
  * @param {string} sql
  * @param {string} source
  * @param {string} target
@@ -203,8 +239,16 @@ function __wbg_get_imports() {
             const ret = arg0.length;
             return ret;
         },
+        __wbg_new_37eb45aaf5eeb820: function() {
+            const ret = new Array();
+            return ret;
+        },
         __wbg_new_cd4348290afae586: function() {
             const ret = new Object();
+            return ret;
+        },
+        __wbg_push_c9f4893fc209f768: function(arg0, arg1) {
+            const ret = arg0.push(arg1);
             return ret;
         },
         __wbg_random_df36b90cd78a7d54: function() {
@@ -215,7 +259,12 @@ function __wbg_get_imports() {
             const ret = Reflect.set(arg0, arg1, arg2);
             return ret;
         }, arguments); },
-        __wbindgen_generic_0000000000000001: function(arg0, arg1) {
+        __wbindgen_generic_0000000000000001: function(arg0) {
+            // Cast intrinsic for `F64 -> Externref`.
+            const ret = arg0;
+            return ret;
+        },
+        __wbindgen_generic_0000000000000002: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);
             return ret;

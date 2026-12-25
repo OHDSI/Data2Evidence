@@ -13,7 +13,7 @@
     "setup_r.sh"
   ],
   "scripts": {
-    "build": "docker build ../../.. -f ../../../services/alp-dataflow-gen-worker/Dockerfile -t d2e-dataflow-gen-worker:local --build-arg GITHUB_PAT=${GITHUB_PAT}",
+    "build": "docker build ../../.. -f ../../../services/alp-dataflow-gen-worker/Dockerfile --target worker-etl -t d2e-dataflow-gen-worker-etl:local --secret id=github_pat,env=GITHUB_PAT",
     "prepack": "bash ../build/stage_package.sh",
     "postpack": "bash ../build/stage_package.sh clean"
   },
@@ -29,6 +29,7 @@
   "homepage": "https://github.com/data2evidence/d2e-flows#readme",
   "trex": {
     "flow": {
+      "workQueue": "etl",
       "image": "ghcr.io/ohdsi/d2e/flow-loyalty-score",
       "flows": [
         {

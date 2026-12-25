@@ -25,7 +25,7 @@ import {
 import { UserWithRolesInfoExt } from "../../../../types";
 import { useFeedback, useTranslation } from "../../../../contexts";
 import { AddDataSourceMenu } from "./AddDataSourceMenu";
-import { ConfirmPermissionDialog } from "./ConfirmPermissionDialog";
+import { ConfirmActionDialog } from "../ConfirmActionDialog";
 import { DataSourcePermissionRow, useUserDataSourcePermissions } from "./useUserDataSourcePermissions";
 import "./DataSourcePermissionDialog.scss";
 
@@ -351,7 +351,7 @@ export const DataSourcePermissionDialog: FC<DataSourcePermissionDialogProps> = (
         {content()}
       </Dialog>
 
-      <ConfirmPermissionDialog
+      <ConfirmActionDialog
         open={confirm != null}
         danger={confirm?.kind === "revoke"}
         title={getText(
@@ -364,11 +364,12 @@ export const DataSourcePermissionDialog: FC<DataSourcePermissionDialogProps> = (
             ? i18nKeys.DATA_SOURCE_PERMISSION__REVOKE_CONFIRM
             : i18nKeys.DATA_SOURCE_PERMISSION__CONFIRM
         )}
+        cancelLabel={getText(i18nKeys.DATA_SOURCE_PERMISSION__CANCEL)}
         onConfirm={handleConfirm}
         onClose={() => setConfirm(undefined)}
       >
         {confirmText()}
-      </ConfirmPermissionDialog>
+      </ConfirmActionDialog>
     </>
   );
 };

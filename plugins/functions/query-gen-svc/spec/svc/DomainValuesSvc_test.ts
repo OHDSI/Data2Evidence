@@ -194,6 +194,43 @@ describe("DomainValuesSvc join construction for dim-level attribute tables", () 
     });
 });
 
+describe("DomainValuesSvc query shape", () => {
+    // analytics-svc wraps this query in `WITH DATA_QUERY AS (...)` to count it, and HANA rejects a
+    // WITH nested inside another WITH.
+    const config = {
+        chartOptions: { minCohortSize: 1 },
+        patient: {
+            attributes: {
+                gender: {
+                    name: [{ lang: "", value: "Gender" }],
+                    type: "text",
+                    expression: '@PATIENT."GENDER"',
+                    order: 0,
+                },
+                genderconceptid: {
+                    name: [{ lang: "", value: "Gender concept id" }],
+                    type: "text",
+                    expression: '@PATIENT."GENDER_CONCEPT_ID"',
+                    referenceExpression: "@REF.CONCEPT_NAME",
+                    order: 1,
+                    useRefText: true,
+                },
+            },
+        },
+    };
+
+    for (const attribute of ["gender", "genderconceptid"]) {
+        it(`emits no WITH clause for ${attribute}`, async () => {
+            const svc = new DomainValuesSvc(config, `patient.attributes.${attribute}`, 100, "a");
+            const sql = (await svc.generateQuery()).queryString;
+
+            expect(sql.trimStart().toUpperCase().startsWith("SELECT")).toBe(true);
+            expect(sql.toUpperCase()).not.toMatch(/\bWITH\b/);
+            expect(sql).toContain('WHERE BASEQUERY."gr_cnt" >= 1');
+        });
+    }
+});
+
 describe("DomainValuesSvc search text quoting", () => {
     const injection = "x' OR '1'='1";
     const escaped = "x'' OR ''1''=''1";

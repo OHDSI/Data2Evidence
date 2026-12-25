@@ -561,7 +561,7 @@ cmd_setup_env() {
     log_info "Adding PLUGINS_SEED to .env.local..."
     echo '' >> .env.local
     echo '# E2E: Match CI plugin seed configuration' >> .env.local
-    echo 'PLUGINS_SEED='\''["d2e-flows", "d2e-ui", "d2e-atlas", "data-transformation-flow", "hades-flow", "i2b2-flow", "data-management-flow"]'\''' >> .env.local
+    echo 'PLUGINS_SEED='\''["d2e-flows", "d2e-ui", "d2e-atlas", "data-transformation-flow", "hades-flow", "data-management-flow"]'\''' >> .env.local
     echo '# Plugin reinstall on restart (false prevents race condition with UI mounting)' >> .env.local
     echo "PLUGINS_SEED_UPDATE=$PLUGINS_UPDATE" >> .env.local
 
@@ -586,7 +586,7 @@ cmd_build_ui() {
 
     # Run the build with plugins/ui folder mounted (existing resources visible for cache)
     log_info "Running bun install and build-all..."
-    docker run --rm -v "$(pwd):/app" "$image_name"
+    docker run --rm -v "$(pwd):/app" -v "$ROOT_DIR/package.json:/package.json:ro" "$image_name"
 
     # Fix ownership of resources folder (Docker creates files as root)
     log_info "Fixing resources ownership..."

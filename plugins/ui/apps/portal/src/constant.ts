@@ -28,9 +28,11 @@ export enum ConfigTypes {
   NOTEBOOK_GIT_CONFIG = "notebook-git-config",
   DISCLAIMER = "disclaimer",
   DISCLAIMER_DISPLAY = "disclaimer-display",
+  DISCLAIMER_SOURCE = "disclaimer-source",
   HEADER_IMAGE = "header-image",
   DATA_QUALITY_DESCRIPTION = "data-quality-description",
   DATA_QUALITY_DESCRIPTION_DISPLAY = "data-quality-description-display",
+  CUSTOM_FOOTER_LINKS = "custom-footer-links",
 }
 
 export const PUB_SLOT_NAME = "data2evidence";

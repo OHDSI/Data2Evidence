@@ -1,0 +1,246 @@
+# DevX overlay for local development: runs trex from the -devx image instead of
+# the lean one, and turns on the devx tooling it carries.
+#
+# The -devx image has the same d2e layer as the lean one but is built on trexsql's
+# full base, which adds playwright + chromium, the Claude Code CLI, gh and the
+# devx payload (~1.2GB compressed). TREX_DX_ENABLED only gates that tooling at
+# runtime, so keeping it out of a stack needs a different image, not a flag.
+#
+# It also adds the dev sidecars the plain local stack leaves out: Supabase Studio
+# (needs DX for its derived.env) and Jaeger, with trex tracing switched on.
+#
+# Layer it on top of docker-compose-local.yml:
+#   npm run start:devx
+#   (or: npm run local -- -c ./docker-compose-devx.yml start)
+services:
+  trex:
+    image: ${TREX_IMAGE:-${DOCKER_IMAGE_PREFIX:-ghcr.io/ohdsi/}d2e-trex:${DOCKER_TAG_NAME:-develop}-devx}
+    build:
+      args:
+        # Match the -devx image name above: without this a local build would use
+        # Dockerfile.v2's default (the lean prod base) and quietly produce an
+        # image with no devx tooling under a -devx tag.
+        #
+        # The second of the two TREXSQL_REF pins; the other is the ARG default
+        # in services/trex/Dockerfile.v2. Shipping trex code means bumping both.
+        # See docs/trex-oidc-provider-cutover.md.
+        TREXSQL_REF: ${TREXSQL_REF:-sha-510db40f7f4de16db58bb6f90edb782ce2e171f6@sha256:92f77ba1d727b242b9e3200868fb643a1eb0001cf021fcccf4a48da2c9b482b6}
+    volumes:
+      - devx-workspaces:/tmp/devx-workspaces
+      # The coder's per-task git worktrees. The workspaces above record them,
+      # so without this a restart left git listing worktrees whose directories
+      # were gone — and the work in them (builds included) lost.
+      - devx-worktrees:/tmp/devx-worktrees
+      - trex-dx:/root/.claude
+      - trex-dx:/home/node/.claude
+      - trex-dx-gh:/root/.config/gh
+      - studio-edge-functions:/app/edge-functions  # shared with the studio sidecar
+      # Public roots for strict TLS from the devx tooling (see devx-ca-bundle).
+      # Under ca-certificates so the update-ca-certificates in trex's command
+      # (docker-compose.yml) installs Caddy's root into the system store at
+      # start — it scans this tree recursively for *.crt.
+      - devx-ca:/usr/local/share/ca-certificates/d2e-local:ro
+      # The signed-in UI test login (see devx-ui-test-account). Read-only here;
+      # the job writes it after trex is healthy.
+      - devx-ui-test:/run/secrets/d2e-ui-test:ro
+    depends_on:
+      devx-ca-bundle:
+        condition: service_completed_successfully
+    environment:
+      TREX_DX_ENABLED: "true"
+      TREX_WEB_NAV_EXTRA: '[{"path":"/devx","label":"Code","plugin":"devx"}]'
+      DEVX_HOT_RELOAD: ${DEVX_HOT_RELOAD:-true}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      DEVX_ENCRYPTION_KEY: ${DEVX_ENCRYPTION_KEY:-}
+      # Export traces to the jaeger service below.
+      TREX_OTEL_ENABLED: ${TREX_OTEL_ENABLED:-true}
+      # Supabase Studio sidecar — trex proxies /plugins/trex/studio/** to it.
+      STUDIO_INTERNAL_URL: http://${PROJECT_NAME:-d2e}-studio.${TLS__INTERNAL__DOMAIN:-d2e.local}:3000
+      EDGE_FUNCTIONS_MANAGEMENT_FOLDER: /app/edge-functions
+      # PEM bundle of both local roots, for tools that take a CA file rather
+      # than reading the system store (NODE_EXTRA_CA_CERTS, Playwright's
+      # browser). Written by devx-ca-bundle; .pem, so not installed twice.
+      D2E_LOCAL_CA_BUNDLE: /usr/local/share/ca-certificates/d2e-local/d2e-local-roots.pem
+      # Where the tooling finds the login for signed-in UI tests. Paths, never
+      # values: the password lives only in the devx-ui-test volume.
+      D2E_UI_TEST_USERNAME_FILE: /run/secrets/d2e-ui-test/username
+      D2E_UI_TEST_PASSWORD_FILE: /run/secrets/d2e-ui-test/password
+
+  # Public CA bundle for the devx tooling. A signed-in browser test must verify
+  # the server before it sends a credential, and the local stack uses two CAs:
+  # Caddy's own internal CA for the gateway (generated at Caddy's first start,
+  # so it exists only in the caddy volume) and the D2E Internal CA for the
+  # internal services such as Prefect (TLS__INTERNAL__CA_CRT). trex already trusts
+  # the second; nothing gave the tooling the first.
+  #
+  # Only PUBLIC certificates leave here. Caddy's volume holds root.key beside
+  # root.crt, so it is mounted read-only into this one-shot job and never into
+  # trex; the job copies root.crt alone and refuses to publish anything that
+  # contains a private key. trex mounts the result read-only. Nothing is
+  # committed: both roots are generated per installation.
+  #
+  # trex waits for this job, so the only thing that fails it is key material.
+  # Anything else (Caddy not on its internal CA, no certificate yet) is a warning
+  # and an empty bundle: the stack starts, and the tooling reports the missing
+  # trust when it needs it.
+  devx-ca-bundle:
+    container_name: ${PROJECT_NAME:-d2e}-devx-ca-bundle
+    image: caddy:2.8-alpine
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        root=/caddy-data/caddy/pki/authorities/local/root.crt
+        # Caddy creates its CA at its first start when it serves `tls internal`;
+        # give that first boot time. With any other directive there is nothing
+        # to wait for.
+        case "$$TLS__CADDY_DIRECTIVE" in *"tls internal"*) tries=30 ;; *) tries=0 ;; esac
+        i=0
+        while [ ! -s "$$root" ] && [ $$i -lt $$tries ]; do i=$$((i + 1)); sleep 2; done
+        tmp=/out/.d2e-local-roots.pem.tmp
+        # Never leave a partial file behind, whichever way this exits.
+        trap 'rm -f "$$tmp" /out/.caddy.tmp' EXIT
+        : > "$$tmp"
+        if [ -s "$$root" ]; then
+          if grep -q 'PRIVATE KEY' "$$root"; then echo "FATAL: $$root holds key material; refusing to publish it" >&2; exit 1; fi
+          # One certificate per .crt: update-ca-certificates only hashes a
+          # file's first certificate, so this one goes out on its own.
+          cp "$$root" /out/.caddy.tmp && chmod 0444 /out/.caddy.tmp && mv -f /out/.caddy.tmp /out/d2e-caddy-local-root.crt
+          cat "$$root" >> "$$tmp"
+        else
+          echo "warning: no Caddy root at $$root yet; only the internal CA is published" >&2
+        fi
+        printf '%s\n' "$$TLS__INTERNAL__CA_CRT" >> "$$tmp"
+        if grep -q 'PRIVATE KEY' "$$tmp"; then echo "FATAL: private key material in the CA bundle; refusing to publish it" >&2; rm -f "$$tmp"; exit 1; fi
+        if ! grep -q -- '-----BEGIN CERTIFICATE-----' "$$tmp"; then echo "warning: no local CA certificate to publish; signed-in UI tests will report missing trust" >&2; fi
+        chmod 0444 "$$tmp"
+        mv -f "$$tmp" /out/d2e-local-roots.pem
+        echo "published $$(grep -c -- '-----BEGIN CERTIFICATE-----' /out/d2e-local-roots.pem || true) public root(s)"
+    restart: "no"
+    depends_on:
+      alp-caddy:
+        condition: service_started
+    environment:
+      TLS__INTERNAL__CA_CRT: ${TLS__INTERNAL__CA_CRT:-}
+      TLS__CADDY_DIRECTIVE: ${TLS__CADDY_DIRECTIVE:-tls internal}
+    volumes:
+      - caddy:/caddy-data:ro
+      - devx-ca:/out
+
+  # The login the devx tooling uses for signed-in UI tests, provisioned so a
+  # test never needs a credential typed into or pasted through a chat. After
+  # trex is healthy it creates (or re-passwords) one account, gives it
+  # researcher-level D2E access (D2E_UI_TEST_ACCESS=admin mirrors the admin's
+  # full access instead), proves the new password signs in, and publishes
+  # username + password as root-only files trex mounts read-only. The password
+  # is generated here, rotates every start, and is never logged or committed.
+  # See services/trex/devx-ui-test-account.ts.
+  devx-ui-test-account:
+    container_name: ${PROJECT_NAME:-d2e}-devx-ui-test-account
+    # The trex image already carries deno; the job's one npm dependency is pinned.
+    image: ${TREX_IMAGE:-${DOCKER_IMAGE_PREFIX:-ghcr.io/ohdsi/}d2e-trex:${DOCKER_TAG_NAME:-develop}-devx}
+    entrypoint: ["deno", "run", "--no-check", "--no-config", "--allow-env", "--allow-net", "--allow-read=/out", "--allow-write=/out", "/devx/ui-test-account.ts"]
+    command: []
+    restart: "no"
+    depends_on:
+      trex:
+        condition: service_healthy
+    environment:
+      TREX_URL: http://${PROJECT_NAME:-d2e}-trex:33001
+      TREX__SERVICE_ROLE_KEY: ${TREX__SERVICE_ROLE_KEY:-}
+      DATABASE_URL: postgres://postgres:${PG_SUPER_PASSWORD}@${PG_HOST:-${PROJECT_NAME:-d2e}-minerva-postgres-1}:${PG_PORT:-5432}/alp
+      D2E_UI_TEST_EMAIL: ${D2E_UI_TEST_EMAIL:-ui-test@d2e.local}
+      D2E_UI_TEST_ROLES_FROM: ${D2E_UI_TEST_ROLES_FROM:-admin@d2e.local}
+      # researcher (default): tenant viewer, researcher on the admin's datasets,
+      # dashboards and study results — no system or user administration.
+      # admin: everything the admin holds, for testing admin pages.
+      D2E_UI_TEST_ACCESS: ${D2E_UI_TEST_ACCESS:-researcher}
+    # trex and Postgres are only reachable on alp.
+    networks:
+      - alp
+    volumes:
+      - ./services/trex/devx-ui-test-account.ts:/devx/ui-test-account.ts:ro
+      - devx-ui-test:/out
+
+  # Jaeger UI for local trace inspection, on http://localhost:16686. trex
+  # exports traces here because this file sets TREX_OTEL_ENABLED.
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    networks:
+      alp:
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - 16686:16686
+      - 4317:4317
+      - 4318:4318
+
+  # trex studio sidecar — DEVX ONLY (not in docker-compose.yml or -local.yml).
+  # It reads /trex-secrets/derived.env, which trex only writes with DX enabled.
+  # Internal-only: no host port. trex proxies /plugins/trex/studio/** to it and
+  # enforces its own admin-only gate.
+  studio:
+    image: ghcr.io/ohdsi/trex-studio:latest
+    container_name: ${PROJECT_NAME:-d2e}-studio
+    hostname: ${PROJECT_NAME:-d2e}-studio.${TLS__INTERNAL__DOMAIN:-d2e.local}
+    restart: unless-stopped
+    networks:
+      alp:
+        aliases:
+          - studio
+          - ${PROJECT_NAME:-d2e}-studio.${TLS__INTERNAL__DOMAIN:-d2e.local}
+    depends_on:
+      trex:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in $$(seq 1 60); do [ -s /trex-secrets/derived.env ] && break; echo "[studio] waiting for /trex-secrets/derived.env ($$i)"; sleep 1; done
+        if [ -s /trex-secrets/derived.env ]; then set -a; . /trex-secrets/derived.env; set +a; else echo "[studio] WARN: derived.env missing; pg-meta will 500"; fi
+        exec /usr/local/bin/docker-entrypoint.sh node apps/studio/server.js
+    volumes:
+      - studio-snippets:/app/snippets
+      - studio-edge-functions:/app/edge-functions
+      # The baked key-fetch reads trex.setting; d2e stores auth keys in trexdb.setting.
+      - ./services/studio/fetch-trex-keys.cjs:/app/apps/studio/fetch-trex-keys.cjs:ro
+      - trex-secrets:/trex-secrets:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'node -e "fetch(''http://localhost:3000/plugins/trex/studio/api/platform/profile'').then(r => { if (r.status !== 200) throw new Error(r.status) })"'
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    environment:
+      HOSTNAME: "0.0.0.0"
+      # trex serves the supabase-compat surface under /trex at its internal endpoint.
+      SUPABASE_URL: http://${PROJECT_NAME:-d2e}-trex.${TLS__INTERNAL__DOMAIN:-d2e.local}:33001/trex
+      SUPABASE_PUBLIC_URL: https://localhost:41100/trex
+      STUDIO_PG_META_URL: http://${PROJECT_NAME:-d2e}-trex.${TLS__INTERNAL__DOMAIN:-d2e.local}:33001/trex/pg/v1
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      SUPABASE_SERVICE_KEY: ${SUPABASE_SERVICE_KEY:-}
+      # Fallback direct DB access — trexdb lives in the alp Postgres.
+      POSTGRES_HOST: ${PG_HOST:-${PROJECT_NAME:-d2e}-minerva-postgres-1}
+      POSTGRES_PORT: ${PG_PORT:-5432}
+      POSTGRES_DB: alp
+      POSTGRES_PASSWORD: ${PG_SUPER_PASSWORD}
+      POSTGRES_USER_READ_WRITE: ${PG_SUPER_USER:-postgres}
+      POSTGRES_USER_READ_ONLY: ${PG_SUPER_USER:-postgres}
+      PGRST_DB_SCHEMAS: public,storage
+      DEFAULT_ORGANIZATION_NAME: ${PROJECT_NAME:-d2e}
+      DEFAULT_PROJECT_NAME: default
+      NEXT_ANALYTICS_BACKEND_PROVIDER: postgres
+      NEXT_PUBLIC_ENABLE_LOGS: "false"
+      SNIPPETS_MANAGEMENT_FOLDER: /app/snippets
+      EDGE_FUNCTIONS_MANAGEMENT_FOLDER: /app/edge-functions
+
+volumes:
+  devx-ca:
+  devx-ui-test:
+  devx-workspaces:
+  devx-worktrees:
+  trex-dx:
+  trex-dx-gh:
+  studio-snippets:
+  studio-edge-functions:

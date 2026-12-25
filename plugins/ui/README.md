@@ -18,23 +18,24 @@ export GITHUB_TOKEN=<GITHUB_PERSONAL_ACCESS_TOKEN>
 ### Local development setup
 
 - Copy contents of `.env.example` to a new `.env` file in the `/apps/portal` directory
-- Run `nx build vue-mri` to build patient analytics used by portal
 - Run `nx build jobs` to build log viewer used by jobs plugin in portal
 - Run `nx build mapping` to build mapping used by ETL plugin in portal
 - Run `nx build @portal/plugin` to build libs used by portal
 - Run `nx build @portal/components` to build components used by portal
 - Run `nx start portal` to start portal, and visit `https://localhost:4000/portal`
 
-## Patient Analytics (apps/vue-mri-ui-lib)
+## Apps moved to Atlas
 
-### Local development setup
+These apps moved to the Atlas UI plugin (#3674):
 
-- For developing Patient Analytics, run `nx serve vue-mri`, and visit `https://localhost:8081`
+- Patient Analytics: `plugins/atlas/subplugins/patient-analytics`
+- Data Sources: `plugins/atlas/subplugins/datasource`
+- Wizards: `plugins/atlas/subplugins/wizards`
+- `@d2e/ui`: `plugins/atlas/libs/d2e-ui`
 
-Note:
+Build them with `scripts/build-atlas.sh`. They use npm, not bun.
 
-- When accessing via `https://localhost:41100/portal`, the PA UI files is served from CDN (DEV)
-- When accessing via `https://localhost:4000/portal`, the PA UI files is served from local built-files under `resources/mri`
+## Log viewer (apps/jobs)
 
 - For developing log viewer, run `nx dev jobs`, and visit `https://localhost:5173/`
 

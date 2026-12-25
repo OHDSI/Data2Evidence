@@ -7,10 +7,10 @@ The SQL translator used by `alp-base-utils/src/helpers/hanaTranslation.ts` when
 logged) stay selectable for one release.
 
 - Source: https://github.com/p-hoffmann/sqlrender-rs, branch `main`, commit
-  `effd860a51e3005d6f693c7aa0c0a1fc3ee943ba`
-- Built by the `wasm` workflow, run 49557404456 (artifact `sqlrender-wasm-package`)
+  `7b85c9f7a8738159cd9a86a30769d8fb41a7094d`
+- Built by the `wasm` workflow, run 51489746705 (artifact `sqlrender-wasm-package`)
 - `sqlrender_wasm_bg.wasm` SHA-256 (before compression):
-  `97d26b8a91a3e5a79caf282eaa56e91358dab2e0c1ac2dcb59d29846de10aa9b`
+  `7b46fe71b1fbbecd8b9a7981edf0ccd0adce007606bfc9dfe86ec94cf86ad15f`
 - API: `translateFrom(sql, "hana", target, { schemaPlaceholders, paramStyle, paramTypes })`,
   errors are `SqlRenderError { kind, message, construct? }`; see `index.d.ts` and
   `bindings/wasm/README.md` upstream.
@@ -22,7 +22,9 @@ Differences from the artifact:
   each function's module graph (in memory, under `/var/tmp/sb-compile-trex/...`), and only
   imported modules are in it, so a file read relative to `import.meta.url` fails in a worker.
 - `compile()` in `index.js` imports that module, decodes and decompresses it with
-  `DecompressionStream("gzip")` before compiling (`index.js.patch`). Nothing else is changed.
+  `DecompressionStream("gzip")` before compiling (`index.js.patch`).
+- `reinitialize()` installs the spare only once when several callers await it (`index.js.patch`;
+  without it a second caller installs `null` and every later translation throws).
 - The artifact's `README.md`, `package.json` and `sqlrender_wasm_bg.wasm.d.ts` are left out.
 
 This copy will be replaced by the published package once there is one.

@@ -47,7 +47,7 @@
       "id": "wizards",
       "name": "Wizard",
       "version": "1.0.0",
-      "entryPoint": "/resources/wizards/lifecycles.js",
+      "entryPoint": "wizards/index.system.js",
       "menuItems": [],
       "mountPoints": [
         {
@@ -162,6 +162,18 @@
         { "id": "description", "surface": "datasource-sidebar", "name": "Description", "icon": "mdi-file-document-outline", "group": "Overview", "order": 5, "insertBefore": "dashboard" }
       ],
       "metadata": { "author": "D2E", "description": "Data source catalog and description screens, replacing the researcher portal's dataset views" }
+    },
+    {
+      "id": "account",
+      "name": "Account",
+      "version": "0.0.1",
+      "entryPoint": "account/index.system.js",
+      "menuItems": [],
+      "mountPoints": [
+        { "id": "my-account", "surface": "account-menu", "name": "My account", "icon": "mdi-account-circle", "path": "details", "order": 10 },
+        { "id": "sign-out", "surface": "account-menu", "name": "Sign out", "icon": "mdi-logout", "path": "sign-out", "order": 40 }
+      ],
+      "metadata": { "author": "D2E", "description": "Account page (details, password, legal texts, links to the D2E portals) and the account-menu sign-out" }
     }
   ],
   "settings": {
@@ -180,15 +192,15 @@
       "landingLogoUrl": "/atlas/config/landing-page-illustration.svg",
       "chartColors": [
         "#000080",
-        "#ff5e59",
-        "#4e79a7",
-        "#76b7b2",
-        "#59a14f",
-        "#edc949",
-        "#af7aa1",
-        "#9c755f",
-        "#bab0ab",
-        "#e15759"
+        "#f79409",
+        "#3e92e0",
+        "#FB9F9D",
+        "#fcd34b",
+        "#8080BF",
+        "#FBCA84",
+        "#9FC9F0",
+        "#FDCFCE",
+        "#FEE9A5"
       ],
       "treemapGradient": [
         "#c3cce8",

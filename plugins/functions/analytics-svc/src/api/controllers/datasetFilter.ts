@@ -250,7 +250,7 @@ const queryFilterScopes = async (
     const dbConnection = await getDatasetFilterDbConnection(databaseName, req);
 
     const queryobject = QueryObject.format(query);
-    var rangeResults = queryobject.executeQuery(dbConnection);
+    const { data: rangeResults } = await queryobject.executeQuery(dbConnection);
 
     const rangeResult = Object.fromEntries(
         Object.entries(rangeResults[0]).map<[string, number]>(([k, v]) => [
@@ -290,20 +290,11 @@ const filter = async (databaseName, schemas, dialect, filterParams, req) => {
 
     const queryobject = QueryObject.format(query);
 
-    let schemaResults: { schema_name: string; total_subjects: number }[];
-
-    await queryobject
-        .executeQuery(dbConnection)
-        .then((result) => {
-            schemaResults = result.data as {
-                schema_name: string;
-                total_subjects: number;
-            }[];
-        })
-        .catch((err) => {
-            logger.error("Failed to query data");
-            return err;
-        });
+    const { data } = await queryobject.executeQuery(dbConnection);
+    const schemaResults = data as {
+        schema_name: string;
+        total_subjects: number;
+    }[];
 
     return schemaResults.reduce<{
         [characterizationSchema: string]: {
@@ -392,7 +383,6 @@ const getDatabaseCredentials = () => {
     const all_database_credentials = JSON.parse(
         env.DATABASE_CREDENTIALS
     );
-    logger.info(all_database_credentials);
 
     let credentials = {};
 

@@ -179,7 +179,7 @@ function getDistinctValuesFromData(
         }
 
         sQuery = QueryObject.format(
-            `WITH BASEQUERY AS (
+            `SELECT BASEQUERY."value", BASEQUERY."text" FROM (
                 SELECT DISTINCT  ( %UNSAFE )  AS "value" , ${placeholderAliasMap["@REF"]}.%UNSAFE AS "text"
                 %UNSAFE
                 FROM
@@ -188,11 +188,8 @@ function getDistinctValuesFromData(
                 %UNSAFE
                 %UNSAFE
                 ORDER BY "value" ASC
-            ), SELECTQUERY AS (
-                SELECT BASEQUERY."value", BASEQUERY."text" FROM BASEQUERY
-                %UNSAFE
-            )
-            SELECT * FROM SELECTQUERY`,
+            ) BASEQUERY
+            %UNSAFE`,
             aliasedExpr,
             placeholderTableMap["@REF.TEXT"],
             threshold > 0
@@ -215,7 +212,7 @@ function getDistinctValuesFromData(
         );
     } else {
         sQuery = QueryObject.format(
-            `WITH BASEQUERY AS (
+            `SELECT BASEQUERY."value" FROM (
                 SELECT DISTINCT  ( %UNSAFE )  AS "value"
                 %UNSAFE
                 FROM
@@ -223,11 +220,8 @@ function getDistinctValuesFromData(
                 %UNSAFE
                 %UNSAFE
                 ORDER BY "value" ASC
-            ), SELECTQUERY AS (
-                SELECT BASEQUERY."value" FROM BASEQUERY
-                %UNSAFE
-            )
-            SELECT * FROM SELECTQUERY`,
+            ) BASEQUERY
+            %UNSAFE`,
             aliasedExpr,
             threshold > 0
                 ? ` ,COUNT(DISTINCT ${placeholderAliasMap["@PATIENT"]}.
