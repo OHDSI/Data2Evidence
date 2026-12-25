@@ -63,7 +63,11 @@ const TransformToWebApiDialog: FC<TransformToWebApiDialogProps> = ({ study, open
       <Divider />
       <div className="transform-to-webapi-dialog__content">
         <div className="transform-to-webapi-dialog__content-text">
-          <div>{getText(i18nKeys.TRANSFORM_TO_WEBAPI__BODY)}</div>
+          <div>
+            {getText(
+              study?.dialect === "hana" ? i18nKeys.TRANSFORM_TO_WEBAPI__BODY_HANA : i18nKeys.TRANSFORM_TO_WEBAPI__BODY
+            )}
+          </div>
           {study && (
             <div style={{ marginTop: "16px" }}>
               <strong>&quot;{study.studyDetail?.name ?? study.id}&quot;</strong>

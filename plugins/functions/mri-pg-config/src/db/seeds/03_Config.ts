@@ -8411,6 +8411,107 @@ export const cdwConfig = {
                         "conceptIdentifierType": "id",
                         "useRefValue": true,
                         "useRefText": true
+                    },
+                    "caresitename": {
+                        "name": [
+                            {
+                                "lang": "",
+                                "value": "Care site name"
+                            }
+                        ],
+                        "disabledLangName": [
+                            {
+                                "lang": "en",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "de",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "fr",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "es",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "pt",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "zh",
+                                "value": "",
+                                "visible": true
+                            }
+                        ],
+                        "type": "text",
+                        "expression": "COALESCE(@REF.\"CARE_SITE_NAME\", 'No matching care site')",
+                        "defaultPlaceholder": "@REF",
+                        "defaultFilter": "@REF.\"CARE_SITE_ID\" = @VISIT.\"CARE_SITE_ID\"",
+                        "referenceFilter": "@REF.\"CARE_SITE_NAME\" IS NOT NULL AND @REF.\"CARE_SITE_NAME\" LIKE_REGEXPR '@SEARCH_QUERY' FLAG 'i'",
+                        "referenceExpression": "@REF.\"CARE_SITE_NAME\"",
+                        "from": {
+                            "@REF": "$$SCHEMA$$.\"CARE_SITE\""
+                        },
+                        "order": 9,
+                        "domainFilter": "",
+                        "standardConceptCodeFilter": "",
+                        "cohortDefinitionKey": "",
+                        "conceptIdentifierType": ""
+                    },
+                    "caresiteid": {
+                        "name": [
+                            {
+                                "lang": "",
+                                "value": "Care site Id"
+                            }
+                        ],
+                        "disabledLangName": [
+                            {
+                                "lang": "en",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "de",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "fr",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "es",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "pt",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "zh",
+                                "value": "",
+                                "visible": true
+                            }
+                        ],
+                        "type": "num",
+                        "expression": "@VISIT.\"CARE_SITE_ID\"",
+                        "order": 10,
+                        "domainFilter": "",
+                        "standardConceptCodeFilter": "",
+                        "cohortDefinitionKey": "",
+                        "conceptIdentifierType": ""
                     }
                 }
             },
@@ -11717,6 +11818,46 @@ const paConfig = {
                         "linkColumn": false
                     },
                     "modelName": "Visit type concept id"
+                },
+                {
+                    "source": "patient.interactions.visit.attributes.caresitename",
+                    "ordered": false,
+                    "cached": true,
+                    "useRefText": false,
+                    "useRefValue": true,
+                    "category": true,
+                    "measure": false,
+                    "filtercard": {
+                        "initial": false,
+                        "visible": true,
+                        "order": 10
+                    },
+                    "patientlist": {
+                        "initial": false,
+                        "visible": true,
+                        "linkColumn": false
+                    },
+                    "modelName": "Care site name"
+                },
+                {
+                    "source": "patient.interactions.visit.attributes.caresiteid",
+                    "ordered": false,
+                    "cached": true,
+                    "useRefText": false,
+                    "useRefValue": false,
+                    "category": true,
+                    "measure": false,
+                    "filtercard": {
+                        "initial": false,
+                        "visible": true,
+                        "order": 11
+                    },
+                    "patientlist": {
+                        "initial": false,
+                        "visible": true,
+                        "linkColumn": false
+                    },
+                    "modelName": "Care site Id"
                 }
             ],
             "initialPatientlistColumn": false,
@@ -13406,8 +13547,6 @@ const paConfig = {
         "calcViewAccessPoint": true,
         "externalAccessPoints": true,
         "cohortEntryExit": false,
-        "atlasCohortDefinition": false,
-        "usePaAtlas": false,
         "inclusionReport": false,
         "intersectViewInclusionReport": false,
     }
@@ -20434,6 +20573,113 @@ export const cdwConfigDuckdb = {
                         "standardConceptCodeFilter": "",
                         "cohortDefinitionKey": "CodesetId",
                         "conceptIdentifierType": "name"
+                    },
+                    "caresitename": {
+                        "name": [
+                            {
+                                "lang": "",
+                                "value": "Care site name"
+                            }
+                        ],
+                        "disabledLangName": [
+                            {
+                                "lang": "en",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "de",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "fr",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "es",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "pt",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "zh",
+                                "value": "",
+                                "visible": true
+                            }
+                        ],
+                        "type": "text",
+                        "expression": "COALESCE(@REF.care_site_name, 'No matching care site')",
+                        "defaultPlaceholder": "@REF",
+                        "defaultFilter": "@REF.care_site_id = @VISIT.care_site_id",
+                        "referenceFilter": "@REF.care_site_name IS NOT NULL AND LOWER(@REF.care_site_name) LIKE LOWER('%@SEARCH_QUERY%')",
+                        "referenceExpression": "@REF.care_site_name",
+                        "from": {
+                            "@REF": "$$SCHEMA$$.\"care_site\""
+                        },
+                        "order": 12,
+                        "domainFilter": "",
+                        "includeDescendants": false,
+                        "includeDescendantsExpression": "",
+                        "optionalFiltering": false,
+                        "standardConceptCodeFilter": "",
+                        "cohortDefinitionKey": "",
+                        "conceptIdentifierType": ""
+                    },
+                    "caresiteid": {
+                        "name": [
+                            {
+                                "lang": "",
+                                "value": "Care site Id"
+                            }
+                        ],
+                        "disabledLangName": [
+                            {
+                                "lang": "en",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "de",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "fr",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "es",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "pt",
+                                "value": "",
+                                "visible": true
+                            },
+                            {
+                                "lang": "zh",
+                                "value": "",
+                                "visible": true
+                            }
+                        ],
+                        "type": "text",
+                        "expression": "@VISIT.\"care_site_id\"",
+                        "order": 13,
+                        "domainFilter": "",
+                        "includeDescendants": false,
+                        "includeDescendantsExpression": "",
+                        "optionalFiltering": false,
+                        "standardConceptCodeFilter": "",
+                        "cohortDefinitionKey": "",
+                        "conceptIdentifierType": ""
                     }
                 }
             },
@@ -24054,6 +24300,46 @@ const paConfigDuckdb = {
                         "linkColumn": false
                     },
                     "modelName": "Visit concept set"
+                },
+                {
+                    "source": "patient.interactions.visit.attributes.caresitename",
+                    "ordered": false,
+                    "cached": true,
+                    "useRefText": false,
+                    "useRefValue": true,
+                    "category": true,
+                    "measure": false,
+                    "filtercard": {
+                        "initial": false,
+                        "visible": true,
+                        "order": 8
+                    },
+                    "patientlist": {
+                        "initial": false,
+                        "visible": true,
+                        "linkColumn": false
+                    },
+                    "modelName": "Care site name"
+                },
+                {
+                    "source": "patient.interactions.visit.attributes.caresiteid",
+                    "ordered": false,
+                    "cached": true,
+                    "useRefText": false,
+                    "useRefValue": false,
+                    "category": true,
+                    "measure": false,
+                    "filtercard": {
+                        "initial": false,
+                        "visible": true,
+                        "order": 9
+                    },
+                    "patientlist": {
+                        "initial": false,
+                        "visible": true,
+                        "linkColumn": false
+                    },
+                    "modelName": "Care site Id"
                 }
             ],
             "initialPatientlistColumn": false,
@@ -27350,8 +27636,6 @@ const paConfigDuckdb = {
         "calcViewAccessPoint": true,
         "externalAccessPoints": true,
         "cohortEntryExit": false,
-        "atlasCohortDefinition": false,
-        "usePaAtlas": false,
         "inclusionReport": true,
         "intersectViewInclusionReport": false,
     }
@@ -34830,8 +35114,6 @@ const pajsonfhirConfigDuckdb = {
         "calcViewAccessPoint": true,
         "externalAccessPoints": true,
         "cohortEntryExit": false,
-        "atlasCohortDefinition": true,
-        "usePaAtlas": false,
         "inclusionReport": false,
         "intersectViewInclusionReport": false,
     }
@@ -35725,7 +36007,7 @@ const omopHanaLeanCdwConfig = {
 							}
 						],
 						"type": "text",
-						"expression": "CASE WHEN @MEAS.measurement_concept_id = 3036277 THEN 'Body height' WHEN @MEAS.measurement_concept_id = 3038553 THEN 'Body mass index (BMI) [Ratio]' WHEN @MEAS.measurement_concept_id = 3012042 THEN 'Body surface area Derived from formula' WHEN @MEAS.measurement_concept_id = 3020891 THEN 'Body temperature' WHEN @MEAS.measurement_concept_id = 3025315 THEN 'Body weight' WHEN @MEAS.measurement_concept_id = 3012888 THEN 'Diastolic blood pressure' WHEN @MEAS.measurement_concept_id = 3018631 THEN 'Fetal Head Circumference US' WHEN @MEAS.measurement_concept_id = 3007194 THEN 'Glasgow coma score total' WHEN @MEAS.measurement_concept_id = 3001537 THEN 'Head Occipital-frontal circumference by Tape measure' WHEN @MEAS.measurement_concept_id = 3013502 THEN 'Oxygen saturation in Blood' WHEN @MEAS.measurement_concept_id = 3022281 THEN 'Body weight Measured --pre pregnancy' WHEN @MEAS.measurement_concept_id = 3035486 THEN 'Pain severity Wong-Baker FACES pain rating scale' WHEN @MEAS.measurement_concept_id = 43054907 THEN 'Pediatric diastolic blood pressure percentile [Per age, sex and height]' WHEN @MEAS.measurement_concept_id = 43054908 THEN 'Pediatric systolic blood pressure percentile [Per age, sex and height]' WHEN @MEAS.measurement_concept_id = 4301868 THEN 'Pulse rate' WHEN @MEAS.measurement_concept_id = 3024171 THEN 'Respiratory rate' WHEN @MEAS.measurement_concept_id = 37394663 THEN 'SOFA (Sequential Organ Failure Assessment) score' WHEN @MEAS.measurement_concept_id = 3004249 THEN 'Systolic blood pressure' ELSE 'Other' END",
+						"expression": "CASE WHEN @MEAS.measurement_concept_id = 3036277 THEN 'Body height' WHEN @MEAS.measurement_concept_id = 3038553 THEN 'Body mass index (BMI) [Ratio]' WHEN @MEAS.measurement_concept_id = 3012042 THEN 'Body surface area Derived from formula' WHEN @MEAS.measurement_concept_id = 3020891 THEN 'Body temperature' WHEN @MEAS.measurement_concept_id = 3025315 THEN 'Body weight' WHEN @MEAS.measurement_concept_id = 3012888 THEN 'Diastolic blood pressure' WHEN @MEAS.measurement_concept_id = 3018631 THEN 'Fetal Head Circumference US' WHEN @MEAS.measurement_concept_id = 3007194 THEN 'Glasgow coma score total' WHEN @MEAS.measurement_concept_id = 3001537 THEN 'Head Occipital-frontal circumference by Tape measure' WHEN @MEAS.measurement_concept_id = 3013502 THEN 'Oxygen saturation in Blood' WHEN @MEAS.measurement_concept_id = 3022281 THEN 'Body weight Measured --pre pregnancy' WHEN @MEAS.measurement_concept_id = 3035486 THEN 'Pain severity Wong-Baker FACES pain rating scale' WHEN @MEAS.measurement_concept_id = 43054907 THEN 'Pediatric diastolic blood pressure percentile [Per age, sex and height]' WHEN @MEAS.measurement_concept_id = 43054908 THEN 'Pediatric systolic blood pressure percentile [Per age, sex and height]' WHEN @MEAS.measurement_concept_id = 3027018 THEN 'Pulse rate' WHEN @MEAS.measurement_concept_id = 3024171 THEN 'Respiratory rate' WHEN @MEAS.measurement_concept_id = 37394663 THEN 'SOFA (Sequential Organ Failure Assessment) score' WHEN @MEAS.measurement_concept_id = 3004249 THEN 'Systolic blood pressure' ELSE 'Other' END",
 						"defaultPlaceholder": "@REF",
 						"defaultFilter": "@REF.concept_id = @REF.concept_id",
 						"referenceFilter": "(@REF.DOMAIN_ID = 'Measurement' OR @REF.DOMAIN_ID = 'Observation') AND (@REF.CONCEPT_NAME = 'Body height' OR @REF.CONCEPT_NAME = 'Body mass index (BMI) [Ratio]' OR @REF.CONCEPT_NAME = 'Body surface area Derived from formula' OR @REF.CONCEPT_NAME = 'Body temperature' OR @REF.CONCEPT_NAME = 'Body weight' OR @REF.CONCEPT_NAME = 'Diastolic blood pressure' OR @REF.CONCEPT_NAME = 'Fetal Head Circumference US' OR @REF.CONCEPT_NAME = 'Glasgow coma score total' OR @REF.CONCEPT_NAME = 'Head Occipital-frontal circumference by Tape measure' OR @REF.CONCEPT_NAME = 'Oxygen saturation in Blood' OR @REF.CONCEPT_NAME = 'Body weight Measured --pre pregnancy' OR @REF.CONCEPT_NAME = 'Pain severity Wong-Baker FACES pain rating scale' OR @REF.CONCEPT_NAME = 'Pediatric diastolic blood pressure percentile [Per age, sex and height]' OR @REF.CONCEPT_NAME = 'Pediatric systolic blood pressure percentile [Per age, sex and height]' OR @REF.CONCEPT_NAME = 'Pulse rate' OR @REF.CONCEPT_NAME = 'Respiratory rate' OR @REF.CONCEPT_NAME = 'SOFA (Sequential Organ Failure Assessment) score' OR @REF.CONCEPT_NAME = 'Systolic blood pressure') AND (@REF.CONCEPT_NAME) LIKE_REGEXPR '@SEARCH_QUERY' FLAG 'i'",
@@ -36338,6 +36620,111 @@ const omopHanaLeanCdwConfig = {
 						"conceptIdentifierType": "name",
 						"useRefValue": true,
 						"useRefText": true
+					},
+					"caresitename": {
+						"name": [
+							{
+								"lang": "",
+								"value": "Care site name"
+							}
+						],
+						"disabledLangName": [
+							{
+								"lang": "en",
+								"value": "",
+								"visible": true
+							},
+							{
+								"lang": "de",
+								"value": "",
+								"visible": true
+							},
+							{
+								"lang": "fr",
+								"value": "",
+								"visible": true
+							},
+							{
+								"lang": "es",
+								"value": "",
+								"visible": true
+							},
+							{
+								"lang": "pt",
+								"value": "",
+								"visible": true
+							},
+							{
+								"lang": "zh",
+								"value": "",
+								"visible": true
+							}
+						],
+						"type": "text",
+						"expression": "COALESCE(@REF.\"CARE_SITE_NAME\", 'No matching care site')",
+						"defaultPlaceholder": "@REF",
+						"defaultFilter": "@REF.\"CARE_SITE_ID\" = @VISIT.\"CARE_SITE_ID\"",
+						"referenceFilter": "@REF.\"CARE_SITE_NAME\" IS NOT NULL AND @REF.\"CARE_SITE_NAME\" LIKE_REGEXPR '@SEARCH_QUERY' FLAG 'i'",
+						"referenceExpression": "@REF.\"CARE_SITE_NAME\"",
+						"from": {
+							"@REF": "$$SCHEMA$$.\"CARE_SITE\""
+						},
+						"order": 4,
+						"domainFilter": "",
+						"includeDescendants": false,
+						"includeDescendantsExpression": "",
+						"standardConceptCodeFilter": "",
+						"cohortDefinitionKey": "",
+						"conceptIdentifierType": ""
+					},
+					"caresiteid": {
+						"name": [
+							{
+								"lang": "",
+								"value": "Care site Id"
+							}
+						],
+						"disabledLangName": [
+							{
+								"lang": "en",
+								"value": "",
+								"visible": true
+							},
+							{
+								"lang": "de",
+								"value": "",
+								"visible": true
+							},
+							{
+								"lang": "fr",
+								"value": "",
+								"visible": true
+							},
+							{
+								"lang": "es",
+								"value": "",
+								"visible": true
+							},
+							{
+								"lang": "pt",
+								"value": "",
+								"visible": true
+							},
+							{
+								"lang": "zh",
+								"value": "",
+								"visible": true
+							}
+						],
+						"type": "num",
+						"expression": "@VISIT.\"CARE_SITE_ID\"",
+						"order": 5,
+						"domainFilter": "",
+						"includeDescendants": false,
+						"includeDescendantsExpression": "",
+						"standardConceptCodeFilter": "",
+						"cohortDefinitionKey": "",
+						"conceptIdentifierType": ""
 					}
 				}
 			},
@@ -37623,6 +38010,46 @@ const omopHanaLeanPAConfig = {
                         "linkColumn": false
                     },
                     "modelName": "Encounter Concept set"
+                },
+                {
+                    "source": "patient.interactions.visit.attributes.caresitename",
+                    "ordered": false,
+                    "cached": true,
+                    "useRefText": false,
+                    "useRefValue": true,
+                    "category": true,
+                    "measure": false,
+                    "filtercard": {
+                        "initial": false,
+                        "visible": true,
+                        "order": 5
+                    },
+                    "patientlist": {
+                        "initial": false,
+                        "visible": true,
+                        "linkColumn": false
+                    },
+                    "modelName": "Care site name"
+                },
+                {
+                    "source": "patient.interactions.visit.attributes.caresiteid",
+                    "ordered": false,
+                    "cached": true,
+                    "useRefText": false,
+                    "useRefValue": false,
+                    "category": true,
+                    "measure": false,
+                    "filtercard": {
+                        "initial": false,
+                        "visible": true,
+                        "order": 6
+                    },
+                    "patientlist": {
+                        "initial": false,
+                        "visible": true,
+                        "linkColumn": false
+                    },
+                    "modelName": "Care site Id"
                 }
             ],
             "initialPatientlistColumn": false,
@@ -38319,8 +38746,6 @@ const omopHanaLeanPAConfig = {
         "calcViewAccessPoint": true,
         "externalAccessPoints": true,
         "cohortEntryExit": false,
-        "atlasCohortDefinition": false,
-        "usePaAtlas": false,
         "inclusionReport": false,
         "intersectViewInclusionReport": false,
     }

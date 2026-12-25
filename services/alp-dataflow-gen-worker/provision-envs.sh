@@ -11,6 +11,9 @@
 #                         (used at image build for the baked release cache).
 #   --watch               Poll the Prefect API for deployments carrying
 #                         plugin_artifact refs and pre-warm any not yet cached.
+#                         With D2E_WORKER_QUEUE set, only deployments on that
+#                         queue of the worker's pool (D2E_WORKER_POOL, else
+#                         PREFECT_POOL, else process-pool) are considered.
 #
 # Provisioning is lockfile-only (pixi --frozen): no resolution at run time.
 # A .d2e-env-ready marker (artifact sha256, or lockfile hash for --dir) makes
@@ -28,24 +31,66 @@ install_hana() { # $1 = plugin dir
   local manifest="$1/pyproject.toml"
   grep -q 'sqlalchemy-hana' "$manifest" || return 0
   pixi run --frozen --manifest-path "$manifest" \
-    pip install --quiet "sqlalchemy-hana==${SQLALCHEMY_HANA_VERSION:-2.2.0}"
+    pip install --quiet --retries 1 --timeout 15 \
+    "sqlalchemy-hana==${SQLALCHEMY_HANA_VERSION:-2.2.0}"
+}
+
+# Warn-and-continue like install_hana_drivers.sh: the driver comes from PyPI,
+# so an offline / air-gapped install must not fail flow runs that never touch
+# HANA. Returns 1 so the caller leaves the :hana stamp off and retries later.
+try_install_hana() { # $1 = plugin dir
+  install_hana "$1" && return 0
+  log "WARNING: sqlalchemy-hana install failed for $1 (no PyPI access?); continuing without HANA support"
+  return 1
+}
+
+# A named environment need not be declared for every platform this image is
+# built for: data_transformation's `ner` env is linux-64 only, because torch is
+# pinned to an x86_64 wheel URL and nmslib-metabrainz ships no aarch64 wheel
+# (see that plugin's pyproject.toml). Ask pixi which platforms the environment
+# declares instead of assuming, so an unsupported env is skipped loudly rather
+# than failing the whole provision.
+env_declared_here() { # $1 = manifest, $2 = env name
+  pixi info --json --manifest-path "$1" 2>/dev/null | python3 -c '
+import json, platform, sys
+mach = platform.machine()
+here = {"x86_64": "linux-64", "aarch64": "linux-aarch64"}.get(mach, mach)
+try:
+    info = json.load(sys.stdin)
+except ValueError:
+    sys.exit(2)
+for env in info.get("environments_info", []):
+    if env.get("name") == sys.argv[1]:
+        names = [p.get("name") for p in env.get("platforms", [])]
+        sys.exit(0 if here in names else 1)
+sys.exit(1)
+' "$2"
+}
+
+install_named_env() { # $1 = manifest, $2 = env name
+  env_declared_here "$1" "$2"
+  case $? in
+    0) pixi install --frozen -e "$2" --manifest-path "$1" || return 1 ;;
+    1) log "env '$2' is not declared for $(uname -m); skipping" ;;
+    # Undeterminable (pixi info failed, unreadable JSON): install anyway, so a
+    # broken probe surfaces as the real error instead of a silently missing env.
+    *) log "could not read platforms for env '$2'; installing anyway"
+       pixi install --frozen -e "$2" --manifest-path "$1" || return 1 ;;
+  esac
 }
 
 install_env() { # $1 = plugin dir
   local dir="$1" manifest="$1/pyproject.toml"
   [ -f "$manifest" ] || { log "no pyproject.toml in $dir"; return 1; }
   pixi install --frozen --manifest-path "$manifest" || return 1
-  if [ "${INSTALL_SQLALCHEMY_HANA:-false}" = "true" ]; then
-    install_hana "$dir" || return 1
-  fi
   # Additional named environments some plugins declare (e.g. the NER stack's
   # self-contained env in data_transformation).
   if grep -qE '^ner *= \{' "$manifest"; then
-    pixi install --frozen -e ner --manifest-path "$manifest" || return 1
+    install_named_env "$manifest" ner || return 1
   fi
   # Cohort Discovery isolates Hutch Bunny in a Python 3.13 child env.
   if grep -qE '^bunny *= \{' "$manifest"; then
-    pixi install --frozen -e bunny --manifest-path "$manifest" || return 1
+    install_named_env "$manifest" bunny || return 1
   fi
   if grep -q '^setup-assets' "$manifest"; then
     (cd "$dir" && pixi run --frozen --manifest-path "$manifest" setup-assets) || return 1
@@ -84,13 +129,18 @@ provision_dir() { # $1 = extracted plugin dir, $2 = marker value
   # build strips out of the baked envs (see slim-envs.sh).
   if [ "${stamp%:hana}" != "$stamp" ] && [ "$have" = "${stamp%:hana}" ]; then
     log "adding HANA driver to $dir"
-    install_hana "$dir" || return 1
+    try_install_hana "$dir" || return 0
     printf '%s' "$stamp" > "$dir/.d2e-env-ready"
     log "ready: $dir"
     return 0
   fi
   log "provisioning $dir"
   install_env "$dir" || return 1
+  # A failed driver install still leaves a usable env: stamp it without :hana
+  # so the next run retries only the top-up.
+  if [ "${stamp%:hana}" != "$stamp" ] && ! try_install_hana "$dir"; then
+    stamp="${stamp%:hana}"
+  fi
   printf '%s' "$stamp" > "$dir/.d2e-env-ready"
   log "ready: $dir"
 }
@@ -152,9 +202,17 @@ watch_loop() {
     python3 - <<'EOF' | while IFS= read -r artifact; do provision_artifact "$artifact"; done
 import json, os, urllib.request
 try:
+    body = {}
+    queue = os.environ.get("D2E_WORKER_QUEUE")
+    if queue:
+        pool = os.environ.get("D2E_WORKER_POOL") or os.environ.get("PREFECT_POOL") or "process-pool"
+        body = {
+            "work_pools": {"name": {"any_": [pool]}},
+            "deployments": {"work_queue_name": {"any_": [queue]}},
+        }
     req = urllib.request.Request(
         os.environ["PREFECT_API_URL"] + "/deployments/filter",
-        data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+        data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(req, timeout=30) as r:
         seen = set()
         for dep in json.load(r):
@@ -172,7 +230,7 @@ EOF
 
 case "${1:-}" in
   --artifact) provision_artifact "$2" ;;
-  --dir) provision_dir "$2" "${3:-$(cat "$2/pixi.lock" "$2/renv.lock" 2>/dev/null | sha256sum | cut -d' ' -f1)}" ;;
+  --dir) provision_dir "$2" "${3:-$(cat "$2/pixi.lock" "$2/renv.lock" "$2/renv.aarch64.lock" 2>/dev/null | sha256sum | cut -d' ' -f1)}" ;;
   --watch) watch_loop ;;
   *) echo "usage: provision-envs.sh --artifact '<json>' | --dir <dir> | --watch" >&2; exit 2 ;;
 esac

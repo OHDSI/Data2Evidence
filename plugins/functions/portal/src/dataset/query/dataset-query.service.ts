@@ -1,5 +1,6 @@
 import { HttpException, Injectable, SCOPE } from "@danet/core";
 import { Brackets } from "npm:typeorm";
+import { DATASET_SYSTEM_ADMIN_ROLE } from "../../common/const.ts";
 import { RequestContextService } from "../../common/request-context.service.ts";
 import { createLogger } from "../../logger.ts";
 import { TenantService } from "../../tenant/tenant.service.ts";
@@ -92,6 +93,7 @@ export class DatasetQueryService {
       .leftJoin("attribute.attributeConfig", "attributeConfig")
       .where(whereClause, { lookupValue })
       .select(baseColumns)
+      .addOrderBy("attribute.sequence", "ASC", "NULLS LAST")
       .getOne();
 
     if (!dataset) {
@@ -165,6 +167,8 @@ export class DatasetQueryService {
       );
     }
 
+    query.addOrderBy("attribute.sequence", "ASC", "NULLS LAST");
+
     const datasets = await query.getMany();
     const tenant = this.tenantService.getTenant();
 
@@ -222,6 +226,19 @@ export class DatasetQueryService {
     );
   }
 
+  async getAccessibleDatasets() {
+    const datasets = (await this.getDatasets({
+      role: DATASET_SYSTEM_ADMIN_ROLE,
+    })) as (IDataset & { visibilityStatus: string })[];
+    const grantedIds = new Set<string>(
+      (await this.userMgmtService.getResearcherDatasetIds(this.userId)) ?? [],
+    );
+    return datasets.filter(
+      (dataset) =>
+        dataset.visibilityStatus === "PUBLIC" || grantedIds.has(dataset.id),
+    );
+  }
+
   private getDatasetBaseColumns() {
     return [
       "dataset.id",
@@ -244,6 +261,7 @@ export class DatasetQueryService {
       "datasetDetail.showRequestAccess",
       "attribute.attributeId",
       "attribute.value",
+      "attribute.sequence",
       "attributeConfig.name",
       "attributeConfig.dataType",
       "attributeConfig.isDisplayed",

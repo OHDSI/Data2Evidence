@@ -13,6 +13,7 @@ import {
     executeWithCdmSqlAudit,
     type CdmSqlAuditContext,
 } from "../../utils/CdmSqlAuditLogger.ts";
+import { CohortIdSequenceDAO } from "../../dao/CohortIdSequenceDAO.ts";
 const logger = CreateLogger("analytics-log");
 
 declare const Trex: any;
@@ -73,6 +74,8 @@ function flattenBindParameters(placeholders: any[]): any[] {
 }
 
 export class CohortEndpoint {
+    private cohortIdSequence = new CohortIdSequenceDAO();
+
     private constructor(
         public connection: ConnectionInterface,
         public schemaName: string,
@@ -483,11 +486,13 @@ export class CohortEndpoint {
         }
     }
 
-    // Save cohort definition to db
+    // Save cohort definition to db and return its id.
+    // WebAPI writes Atlas cohorts to the same COHORT table, so the id comes
+    // from the WebAPI sequence.
     public async saveCohortDefinitionToDb(
         cohortDefinition: CohortDefinitionTableType
-    ) {
-        let queryString = `
+    ): Promise<number> {
+        const queryString = `
         INSERT INTO ${this.schemaName}.COHORT_DEFINITION (
             COHORT_DEFINITION_ID,
             COHORT_DEFINITION_NAME,
@@ -497,14 +502,13 @@ export class CohortEndpoint {
             COHORT_DEFINITION_SYNTAX,
             SUBJECT_CONCEPT_ID
             )
-        VALUES (
-            (SELECT COALESCE(MAX(COHORT_DEFINITION_ID),0)+1 FROM ${this.schemaName}.COHORT_DEFINITION),
-            %s, %s, %s, %s, %s, %s
-            )`;
+        VALUES (%s, %s, %s, %s, %s, %s, %s)`;
 
         try {
+            const id = await this.cohortIdSequence.next();
             const query = QueryObject.format(
                 queryString,
+                id,
                 cohortDefinition.name,
                 cohortDefinition.description,
                 cohortDefinition.creationTimestamp,
@@ -512,8 +516,8 @@ export class CohortEndpoint {
                 cohortDefinition.syntax,
                 cohortDefinition.subjectConceptId
             );
-            const result = await this.executeCohortQuery(query, true);
-            return result;
+            await this.executeCohortQuery(query, true);
+            return id;
         } catch (err) {
             logger.error(
                 `Failed to insert cohort definition with data: ${cohortDefinition}`
@@ -523,8 +527,10 @@ export class CohortEndpoint {
     }
 
     // Update cohort definition to db
+    // updateInitiationDate also sets COHORT_INITIATION_DATE to the current date.
     public async updateCohortDefinitionToDb(
-        cohortDefinition: CohortDefinitionTableType
+        cohortDefinition: CohortDefinitionTableType,
+        updateInitiationDate = false
     ) {
         const queryString = `
         UPDATE ${this.schemaName}.COHORT_DEFINITION SET (
@@ -532,9 +538,10 @@ export class CohortEndpoint {
             COHORT_DEFINITION_DESCRIPTION,
             DEFINITION_TYPE_CONCEPT_ID,
             COHORT_DEFINITION_SYNTAX,
-            SUBJECT_CONCEPT_ID
+            SUBJECT_CONCEPT_ID${updateInitiationDate ? `,
+            COHORT_INITIATION_DATE` : ""}
             )
-        = (%s, %s, %s, %s, %s)
+        = (%s, %s, %s, %s, %s${updateInitiationDate ? ", %s" : ""})
         WHERE COHORT_DEFINITION_ID = %s`;
 
         try {
@@ -545,6 +552,9 @@ export class CohortEndpoint {
                 cohortDefinition.definitionTypeConceptId,
                 cohortDefinition.syntax,
                 cohortDefinition.subjectConceptId,
+                ...(updateInitiationDate
+                    ? [new Date().toISOString().split("T")[0]]
+                    : []),
                 cohortDefinition.id
             );
             const result = await this.executeCohortQuery(query, true);
@@ -754,47 +764,6 @@ export class CohortEndpoint {
         } catch (err) {
             logger.error(
                 `Failed to query cohort definition id with id: ${cohortDefinitionId}`
-            );
-            throw err;
-        }
-    }
-
-    // Get ID of cohort definition based on incoming cohort object
-    public async queryCohortDefinitionId(
-        cohortDefinition: CohortDefinitionTableType
-    ): Promise<number> {
-        let selectQueryString = `SELECT COHORT_DEFINITION_ID AS "COHORT_DEFINITION_ID" FROM ${this.schemaName}.COHORT_DEFINITION 
-        WHERE COHORT_DEFINITION_NAME=%s AND 
-        ${this.toDate("COHORT_INITIATION_DATE")}=${this.toDate("%s")} AND 
-        ${this.toText("COHORT_DEFINITION_SYNTAX")}=%s
-        `;
-        const sqlParams = [
-            cohortDefinition.name,
-            cohortDefinition.creationTimestamp,
-            cohortDefinition.syntax,
-        ];
-
-        // Add description clause only if description is not null
-        if (cohortDefinition.description !== null) {
-            selectQueryString +=
-                ` AND ${this.toText("COHORT_DEFINITION_DESCRIPTION")}=%s`;
-            sqlParams.push(cohortDefinition.description);
-        }
-
-        try {
-            const selectQuery = QueryObject.format(
-                selectQueryString,
-                ...sqlParams
-            );
-            const selectQueryResult =
-                await this.executeCohortQuery(selectQuery);
-            let cohortDefinitionId =
-                selectQueryResult.data[0].COHORT_DEFINITION_ID;
-
-            return cohortDefinitionId;
-        } catch (err) {
-            logger.error(
-                `Failed to query cohort definition id with data: ${cohortDefinition}`
             );
             throw err;
         }

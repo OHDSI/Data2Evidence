@@ -19,6 +19,7 @@ from .types import DCOptionsType, AchillesParams
 from .output import achilles_output, prune_failed_output, retain_output
 
 from _shared_flow_utils.api.WebAPI import WebAPI
+from _shared_flow_utils.api.PrefectAPI import preload_auth_tokens
 from _shared_flow_utils.dao.DBDao import DBDao
 from _shared_flow_utils.create_dataset_tasks import *
 from _shared_flow_utils.types import UserType, SupportedDatabaseDialects
@@ -42,6 +43,9 @@ def data_characterization_plugin(options: DCOptionsType):
     logger.info(f"These analysis IDs will be excluded from Achilles run: {exclude_analysis_ids}")
 
     flow_run_id = runtime.flow_run.id
+    # The first API call (the WebAPI cache clear) comes after Achilles, which
+    # can outlast the 5 minutes the token input is kept (#3815).
+    preload_auth_tokens(flow_run_id)
 
     # Resolve the real source dialect (dialect=None infers it from the dataset's
     # database). HANA datasets are served through trex pgwire's HANA passthrough, so
@@ -66,6 +70,9 @@ def data_characterization_plugin(options: DCOptionsType):
     # HANA-aware SQL (SYS.* catalogs, upper-case identifiers) instead of DuckDB's.
     dbdao.is_hana = is_hana
     use_trex_connection = options.use_trex_connection
+    # A webapi dataset's results schema holds WebAPI's cohorts, also in the cache
+    # (databricks): DC drops only its own tables there, never the schema.
+    owns_results_schema = use_trex_connection and not options.webapiSourceKey
 
     cdm_source = get_cdm_source(
         dbdao,
@@ -96,7 +103,10 @@ def data_characterization_plugin(options: DCOptionsType):
     prune_failed_output(achilles_params.outputFolder, logger)
     # Direct-BigQuery runs need SqlRender temp-table emulation (BQ has no temp
     # tables); emulate into the results schema.
-    if not use_trex_connection and dbdao.dialect == SupportedDatabaseDialects.BIGQUERY:
+    if not use_trex_connection and dbdao.dialect in (
+        SupportedDatabaseDialects.BIGQUERY,
+        SupportedDatabaseDialects.DATABRICKS,
+    ):
         achilles_params.tempEmulationSchema = achilles_params.resultsSchema
     # For TREX connections, set vocabSchemaName to schemaName
     if not is_hana and use_trex_connection:
@@ -119,6 +129,7 @@ def data_characterization_plugin(options: DCOptionsType):
         logger,
         is_hana=is_hana,
         use_trex_connection=use_trex_connection,
+        owns_results_schema=owns_results_schema,
     )
 
     if not is_hana and use_trex_connection:
@@ -133,7 +144,7 @@ def data_characterization_plugin(options: DCOptionsType):
             achilles_params.outputFolder = output_folder
             logger.info(f"Achilles output directory: {output_folder}")
             execute_achilles_wo = with_drop_schema_on_failure(
-                execute_achilles, dbdao, achilles_params.resultsSchema, use_trex_connection
+                execute_achilles, dbdao, achilles_params.resultsSchema, owns_results_schema
             )
 
             partial_failure = execute_achilles_wo(achilles_params, flow_run_id)
@@ -143,7 +154,7 @@ def data_characterization_plugin(options: DCOptionsType):
                     execute_concept_record_count,
                     dbdao,
                     achilles_params.resultsSchema,
-                    use_trex_connection,
+                    owns_results_schema,
                 )
                 execute_concept_record_count_wo(
                     achilles_params.resultsSchema,
@@ -168,14 +179,18 @@ def data_characterization_plugin(options: DCOptionsType):
                     execute_export_to_ares,
                     dbdao,
                     achilles_params.resultsSchema,
-                    use_trex_connection,
+                    owns_results_schema,
                 )
 
                 if not execute_export_to_ares_wo(achilles_params, cdm_source):
                     retain_output(output_attempt, logger)
 
                 invalidate_trex_source_cache(options, dbdao.dialect, logger)
-                clear_webapi_results_cache(options, flow_run_id, logger)
+
+            # Outside the source-connection branch: a webapi dataset's run through
+            # trex rewrites the same results schema, and Atlas would keep serving
+            # the reports WebAPI cached before it.
+            clear_webapi_results_cache(options, flow_run_id, logger)
 
             # Partial results were kept above; mark the flow failed without dropping them.
             if partial_failure:
@@ -200,7 +215,9 @@ def clear_webapi_results_cache(options: DCOptionsType, flow_run_id: str, logger)
     but not the run, so it is logged rather than raised: the cache can also be
     cleared from Atlas (Configuration -> Data sources -> Refresh cache).
     """
-    source_key = webapi_cache_source_key(options.use_trex_connection, options.datasetId)
+    source_key = webapi_cache_source_key(
+        options.use_trex_connection, options.datasetId, options.webapiSourceKey
+    )
     if source_key is None:
         return
     try:
@@ -224,11 +241,10 @@ def invalidate_trex_source_cache(options: DCOptionsType, dialect: str, logger):
     this run dropped. A stale cache only costs the reader correct results, never the
     run itself — so a failure here is logged, not raised.
     """
-    clear_sql = (
-        "CALL bigquery_clear_cache()"
-        if dialect == SupportedDatabaseDialects.BIGQUERY
-        else "CALL pg_clear_cache()"
-    )
+    clear_sql = {
+        SupportedDatabaseDialects.BIGQUERY: "CALL bigquery_clear_cache()",
+        SupportedDatabaseDialects.DATABRICKS: "CALL databricks_clear_cache()",
+    }.get(dialect, "CALL postgres_clear_cache()")
     try:
         TrexDao(
             database_code=options.databaseCode, cache_id=options.cacheId
@@ -266,6 +282,7 @@ def create_results_schema(
     logger,
     is_hana: bool = False,
     use_trex_connection: bool = True,
+    owns_results_schema: bool = True,
 ):
     try:
         # create results schema
@@ -275,7 +292,7 @@ def create_results_schema(
             logger.warning(
                 f"Results schema '{results_schema}' already exists. This will drop existing achilles tables."
             )
-            drop_existing_achilles_tables(results_schema, dbdao, use_trex_connection)
+            drop_existing_achilles_tables(results_schema, dbdao, owns_results_schema)
         else:
             create_schema_task(dbdao, results_schema)
 
@@ -304,7 +321,7 @@ def create_results_schema(
         sql_script = sql_template.safe_substitute(schema_params)
 
         create_tables_wo = with_drop_schema_on_failure(
-            create_results_tables, dbdao, results_schema, use_trex_connection
+            create_results_tables, dbdao, results_schema, owns_results_schema
         )
 
         create_tables_wo(sql_script, dbdao)
@@ -315,14 +332,14 @@ def create_results_schema(
                 enable_and_create_audit_policies_task,
                 dbdao,
                 results_schema,
-                use_trex_connection,
+                owns_results_schema,
             )
 
             enable_audit_policies_wo(dbdao, results_schema)
 
         if use_trex_connection:
             create_and_assign_roles_wo = with_drop_schema_on_failure(
-                create_and_assign_roles_task, dbdao, results_schema, use_trex_connection
+                create_and_assign_roles_task, dbdao, results_schema, owns_results_schema
             )
 
             create_and_assign_roles_wo(dbdao, results_schema)
@@ -362,13 +379,14 @@ def execute_sql_script(sql_script: str, dbdao):
             # NOT EXISTS) but not for HANA, which has no such syntax. A
             # source-connection run writes into an existing results schema whose
             # Atlas-owned tables are deliberately kept by tables_to_drop(), so
-            # re-creating them raises HANA 288 and aborts the whole flow. The
-            # script is pure DDL and the DC-owned tables were dropped a step
+            # re-creating them raises HANA 288 (table) or 289 (index) and aborts
+            # the whole flow. The script is pure DDL and the DC-owned tables were dropped a step
             # earlier, so an already-present object is safe to skip.
             message = str(e).lower()
             if dbdao.dialect == SupportedDatabaseDialects.HANA and (
                 "index already exists" in message
                 or "cannot use duplicate table name" in message
+                or "cannot use duplicate index name" in message
             ):
                 logger.debug(f"Ignoring existing-object error: {e}")
                 return True
@@ -422,32 +440,35 @@ def execute_achilles(achilles_params: AchillesParams, flow_run_id: str):
 
         os.makedirs(achilles_params.outputFolder, exist_ok=True)
 
-        with robjects.conversion.localconverter(robjects.default_converter):
-            robjects.r(f"source('{r_script_path}')")
-            r_execute_achilles = robjects.r["execute_achilles"]
-            r_execute_achilles(
-                set_trex_env_string=set_trex_env_string,
-                setDBDriverEnv=achilles_params.setDBDriverEnv,
-                connectionDetailsString=achilles_params.connectionDetails,
-                cdmVersion=achilles_params.cdmVersionNumber,
-                cdmDatabaseSchema=achilles_params.schemaName,
-                vocabDatabaseSchema=achilles_params.vocabSchemaName,
-                createTable=achilles_params.createTable,
-                resultsDatabaseSchema=achilles_params.resultsSchema,
-                outputFolder=achilles_params.outputFolder,
-                sqlOnly=achilles_params.sqlOnly,
-                numThreads=achilles_params.numThreads,
-                verboseMode=achilles_params.verboseMode,
-                excludeAnalysisIds=convert_to_int_vector(achilles_params.excludeAnalysisIds),
-                createIndices=achilles_params.createIndices,
-                # The cache catalog only exists on the trex connection; a direct source
-                # connection rejects `USE`.
-                cacheId=(achilles_params.cacheId or "") if achilles_params.use_trex_connection else "",
-                # Render HANA-dialect SQL while keeping the postgres/pgwire JDBC driver:
-                # the R side overrides the connection's `dbms` attribute to this value.
-                translateDialect="hana" if achilles_params.is_hana else "",
-                tempEmulationSchema=achilles_params.tempEmulationSchema,
-            )
+        def run_achilles(output_folder: str, exclude_analysis_ids: str):
+            with robjects.conversion.localconverter(robjects.default_converter):
+                robjects.r(f"source('{r_script_path}')")
+                r_execute_achilles = robjects.r["execute_achilles"]
+                r_execute_achilles(
+                    set_trex_env_string=set_trex_env_string,
+                    setDBDriverEnv=achilles_params.setDBDriverEnv,
+                    connectionDetailsString=achilles_params.connectionDetails,
+                    cdmVersion=achilles_params.cdmVersionNumber,
+                    cdmDatabaseSchema=achilles_params.schemaName,
+                    vocabDatabaseSchema=achilles_params.vocabSchemaName,
+                    createTable=achilles_params.createTable,
+                    resultsDatabaseSchema=achilles_params.resultsSchema,
+                    outputFolder=output_folder,
+                    sqlOnly=achilles_params.sqlOnly,
+                    numThreads=achilles_params.numThreads,
+                    verboseMode=achilles_params.verboseMode,
+                    excludeAnalysisIds=convert_to_int_vector(exclude_analysis_ids),
+                    createIndices=achilles_params.createIndices,
+                    # The cache catalog only exists on the trex connection; a direct source
+                    # connection rejects `USE`.
+                    cacheId=(achilles_params.cacheId or "") if achilles_params.use_trex_connection else "",
+                    # Render HANA-dialect SQL while keeping the postgres/pgwire JDBC driver:
+                    # the R side overrides the connection's `dbms` attribute to this value.
+                    translateDialect="hana" if achilles_params.is_hana else "",
+                    tempEmulationSchema=achilles_params.tempEmulationSchema,
+                )
+
+        run_achilles(achilles_params.outputFolder, achilles_params.excludeAnalysisIds)
 
         # Task might succeed if there are failed analyses so need to check for error report or failed analyses inside output folder
         error_message = get_error_message(
@@ -464,11 +485,35 @@ def execute_achilles(achilles_params: AchillesParams, flow_run_id: str):
         # Partial failure: keep the results Achilles did produce; the caller marks the flow failed.
         if failed_analysis_ids:
             failed_analysis_ids_str = failed_analysis_ids_to_str(failed_analysis_ids)
+            analysis_error_details = log_achilles_diagnostics()
+
+            # Achilles merges the scratch table of every planned analysis, so one
+            # failed analysis aborts the merge and no results table is written.
+            # Rerun without the failed analyses to get the tables for the rest.
+            retry_output_folder = os.path.join(achilles_params.outputFolder, "retry")
+            os.makedirs(retry_output_folder, exist_ok=True)
             logger.warning(
-                f"Achilles completed with failed analyses; keeping partial results in schema "
+                f"Achilles analyses failed: \"{failed_analysis_ids_str}\". "
+                "Rerunning Achilles without them to build the results tables."
+            )
+            run_achilles(
+                retry_output_folder,
+                exclude_failed_analysis_ids(achilles_params.excludeAnalysisIds, failed_analysis_ids),
+            )
+            if get_error_message("errorReportR.txt", retry_output_folder):
+                raise RuntimeError(
+                    f"Achilles rerun failed: error report exists for flow run {flow_run_id}"
+                )
+            retry_failed_analysis_ids = get_failed_analysis_ids(retry_output_folder)
+            if retry_failed_analysis_ids:
+                raise RuntimeError(
+                    f"Achilles rerun for flow run {flow_run_id} failed further analyses: "
+                    f"\"{failed_analysis_ids_to_str(retry_failed_analysis_ids)}\""
+                )
+            logger.warning(
+                f"Achilles completed without the failed analyses; keeping partial results in schema "
                 f"'{achilles_params.resultsSchema}'. Failed analysis IDs: \"{failed_analysis_ids_str}\""
             )
-            analysis_error_details = log_achilles_diagnostics()
             create_markdown_artifact(
                 key="data-characterization-error",
                 markdown=json.dumps(

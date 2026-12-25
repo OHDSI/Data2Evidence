@@ -206,6 +206,9 @@ jobs:
       FALLBACK_TAG: ${{ needs.setup.outputs.fallback_tag }}
       # branch-scoped registry-cache suffix (tag-safe)
       CACHE_SLUG: ${{ github.head_ref && format('pr-{0}', github.event.pull_request.number) || 'develop' }}
+      # per-arch legs keep separate caches: each mode=max export would
+      # otherwise overwrite the other arch's
+      ARCH_SUFFIX: ${{ matrix.ARCH && format('-{0}', matrix.ARCH) || '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -219,26 +222,50 @@ jobs:
           - AZ_REG_REPOSITORY: d2e-dataflow-gen
             DOCKER_BUILD_FILE_PATH: ./services/alp-dataflow-gen/Dockerfile
             DOCKER_BUILD_CONTEXT_PATH: ./services/alp-dataflow-gen
+          # d2e-dataflow-gen-worker: one entry per arch, each its own job on an
+          # amd64 runner (arm64 under QEMU), pushed by digest;
+          # merge_worker_image joins the digests into the multi-arch RUN_TAG.
+          # Not one two-platform buildx call: the heavy RUNs share one
+          # sharing=locked pixi cache mount, which BuildKit applies across
+          # platforms, so a single builder queued every heavy stage behind the
+          # emulated arm64 R compile and hit the 6h limit (run 34521212583).
+          # Under QEMU (~15x slower) the arm64 leg fits only because its R
+          # stack comes from binaries: conda-forge (plugins/flows/*/pyproject.toml
+          # linux-aarch64 target + renv.aarch64.lock) and, for duckdb, Posit
+          # Package Manager (hades/setup_r.sh).
+          #
+          # Slowest entries in the matrix and they rebuilt on every run,
+          # including changes they cannot possibly bake. Gated on the paths the
+          # image actually COPYs; a skipped run still gets its tag from
+          # merge_worker_image, so the image set stays complete.
+          #
+          # Registry build cache (mode=max exports every stage, including the
+          # expensive env stages): unchanged groups become blob downloads
+          # instead of renv compiles. PRs write to a per-branch cache tag and
+          # fall back to reading develop's; develop pushes write the shared
+          # tag. The hades stage reads GITHUB_PAT from a BuildKit secret so the
+          # rotating token cannot poison its cache key.
           - AZ_REG_REPOSITORY: d2e-dataflow-gen-worker
-            # Slowest job in the matrix (~1h50m) and it rebuilt on every run,
-            # including changes it cannot possibly bake. Gate it on the paths it
-            # actually COPYs; a skipped run still publishes the tag from the
-            # canonical image, so the image set stays complete.
+            ARCH: amd64
+            PLATFORMS: linux/amd64
+            push_by_digest: "true"
             build_disable: ${{ (needs.setup.outputs.changes_dataflow != 'true') && 'true' || 'false' }}
             DOCKER_BUILD_FILE_PATH: ./services/alp-dataflow-gen-worker/Dockerfile
+            DOCKER_BUILD_TARGET: worker
             # repo-root context: the image bakes plugins/flows (pixi envs + R)
             DOCKER_BUILD_CONTEXT_PATH: .
-            # Registry build cache (mode=max exports every stage, including the
-            # expensive env stages): unchanged groups become blob downloads
-            # instead of renv compiles. PRs write to a per-branch cache tag and
-            # fall back to reading develop's; develop pushes write the shared
-            # tag. The hades stage reads GITHUB_PAT from a BuildKit secret so
-            # the rotating token cannot poison its cache key.
             cache_enabled: "true"
             needs_github_pat_secret: "true"
-          - AZ_REG_REPOSITORY: d2e-supabase-storage
-            DOCKER_BUILD_FILE_PATH: ./services/supabase-storage/Dockerfile
-            DOCKER_BUILD_CONTEXT_PATH: ./services/supabase-storage
+          - AZ_REG_REPOSITORY: d2e-dataflow-gen-worker
+            ARCH: arm64
+            PLATFORMS: linux/arm64
+            push_by_digest: "true"
+            build_disable: ${{ (needs.setup.outputs.changes_dataflow != 'true') && 'true' || 'false' }}
+            DOCKER_BUILD_FILE_PATH: ./services/alp-dataflow-gen-worker/Dockerfile
+            DOCKER_BUILD_TARGET: worker
+            DOCKER_BUILD_CONTEXT_PATH: .
+            cache_enabled: "true"
+            needs_github_pat_secret: "true"
           - AZ_REG_REPOSITORY: d2e-materialize-cohorts
             DOCKER_BUILD_FILE_PATH: ./services/materialize-cohorts/Dockerfile
             DOCKER_BUILD_CONTEXT_PATH: .
@@ -265,6 +292,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Cross-arch legs run under binfmt/QEMU on the amd64 runner. Skipped for
+      # the amd64-only entries so they pay nothing for it.
+      - name: Set up QEMU
+        if: ${{ contains(matrix.PLATFORMS || 'linux/amd64,linux/arm64', 'arm64') }}
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
       - uses: docker/setup-buildx-action@v3
         id: builder
 
@@ -276,30 +311,115 @@ jobs:
           builder: ${{ steps.builder.outputs.name }}
           context: ${{ matrix.DOCKER_BUILD_CONTEXT_PATH }}
           file: ${{ matrix.DOCKER_BUILD_FILE_PATH }}
-          platforms: linux/amd64
+          target: ${{ matrix.DOCKER_BUILD_TARGET }}
+          platforms: ${{ matrix.PLATFORMS || 'linux/amd64,linux/arm64' }}
+          # push_by_digest entries push a per-arch <RUN_TAG>-<ARCH> image that
+          # merge_worker_image joins by digest. It must be tagged: the builds are
+          # reproducible, so the digest can match a version pushed days ago, and
+          # another run's untagged-version cleanup would delete it before merge.
           push: true
           pull: ${{ matrix.pull_base == 'true' || false }}
-          tags: ${{ env.REG_URL }}/${{ matrix.AZ_REG_REPOSITORY }}:${{ env.RUN_TAG }}
+          tags: ${{ env.REG_URL }}/${{ matrix.AZ_REG_REPOSITORY }}:${{ env.RUN_TAG }}${{ matrix.push_by_digest == 'true' && format('-{0}', matrix.ARCH) || '' }}
           provenance: false
           sbom: false
           cache-from: |
-            ${{ matrix.cache_enabled == 'true' && format('type=registry,ref={0}/{1}:buildcache-{2}', env.REG_URL, matrix.AZ_REG_REPOSITORY, env.CACHE_SLUG) || '' }}
-            ${{ matrix.cache_enabled == 'true' && format('type=registry,ref={0}/{1}:buildcache', env.REG_URL, matrix.AZ_REG_REPOSITORY) || '' }}
-          cache-to: ${{ matrix.cache_enabled == 'true' && format('type=registry,ref={0}/{1}:buildcache{2},mode=max', env.REG_URL, matrix.AZ_REG_REPOSITORY, needs.setup.outputs.is_publish_push == 'true' && '' || format('-{0}', env.CACHE_SLUG)) || '' }}
+            ${{ matrix.cache_enabled == 'true' && format('type=registry,ref={0}/{1}:buildcache-{2}{3}', env.REG_URL, matrix.AZ_REG_REPOSITORY, env.CACHE_SLUG, env.ARCH_SUFFIX) || '' }}
+            ${{ matrix.cache_enabled == 'true' && format('type=registry,ref={0}/{1}:buildcache{2}', env.REG_URL, matrix.AZ_REG_REPOSITORY, env.ARCH_SUFFIX) || '' }}
+          # Publish pushes write the shared `buildcache` tag that PRs fall back
+          # to; everything else writes its branch-scoped tag. (`cond && '' || x`
+          # always yields x — '' is falsy — so develop used to write only
+          # buildcache-develop and every PR's first build started cold.)
+          cache-to: ${{ matrix.cache_enabled == 'true' && format('type=registry,ref={0}/{1}:buildcache{2}{3},mode=max', env.REG_URL, matrix.AZ_REG_REPOSITORY, needs.setup.outputs.is_publish_push != 'true' && format('-{0}', env.CACHE_SLUG) || '', env.ARCH_SUFFIX) || '' }}
           secrets: ${{ matrix.needs_github_pat_secret == 'true' && format('github_pat={0}', secrets.GITHUB_TOKEN) || '' }}
           build-args: |
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             ${{ env.DOCKER_BUILD_ARG1 }}
 
+      # The studies and etl workers come from the same Dockerfile. Building them
+      # here, on the builder that just built `worker`, reuses its worker-base
+      # stage, so the three images share those layers in the registry.
+      - name: Build and Push d2e-dataflow-gen-worker-studies
+        id: build_studies
+        if: matrix.AZ_REG_REPOSITORY == 'd2e-dataflow-gen-worker' && steps.build.outcome == 'success'
+        uses: docker/build-push-action@v6
+        with:
+          builder: ${{ steps.builder.outputs.name }}
+          context: ${{ matrix.DOCKER_BUILD_CONTEXT_PATH }}
+          file: ${{ matrix.DOCKER_BUILD_FILE_PATH }}
+          target: worker-studies
+          platforms: ${{ matrix.PLATFORMS }}
+          push: true
+          tags: ${{ env.REG_URL }}/d2e-dataflow-gen-worker-studies:${{ env.RUN_TAG }}-${{ matrix.ARCH }}
+          provenance: false
+          sbom: false
+          cache-from: |
+            type=registry,ref=${{ env.REG_URL }}/d2e-dataflow-gen-worker-studies:buildcache-${{ env.CACHE_SLUG }}${{ env.ARCH_SUFFIX }}
+            type=registry,ref=${{ env.REG_URL }}/d2e-dataflow-gen-worker-studies:buildcache${{ env.ARCH_SUFFIX }}
+          cache-to: ${{ format('type=registry,ref={0}/{1}:buildcache{2}{3},mode=max', env.REG_URL, 'd2e-dataflow-gen-worker-studies', needs.setup.outputs.is_publish_push != 'true' && format('-{0}', env.CACHE_SLUG) || '', env.ARCH_SUFFIX) }}
+          secrets: ${{ format('github_pat={0}', secrets.GITHUB_TOKEN) }}
+          build-args: |
+            GIT_COMMIT_ARG=${{ github.sha }}
+            BUILD_TYPE=OSS
+            ${{ env.DOCKER_BUILD_ARG1 }}
+
+      - name: Build and Push d2e-dataflow-gen-worker-etl
+        id: build_etl
+        if: matrix.AZ_REG_REPOSITORY == 'd2e-dataflow-gen-worker' && steps.build.outcome == 'success'
+        uses: docker/build-push-action@v6
+        with:
+          builder: ${{ steps.builder.outputs.name }}
+          context: ${{ matrix.DOCKER_BUILD_CONTEXT_PATH }}
+          file: ${{ matrix.DOCKER_BUILD_FILE_PATH }}
+          target: worker-etl
+          platforms: ${{ matrix.PLATFORMS }}
+          push: true
+          tags: ${{ env.REG_URL }}/d2e-dataflow-gen-worker-etl:${{ env.RUN_TAG }}-${{ matrix.ARCH }}
+          provenance: false
+          sbom: false
+          cache-from: |
+            type=registry,ref=${{ env.REG_URL }}/d2e-dataflow-gen-worker-etl:buildcache-${{ env.CACHE_SLUG }}${{ env.ARCH_SUFFIX }}
+            type=registry,ref=${{ env.REG_URL }}/d2e-dataflow-gen-worker-etl:buildcache${{ env.ARCH_SUFFIX }}
+          cache-to: ${{ format('type=registry,ref={0}/{1}:buildcache{2}{3},mode=max', env.REG_URL, 'd2e-dataflow-gen-worker-etl', needs.setup.outputs.is_publish_push != 'true' && format('-{0}', env.CACHE_SLUG) || '', env.ARCH_SUFFIX) }}
+          secrets: ${{ format('github_pat={0}', secrets.GITHUB_TOKEN) }}
+          build-args: |
+            GIT_COMMIT_ARG=${{ github.sha }}
+            BUILD_TYPE=OSS
+            ${{ env.DOCKER_BUILD_ARG1 }}
+
+      - name: Export digests
+        if: matrix.push_by_digest == 'true' && steps.build.outcome == 'success'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          DIGEST_STUDIES: ${{ steps.build_studies.outputs.digest }}
+          DIGEST_ETL: ${{ steps.build_etl.outputs.digest }}
+        run: |
+          export_digest() { # <image> <digest>
+            [ -n "$2" ] || return 0
+            mkdir -p "${{ runner.temp }}/digests/$1"
+            touch "${{ runner.temp }}/digests/$1/${2#sha256:}"
+          }
+          export_digest "${{ matrix.AZ_REG_REPOSITORY }}" "$DIGEST"
+          export_digest d2e-dataflow-gen-worker-studies "$DIGEST_STUDIES"
+          export_digest d2e-dataflow-gen-worker-etl "$DIGEST_ETL"
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.push_by_digest == 'true' && steps.build.outcome == 'success'
+        with:
+          name: digest-${{ matrix.AZ_REG_REPOSITORY }}-${{ matrix.ARCH }}
+          path: ${{ runner.temp }}/digests/
+          if-no-files-found: error
+          retention-days: 1
+
       # A skipped build (build_disable) pushes no RUN_TAG, but consumers ask for
       # ONE tag across the whole image set — docker compose pulls every service
       # at DOCKER_TAG_NAME — so a single hole fails the whole pull with
       # "manifest unknown" on an image nobody touched. imagetools copies the
       # manifest server-side, so this costs a registry call, not a rebuild, and
-      # keeps multi-arch lists intact.
+      # keeps multi-arch lists intact. push_by_digest entries get theirs from
+      # merge_worker_image instead.
       - name: Publish run tag for skipped build
-        if: steps.build.outcome == 'skipped'
+        if: steps.build.outcome == 'skipped' && matrix.push_by_digest != 'true'
         run: |
           DST=${REG_URL}/${{ matrix.AZ_REG_REPOSITORY }}:${RUN_TAG}
           for SRC_TAG in "${FALLBACK_TAG}" develop; do
@@ -316,6 +436,70 @@ jobs:
       - name: Prune system
         if: always()
         run: docker system prune -af
+
+  # Joins the per-arch d2e-dataflow-gen-worker digests from build_images into
+  # the multi-arch RUN_TAG, or — when the build was skipped — publishes RUN_TAG
+  # from an existing image so the tag set stays complete.
+  merge_worker_image:
+    needs: [setup, build_images]
+    if: |
+      needs.setup.outputs.is_publish_push == 'true' ||
+      contains(github.base_ref, 'release/') ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'merge_group' ||
+      (github.event_name == 'pull_request' && (needs.setup.outputs.changes_src == 'true' || needs.setup.outputs.changes_plugins == 'true' || needs.setup.outputs.changes_e2e == 'true'))
+    runs-on: ubuntu-latest
+    env:
+      RUN_TAG: ${{ needs.setup.outputs.run_tag }}
+      FALLBACK_TAG: ${{ needs.setup.outputs.fallback_tag }}
+      WORKER_IMAGES: d2e-dataflow-gen-worker d2e-dataflow-gen-worker-studies d2e-dataflow-gen-worker-etl
+      # Must match the worker entries' Build and Push condition in build_images.
+      WORKER_BUILT: ${{ needs.setup.outputs.changes_dataflow == 'true' || github.event_name == 'workflow_dispatch' || needs.setup.outputs.is_develop_push == 'true' || contains(github.ref_name, 'release/') || github.event_name == 'merge_group' }}
+    steps:
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: actions/download-artifact@v4
+        if: env.WORKER_BUILT == 'true'
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digest-d2e-dataflow-gen-worker-*
+          merge-multiple: true
+
+      - name: Create manifest lists
+        if: env.WORKER_BUILT == 'true'
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          for name in $WORKER_IMAGES; do
+            IMAGE=${REG_URL}/${name}
+            [ "$(ls "$name" | wc -l)" -eq 2 ] || { echo "::error::expected 2 digests for ${name}, got: $(ls "$name")"; exit 1; }
+            docker buildx imagetools create -t "${IMAGE}:${RUN_TAG}" $(cd "$name" && printf "${IMAGE}@sha256:%s " *)
+            docker buildx imagetools inspect "${IMAGE}:${RUN_TAG}"
+          done
+
+      - name: Publish run tags for skipped build
+        if: env.WORKER_BUILT != 'true'
+        run: |
+          for name in $WORKER_IMAGES; do
+            DST=${REG_URL}/${name}:${RUN_TAG}
+            published=false
+            for SRC_TAG in "${FALLBACK_TAG}" develop; do
+              SRC=${REG_URL}/${name}:${SRC_TAG}
+              if docker manifest inspect "$SRC" >/dev/null 2>&1; then
+                echo "Build skipped; publishing $DST from $SRC"
+                docker buildx imagetools create -t "$DST" "$SRC"
+                published=true
+                break
+              fi
+            done
+            $published || { echo "::error::no source tag available to publish ${DST} from"; exit 1; }
+          done
 
   # Lockfile discipline for pixi-managed flow plugin environments: manifests
   # must not change without their committed pixi.lock, and locks must stay
@@ -341,11 +525,11 @@ jobs:
       matrix:
         include:
           - PKGPATH: ./plugins/flows/base/
-          - PKGPATH: ./plugins/flows/i2b2/
           - PKGPATH: ./plugins/flows/search_embedding/
           - PKGPATH: ./plugins/flows/data_management/
           - PKGPATH: ./plugins/flows/hades/
           - PKGPATH: ./plugins/flows/loyalty_score/
+          - PKGPATH: ./plugins/flows/cohort_discovery/
           - PKGPATH: ./plugins/flows/eq5d5l_index_calculation/
           - PKGPATH: ./plugins/flows/data_transformation/
           - PKGPATH: ./plugins/ui
@@ -429,45 +613,9 @@ jobs:
           CI: ${{ matrix.NPM != 'bun' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # Atlas3 sub-plugins (network/notebook-plugin/strategus/studies) live in the
-      # trex-notebook submodule at plugins/atlas/trex-notebook and are unpublished;
-      # build them from source so plugins/atlas's file: deps resolve during its
-      # install/postinstall. This is a second checkout of trex-notebook, pinned to the
-      # restructured monorepo; plugins/ui/libs/react-notebook stays on the older
-      # single-package commit that the portal's webr-notebook builds against.
-      # results-viewer is NOT built here: it is consumed prebuilt from GitHub
-      # Packages (@ohdsi/results-viewer) with its WebR/shinylive runtime included,
-      # so no R toolchain is needed on this runner.
-      - name: Build Atlas sub-plugins (trex-notebook submodule)
-        if: ${{ matrix.ATLAS }}
-        env:
-          CI: "true"
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          SUB=plugins/atlas/trex-notebook/plugins
-          # notebook-plugin bundles the notebook app's source, which imports webr.
-          ( cd "$SUB/notebook" && npm install )
-          # Prefer build:pkg (targets dist/); the plain build targets the sibyl dev host.
-          for p in network notebook-plugin strategus studies; do
-            ( cd "$SUB/$p" && npm install \
-              && npm run "$(node -e "process.stdout.write(require('./package.json').scripts['build:pkg'] ? 'build:pkg' : 'build')")" )
-          done
-          # data-quality lives in this repo (plugins/atlas/subplugins), not the
-          # submodule, but is a file: dep of plugins/atlas — so unlike
-          # patient-analytics it must be built BEFORE the atlas install, whose
-          # postinstall stages its dist/. Mirrors scripts/build-atlas.sh.
-          DQ_DIR=plugins/atlas/subplugins/data-quality
-          ( cd "$DQ_DIR" && npm install && npm run build )
-          if [ ! -f "$DQ_DIR/dist/index.system.js" ]; then
-            echo "::error::data-quality did not produce dist/index.system.js"
-            exit 1
-          fi
-      # Atlas plugin: postinstall bakes Atlas3 + the Pythia UI into resources/,
-      # which is the whole of what gets packed (see package.json "files"), so
-      # npm install is the build. This ran `npm run build:portal` until the
-      # portal-embedded Atlas was removed; that script built only the iframe
-      # wrapper, and no other entry was ever built here.
+      # `npm run build` (plugins/atlas/scripts/build.js) builds the @d2e/ui library and
+      # each in-repo sub-plugin in scripts/builds.js, then runs npm install, whose
+      # postinstall stages Atlas3 and each bundle into resources/.
       - name: Build Atlas plugin
         if: ${{ matrix.ATLAS }}
         working-directory: ${{ matrix.PKGPATH }}
@@ -476,53 +624,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npm install
-      # Patient Analytics (Data Exploration) is an Atlas3 sub-plugin too, but it lives
-      # in the UI monorepo instead of the trex-notebook submodule, so it is built and
-      # staged here rather than by the atlas postinstall — and it has to run AFTER the
-      # step above, whose postinstall recreates resources/atlas from scratch.
-      # --workspaces=false keeps npm out of the surrounding bun-managed monorepo.
-      # Mirrors the same steps in scripts/build-atlas.sh; keep the two in sync.
-      - name: Build Atlas sub-plugin (patient-analytics)
-        if: ${{ matrix.ATLAS }}
-        env:
-          CI: "true"
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          PA_DIR=plugins/ui/apps/vue-mri-ui-lib
-          ( cd "$PA_DIR" && npm install --workspaces=false --legacy-peer-deps && npm run build:atlas-native )
-          if [ ! -f "$PA_DIR/dist-atlas-native/index.system.js" ]; then
-            echo "::error::patient-analytics did not produce dist-atlas-native/index.system.js"
-            exit 1
-          fi
-          PA_DEST=plugins/atlas/resources/atlas/plugins/patient-analytics
-          rm -rf "$PA_DEST"
-          mkdir -p "$PA_DEST"
-          cp -r "$PA_DIR/dist-atlas-native/." "$PA_DEST/"
-          echo "Staged patient-analytics at /atlas/plugins/patient-analytics"
-      # Datasources is a third UI-monorepo Atlas3 sub-plugin, staged the same way as
-      # patient-analytics above. Mirrors the same steps in scripts/build-atlas.sh;
-      # keep the two in sync.
-      - name: Build Atlas sub-plugin (datasource)
-        if: ${{ matrix.ATLAS }}
-        env:
-          CI: "true"
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          DS_DIR=plugins/ui/apps/datasource
-          DS_OUT=$DS_DIR/dist-atlas
-          ( cd "$DS_DIR" && npm install --workspaces=false --legacy-peer-deps && npm run build )
-          if [ ! -f "$DS_OUT/index.system.js" ]; then
-            echo "::error::datasource did not produce $DS_OUT/index.system.js"
-            exit 1
-          fi
-          DS_DEST=plugins/atlas/resources/atlas/plugins/datasource
-          rm -rf "$DS_DEST"
-          mkdir -p "$DS_DEST"
-          cp -r "$DS_OUT/." "$DS_DEST/"
-          echo "Staged datasource at /atlas/plugins/datasource"
+          npm run build
       - name: Patch Package
         if: ${{ matrix.NPM }}
         working-directory: ${{ matrix.PKGPATH }}
@@ -585,6 +687,18 @@ jobs:
           [ $FAILED -eq 0 ] || exit $FAILED
           if [[ $SHOULD_PUBLISH == true && "${SKIP_PUBLISH:-}" != "true" ]]; then
             for PACK_FILE in "${TGZ_FILES[@]}"; do
+              # A release re-run (same release_tag) would otherwise fail here on
+              # every plugin the first run already published -- the feeds refuse
+              # to overwrite a version -- and a failed plugin job skips
+              # build_trex_image. Skip what is already there; the tarball is
+              # still uploaded below for the trex image. A failed lookup (auth,
+              # network) is treated as "not published", so it publishes as before.
+              PKG_JSON="$(tar -xzOf "$PACK_FILE" package/package.json)"
+              PKG_ID="$(printf '%s' "$PKG_JSON" | jq -r '.name + "@" + .version')"
+              if npm view "$PKG_ID" version >/dev/null 2>&1; then
+                echo "::warning::$PKG_ID is already published; skipping npm publish."
+                continue
+              fi
               npm publish "$PACK_FILE"
             done
           fi
@@ -670,6 +784,11 @@ jobs:
             echo "$(basename "$f"): $(tar -xzOf "$f" package/package.json | jq -r '.name + " " + .version')"
           done
 
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
       - uses: docker/setup-buildx-action@v3
         id: builder
 
@@ -694,7 +813,7 @@ jobs:
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
-            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.19.g626b405
+            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.47.g1daa83a
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
             "github_token=${{ secrets.GITHUB_TOKEN }}"
@@ -716,8 +835,8 @@ jobs:
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
-            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.19.g626b405
-            TREXSQL_REF=sha-f74ad199e943fee31dd9c264d6c63f796e081286@sha256:b2ff156a79d44f09776385fb92e499dc99bdafdbd72ce033d753212114053b68
+            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.47.g1daa83a
+            TREXSQL_REF=sha-54f536f2a0258d9398b7842213bc0a68ef6b7fa1@sha256:ce709bc58f6470139337c893d0cda20d3f9ef2a77e1e0bfa039d332565e0e1ff
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
             "github_token=${{ secrets.GITHUB_TOKEN }}"
@@ -750,6 +869,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
       - uses: docker/setup-buildx-action@v3
         id: builder
 
@@ -759,7 +883,7 @@ jobs:
           builder: ${{ steps.builder.outputs.name }}
           context: ./tests/e2e
           file: ./tests/e2e/Dockerfile
-          platforms: linux/amd64
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ env.REG_URL }}/d2e-e2e:${{ env.RUN_TAG }}
           provenance: false
@@ -810,7 +934,7 @@ jobs:
     # env + DB-bootstrap gating wired into the chart. Re-enabled in a follow-up PR.
     # When skipped, test_helm_kind_gate skips and docker-success treats it as OK.
     if: false
-    needs: [setup, build_images, build_trex_image]
+    needs: [setup, build_images, merge_worker_image, build_trex_image]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -973,7 +1097,7 @@ jobs:
         run: helm uninstall "$RELEASE" -n "$NAMESPACE" || true
 
   test_demosetup_dev:
-    needs: [setup, build_images, build_trex_image, build_plugins, build_e2e_image]
+    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins, build_e2e_image]
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -1223,6 +1347,7 @@ jobs:
             -e D2E_BASE_URL=https://localhost:443 \
             -e CI=true \
             -e GITHUB_ACTIONS=true \
+            -e SKIP_IDP_SPECS=1 \
             d2e-e2e npm test
 
       - name: Mark e2e attempt success
@@ -1273,7 +1398,7 @@ jobs:
     # (OHDSI/trex#318), email-less federated sign-in (OHDSI/trex#319) and
     # linking under a caller-chosen user id (OHDSI/trex#320),
     # which all three TREXSQL_REF pins now carry: services/trex/Dockerfile.v2
-    # (ARG TREXSQL_REF), docker-compose-local.yml, and this workflow's devx
+    # (ARG TREXSQL_REF), docker-compose-devx.yml, and this workflow's devx
     # build-args -- the last of which is the one CI actually builds from, so a
     # bump that misses it changes nothing here. Not in docker-success's needs yet — promote it once it has
     # passed on three consecutive runs.
@@ -1403,10 +1528,24 @@ jobs:
           # yarn.lock at this commit, so `yarn install --frozen-lockfile` would
           # simply fail here.
           npm install
-          init_choice=y ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v develop init
-          ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v develop -c ./docker-compose-ci.yml start
-          ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v develop setupdemo
-          ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v develop -c ./docker-compose-ci.yml stop
+          cli() { ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v develop "$@"; }
+          # set -e does not apply inside a function run as a condition, so chain explicitly.
+          seed() {
+            init_choice=y cli init &&
+            cli -c ./docker-compose-ci.yml start &&
+            cli setupdemo
+          }
+          # The 0.18.12 release's setupdemo is flaky: its WebAPI cache build can lose
+          # the cache-file ATTACH race, leaving an empty cache that DQD then fails on.
+          # Retry once from a clean stack; the state lives only in named volumes.
+          if ! seed; then
+            echo "::warning title=Logto-era seed::first attempt failed, resetting the stack and retrying once"
+            cli -c ./docker-compose-ci.yml stop || true
+            docker ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" | xargs -r docker rm -f
+            docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" | xargs -r docker volume rm
+            seed
+          fi
+          cli -c ./docker-compose-ci.yml stop
 
       - name: Upgrade it to this build
         env:
@@ -1470,7 +1609,7 @@ jobs:
         run: ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v develop logs
 
   test_demosetup_hana:
-    needs: [setup, build_images, build_trex_image, build_plugins]
+    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins]
     runs-on: ${{ needs.setup.outputs.random_runner }}
     strategy:
       fail-fast: false
@@ -1609,6 +1748,49 @@ jobs:
             DC_EXIT_CODE=$?
             [ $DC_EXIT_CODE = 0 ] || { echo EXIT DC_EXIT_CODE=$DC_EXIT_CODE && exit $DC_EXIT_CODE; }
 
+      - name: Wait for trex healthy
+        run: |
+          status=missing
+          for i in $(seq 1 60); do
+            name=$(docker ps -a --filter 'name=-trex$' --format '{{.Names}}' | head -1)
+            status=$(docker inspect -f '{{.State.Health.Status}}' "$name" 2>/dev/null || echo missing)
+            echo "[$i] ${name:-trex}: $status"
+            [ "$status" = "healthy" ] && exit 0
+            sleep 5
+          done
+          echo "::error::trex did not become healthy (last status: $status)"
+          [ -n "$name" ] && docker logs "$name" || true
+          exit 1
+
+      # build_e2e_image only runs when e2e or plugin sources change, and d2e-e2e
+      # has no canonical tag to fall back on, so build it here when this run did
+      # not publish one.
+      - name: Get e2e Docker image
+        run: |
+          if docker pull ${REG_URL}/d2e-e2e:${DOCKER_TAG_NAME}; then
+            docker tag ${REG_URL}/d2e-e2e:${DOCKER_TAG_NAME} d2e-e2e
+          else
+            docker build -t d2e-e2e ./tests/e2e
+          fi
+
+      - name: Disable IPv6 to prevent ERR_NETWORK_CHANGED
+        run: sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1
+
+      - name: e2e tests
+        run: |
+          cd ./tests/e2e
+          docker run --rm \
+            --network=host \
+            --ipc=host \
+            -v "$(pwd)/test-results:/work/test-results" \
+            -v "$(pwd)/ctrf:/work/ctrf" \
+            -e D2E_BASE_URL=https://localhost:443 \
+            -e E2E_DB_DIALECT=hana \
+            -e SKIP_IDP_SPECS=1 \
+            -e CI=true \
+            -e GITHUB_ACTIONS=true \
+            d2e-e2e npm test
+
       - name: Mark demo hana attempt success
         if: success()
         run: |
@@ -1623,6 +1805,21 @@ jobs:
           path: ./_attempt/
           overwrite: true
 
+      - name: Upload Error Context
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: error-context-hana-attempt-${{ matrix.attempt }}
+          path: tests/e2e/test-results/**/*
+          overwrite: true
+
+      - name: Publish Test Report
+        if: always()
+        uses: ctrf-io/github-test-reporter@v1
+        with:
+          report-path: "./tests/e2e/ctrf/*.json"
+          file-report: true
+
       - name: Stop d2e services
         if: success() || failure()
         run: |
@@ -1633,7 +1830,7 @@ jobs:
         run: docker system prune -af
 
   test_http_duckdb:
-    needs: [setup, build_images, build_trex_image, build_plugins]
+    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins]
     if: |
       needs.setup.outputs.is_publish_push == 'true' ||
       contains(github.base_ref, 'release/') ||
@@ -1651,7 +1848,7 @@ jobs:
     secrets: inherit
 
   test_http_duckdb_retry:
-    needs: [setup, build_images, build_trex_image, build_plugins, test_http_duckdb]
+    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins, test_http_duckdb]
     if: |
       always() && needs.test_http_duckdb.result == 'failure' && (
         needs.setup.outputs.is_publish_push == 'true' ||
@@ -1670,8 +1867,24 @@ jobs:
       prepull_flow_images: ""
     secrets: inherit
 
-  test_http_hana:
+  # IDP auth e2e (logto-federated / physionet-mock / entra-external-id). Reuses this run's
+  # freshly-built run_tag images + ui-tgz. Runs on develop merges, manual dispatch, and
+  # PRs that touch the e2e harness (changes_e2e) — never on unrelated PRs.
+  test_e2e_idp:
     needs: [setup, build_images, build_trex_image, build_plugins]
+    if: |
+      needs.setup.outputs.is_develop_push == 'true' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && needs.setup.outputs.changes_e2e == 'true')
+    uses: ./.github/workflows/test-e2e-idp.yml
+    with:
+      runner: ${{ needs.setup.outputs.random_runner }}
+      run_tag: ${{ needs.setup.outputs.run_tag }}
+      reg_url: ghcr.io/ohdsi
+    secrets: inherit
+
+  test_http_hana:
+    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins]
     if: |
       needs.setup.outputs.is_publish_push == 'true' ||
       contains(github.base_ref, 'release/') ||
@@ -1688,7 +1901,7 @@ jobs:
     secrets: inherit
 
   test_http_hana_retry:
-    needs: [setup, build_images, build_trex_image, build_plugins, test_http_hana]
+    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins, test_http_hana]
     if: |
       always() && needs.test_http_hana.result == 'failure' && (
         needs.setup.outputs.is_publish_push == 'true' ||
@@ -1707,7 +1920,7 @@ jobs:
     secrets: inherit
 
   test_regression:
-    needs: [setup, build_images, build_trex_image, build_plugins]
+    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins]
     if: |
       needs.setup.outputs.is_publish_push == 'true' ||
       contains(github.base_ref, 'release/') ||
@@ -1832,10 +2045,11 @@ jobs:
           exit 1
 
   promote:
-    needs: [setup, build_images, build_trex_image]
+    needs: [setup, build_images, merge_worker_image, build_trex_image]
     if: |
       always() &&
       needs.build_images.result == 'success' &&
+      needs.merge_worker_image.result == 'success' &&
       needs.build_trex_image.result == 'success' &&
       needs.setup.outputs.is_publish_push == 'true'
     runs-on: ubuntu-latest
@@ -1854,7 +2068,8 @@ jobs:
           - d2e-trex
           - d2e-dataflow-gen
           - d2e-dataflow-gen-worker
-          - d2e-supabase-storage
+          - d2e-dataflow-gen-worker-studies
+          - d2e-dataflow-gen-worker-etl
           - d2e-materialize-cohorts
     steps:
       - name: Login to GitHub Container Registry
@@ -1895,7 +2110,7 @@ jobs:
       # build_trex_image pushes a second variant as <RUN_TAG>-devx off the same
       # Dockerfile. The matrix above iterates image *names*, so it cannot reach a
       # tag suffix — the canonical -devx alias was therefore never published for
-      # any branch. docker-compose-local.yml asks for <DOCKER_TAG_NAME>-devx,
+      # any branch. docker-compose-devx.yml asks for <DOCKER_TAG_NAME>-devx,
       # which for the compose default (develop) surfaces far from here as
       # "manifest unknown" on a pull.
       #
@@ -1921,16 +2136,18 @@ jobs:
         with:
           package: ${{ matrix.image }}
           delete-untagged: true
+          older-than: 1 day
           validate: true
 
   docker-success:
-    needs: [build_images, build_trex_image, build_plugins, build_e2e_image, helm_lint, test_helm_kind_gate, test_demosetup_dev_gate, test_demosetup_hana_gate, test_http_duckdb_gate, test_http_hana_gate, test_regression_gate]
+    needs: [build_images, merge_worker_image, build_trex_image, build_plugins, build_e2e_image, helm_lint, test_helm_kind_gate, test_demosetup_dev_gate, test_demosetup_hana_gate, test_http_duckdb_gate, test_http_hana_gate, test_regression_gate]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Check upstream job results
         env:
           R_BUILD_IMAGES: ${{ needs.build_images.result }}
+          R_BUILD_WORKER: ${{ needs.merge_worker_image.result }}
           R_BUILD_TREX: ${{ needs.build_trex_image.result }}
           R_BUILD_PLUGINS: ${{ needs.build_plugins.result }}
           R_BUILD_E2E: ${{ needs.build_e2e_image.result }}
@@ -1943,7 +2160,7 @@ jobs:
           R_REGRESSION: ${{ needs.test_regression_gate.result }}
         run: |
           fail=0
-          for r in "$R_BUILD_IMAGES" "$R_BUILD_TREX" "$R_BUILD_PLUGINS" "$R_BUILD_E2E" "$R_HELM_LINT" "$R_HELM_KIND" "$R_DEMO_DEV" "$R_DEMO_HANA" "$R_HTTP_DUCKDB" "$R_HTTP_HANA" "$R_REGRESSION"; do
+          for r in "$R_BUILD_IMAGES" "$R_BUILD_WORKER" "$R_BUILD_TREX" "$R_BUILD_PLUGINS" "$R_BUILD_E2E" "$R_HELM_LINT" "$R_HELM_KIND" "$R_DEMO_DEV" "$R_DEMO_HANA" "$R_HTTP_DUCKDB" "$R_HTTP_HANA" "$R_REGRESSION"; do
             case "$r" in
               success|skipped) ;;
               *) fail=1 ;;

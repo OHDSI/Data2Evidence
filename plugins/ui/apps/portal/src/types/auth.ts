@@ -4,5 +4,7 @@ export interface LoginRequest {
 }
 
 export interface AccessTokenPayload {
+  sub?: string;
   thirdPartyToken?: string;
+  name?: string;
 }

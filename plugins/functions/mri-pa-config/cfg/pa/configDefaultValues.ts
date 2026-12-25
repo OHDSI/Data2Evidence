@@ -94,8 +94,6 @@ export const configDefaultValues = {
         "calcViewAccessPoint": true,
         "externalAccessPoints": true,
         "cohortEntryExit": false,
-        "atlasCohortDefinition": false,
-        "usePaAtlas": false,
         "inclusionReport": false,
         "intersectViewInclusionReport": false,
     },

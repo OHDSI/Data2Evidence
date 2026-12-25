@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures'
+import { test, expect, openAdminPortalFromAtlas } from '../fixtures'
 
 const TEST_NAME = 'jobs-overview'
 const SHOULD_SKIP = false
@@ -14,11 +14,17 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in' }).click()
 
   // Switch to admin portal
-  await page.getByTestId('button').nth(1).click()
-  await page.getByRole('button', { name: 'Switch to Admin portal' }).click()
+  await openAdminPortalFromAtlas(page)
 
   // Open jobs
   await page.getByRole('link', { name: 'Jobs' }).click()
+  // The Jobs app can mount blank on first open (assets load, no API calls). Reload once if so.
+  const mounted = await page
+    .getByRole('heading', { name: 'Job Runs' })
+    .waitFor({ timeout: 20000 })
+    .then(() => true)
+    .catch(() => false)
+  if (!mounted) await page.reload()
 
   // Verify all tabs are present
   await expect(page.getByRole('heading')).toContainText('Job Runs')

@@ -1,0 +1,122 @@
+@use './fonts';
+@use './app-variables' as *;
+@use './mixins' as *;
+@import 'vue-multiselect/dist/vue-multiselect.min.css';
+
+// Single CSS token for scoped component styles that can't read the SCSS var.
+:root {
+  --app-font-family: #{$font-family-sans-serif};
+}
+
+.mri-app-vue-container {
+  @import './bootstrap-shim';
+  // Vuetify is configured with `$reset: false` in vuetify-settings.scss, so its
+  // reset never runs. That reset is what removes the UA border from form
+  // controls (`button, input, select, textarea { border-style: none }`).
+  // Without it a Vuetify outlined field keeps the browser's 2px inset border,
+  // which draws straight through the floating label — the label looks struck
+  // through. Reproduce just that rule, scoped to Vuetify's own fields so the
+  // app's Bootstrap-style inputs are untouched.
+  .v-field__input,
+  .v-field input,
+  .v-field select,
+  .v-field textarea {
+    background-color: transparent;
+    border-style: none;
+  }
+
+  // Same cause: VDivider renders an <hr>, and without Vuetify's reset the UA
+  // default 0.5em block margin applies. A dialog has two dividers, so that is
+  // 28px of dead space the Figma frames do not have.
+  .v-divider {
+    margin: 0;
+  }
+
+  @include mriBaseStyle;
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  // For alignment of the loading splash screen within PA wrapper
+  position: relative;
+
+  /*
+    html/body-level resets, scoped to the container because the app mounts
+    inside #app and must coexist with sapui5. Originally copied from the
+    html/body portion of Bootstrap's reboot.scss; the shim now owns the rest.
+  */
+  -webkit-text-size-adjust: 100%; // 4
+  -ms-text-size-adjust: 100%; // 4
+  -ms-overflow-style: scrollbar; // 5
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0); // 6
+  margin: 0; // 1
+}
+
+#app button:focus:not(:focus-visible) {
+  outline: 0;
+}
+
+// default theme
+@import './button';
+@import './binning';
+@import './dialog';
+@import './label';
+@import './checkbox';
+@import './addCohort';
+@import './bookmarkToolbar';
+@import './chartToolbar';
+@import './chartButton';
+@import './patientCount';
+@import './dropdown';
+@import './pdfExport';
+@import './splitter';
+@import './messageBox';
+@import './app';
+@import './patientListChart';
+@import './search';
+@import './searchFilters';
+@import './v2Pager.scss';
+@import './bookmark';
+@import './advancedTimeFilter';
+@import './toast';
+@import './boxplot';
+@import './chartController';
+@import './chartErrorMessage';
+@import './patientListLoadError';
+@import './loadingAnimation';
+@import './axisMenuButton';
+@import './kaplanMeier';
+@import './dropDownMenu';
+@import './dropDownMenuItem';
+@import './patientAnalytics';
+@import './kmLegend';
+@import './chartPopover';
+@import './chartPopoverDrill';
+@import './boxplotInfo';
+@import './icon';
+@import './library';
+@import './link';
+@import './kmStatistics';
+@import './textbox';
+@import './patientListControl';
+@import './menuButton';
+@import './range';
+@import './variant-range';
+@import './dateRange';
+@import './boolContainer';
+@import './boolFilterContainer';
+@import './filtercard';
+@import './constraint';
+@import './filters';
+@import './multiselect';
+@import './pager';
+@import './expandedFilters';
+@import './filtersfooter';
+@import './cohortCompare';
+@import './tab-button';
+@import './messageStrip';
+@import './textInput';
+@import './popover';
+@import './helpPopover';

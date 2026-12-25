@@ -14,7 +14,15 @@
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "vue": ["./node_modules/vue"],
+      "vuetify": ["./node_modules/vuetify"],
+      "vuetify/components": [
+        "./node_modules/vuetify/lib/components/index.d.ts"
+      ],
+      "vuetify/*": ["./node_modules/vuetify/*"]
+    }
   },
   "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue"],
   "references": [{ "path": "./tsconfig.node.json" }]

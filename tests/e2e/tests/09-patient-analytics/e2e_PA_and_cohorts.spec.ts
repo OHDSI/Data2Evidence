@@ -1,4 +1,11 @@
-import { test, expect } from '@playwright/test'
+import {
+  test,
+  expect,
+  openAdminPortalFromAtlas,
+  openAtlasDataExploration,
+  resetPortalSession,
+  signOut
+} from '../fixtures'
 import { confirmExplorationDialog, explorationCard, explorationMenuAction } from '../explorations'
 
 const TEST_NAME = 'e2e PA and Cohorts'
@@ -19,13 +26,15 @@ async function loginAs(page, username) {
   await page.getByRole('button', { name: 'Sign in' }).click()
 }
 
+// After Logout, Atlas keeps the previous user's tokens in localStorage, and the next
+// sign-in can land on a logged-out Atlas page. Start the next sign-in from a clean session.
 async function logout(page) {
-  await page.getByRole('link', { name: 'Account' }).click()
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
+  await resetPortalSession(page)
 }
 
 async function createUser(page, username) {
-  await page.getByRole('button', { name: 'Add user' }).click()
+  await page.getByRole('button', { name: 'Add new user' }).click()
   await page.getByRole('textbox', { name: 'Username' }).fill(username)
   await page.getByRole('textbox', { name: 'Password' }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Add' }).click()
@@ -36,10 +45,13 @@ async function createUser(page, username) {
 }
 
 async function grantDatasetAccess(page, username) {
-  await page.getByRole('link', { name: 'Datasets' }).click()
-  const demoRow = page.locator('tr', { hasText: 'Demo dataset' }).first()
-  await demoRow.getByText('Select action').click()
-  await page.getByRole('option', { name: 'Permissions' }).click()
+  await page.getByRole('link', { name: 'Data sources' }).click()
+  const demoRow = page
+    .locator('tbody tr')
+    .filter({ hasText: /Demo dataset/i })
+    .filter({ hasText: /webapi/i })
+  await demoRow.getByRole('button', { name: 'Actions' }).click()
+  await page.getByRole('menuitem', { name: 'Update permissions' }).click()
   await page.getByRole('tab', { name: 'Access' }).click()
   const addButton = page.getByTestId('dialog').getByTestId('button')
   await expect(addButton).toBeVisible()
@@ -57,14 +69,10 @@ async function deleteUser(page, username) {
   await page.getByRole('link', { name: 'Users' }).click()
   await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible()
   const userRow = page.getByRole('row', { name: new RegExp(username) })
-  await userRow.getByRole('button', { name: 'Delete' }).click()
+  await userRow.getByRole('button', { name: 'Actions' }).click()
+  await page.getByRole('menuitem', { name: 'Delete user' }).click()
   await page.getByRole('button', { name: 'Yes, delete' }).click()
   await expect(userRow).not.toBeVisible()
-}
-
-async function navigateToCohorts(page) {
-  await page.getByRole('link', { name: 'Cohorts' }).click()
-  await expect(page.getByTestId('explorations-page')).toBeVisible()
 }
 
 async function dismissUnsavedChangesDialog(page) {
@@ -80,8 +88,8 @@ async function navigateBackToCohortList(page) {
   // rendered on the list itself, so this helper timed out whenever it was
   // called with the list already open.
   //
-  // The top-nav Cohorts link cannot stand in for the breadcrumb: the list and
-  // the builder share the /researcher/cohort route, so clicking it while the
+  // The top-nav Data Exploration link cannot stand in for the breadcrumb: the
+  // list and the builder share the plugin route, so clicking it while the
   // builder is open leaves the builder exactly where it is.
   //
   // Return early when the list is already showing, and use the breadcrumb
@@ -90,7 +98,7 @@ async function navigateBackToCohortList(page) {
   if (await newExplorationBtn.isVisible().catch(() => false)) {
     return
   }
-  await page.locator('#pane-left').getByRole('link', { name: 'Cohorts' }).click()
+  await page.locator('#pane-left').getByRole('link', { name: 'Data exploration' }).click()
   await dismissUnsavedChangesDialog(page)
   await page.waitForTimeout(500)
 }
@@ -100,12 +108,7 @@ test(TEST_NAME, async ({ page }) => {
   await page.goto('/d2e/portal')
   await loginAs(page, 'admin')
 
-  // Wait for the portal to fully load after OIDC redirect
-  await expect(page.getByText('Demo dataset').first()).toBeVisible()
-
-  // Switch to admin portal (use nth(1) - first Account button is behind the banner overlay)
-  await page.getByRole('button', { name: 'Account' }).nth(1).click()
-  await page.getByRole('button', { name: 'Switch to Admin portal' }).click()
+  await openAdminPortalFromAtlas(page)
 
   // Create researcher users
   await createUser(page, RESEARCHER_1)
@@ -114,23 +117,17 @@ test(TEST_NAME, async ({ page }) => {
   // Grant both users access to Demo dataset
   await grantDatasetAccess(page, RESEARCHER_1)
   // Re-open permissions dialog for second user
-  await page.getByRole('link', { name: 'Datasets' }).click()
+  await page.getByRole('link', { name: 'Data sources' }).click()
   await grantDatasetAccess(page, RESEARCHER_2)
 
   // Logout admin
-  await page.getByRole('link', { name: 'Account' }).click()
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
+  await resetPortalSession(page)
 
   // === TEST: Researcher 1 creates cohorts ===
   await loginAs(page, RESEARCHER_1)
 
-  // Select dataset
-  await page.getByText('Demo dataset').first().click()
-  await expect(page.getByTestId('card-content')).toContainText('Demo dataset')
-  await expect(page.getByRole('tab', { name: 'Dataset Info' })).toBeVisible()
-
-  // Navigate to Cohorts
-  await navigateToCohorts(page)
+  await openAtlasDataExploration(page)
   await expect(page.getByTestId('explorations-new-btn')).toBeVisible()
 
   // Create first cohort with MALE filter
@@ -193,7 +190,7 @@ test(TEST_NAME, async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Compare' })).toBeEnabled()
   await page.getByRole('button', { name: 'Compare' }).click()
   await expect(page.getByText('Group Comparison')).toBeVisible()
-  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
 
   // === REMOVED: Researcher 2 can see shared cohorts ===
   //
@@ -214,16 +211,12 @@ test(TEST_NAME, async ({ page }) => {
   // page: a non-owner seeing a shared cohort, Rename/Delete disabled for a
   // non-owner, and materialize by a non-owner. The owner's own rename and
   // delete are still covered below.
-  //
-  // See also atlas_cohort_definition.spec.ts, where the Atlas entry point went
-  // the same way.
 
   // === TEST: Researcher 1 renames and deletes own cohort ===
   // (Only the owner can modify cohorts, so switch back to researcher_1)
   await logout(page)
   await loginAs(page, RESEARCHER_1)
-  await page.getByText('Demo dataset').first().click()
-  await navigateToCohorts(page)
+  await openAtlasDataExploration(page)
 
   await expect(page.getByRole('status').filter({ hasText: 'Content is loading' })).not.toBeVisible({ timeout: 60000 })
 
@@ -244,14 +237,12 @@ test(TEST_NAME, async ({ page }) => {
   // Reskinned: titled "Delete filter?", confirmed with "Yes, delete".
   await expect(page.getByRole('dialog')).toContainText('Delete filter?')
   await confirmExplorationDialog(page)
-  await expect(page.locator('#app')).toContainText('Saved filter deleted')
+  await expect(page.getByRole('status').filter({ hasText: 'Saved filter deleted.' })).toBeVisible()
 
   // Cleanup: delete users as admin
   await logout(page)
   await loginAs(page, 'admin')
-  await expect(page.getByText('Demo dataset').first()).toBeVisible()
-  await page.getByRole('button', { name: 'Account' }).nth(1).click()
-  await page.getByRole('button', { name: 'Switch to Admin portal' }).click()
+  await openAdminPortalFromAtlas(page)
   await deleteUser(page, RESEARCHER_1)
   await deleteUser(page, RESEARCHER_2)
 })

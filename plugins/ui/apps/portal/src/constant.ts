@@ -28,9 +28,11 @@ export enum ConfigTypes {
   NOTEBOOK_GIT_CONFIG = "notebook-git-config",
   DISCLAIMER = "disclaimer",
   DISCLAIMER_DISPLAY = "disclaimer-display",
+  DISCLAIMER_SOURCE = "disclaimer-source",
   HEADER_IMAGE = "header-image",
   DATA_QUALITY_DESCRIPTION = "data-quality-description",
   DATA_QUALITY_DESCRIPTION_DISPLAY = "data-quality-description-display",
+  CUSTOM_FOOTER_LINKS = "custom-footer-links",
 }
 
 export const PUB_SLOT_NAME = "data2evidence";
@@ -49,11 +51,11 @@ export const DatasetMap: Record<SourceDatasetType, CacheDatasetType[]> = {
 export const ResearcherFeatures = ["Notebooks", "Results", "Concepts", "Cohorts", "Analysis"];
 
 export const ActionSelectorMap: Record<DatasetType, ActionValue[]> = {
-  source: ["info", "metadata", "version", "delete", "transform-to-webapi"],
-  fhir: ["info", "metadata", "delete"],
-  non_omop: ["metadata", "permissions", "resources", "delete", "create-cache"],
+  source: ["info", "metadata", "manage-metadata", "delete", "transform-to-webapi"],
+  fhir: ["info", "metadata", "manage-metadata", "delete"],
+  non_omop: ["metadata", "manage-metadata", "permissions", "resources", "delete", "create-cache"],
   omop: [
-    "metadata",
+    "metadata", "manage-metadata",
     "permissions",
     "resources",
     "delete",
@@ -63,9 +65,9 @@ export const ActionSelectorMap: Record<DatasetType, ActionValue[]> = {
     "manage-dashboard",
     "create-cache",
   ],
-  study: ["metadata", "permissions", "resources", "delete"],
+  study: ["metadata", "manage-metadata", "permissions", "resources", "delete"],
   hana__omop: [
-    "metadata",
+    "metadata", "manage-metadata",
     "permissions",
     "resources",
     "delete",
@@ -73,12 +75,13 @@ export const ActionSelectorMap: Record<DatasetType, ActionValue[]> = {
     "data-characterization",
     "setup-semantic-search",
     "manage-dashboard",
+    "transform-to-webapi",
   ],
-  hana__non_omop: ["metadata", "permissions", "resources", "delete", "manage-dashboard"],
-  strategus_analysis: ["metadata", "permissions", "resources", "delete"],
+  hana__non_omop: ["metadata", "manage-metadata", "permissions", "resources", "delete", "manage-dashboard"],
+  strategus_analysis: ["metadata", "manage-metadata", "permissions", "resources", "delete"],
   webapi: [
     "info",
-    "metadata",
+    "metadata", "manage-metadata",
     "permissions",
     "resources",
     "delete",
@@ -88,7 +91,7 @@ export const ActionSelectorMap: Record<DatasetType, ActionValue[]> = {
     "manage-dashboard",
     "refresh-cache",
   ],
-  i2b2: ["metadata", "permissions", "resources", "delete"],
+  i2b2: ["metadata", "manage-metadata", "permissions", "resources", "delete"],
 };
 
 export const InformationPageMap: Record<DatasetType, DatasetInfoTab[]> = {

@@ -17,6 +17,7 @@ class QueryColumns:
     columns_to_copy: Set[str]
     patient_filter_col: str | None
     timestamp_filter_col: str | None
+    utc_timestamp_columns: tuple[str, ...] = ()
 
 
 @dataclass
@@ -45,6 +46,8 @@ class CopyParameters:
     fresh_copy: bool = False
     # Plan and log only: nothing is created, copied or dropped.
     dry_run: bool = False
+    # Results-schema pass only: WebAPI-written tables there survive a refresh.
+    protect_webapi_results: bool = False
 
 
 class DatamartTableConfig(BaseModel):

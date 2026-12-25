@@ -19,7 +19,7 @@
     "dayjs": "^1.11.7",
     "jsonata": "^2.0.3",
     "papaparse": "^5.4.1",
-    "react-monaco-editor": "^0.52.0",
+    "react-monaco-editor": "^0.59.0",
     "react-redux": "^8.0.5",
     "reactflow": "^11.11.4",
     "systemjs": "0.21.6",
@@ -27,7 +27,8 @@
     "pako": "^2.1.0",
     "buffer": "^6.0.3",
     "single-spa": "^6.0.3",
-    "single-spa-react": "^6.0.2"
+    "single-spa-react": "^6.0.2",
+    "ui-react": "workspace:*"
   },
   "peerDependencies": {
     "@d4l/web-components-library": "^3.20.2",
@@ -67,5 +68,15 @@
   "license": "ISC",
   "resolutions": {
     "tar": "^6.1.11"
+  },
+  "nx": {
+    "targets": {
+      "build": {
+        "dependsOn": [{ "target": "build", "projects": ["ui-react"] }]
+      },
+      "build:dev": {
+        "dependsOn": [{ "target": "build", "projects": ["ui-react"] }]
+      }
+    }
   }
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  BookmarkMaterializedCohortStatus,
   IBookmark,
   ICohortDefinition,
   ICohortGeneratorFlowRun,
@@ -23,9 +24,11 @@ import {
 } from "../dto/cohortdefinition.ts";
 import { IWebAPICohortDefinition } from "../api/WebAPIAPI.ts";
 import { BookmarksSchema } from "../api/types.ts";
+import { IExplorationListResponseDto } from "../dto/explorations.ts";
 import { ICohortExpression } from "../types.ts";
 import { TrexDAO } from "../dao/trex.dao.ts";
 import { CohortCacheShapeError } from "../errors/CohortCacheErrors.ts";
+import { deriveBookmarkMaterializedCohortStatus } from "./bookmarkMaterializedCohortStatus.ts";
 
 const MATERIALIZED_COHORT_RETRY_ATTEMPTS = 5;
 const MATERIALIZED_COHORT_RETRY_DELAYS_MS = [500, 1000, 1500, 2000];
@@ -223,10 +226,16 @@ export const createCohortDefinition = async (
   return normalizeCohortDefinitionExpression(cohortDefinition);
 };
 
-export const getCohortDefinitionList = async (
+interface IExplorationListParts {
+  canMaterialize: boolean;
+  bookmarks: IBookmark[];
+  materializedCohorts: IMaterializedCohort[];
+}
+
+const _loadExplorationListParts = async (
   token: string,
   datasetId: string,
-): Promise<ICombinedCohortDefnitionListItem[]> => {
+): Promise<IExplorationListParts> => {
   const bookmarksApi = new BookmarksAPI(token);
   const analyticsSvcAPI = new AnalyticsSvcAPI(token);
   const materializedCohortFetchStartedAt = Date.now();
@@ -270,10 +279,15 @@ export const getCohortDefinitionList = async (
 
   // Return early if dataset cannot materialize cohorts
   if (!canMaterializeCohort) {
-    return parsedbookmarks.map((bookmark) => ({
-      ...bookmark,
-      cohortDefinitionId: undefined as number | undefined,
-    }));
+    return {
+      canMaterialize: false,
+      bookmarks: parsedbookmarks.map((bookmark) => ({
+        ...bookmark,
+        cohortDefinitionId: undefined as number | undefined,
+        materializationStatus: BookmarkMaterializedCohortStatus.NOT_RUN,
+      })),
+      materializedCohorts: [],
+    };
   }
 
   const bookmarkIds = parsedbookmarks.map((bookmark) => bookmark.bmkId);
@@ -351,7 +365,43 @@ export const getCohortDefinitionList = async (
     formattedMaterializedCohorts,
   );
 
-  return [...bookmarksWithId, ...filteredMaterializedCohorts];
+  return {
+    canMaterialize: true,
+    bookmarks: bookmarksWithId,
+    materializedCohorts: filteredMaterializedCohorts,
+  };
+};
+
+export const getCohortDefinitionList = async (
+  token: string,
+  datasetId: string,
+): Promise<ICombinedCohortDefnitionListItem[]> => {
+  const { bookmarks, materializedCohorts } = await _loadExplorationListParts(
+    token,
+    datasetId,
+  );
+  return [...bookmarks, ...materializedCohorts];
+};
+
+export const getExplorationList = async (
+  token: string,
+  datasetId: string,
+): Promise<IExplorationListResponseDto> => {
+  const { canMaterialize, bookmarks, materializedCohorts } =
+    await _loadExplorationListParts(token, datasetId);
+  const cohortsById = new Map(
+    materializedCohorts.map((cohort) => [cohort.id, cohort]),
+  );
+  return {
+    canMaterialize,
+    explorations: bookmarks.map((bookmark) => ({
+      ...bookmark,
+      materializedCohort:
+        bookmark.cohortDefinitionId === undefined
+          ? null
+          : (cohortsById.get(bookmark.cohortDefinitionId) ?? null),
+    })),
+  };
 };
 
 export const getCohortDefinition = async (
@@ -537,13 +587,14 @@ const _readCohortCache = async (
  * Attaches each bookmark's materialized cohort id, matching on the
  * `bookmarkId` carried in the cohort's syntax. Sorts `baseMaterializedCohorts`
  * in place by id, so the highest id wins for a bookmark with several matches
- * and the caller sees the cohorts in id order.
+ * and the caller sees the cohorts in id order. Also sets the materialization
+ * status from the same cohort.
  */
 const _mapBookmarksToCohorts = (
   bookmarks: IBookmark[],
   baseMaterializedCohorts: IBaseMaterializedCohort[],
 ): IBookmark[] => {
-  const bookmarkIdToCohortId = new Map<string, number>();
+  const bookmarkIdToCohort = new Map<string, IBaseMaterializedCohort>();
 
   baseMaterializedCohorts.sort((a, b) => a.id - b.id);
   for (const cohort of baseMaterializedCohorts) {
@@ -558,14 +609,21 @@ const _mapBookmarksToCohorts = (
       continue;
     }
     if (syntax.bookmarkId !== undefined) {
-      bookmarkIdToCohortId.set(syntax.bookmarkId, cohort.id);
+      bookmarkIdToCohort.set(syntax.bookmarkId, cohort);
     }
   }
 
-  return bookmarks.map((bookmark) => ({
-    ...bookmark,
-    cohortDefinitionId: bookmarkIdToCohortId.get(bookmark.bmkId),
-  }));
+  return bookmarks.map((bookmark) => {
+    const cohort = bookmarkIdToCohort.get(bookmark.bmkId);
+    return {
+      ...bookmark,
+      cohortDefinitionId: cohort?.id,
+      materializationStatus: deriveBookmarkMaterializedCohortStatus(
+        bookmark,
+        cohort,
+      ),
+    };
+  });
 };
 
 /**

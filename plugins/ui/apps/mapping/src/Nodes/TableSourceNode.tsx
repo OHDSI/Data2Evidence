@@ -28,7 +28,11 @@ export const TableSourceNode = (props: NodeProps) => {
     }
   };
 
-  const handleBack = () => {
+  // Back from the progress dialog. After a failed scan the Scan data dialog shows a
+  // "Scan failed" toast (#3624).
+  const [lastScanFailed, setLastScanFailed] = useState(false);
+  const handleBack = (failed: boolean) => {
+    setLastScanFailed(failed);
     setScanProgressDialogOpen(false);
     setIsDialogOpen(true);
   };
@@ -60,7 +64,13 @@ export const TableSourceNode = (props: NodeProps) => {
           </div>
         )}
       </div>
-      <ScanDataDialog open={isDialogOpen} onClose={handleScanDataDialogClose} setScanId={setScanId} />
+      <ScanDataDialog
+        open={isDialogOpen}
+        onClose={handleScanDataDialogClose}
+        setScanId={setScanId}
+        lastScanFailed={lastScanFailed}
+        onLastScanFailedSeen={() => setLastScanFailed(false)}
+      />
       <ScanProgressDialog
         open={isScanProgressDialogOpen}
         onBack={handleBack}

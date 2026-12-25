@@ -27,9 +27,24 @@ export default defineConfig(({ command, mode }) => {
     resolve: {
       alias: {
         "~": path.resolve(__dirname, "./src"),
+        "monaco-editor/esm/vs": path.resolve(
+          __dirname,
+          "../../node_modules/monaco-editor/esm/vs"
+        ),
       },
     },
     plugins: [
+      {
+        name: "commonjs-es-import-watch-fix",
+        enforce: "pre",
+        shouldTransformCachedModule({ resolvedSources }) {
+          return Object.values(resolvedSources).some(({ id }) =>
+            id.endsWith("?commonjs-es-import")
+          )
+            ? true
+            : null;
+        },
+      },
       cssInjectedByJsPlugin(),
       react(),
       basicSsl({

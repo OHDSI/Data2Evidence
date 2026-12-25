@@ -145,7 +145,7 @@ function getDistinctValuesFromData(
         jsonWalk
     );
 
-    const searchQueryWhereCondition = ` ${aliasedExpr} LIKE_REGEXPR '${searchQuery}' FLAG 'i'`;
+    const searchQueryWhereCondition = ` ${aliasedExpr} LIKE_REGEXPR '${escapeStringLiteral(searchQuery)}' FLAG 'i'`;
     let whereConditions = "";
     if (aliasedDefAttrFilter) {
         if (aliasedDefInterFilter) {
@@ -179,7 +179,7 @@ function getDistinctValuesFromData(
         }
 
         sQuery = QueryObject.format(
-            `WITH BASEQUERY AS (
+            `SELECT BASEQUERY."value", BASEQUERY."text" FROM (
                 SELECT DISTINCT  ( %UNSAFE )  AS "value" , ${placeholderAliasMap["@REF"]}.%UNSAFE AS "text"
                 %UNSAFE
                 FROM
@@ -188,11 +188,8 @@ function getDistinctValuesFromData(
                 %UNSAFE
                 %UNSAFE
                 ORDER BY "value" ASC
-            ), SELECTQUERY AS (
-                SELECT BASEQUERY."value", BASEQUERY."text" FROM BASEQUERY
-                %UNSAFE
-            )
-            SELECT * FROM SELECTQUERY`,
+            ) BASEQUERY
+            %UNSAFE`,
             aliasedExpr,
             placeholderTableMap["@REF.TEXT"],
             threshold > 0
@@ -215,7 +212,7 @@ function getDistinctValuesFromData(
         );
     } else {
         sQuery = QueryObject.format(
-            `WITH BASEQUERY AS (
+            `SELECT BASEQUERY."value" FROM (
                 SELECT DISTINCT  ( %UNSAFE )  AS "value"
                 %UNSAFE
                 FROM
@@ -223,11 +220,8 @@ function getDistinctValuesFromData(
                 %UNSAFE
                 %UNSAFE
                 ORDER BY "value" ASC
-            ), SELECTQUERY AS (
-                SELECT BASEQUERY."value" FROM BASEQUERY
-                %UNSAFE
-            )
-            SELECT * FROM SELECTQUERY`,
+            ) BASEQUERY
+            %UNSAFE`,
             aliasedExpr,
             threshold > 0
                 ? ` ,COUNT(DISTINCT ${placeholderAliasMap["@PATIENT"]}.
@@ -477,7 +471,9 @@ function getDistinctValuesFromReference(
 
     let placeholderAliasMap = <PholderTableMapType>{
         "@REF": "R",
-        "@SEARCH_QUERY": searchQuery || EMPTY_SEARCH_PLACEHOLDER,
+        "@SEARCH_QUERY": searchQuery
+            ? escapeStringLiteral(searchQuery)
+            : EMPTY_SEARCH_PLACEHOLDER,
         "@RESULT_COHORT_DEF": "RCD",
         "@CDM_COHORT_DEF": "CCD"
     };
@@ -519,6 +515,10 @@ function getDistinctValuesFromReference(
     }
 
     return sQuery;
+}
+
+function escapeStringLiteral(value: string): string {
+    return String(value).replace(/'/g, "''");
 }
 
 function getDescriptionExpression(baseEntity: string, placeholderTableMap: PholderTableMapType) {

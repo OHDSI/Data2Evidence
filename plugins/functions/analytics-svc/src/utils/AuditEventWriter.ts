@@ -82,6 +82,44 @@ export function createAuditEventWriter(): AuditEventWriter {
         : new NdjsonAuditEventWriter();
 }
 
+export type AuditEnvelopeFields = {
+    timestamp: string;
+    eventType: string;
+    resourceType: string;
+    subjectId?: string;
+    traceId?: string;
+    reqUrl?: string;
+};
+
+/**
+ * Wraps an audit payload in the common audit log envelope. Log collectors
+ * parse the flat top-level fields; the full event stays under `message`.
+ */
+export function buildAuditEnvelope(
+    fields: AuditEnvelopeFields,
+    message: AuditEvent
+): AuditEvent {
+    const envelope: AuditEvent = {
+        timestamp: fields.timestamp,
+        "log-type": "audit",
+        "audit-log-type": "access",
+        "service-name": "analytics-svc",
+        "event-type": fields.eventType,
+        "resource-type": fields.resourceType,
+    };
+    if (fields.subjectId) {
+        envelope["subject-id"] = fields.subjectId;
+    }
+    if (fields.traceId) {
+        envelope["trace-id"] = fields.traceId;
+    }
+    if (fields.reqUrl) {
+        envelope["req-url"] = fields.reqUrl;
+    }
+    envelope.message = message;
+    return envelope;
+}
+
 export function createPatientAccessAuditTransport(
     writer: AuditEventWriter = createAuditEventWriter()
 ): AuditTransport {
@@ -93,23 +131,30 @@ export function createPatientAccessAuditTransport(
                     : { message: String(message) };
 
             try {
-                await writer.append(PATIENT_ACCESS_AUDIT_FILE, {
-                    "log-type": "audit",
-                    "audit-log-type": "access",
-                    "service-name": "analytics-svc",
-                    // The routing fields stay at the top level; everything that
-                    // describes the event itself lives under `message`, so a
-                    // collector can route on the former without walking the payload.
-                    message: {
-                        ...eventData,
-                        schemaVersion: 1,
-                        eventType: "patient.access",
-                        actor: {
-                            type: "user",
-                            id: user,
+                const timestamp =
+                    typeof eventData.occurredAt === "string"
+                        ? eventData.occurredAt
+                        : new Date().toISOString();
+                await writer.append(
+                    PATIENT_ACCESS_AUDIT_FILE,
+                    buildAuditEnvelope(
+                        {
+                            timestamp,
+                            eventType: "patient.access",
+                            resourceType: "patient",
+                            subjectId: user,
                         },
-                    },
-                });
+                        {
+                            ...eventData,
+                            schemaVersion: 1,
+                            eventType: "patient.access",
+                            actor: {
+                                type: "user",
+                                id: user,
+                            },
+                        }
+                    )
+                );
             } catch (_error) {
                 // Audit persistence is fail-open. Never echo the event payload
                 // or patient identifier into operational container logs.

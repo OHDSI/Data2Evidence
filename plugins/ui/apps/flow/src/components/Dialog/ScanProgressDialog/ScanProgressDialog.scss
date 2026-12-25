@@ -34,5 +34,14 @@
     display: flex;
     justify-content: space-between;
     padding: 1em;
+
+    .MuiButton-root {
+      text-transform: none;
+    }
+  }
+
+  .scan-progress-dialog__actions-end {
+    display: flex;
+    gap: 1em;
   }
 }

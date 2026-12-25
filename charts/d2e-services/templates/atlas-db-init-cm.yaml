@@ -259,24 +259,40 @@ data:
     JOIN webapi.sec_permission p ON rp.permission_id = p.id
     WHERE p.value = 'trexsql:d2e:*';
   215_researcher_permissions.sql: |
-    -- Researcher concept-set permissions (idempotent, runs on every startup)
+    -- Researcher WebAPI permissions (idempotent, runs on every startup)
     --
-    -- WebAPI 2.99 guards the concept-set uniqueness check with
-    --   isAnyPermitted(anyOf('read:conceptset','write:conceptset'))
-    -- That expression has no isOwner fallback, because the uniqueness query
-    -- crosses entities. The `concept set creator` role holds only
-    -- `create:conceptset`, so a researcher gets HTTP 403 on every save.
+    -- Every researcher holds `cohort creator` and `concept set creator` through
+    -- WEBAPI_RESEARCHER_SCOPES. Those roles need more than WebAPI seeds them with:
     --
-    -- This script only grants. The permission rows belong to the WebAPI flyway
-    -- migration. If a row is absent, the script raises a WARNING and skips the
-    -- grant. Do not create the row here. A hand-made row can collide with a
+    -- * WebAPI 2.99 guards the concept-set uniqueness check with
+    --     isAnyPermitted(anyOf('read:conceptset','write:conceptset'))
+    --   That expression has no isOwner fallback, because the uniqueness query
+    --   crosses entities. With only `create:conceptset`, a researcher gets HTTP 403
+    --   on every save.
+    -- * Atlas enables "New" on the Characterizations, Feature Analyses, Incidence
+    --   Rates and Cohort Pathways tabs only for create:cohort-characterization,
+    --   create:feature-analysis, create:incidence and create:pathway, which no role
+    --   but admin holds.
+    --
+    -- Researchers get create: and read:, never the global write: (#3819). WebAPI
+    -- lets anyone with write:<type> change and delete every item of that type,
+    -- whoever owns it. Owners can already change and delete their own items
+    -- through WebAPI's isOwner check, and an item shared through Atlas's
+    -- permissions dialog gives others write access to that item only. Every
+    -- other check a researcher meets (open, list, name check, copy) accepts
+    -- read:. The revoke block below removes write: from installs that were
+    -- granted it before.
+    --
+    -- This script only grants. The role and permission rows belong to WebAPI's
+    -- flyway migrations. If a row is absent, the script raises a WARNING and skips
+    -- the grant. Do not create the row here. A hand-made row can collide with a
     -- later migration.
 
     DO $$
     DECLARE
+        g RECORD;
         role_id INTEGER;
         perm_id INTEGER;
-        perm TEXT;
         granted INTEGER := 0;
         skipped INTEGER := 0;
     BEGIN
@@ -288,21 +304,26 @@ data:
             RETURN;
         END IF;
 
-        SELECT id INTO role_id FROM webapi.sec_role WHERE name = 'concept set creator';
-        IF role_id IS NULL THEN
-            RAISE WARNING 'Role "concept set creator" not found, skipping researcher concept-set grants';
-            RETURN;
-        END IF;
-
         -- Keep the sequence ahead of explicit ids that flyway can insert.
         PERFORM setval('webapi.sec_role_permission_sequence',
             GREATEST(COALESCE((SELECT MAX(id) FROM webapi.sec_role_permission), 0),
                      (SELECT last_value FROM webapi.sec_role_permission_sequence)) + 1, false);
 
-        FOR perm IN SELECT unnest(ARRAY['read:conceptset', 'write:conceptset']) LOOP
-            SELECT id INTO perm_id FROM webapi.sec_permission WHERE value = perm;
-            IF perm_id IS NULL THEN
-                RAISE WARNING 'Permission % is absent from webapi.sec_permission, skipping grant', perm;
+        FOR g IN SELECT * FROM (VALUES
+            ('concept set creator', 'read:conceptset'),
+            ('cohort creator', 'create:cohort-characterization'),
+            ('cohort creator', 'read:cohort-characterization'),
+            ('cohort creator', 'create:feature-analysis'),
+            ('cohort creator', 'read:feature-analysis'),
+            ('cohort creator', 'create:incidence'),
+            ('cohort creator', 'read:incidence'),
+            ('cohort creator', 'create:pathway'),
+            ('cohort creator', 'read:pathway')
+        ) AS t(role_name, perm) LOOP
+            SELECT id INTO role_id FROM webapi.sec_role WHERE name = g.role_name;
+            SELECT id INTO perm_id FROM webapi.sec_permission WHERE value = g.perm;
+            IF role_id IS NULL OR perm_id IS NULL THEN
+                RAISE WARNING 'Role "%" or permission % is absent, skipping grant', g.role_name, g.perm;
                 skipped := skipped + 1;
                 CONTINUE;
             END IF;
@@ -318,8 +339,45 @@ data:
             END IF;
         END LOOP;
 
-        RAISE NOTICE 'Researcher concept-set grants: % applied, % skipped, role_id %',
-            granted, skipped, role_id;
+        RAISE NOTICE 'Researcher grants: % applied, % skipped', granted, skipped;
+    END $$;
+
+    -- Revoke the global write: grants that earlier versions of this script gave
+    -- (#3391, #3700), so existing installs lose them too (#3819). Runs after the
+    -- grant block, on every startup, and removes only these exact role and
+    -- permission pairs. admin and every other role keep what they have.
+    DO $$
+    DECLARE
+        g RECORD;
+        n INTEGER;
+        revoked INTEGER := 0;
+    BEGIN
+        IF NOT EXISTS (
+            SELECT 1 FROM information_schema.tables
+            WHERE table_schema = 'webapi' AND table_name = 'sec_role_permission'
+        ) THEN
+            RAISE NOTICE 'webapi.sec_role_permission not found, skipping researcher revokes';
+            RETURN;
+        END IF;
+
+        FOR g IN SELECT * FROM (VALUES
+            ('concept set creator', 'write:conceptset'),
+            ('cohort creator', 'write:cohort-characterization'),
+            ('cohort creator', 'write:feature-analysis'),
+            ('cohort creator', 'write:incidence'),
+            ('cohort creator', 'write:pathway')
+        ) AS t(role_name, perm) LOOP
+            DELETE FROM webapi.sec_role_permission rp
+            USING webapi.sec_role r, webapi.sec_permission p
+            WHERE rp.role_id = r.id
+              AND rp.permission_id = p.id
+              AND r.name = g.role_name
+              AND p.value = g.perm;
+            GET DIAGNOSTICS n = ROW_COUNT;
+            revoked := revoked + n;
+        END LOOP;
+
+        RAISE NOTICE 'Researcher revokes: % removed', revoked;
     END $$;
 
     -- Verify
@@ -343,13 +401,124 @@ data:
             FROM webapi.sec_role_permission rp
             JOIN webapi.sec_role r ON rp.role_id = r.id
             JOIN webapi.sec_permission p ON rp.permission_id = p.id
-            WHERE p.value IN ('create:conceptset', 'read:conceptset', 'write:conceptset')
+            WHERE p.value ~ '^(create|read|write):(conceptset|cohort-characterization|feature-analysis|incidence|pathway)$'
             ORDER BY r.name, p.value
         LOOP
-            RAISE NOTICE 'concept-set grant: role %, permission % (%)',
+            RAISE NOTICE 'researcher grant: role %, permission % (%)',
                 rec.role_name, rec.value, rec.description;
         END LOOP;
     END $$;
+  219_source_user_roles.sql: |
+    -- Keep webapi.sec_external_role_map in step with system roles as they are created,
+    -- and repair sources that are missing their "Source user (<key>)" role (idempotent,
+    -- runs on every startup, before 220_external_role_map.sql backfills the map).
+    --
+    -- WebAPI only resolves OIDC role claims through sec_external_role_map, and 220 seeds
+    -- it once per trex start. WebAPI creates "Source user (<key>)" when a dataset is
+    -- registered as a source (SourceService.createSource), so without a trigger users
+    -- granted a new dataset get no Atlas access to it until trex restarts.
+    --
+    -- createSource saves the source before it adds the role and grants it WRITE on the
+    -- source, so a failure in between (or a source inserted by hand) leaves a source no
+    -- role can reach. The repair below recreates the role and grant; the trigger then
+    -- maps it.
+
+    DO $$
+    BEGIN
+        IF NOT EXISTS (
+            SELECT 1 FROM information_schema.tables
+            WHERE table_schema = 'webapi' AND table_name = 'sec_external_role_map'
+        ) THEN
+            RAISE NOTICE 'webapi.sec_external_role_map not found, skipping source user role sync';
+            RETURN;
+        END IF;
+
+        -- The trigger runs inside WebAPI's role insert, so it must never fail: conflicts
+        -- are ignored and it only touches auto-seeded rows. Same claims and description
+        -- as 220, which also prunes anything the trigger misses.
+        BEGIN
+            EXECUTE $ddl$
+                CREATE OR REPLACE FUNCTION webapi.sec_role_sync_external_role_map()
+                RETURNS trigger
+                LANGUAGE plpgsql
+                AS $fn$
+                BEGIN
+                    IF TG_OP = 'UPDATE' THEN
+                        DELETE FROM webapi.sec_external_role_map m
+                        WHERE m.role_id = NEW.id
+                          AND m.description = 'Auto-seeded from webapi.sec_role'
+                          AND (NEW.system_role IS NOT TRUE
+                               OR m.external_claim NOT IN (upper(NEW.name), NEW.name));
+                    END IF;
+
+                    IF NEW.system_role IS TRUE AND NEW.name IS NOT NULL THEN
+                        INSERT INTO webapi.sec_external_role_map (origin, external_claim, role_id, description)
+                        SELECT DISTINCT 'OIDC', claim, NEW.id, 'Auto-seeded from webapi.sec_role'
+                        FROM unnest(ARRAY[upper(NEW.name), NEW.name]) AS claim
+                        ON CONFLICT ON CONSTRAINT unique_origin_claim_role DO NOTHING;
+                    END IF;
+
+                    RETURN NULL;
+                EXCEPTION WHEN OTHERS THEN
+                    -- e.g. WebAPI's DB user may not write the map table; 220 maps the
+                    -- role on the next start instead of failing WebAPI's role insert.
+                    RAISE WARNING 'sec_role_sync_external_role_map: role % not mapped: %', NEW.name, SQLERRM;
+                    RETURN NULL;
+                END
+                $fn$
+            $ddl$;
+
+            -- DROP + CREATE rather than CREATE OR REPLACE TRIGGER, which needs PostgreSQL 14.
+            EXECUTE 'DROP TRIGGER IF EXISTS sec_role_sync_external_role_map ON webapi.sec_role';
+            EXECUTE $ddl$
+                CREATE TRIGGER sec_role_sync_external_role_map
+                AFTER INSERT OR UPDATE OF name, system_role ON webapi.sec_role
+                FOR EACH ROW
+                EXECUTE FUNCTION webapi.sec_role_sync_external_role_map()
+            $ddl$;
+        EXCEPTION WHEN insufficient_privilege THEN
+            RAISE WARNING 'Cannot install the sec_role mapping trigger (%); new source roles will only be mapped on the next trex start', SQLERRM;
+        END;
+    END $$;
+
+    DO $$
+    DECLARE
+        roles_added INTEGER := 0;
+        grants_added INTEGER := 0;
+    BEGIN
+        IF NOT EXISTS (
+            SELECT 1 FROM information_schema.tables
+            WHERE table_schema = 'webapi' AND table_name = 'sec_source'
+        ) THEN
+            RAISE NOTICE 'webapi.sec_source not found, skipping source user role repair';
+            RETURN;
+        END IF;
+
+        INSERT INTO webapi.sec_role (name, system_role)
+        SELECT 'Source user (' || s.source_key || ')', TRUE
+        FROM webapi.source s
+        WHERE s.deleted_date IS NULL
+        ON CONFLICT ON CONSTRAINT sec_role_name_uq DO NOTHING;
+
+        GET DIAGNOSTICS roles_added = ROW_COUNT;
+
+        -- WebAPI grants the source role WRITE on its source (SourceService.createSource).
+        INSERT INTO webapi.sec_source (role_id, source_id, access_type)
+        SELECT r.id, s.source_id, 'WRITE'
+        FROM webapi.source s
+        JOIN webapi.sec_role r
+          ON r.name = 'Source user (' || s.source_key || ')' AND r.system_role IS TRUE
+        WHERE s.deleted_date IS NULL
+        ON CONFLICT DO NOTHING;
+
+        GET DIAGNOSTICS grants_added = ROW_COUNT;
+
+        RAISE NOTICE 'Source user roles: % role(s) and % source grant(s) restored', roles_added, grants_added;
+    END $$;
+
+    -- Do not use psql meta-commands (\gset, \if) in this file: trex applies it over
+    -- the wire protocol, and the simple query protocol parses the whole file before
+    -- executing any of it, so one meta-command stops every statement from running.
   220_external_role_map.sql: |
     -- Seed webapi.sec_external_role_map from webapi.sec_role (idempotent, runs on every startup)
     --
@@ -465,3 +634,23 @@ data:
     WHERE g.name IN ('Imported Cohort Metadata', 'Cohort Review Status')
     GROUP BY g.name, g.multi_selection ORDER BY g.name;
 
+  240_trexdb_source_dialect.sql: |
+    -- Move sources registered under the pre-rename "trexsql" dialect to "trexdb"
+    -- (idempotent, runs on every startup). WebAPI only knows "trexdb"; a source left
+    -- on "trexsql" throws "Unsupported data source dialect" on every use.
+
+    DO $$
+    BEGIN
+        IF NOT EXISTS (
+            SELECT 1 FROM information_schema.tables
+            WHERE table_schema = 'webapi' AND table_name = 'source'
+        ) THEN
+            RAISE NOTICE 'webapi.source not found, skipping trexdb dialect rename';
+            RETURN;
+        END IF;
+
+        UPDATE webapi.source
+        SET source_dialect = 'trexdb',
+            source_connection = regexp_replace(source_connection, '^jdbc:trexsql:', 'jdbc:trexdb:')
+        WHERE source_dialect = 'trexsql';
+    END $$;

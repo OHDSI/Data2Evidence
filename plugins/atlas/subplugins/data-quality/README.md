@@ -14,9 +14,14 @@ a running TREX instance.
 `read:packages`. (`scripts/build-atlas.sh` exports it for you from `GITHUB_TOKEN`
 or `gh auth token`; running npm here directly does not.)
 
+This package imports the built `dist/` of the `@d2e/ui` library, which is not in
+git. Build the library before you start the dev server or run the package checks,
+and build it again after each change to the library.
+
 ```sh
 cd plugins/atlas/subplugins/data-quality
 export NODE_AUTH_TOKEN="${GITHUB_TOKEN:-$(gh auth token)}"
+(cd ../../libs/d2e-ui && npm ci && npm run build)
 npm install
 npm run dev
 ```
@@ -34,6 +39,7 @@ changes automatically. Use query parameters to exercise dashboard states:
 | `?state=no-source` | No selected data source. |
 | `?delay=2000` | Delay responses to inspect loading states. |
 | `?token=late` | Delay token availability to reproduce login initialization. |
+| `?view=checks` | Render the Data quality checks view instead of the dashboard. |
 
 Run the package checks when needed:
 

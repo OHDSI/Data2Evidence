@@ -32,13 +32,6 @@
           "env": "mri-pg-config"
         },
         {
-          "function": "/alp-dataflow-gen-init",
-          "imports": "/alp-dataflow-gen-init/deno.json",
-          "env": "alp-dataflow-gen-init",
-          "waitforEnvVar": "PREFECT_HEALTH_CHECK",
-          "eszip": "/alp-dataflow-gen-init/index.eszip"
-        },
-        {
           "function": "/files-manager-init",
           "imports": "/files-manager-init/deno.json",
           "env": "files-manager"
@@ -62,6 +55,14 @@
           "env": "alp-usermgmt",
           "function": "/alp-idp-migration-init",
           "imports": "/alp-idp-migration-init/deno.json",
+          "afterListen": true
+        },
+        {
+          "function": "/alp-dataflow-gen-init",
+          "imports": "/alp-dataflow-gen-init/deno.json",
+          "env": "alp-dataflow-gen-init",
+          "waitforEnvVar": "PREFECT_HEALTH_CHECK",
+          "eszip": "/alp-dataflow-gen-init/index.eszip",
           "afterListen": true
         },
         {
@@ -378,6 +379,7 @@
           "IDP__AUTO_PROVISION_USERS": "${IDP__AUTO_PROVISION_USERS:-false}",
           "AUTO_GRANT_RESEARCHER_BY_DATASET_CODES": "${AUTO_GRANT_RESEARCHER_BY_DATASET_CODES:-${AZ_AUTO_GRANT_RESEARCHER_BY_DATASET_CODES}}",
           "USER_MGMT__ROLE_SOURCE": "${USER_MGMT__ROLE_SOURCE}",
+          "IDP__ROLE_STORE": "${IDP__ROLE_STORE:-trex}",
           "USERMGMT__AUTO_PROVISION_ENABLED": "${USERMGMT__AUTO_PROVISION_ENABLED:-false}",
           "USERMGMT__AUTO_PROVISION_CONNECTORS": "${USERMGMT__AUTO_PROVISION_CONNECTORS:-}",
           "USERMGMT__AUTO_PROVISION_DEFAULT_TENANT_ID": "${USERMGMT__AUTO_PROVISION_DEFAULT_TENANT_ID:-e0348e4d-2e17-43f2-a3c6-efd752d17c23}",
@@ -513,12 +515,18 @@
           "SUPABASE_STORAGE_JWT_SECRET": "${SUPABASE_STORAGE_JWT_SECRET}",
           "SUPABASE_STORAGE_JWT_TOKEN": "${SUPABASE_STORAGE_JWT_TOKEN}",
           "DATA_TRANSFORMATION_BUCKET": "data-transformation",
+          "RESOURCE_UPLOAD_MAX_FILE_SIZE_MB": "${RESOURCE_UPLOAD_MAX_FILE_SIZE_MB:-25}",
+          "RESOURCE_UPLOAD_ALLOWED_EXTENSIONS": "${RESOURCE_UPLOAD_ALLOWED_EXTENSIONS:-pdf,csv,json,xlsx,docx,sql,md,txt}",
+          "CLAMAV_ENABLED": "${CLAMAV_ENABLED:-false}",
+          "CLAMAV_HOST": "${CLAMAV_HOST:-}",
+          "CLAMAV_PORT": "${CLAMAV_PORT:-3310}",
+          "CLAMAV_TIMEOUT_MS": "${CLAMAV_TIMEOUT_MS:-60000}",
           "NOTEBOOK_TEMPLATE_REPO_URL": "${NOTEBOOK_TEMPLATE_REPO_URL:-https://github.com/data2evidence/templates.git}",
           "NOTEBOOK_TEMPLATE_REPO_BRANCH": "${NOTEBOOK_TEMPLATE_REPO_BRANCH:-main}",
-          "GIT_STUDIES_REPO_URL": "${GIT_STUDIES_REPO_URL:-https://github.com/data2evidence/studies.git}",
-          "GIT_STUDIES_REPO_BRANCH": "${GIT_STUDIES_REPO_BRANCH:-main}",
           "GIT_DASHBOARDS_REPO_URL": "${GIT_DASHBOARDS_REPO_URL:-https://github.com/data2evidence/study_dashboard_templates.git}",
-          "GIT_DASHBOARDS_REPO_BRANCH": "${GIT_DASHBOARDS_REPO_BRANCH:-main}"
+          "GIT_DASHBOARDS_REPO_BRANCH": "${GIT_DASHBOARDS_REPO_BRANCH:-main}",
+          "TREX__SQL_TOKEN": "${TREX__SQL_TOKEN}",
+          "AI_CONFIG_ENCRYPTION_KEY": "${AI_CONFIG_ENCRYPTION_KEY}"
         },
         "files-manager": {
           "PG_ADMIN_PASSWORD": "${PG_ADMIN_PASSWORD}",
@@ -570,7 +578,7 @@
           "DEMO__DB_DEFAULT": "{ \"name\": \"postgres\", \"dialect\": \"postgres\", \"host\": \"demodb\", \"port\": 5432, \"extra\": { \"Internal\": { \"statementTimeout\": 60000, \"queryTimeout\": 60000, \"idleTimeoutMillis\": 300000, \"idleInTransactionSessionTimeout\": 300000, \"max\": 50 } }, \"authenticationMode\": \"Password\", \"credentials\": []}",
           "DEMO__DB_USER": "${DEMO__DB_USER:-postgres}",
           "DEMO__DB_PASSWORD": "${DEMO__DB_PASSWORD:-mypass}",
-          "DEMO__DATASET": "{ \"tokenStudyCode\": \"demo\", \"type\": \"webapi\", \"tenantId\": \"e0348e4d-2e17-43f2-a3c6-efd752d17c23\", \"schemaOption\": \"existing_cdm\", \"dialect\": \"postgres\", \"dataModel\": \"omop5-4\", \"plugin\": \"omop_cdm_plugin\", \"paConfigId\": \"4fce3cb7-32bf-4b46-8cba-32e4f77a14dd\", \"visibilityStatus\": \"DEFAULT\", \"detail\": { \"name\": \"Demo dataset\", \"summary\": \"Demo dataset\", \"description\": \"Demo dataset\", \"showRequestAccess\": false }, \"dashboards\": [], \"attributes\": [], \"tags\": [], \"cacheDatasetName\": \"Demo dataset\", \"cacheDatasetType\": \"omop\" }",
+          "DEMO__DATASET": "{ \"tokenStudyCode\": \"demo\", \"type\": \"webapi\", \"tenantId\": \"e0348e4d-2e17-43f2-a3c6-efd752d17c23\", \"schemaOption\": \"existing_cdm\", \"dialect\": \"postgres\", \"dataModel\": \"omop5-4\", \"plugin\": \"omop_cdm_plugin\", \"paConfigId\": \"4fce3cb7-32bf-4b46-8cba-32e4f77a14dd\", \"visibilityStatus\": \"DEFAULT\", \"detail\": { \"name\": \"Demo dataset\", \"summary\": \"Demo dataset\", \"description\": \"Demo dataset\", \"showRequestAccess\": false }, \"dashboards\": [], \"attributes\": [], \"tags\": [] }",
           "IDP__INITIAL_USER__NAME": "${IDP__INITIAL_USER__NAME:-admin}",
           "IDP__INITIAL_USER__DOMAIN": "${IDP__INITIAL_USER__DOMAIN:-d2e.local}"
         },
@@ -585,7 +593,6 @@
           "DUCKDB__DATA_FOLDER": "/app/duckdb_data/cache",
           "FHIR_SCHEMA_JSON_PATH": "/home/docker/fhir",
           "PYTHON_VERIFY_SSL": "false",
-          "LB__LOG_LEVEL": "${LB__LOG_LEVEL:-FINE}",
           "ALP__SYSTEM_ID": "${ALP__SYSTEM_ID:-alp-research}",
           "EXCLUDE_ANALYSIS_IDS": "${EXCLUDE_ANALYSIS_IDS}",
           "DC_HANA_READ_ROLE": "${DC_HANA_READ_ROLE}",
@@ -594,9 +601,6 @@
           "D2E_DUCKDB_THREADS": "${D2E_DUCKDB_THREADS:-4}",
           "OHDSI__R_COHORT_GENERATOR_MODULE_SETTINGS_URL": "https://raw.githubusercontent.com/OHDSI/CohortGeneratorModule/v0.3.0/SettingsFunctions.R",
           "OHDSI__R_COHORT_DIAGNOSTICS_MODULE_SETTINGS_URL": "https://raw.githubusercontent.com/OHDSI/CohortDiagnosticsModule/v0.2.0/SettingsFunctions.R",
-          "LIQUIBASE_PATH": "",
-          "HANA__DRIVER_CLASS_PATH": "${HANA__DRIVER_CLASS_PATH:-/app/inst/drivers/ngdbc-latest.jar}",
-          "POSTGRES__DRIVER_CLASS_PATH": "${POSTGRES__DRIVER_CLASS_PATH:-/app/inst/drivers/postgresql-42.3.1.jar}",
           "IDP__ALP_DATA_CLIENT_ID": "${LOGTO__D2E_DATA__CLIENT_ID}",
           "IDP__ALP_DATA__CLIENT_SECRET": "${LOGTO__D2E_DATA__CLIENT_SECRET}",
           "DATABASE_CREDENTIALS": "{}",
@@ -718,6 +722,7 @@
           "usermgmt.user.add",
           "usermgmt.setup",
           "portal.dataset.systemAdmin.read",
+          "portal.dataset.accessible.read",
           "portal.dataset.read",
           "portal.dataset.exist",
           "portal.dataset.add",
@@ -744,6 +749,8 @@
           "portal.config.read",
           "portal.configSecret.read",
           "portal.config.write",
+          "portal.aiConfig.read",
+          "portal.aiConfig.write",
           "portal.userArtifact.read",
           "portal.userArtifact.write",
           "portal.userArtifact.delete",
@@ -753,7 +760,6 @@
           "portal.supabaseStorage.write",
           "portal.supabaseStorage.delete",
           "portal.notebook.systemAdmin.write",
-          "portal.gitStudies.read",
           "portal.gitDashboard.read",
           "dataflowmgmt.dataflow.flowRun.results.read",
           "dataflowmgmt.dataflow.read",
@@ -950,7 +956,8 @@
           "dataflowmgmt.prefect.flowRun.state",
           "dataflowmgmt.dataflow.read",
           "portal.supabaseStorage.read",
-          "portal.supabaseStorage.write"
+          "portal.supabaseStorage.write",
+          "portal.dataset.accessible.read"
         ]
       },
       "scopes": [
@@ -1318,6 +1325,15 @@
           ]
         },
         {
+          "path": "^/usermgmt/api/study/access-request/user/(.+)",
+          "scopes": [
+            "usermgmt.studyAccessRequest.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
           "path": "^/usermgmt/api/study/access-request",
           "scopes": [
             "usermgmt.studyAccessRequest.add"
@@ -1526,6 +1542,15 @@
           ]
         },
         {
+          "path": "^/system-portal/dataset/list/accessible$",
+          "scopes": [
+            "portal.dataset.accessible.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
           "path": "^/system-portal/dataset/list$",
           "scopes": [
             "portal.dataset.read"
@@ -1580,6 +1605,15 @@
           ]
         },
         {
+          "path": "^/system-portal/webapi/resync-sources$",
+          "scopes": [
+            "portal.dataset.update"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
           "path": "^/system-portal/dataset/(.*)/cache-status$",
           "scopes": [
             "portal.dataset.read"
@@ -1625,12 +1659,30 @@
           ]
         },
         {
+          "path": "^/system-portal/dataset/resource/config$",
+          "scopes": [
+            "portal.dataset.resource.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
           "path": "^/system-portal/dataset/resource/(.*)/download$",
           "scopes": [
             "portal.dataset.resource.download"
           ],
           "httpMethods": [
             "GET"
+          ]
+        },
+        {
+          "path": "^/system-portal/dataset/resource/check$",
+          "scopes": [
+            "portal.dataset.resource.add"
+          ],
+          "httpMethods": [
+            "POST"
           ]
         },
         {
@@ -1923,6 +1975,43 @@
           ]
         },
         {
+          "path": "^/system-portal/ai-config/[^/]+/activate$",
+          "scopes": [
+            "portal.aiConfig.write"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "path": "^/system-portal/ai-config/[^/]+$",
+          "scopes": [
+            "portal.aiConfig.write"
+          ],
+          "httpMethods": [
+            "PUT",
+            "DELETE"
+          ]
+        },
+        {
+          "path": "^/system-portal/ai-config$",
+          "scopes": [
+            "portal.aiConfig.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/system-portal/ai-config$",
+          "scopes": [
+            "portal.aiConfig.write"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
           "path": "^/system-portal/user-artifact/bookmarks/list$",
           "scopes": [
             "portal.userArtifact.bookmarks.read"
@@ -2166,24 +2255,6 @@
           ],
           "httpMethods": [
             "DELETE"
-          ]
-        },
-        {
-          "path": "^/system-portal/git-studies/studies",
-          "scopes": [
-            "portal.gitStudies.read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
-          "path": "^/system-portal/git-studies/study/strategus",
-          "scopes": [
-            "portal.gitStudies.read"
-          ],
-          "httpMethods": [
-            "GET"
           ]
         },
         {

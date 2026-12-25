@@ -67,6 +67,7 @@ class SupportedDatabaseDialects(str, Enum):
     DUCKDB = "duckdb"
     BIGQUERY = "bigquery"
     SNOWFLAKE = "snowflake"
+    DATABRICKS = "databricks"
     TREX = "trex"
 
 
@@ -82,7 +83,6 @@ class InternalPluginType(str, Enum):
     DATA_CHARACTERIZATION = "data_characterization_plugin"
     DATA_QUALITY = "dqd_plugin"
     COHORT_GENERATOR = "cohort_generator_plugin"
-    I2B2 = "i2b2_plugin"
     DUCK_DB = "create_cachedb_file_plugin"
     DATAFLOW_UI = "dataflow_ui_plugin"
     R_CDM = "r_cdm_plugin"
@@ -92,21 +92,6 @@ class InternalPluginType(str, Enum):
     def values():
         return InternalPluginType._value2member_map_
 
-
-class EntityCountDistributionType(BaseModel):
-    OBSERVATION_PERIOD_COUNT: str
-    DEATH_COUNT: str
-    VISIT_OCCURRENCE_COUNT: str
-    VISIT_DETAIL_COUNT: str
-    CONDITION_OCCURRENCE_COUNT: str
-    DRUG_EXPOSURE_COUNT: str
-    PROCEDURE_OCCURRENCE_COUNT: str
-    DEVICE_EXPOSURE_COUNT: str
-    MEASUREMENT_COUNT: str
-    OBSERVATION_COUNT: str
-    NOTE_COUNT: str
-    EPISODE_COUNT: str
-    SPECIMEN_COUNT: str
 
 
 class AuthToken(RunInput):

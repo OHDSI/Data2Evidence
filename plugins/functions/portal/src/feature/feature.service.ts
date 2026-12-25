@@ -10,12 +10,6 @@ import { FeatureRepository } from './repository/feature.repository.ts'
 export class FeatureService {
   private readonly NON_PLUGIN_FEATURES = [
     {
-      featureFlag: 'atlas',
-      name: 'Atlas (experimental)',
-      nameI18nKey: 'FEATURE__ATLAS',
-      defaultEnabled: true
-    },
-    {
       featureFlag: 'pythia',
       name: 'Pythia (Atlas AI assistant) (experimental)',
       nameI18nKey: 'FEATURE__PYTHIA',
@@ -61,6 +55,12 @@ export class FeatureService {
       featureFlag: 'aiAssistant',
       name: 'AI assistant',
       nameI18nKey: 'FEATURE__AI_ASSISTANT',
+      defaultEnabled: false
+    },
+    {
+      featureFlag: 'aiConfigManagement',
+      name: 'AI Configuration Management (experimental)',
+      nameI18nKey: 'FEATURE__AI_CONFIG_MANAGEMENT',
       defaultEnabled: false
     },
     {

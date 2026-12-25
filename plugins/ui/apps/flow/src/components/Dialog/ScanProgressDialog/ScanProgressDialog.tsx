@@ -18,7 +18,8 @@ import "./ScanProgressDialog.scss";
 
 interface ScanProgressDialogProps {
   open: boolean;
-  onBack: () => void;
+  // Back to the Scan data dialog; `failed` says whether this scan failed (#3624).
+  onBack: (failed: boolean) => void;
   onClose?: (type: CloseDialogType) => void;
   nodeId: string;
   scanId: string;
@@ -49,8 +50,6 @@ export const ScanProgressDialog: FC<ScanProgressDialogProps> = ({
   const [log, setLog] = useState<string>("");
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const updateNodeInternals = useUpdateNodeInternals();
-  // setTableSourceHandles
-  // setScannedSchema
   const [getFlowRunStatus] = useLazyGetFlowRunStatusQuery();
   const [getSourceSchemaByFlowRunId] = useLazyGetSourceSchemaByFlowRunIdQuery();
   const [getScanReport] = useLazyGetScanReportQuery();
@@ -62,6 +61,7 @@ export const ScanProgressDialog: FC<ScanProgressDialogProps> = ({
     setLog("");
     setProgress(0);
     setScanCompleted(false);
+    setScanFailed(false);
   }, []);
 
   const handleClose = useCallback(
@@ -80,7 +80,7 @@ export const ScanProgressDialog: FC<ScanProgressDialogProps> = ({
     }
   }, [scanId]);
 
-  const handleLinkTables = useCallback(async () => {
+  const handleApply = useCallback(async () => {
     try {
       setLoading(true);
 
@@ -137,9 +137,9 @@ export const ScanProgressDialog: FC<ScanProgressDialogProps> = ({
   }, [scanId]);
 
   const handleBack = useCallback(() => {
-    onBack();
+    onBack(scanFailed);
     handleClear();
-  }, []);
+  }, [onBack, scanFailed]);
 
   useEffect(() => {
     if (open && scanId !== "" && !scanCompleted) {
@@ -179,22 +179,24 @@ export const ScanProgressDialog: FC<ScanProgressDialogProps> = ({
         >
           Back
         </Button>
-        <Button
-          onClick={handleSaveReport}
-          variant="contained"
-          color="primary"
-          disabled={!scanCompleted || scanFailed}
-        >
-          Save report
-        </Button>
-        <Button
-          onClick={handleLinkTables}
-          variant="contained"
-          color="primary"
-          disabled={!scanCompleted || loading || scanFailed}
-        >
-          Link tables
-        </Button>
+        <div className="scan-progress-dialog__actions-end">
+          <Button
+            onClick={handleSaveReport}
+            variant="contained"
+            color="primary"
+            disabled={!scanCompleted || scanFailed}
+          >
+            Save report
+          </Button>
+          <Button
+            onClick={handleApply}
+            variant="contained"
+            color="primary"
+            disabled={!scanCompleted || loading || scanFailed}
+          >
+            Apply
+          </Button>
+        </div>
       </div>
     </Dialog>
   );

@@ -3,10 +3,12 @@ import { Service } from 'typedi'
 import https from 'https'
 import { createLogger } from '../Logger'
 import { env, services } from '../env'
-import { IClientCredentials, OpenIDAPI } from './OpenIDAPI'
+import { IClientCredentials, ITokenResponse, OpenIDAPI } from './OpenIDAPI'
 import { Logger } from 'winston'
 
 type ITokenExchangeOptions = Omit<IClientCredentials, 'clientId' | 'clientSecret' | 'scope'>
+
+const TOKEN_EXPIRY_MARGIN_MS = 60_000
 
 @Service()
 export abstract class BaseIDPAPI {
@@ -15,6 +17,7 @@ export abstract class BaseIDPAPI {
   protected readonly issuerUrl: string
 
   private readonly httpsAgent: https.Agent
+  private readonly tokenCache = new Map<string, { token: ITokenResponse; expiresAt: number }>()
 
   constructor() {
     this.baseUrl = env.IDP_BASE_URL!
@@ -51,6 +54,23 @@ export abstract class BaseIDPAPI {
   }
 
   protected async getToken(scope: string, params?: ITokenExchangeOptions) {
+    const cacheKey = JSON.stringify([scope, params ?? {}])
+    const cached = this.tokenCache.get(cacheKey)
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.token
+    }
+
+    const token = await this.requestToken(scope, params)
+    if (token?.access_token && token.expires_in) {
+      this.tokenCache.set(cacheKey, {
+        token,
+        expiresAt: Date.now() + token.expires_in * 1000 - TOKEN_EXPIRY_MARGIN_MS
+      })
+    }
+    return token
+  }
+
+  private async requestToken(scope: string, params?: ITokenExchangeOptions) {
     if (!this.issuerUrl) {
       this.logger.error('IDP_BASE_URL is not defined')
       throw new Error('IDP_BASE_URL is not defined')

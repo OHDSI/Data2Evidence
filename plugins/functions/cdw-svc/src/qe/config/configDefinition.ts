@@ -1,7 +1,19 @@
 import { ruleValidator as rulesLib } from "@alp/alp-config-utils";
 import { getTablePlaceholdersFromExpression } from "../utils/queryutils";
-export const allowedPlaceholderRegex =
-  /^((((?!(_SYS|SYS|SYSTEM|HANA_XS_BASE))(\w+)|(_SYS_BIC))|("((?!(_SYS|SYS|SYSTEM|HANA_XS_BASE))([^\]]+)|(_SYS_BIC))"))\."([^"]*)")|^("([^"]*)")$/i;
+
+// A schema must not be a HANA system schema, except _SYS_BIC.
+const NOT_SYSTEM_SCHEMA = "(?!(_SYS|SYS|SYSTEM|HANA_XS_BASE))";
+const UNQUOTED_SCHEMA = `(${NOT_SYSTEM_SCHEMA}\\w+|_SYS_BIC)`;
+const QUOTED_SCHEMA = `"(${NOT_SYSTEM_SCHEMA}[^\\]]+|_SYS_BIC)"`;
+// Resolved at query time to the dataset's own schemas.
+const SCHEMA_PLACEHOLDER = "\\$\\$(SCHEMA|VOCAB_SCHEMA)\\$\\$";
+const QUOTED_TABLE = '"[^"]*"';
+
+// Accepts schema."table" or "table".
+export const allowedPlaceholderRegex = new RegExp(
+  `^((${UNQUOTED_SCHEMA}|${QUOTED_SCHEMA}|${SCHEMA_PLACEHOLDER})\\.${QUOTED_TABLE}|${QUOTED_TABLE})$`,
+  "i"
+);
 
 export function getDefinition(tableMapping: any) {
   // Ensure cohort definition placeholders are always defined
@@ -201,10 +213,34 @@ export function getDefinition(tableMapping: any) {
     mandatory: false,
     type: "array",
     strict: true,
+    rules: [
+      {
+        name: "Each parent interaction can only be mapped once",
+        messageKey: "HPH_CDM_CFG_VALID_DUPLICATE_PARENT_INTERACTION",
+        rule: new rulesLib.UniqueValidation(
+          new rulesLib.ChildPropertySelector(
+            new rulesLib.BaseSelector(),
+            "parentInteraction"
+          )
+        ),
+      },
+    ],
     children: [
       {
         type: "object",
         children: [
+          {
+            name: "parentMappingInteractionLabel",
+            mandatory: false,
+            type: "string",
+          },
+          {
+            name: "parentInteraction",
+            mandatory: true,
+            type: "string",
+            regex:
+              "^patient\\.(interactions|conditions\\.[0-9a-zA-Z_]+\\.interactions)\\.[0-9a-zA-Z_]+$",
+          },
           {
             name: "currentMappingInteractionId",
             mandatory: false,
@@ -214,7 +250,7 @@ export function getDefinition(tableMapping: any) {
           },
           {
             name: "parentMappingInteraction",
-            mandatory: false,
+            mandatory: true,
             type: "string",
             isExpression: false,
             regex: "^@(" + sPlaceholders + ")$",

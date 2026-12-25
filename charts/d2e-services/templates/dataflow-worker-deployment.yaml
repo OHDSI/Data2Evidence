@@ -1,21 +1,34 @@
+{{- /* One worker per Prefect work queue; trex puts each flow's deployment on
+its plugin's trex.flow.workQueue. The studies and etl workers are off unless
+dataflowWorker.<queue>.enabled is true. */}}
+{{- $workers := list (dict "queue" "default" "suffix" "" "image" "d2e-dataflow-gen-worker") }}
+{{- $cfg := .Values.dataflowWorker | default dict }}
+{{- if dig "studies" "enabled" false $cfg }}
+{{- $workers = append $workers (dict "queue" "studies" "suffix" "-studies" "image" "d2e-dataflow-gen-worker-studies") }}
+{{- end }}
+{{- if dig "etl" "enabled" false $cfg }}
+{{- $workers = append $workers (dict "queue" "etl" "suffix" "-etl" "image" "d2e-dataflow-gen-worker-etl") }}
+{{- end }}
+{{- range $w := $workers }}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   labels:
-    profile: d2e-dataflow-worker
-  name: "{{ .Release.Name }}-{{ .Chart.Name }}-dataflow-worker"
-  namespace: {{ .Release.Namespace }}
+    profile: d2e-dataflow-worker{{ $w.suffix }}
+  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}-dataflow-worker{{ $w.suffix }}"
+  namespace: {{ $.Release.Namespace }}
 spec:
   replicas: 1
   selector:
     matchLabels:
-      profile: d2e-dataflow-worker
+      profile: d2e-dataflow-worker{{ $w.suffix }}
   strategy:
     type: Recreate
   template:
     metadata:
       labels:
-        profile: d2e-dataflow-worker
+        profile: d2e-dataflow-worker{{ $w.suffix }}
     spec:
       serviceAccountName: dataflow-gen-svc-acc
       restartPolicy: Always
@@ -37,12 +50,12 @@ spec:
           # --no-check-certificate bypass. The worker image is already pulled for
           # this pod and ships curl (see its Dockerfile), which verifies chain and
           # hostname by default.
-          image: ghcr.io/ohdsi/d2e-dataflow-gen-worker:{{ .Values.global.image.tag }}
+          image: ghcr.io/ohdsi/{{ $w.image }}:{{ $.Values.global.image.tag }}
           command:
             [
               "sh",
               "-c",
-              "[ -s /etc/d2e/tls/ca.pem ] || { echo 'FATAL: /etc/d2e/tls/ca.pem is missing or empty -- the d2e-tls volume is not mounted, or global.secrets.TLS__INTERNAL__CA_CRT is empty. Refusing to poll dependencies without the internal trust anchor.' >&2; exit 1; }; grep -q '^-----BEGIN CERTIFICATE-----$' /etc/d2e/tls/ca.pem || { echo 'FATAL: /etc/d2e/tls/ca.pem is not a PEM certificate. Refusing to poll dependencies with an untrusted CA.' >&2; exit 1; }; openssl x509 -in /etc/d2e/tls/ca.pem -noout -checkend 0 || { echo 'FATAL: /etc/d2e/tls/ca.pem is not a valid or is an expired certificate. Refusing to poll dependencies with it.' >&2; exit 1; }; until curl -sf --cacert /etc/d2e/tls/ca.pem https://trex.{{ .Release.Namespace }}.svc.cluster.local:443/trex/_internal/health >/dev/null && curl -sf --cacert /etc/d2e/tls/ca.pem https://dataflow-gen.{{ .Release.Namespace }}.svc.cluster.local:443/d2e/api/health >/dev/null; do echo 'waiting for trex and dataflow-gen ...'; sleep {{ .Values.dataflowWorker.readinessSleep }}; done",
+              "[ -s /etc/d2e/tls/ca.pem ] || { echo 'FATAL: /etc/d2e/tls/ca.pem is missing or empty -- the d2e-tls volume is not mounted, or global.secrets.TLS__INTERNAL__CA_CRT is empty. Refusing to poll dependencies without the internal trust anchor.' >&2; exit 1; }; grep -q '^-----BEGIN CERTIFICATE-----$' /etc/d2e/tls/ca.pem || { echo 'FATAL: /etc/d2e/tls/ca.pem is not a PEM certificate. Refusing to poll dependencies with an untrusted CA.' >&2; exit 1; }; openssl x509 -in /etc/d2e/tls/ca.pem -noout -checkend 0 || { echo 'FATAL: /etc/d2e/tls/ca.pem is not a valid or is an expired certificate. Refusing to poll dependencies with it.' >&2; exit 1; }; until curl -sf --cacert /etc/d2e/tls/ca.pem https://trex.{{ $.Release.Namespace }}.svc.cluster.local:443/trex/_internal/health >/dev/null && curl -sf --cacert /etc/d2e/tls/ca.pem https://dataflow-gen.{{ $.Release.Namespace }}.svc.cluster.local:443/d2e/api/health >/dev/null; do echo 'waiting for trex and dataflow-gen ...'; sleep {{ $.Values.dataflowWorker.readinessSleep }}; done",
             ]
           volumeMounts:
             - mountPath: /etc/d2e/tls
@@ -55,6 +68,7 @@ spec:
             limits:
               cpu: 100m
               memory: 100Mi
+        {{- if eq $w.queue "default" }}
         - name: supabase-storage-post-init
           env:
             - name: PGPORT
@@ -62,15 +76,15 @@ spec:
             - name: PGHOST
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: POSTGRES_HOST
             - name: PGDATABASE
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: POSTGRES_CONFIG_DB
-            # supabase-storage connects as POSTGRES_SUPERUSER (see
-            # STORAGE__JDBC__URL), so on a fresh install it owns storage.objects
+            # trex's embedded storage connects as POSTGRES_SUPERUSER, so on a
+            # fresh install it can own storage.objects
             # and only that role can disable RLS on it. Connecting as the config
             # admin user failed with "must be owner of table objects" on every
             # greenfield deploy; it worked on older installs only because their
@@ -78,17 +92,17 @@ spec:
             - name: PGUSER
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: POSTGRES_SUPERUSER
             - name: PGPASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: POSTGRES_SUPERUSER_PASSWORD
             - name: POSTGRES_CONFIG_ADMIN_USER
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: POSTGRES_CONFIG_ADMIN_USER
           command: ["/bin/sh"]
           args:
@@ -98,6 +112,8 @@ spec:
                { psql -c \"GRANT ${POSTGRES_CONFIG_ADMIN_USER} TO CURRENT_USER;\" ||
                  echo 'Could not join the config admin role - relying on existing membership'; } &&
                psql -c 'ALTER TABLE IF EXISTS storage.objects DISABLE ROW LEVEL SECURITY;' &&
+               psql -c 'DROP POLICY IF EXISTS d2e_service_role_all ON storage.objects;' &&
+               psql -c 'CREATE POLICY d2e_service_role_all ON storage.objects FOR ALL TO service_role USING (true) WITH CHECK (true);' &&
                psql -c 'DROP VIEW IF EXISTS public.objects CASCADE;' &&
                psql -c 'CREATE VIEW public.objects AS SELECT * FROM storage.objects;' &&
                psql -c 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.objects TO service_role;' &&
@@ -120,22 +136,22 @@ spec:
             - name: PG__HOST
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: POSTGRES_HOST
             - name: PG__USER
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: POSTGRES_SUPERUSER
             - name: PG__PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: POSTGRES_SUPERUSER_PASSWORD
             - name: PG__DB_NAME
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: POSTGRES_CONFIG_DB
             - name: PREFECT_API_DATABASE_CONNECTION_URL
               value: postgresql+asyncpg://$(PG__USER):$(PG__PASSWORD)@$(PG__HOST):5432/$(PG__DB_NAME)
@@ -157,16 +173,17 @@ spec:
           ports:
             - containerPort: 41120
               protocol: TCP
+        {{- end }}
       volumes:
         - name: d2e-worker-cm
           configMap:
-            name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+            name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
         # Internal CA only: nothing in this pod terminates TLS, so the private
         # key stays out. 0444 because a CA certificate is public material and
         # every consumer must be able to read it whatever user it runs as.
         - name: d2e-tls
           secret:
-            secretName: "{{ .Release.Name }}-{{ .Chart.Name }}"
+            secretName: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
             items:
               - key: TLS__INTERNAL__CA_CRT
                 path: ca.pem
@@ -179,11 +196,11 @@ spec:
             - name: D2E_SWAP_LIMIT
               value: "4G"
             - name: D2E_DUCKDB_MEMORY_LIMIT
-              value: {{ .Values.dataflowWorker.duckdb.memoryLimit | quote }}
+              value: {{ $.Values.dataflowWorker.duckdb.memoryLimit | quote }}
             - name: D2E_DUCKDB_THREADS
-              value: {{ .Values.dataflowWorker.duckdb.threads | quote }}
+              value: {{ $.Values.dataflowWorker.duckdb.threads | quote }}
             - name: DOCKER_REGISTRY_URL
-              value: {{ .Values.global.dockerRegistryUrl | quote }}
+              value: {{ $.Values.global.dockerRegistryUrl | quote }}
             - name: NODE_ENV
               value: development
             - name: DATAFLOW_MGMT__FLOWS__RESULTS_SB_NAME
@@ -195,12 +212,12 @@ spec:
             - name: IDP__ALP_DATA__CLIENT_ID
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: LOGTO__DATA_CLIENT_ID
             - name: IDP__ALP_DATA__CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: LOGTO__DATA_CLIENT_SECRET
             - name: DUCKDB__DATA_FOLDER
               value: /app/duckdb_data
@@ -219,33 +236,38 @@ spec:
             - name: PG__HOST
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: POSTGRES_HOST
             - name: PG__USER
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: POSTGRES_CONFIG_ADMIN_USER
             - name: PG__PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: POSTGRES_CONFIG_ADMIN_PASSWORD
             - name: PG__DB_NAME
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: POSTGRES_CONFIG_DB
             - name: PREFECT_API_DATABASE_CONNECTION_URL
               value: postgresql+asyncpg://$(PG__USER):$(PG__PASSWORD)@$(PG__HOST):5432/$(PG__DB_NAME)
             - name: PREFECT_API_URL
-              value: https://dataflow-gen.{{ .Release.Namespace }}.svc.cluster.local:443/d2e/api
+              value: https://dataflow-gen.{{ $.Release.Namespace }}.svc.cluster.local:443/d2e/api
+            - name: D2E_WORKER_QUEUE
+              value: {{ $w.queue | quote }}
             - name: INSTALL_SQLALCHEMY_HANA
               value: "true"
             - name: TREX_STORAGE_URL
-              value: "https://trex.{{ .Release.Namespace }}.svc.cluster.local:443/plugins/trex/storage-api"
+              value: "https://trex.{{ $.Release.Namespace }}.svc.cluster.local:443/trex/storage/v1"
             - name: TREX_STORAGE_SERVICE_KEY
-              value: ""
+              valueFrom:
+                secretKeyRef:
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
+                  key: SUPABASE_STORAGE_JWT_TOKEN
             - name: PREFECT_API_ENABLE_HTTP2
               value: "False"
             - name: PREFECT_WORKER_WEBSERVER_HOST
@@ -259,7 +281,7 @@ spec:
             - name: PREFECT_EVENTS_ENABLED
               value: "false"
             - name: DB_CREDENTIALS_MGR__API_URL
-              value: "https://trex.{{ .Release.Namespace }}.svc.cluster.local:443/db-credentials/db/"
+              value: "https://trex.{{ $.Release.Namespace }}.svc.cluster.local:443/db-credentials/db/"
             - name: DOCKER_REGISTRY_USERNAME
               value: dummy
             - name: DOCKER_REGISTRY_PASSWORD
@@ -267,17 +289,17 @@ spec:
             - name: DB_CREDENTIALS__PRIVATE_KEY
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: DB_CREDENTIALS__PRIVATE_KEY
             - name: IDP__ALP_SVC__CLIENT_ID
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: LOGTO__SVC_CLIENT_ID
             - name: IDP__ALP_SVC__CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: LOGTO__SVC_CLIENT_SECRET
             - name: IDP__SCOPE
               value: "https://alp-default"
@@ -286,29 +308,29 @@ spec:
             - name: SERVICE_ROUTES
               valueFrom:
                 configMapKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: SERVICE_ROUTES
             - name: TLS__INTERNAL__CA_CRT
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: TLS__INTERNAL__CA_CRT
             # cohort_discovery: Hutch Relay Task API connection, shared across
             # every dataset's poller runs
             - name: TASK_API_BASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: TASK_API_BASE_URL
             - name: TASK_API_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: TASK_API_USERNAME
             - name: TASK_API_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
                   key: TASK_API_PASSWORD
             - name: TASK_API_TYPE
               value: "a"
@@ -352,9 +374,10 @@ spec:
               python -c 'import certifi; open(certifi.where(), "a").write("\n" + open("/etc/d2e/tls/ca.pem").read() + "\n")';
               prefect work-pool create "${PREFECT_POOL:-process-pool}" --type ${WORKPOOL_TYPE:-process};
               prefect worker start --pool "${PREFECT_POOL:-process-pool}" --type ${WORKPOOL_TYPE:-process}
-              --name prefect-${WORKPOOL_TYPE:-process}-worker --with-healthcheck
-              --limit {{ .Values.dataflowWorker.flowRunLimit | default 3 }}
-          image: ghcr.io/ohdsi/d2e-dataflow-gen-worker:{{ .Values.global.image.tag }}
+              --work-queue {{ $w.queue }}
+              --name prefect-${WORKPOOL_TYPE:-process}-worker-{{ $w.queue }} --with-healthcheck
+              --limit {{ $.Values.dataflowWorker.flowRunLimit | default 3 }}
+          image: ghcr.io/ohdsi/{{ $w.image }}:{{ $.Values.global.image.tag }}
           imagePullPolicy: Always
           volumeMounts:
             - mountPath: /opt/prefect/libs/baseJobTemplate.json
@@ -364,7 +387,7 @@ spec:
               name: d2e-tls
               readOnly: true
           resources:
-            {{- toYaml .Values.global.resources.dataflowGenWorker | nindent 12 }}
+            {{- toYaml $.Values.global.resources.dataflowGenWorker | nindent 12 }}
           livenessProbe:
             exec:
               command:
@@ -380,3 +403,4 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 30
         
+{{- end }}
