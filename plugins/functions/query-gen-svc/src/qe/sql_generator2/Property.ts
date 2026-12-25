@@ -487,8 +487,9 @@ export class Property extends AstElement {
                 return QueryObject.format("UPPER(%UNSAFE)", x);
             } else if (type === "num" && this.node.binsize) {
                 // you are special, binsize
+                // BIGINT: HANA groups by whole numbers much faster than by decimals
                 return QueryObject.format(
-                    "FLOOR((%UNSAFE)/TO_DECIMAL(%f)) * %f",
+                    "CAST(FLOOR((%UNSAFE)/TO_DECIMAL(%f)) AS BIGINT) * %f",
                     x,
                     this.node.binsize,
                     this.node.binsize
