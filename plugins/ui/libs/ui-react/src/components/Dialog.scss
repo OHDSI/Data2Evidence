@@ -28,8 +28,11 @@
     color: var(--d2e-color-primary);
   }
 
+  // The button's 5px padding sits outside the 24px icon so the header stays
+  // 60px tall (24 + 24 + 12), as in Figma; the click area is unchanged.
   .d2e-dialog__close {
     flex: none;
+    margin: -5px;
     color: var(--d2e-color-primary);
     border-radius: 50%;
   }
