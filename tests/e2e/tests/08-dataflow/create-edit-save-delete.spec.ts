@@ -69,7 +69,7 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('textbox').click()
   await page.getByRole('textbox').fill(dataflowName)
   const deleteResponsePromise = page.waitForResponse(
-    response => response.request().method() === 'DELETE' && response.url().includes('/d2e/jobplugins/dataflow/')
+    response => response.request().method() === 'DELETE' && response.url().includes('/d2e/etl-api/dataflow/')
   )
   await page.getByRole('button', { name: 'Delete' }).click()
   expect((await deleteResponsePromise).ok()).toBeTruthy()

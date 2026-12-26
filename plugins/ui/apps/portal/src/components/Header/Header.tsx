@@ -58,6 +58,26 @@ export const Header: FC<HeaderProps> = ({ nav, portalType, plugins, systemAdminP
     navigate({ pathname: subPath, search: portalType === "etl" ? location.search : "" });
   }, [navigate, subPath, portalType, location.search]);
 
+  const renderAdminMenu = () => {
+    const plugins = systemAdminPlugins ?? [];
+    const items = plugins.map((plugin) => (
+      <MenuNav type={MenuType.Plugin} plugin={plugin} isSysAdmin={true} key={plugin.name} />
+    ));
+
+    if (user?.canAccessEtlPortal) {
+      // Preserve the former ETL plugin's position even though it now opens a separate portal.
+      const setupIndex = plugins.findIndex((plugin) => plugin.route === "setup");
+      items.splice(setupIndex < 0 ? items.length : setupIndex, 0,
+        <li key="etl" className="header__menu-overview">
+          <a className="overview-title" href="/etl/flow?source=admin">
+            {getText(i18nKeys.UI_PLUGIN_ETL)}
+          </a>
+        </li>
+      );
+    }
+    return items;
+  };
+
   return (
     <header className="portal__header" data-testid="header">
       <div className="header__logo-group">
@@ -93,17 +113,7 @@ export const Header: FC<HeaderProps> = ({ nav, portalType, plugins, systemAdminP
             </>
           )}
 
-          {isAuth &&
-            portalType === "systemadmin" &&
-            systemAdminPlugins?.map((plugin) => (
-              <MenuNav type={MenuType.Plugin} plugin={plugin} isSysAdmin={true} key={plugin.name} />
-            ))}
-
-          {isAuth && portalType === "systemadmin" && user?.canAccessEtlPortal && (
-            <li className="header__menu-overview">
-              <a className="overview-title" href="/etl/flow?source=admin">{getText(i18nKeys.UI_PLUGIN_ETL)}</a>
-            </li>
-          )}
+          {isAuth && portalType === "systemadmin" && renderAdminMenu()}
 
           {isAuth && portalType === "etl" && user?.canAccessSystemAdminPortal && (
             <li className="header__menu-overview">
