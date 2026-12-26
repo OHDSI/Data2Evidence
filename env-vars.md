@@ -4,6 +4,7 @@
 | ----------------------------------------------- | -------------- | ----------------------------------------------------------------------------------- |
 | `CADDY__D2E__PUBLIC_FQDN`                       | string         | Public FQDN                                                                         |
 | `D2E_CPU_LIMIT`                                 | string         | Dynamically Calculated Limit                                                        |
+| `D2E_FUNCTION_WATCH` | boolean or JSON map | Local function hot reload. Set `true` for all functions or `{"demo":true}` for selected directories. Defaults to `false`. |
 | `D2E_MEMORY_LIMIT`                              | string         | Dynamically Calculated Limit                                                        |
 | `DB_CREDENTIALS__INTERNAL__DECRYPT_PRIVATE_KEY` | rsaPrivateKey  | To Encrypt Dbcredentials Entered In Admin>Setup>Databases>Configure (No Passphrase) |
 | `DB_CREDENTIALS__INTERNAL__PUBLIC_KEY`          | x509publicKey  | To Encrypt Database Credentials String                                              |
