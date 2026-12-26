@@ -2,7 +2,7 @@ import { StackedBarchartEndpoint } from "../../mri/endpoint/StackedBarchartEndpo
 import { PatientCountEndpoint } from "../../mri/endpoint/PatientCountEndpoint";
 import { PatientListEndpoint } from "../../mri/endpoint/PatientListEndpoint";
 import { InclusionReportEndpoint } from "../../mri/endpoint/InclusionReportEndpoint";
-import { getUser, EnvVarUtils, QueryObject } from "@alp/alp-base-utils";
+import { getUser, EnvVarUtils, QueryObject, nativeSql } from "@alp/alp-base-utils";
 import { IMRIRequest } from "../../types";
 
 import { DBError as dbe } from "@alp/alp-base-utils";
@@ -361,8 +361,9 @@ async function _setDefaultNullOrder(req: IMRIRequest) {
     );
 
     return new Promise((resolve, reject) => {
+        // DuckDB SQL, not HANA: the translator passes it through unchanged.
         QueryObject.QueryObject.format(
-            `SET default_null_order = 'NULLS_FIRST'`
+            nativeSql(`SET default_null_order = 'NULLS_FIRST'`)
         ).executeQuery(req.dbConnections.analyticsConnection, (err, result) => {
             // console.log(`[population._setDefaultNullOrder]err: ${JSON.stringify(err)}`);
             // console.log(`[population._setDefaultNullOrder]result: ${JSON.stringify(result)}`);
