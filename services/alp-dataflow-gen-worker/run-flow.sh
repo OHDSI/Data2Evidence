@@ -179,4 +179,8 @@ manifest="$plugin_dir/pyproject.toml"
 env_name="${env_override:-default}"
 
 cd "$plugin_dir"
+# The dual-source studies image must support rollback to D2E Discovery too.
+if [[ "$name" == cohort-discovery-flow && "$env_name" == default && -x /app/sibyl/run-studies.sh ]]; then
+  exec /app/sibyl/run-studies.sh "$name" prefect flow-run execute
+fi
 exec pixi run $pixi_mode -e "$env_name" --manifest-path "$manifest" prefect flow-run execute

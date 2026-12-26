@@ -3,27 +3,16 @@
 # tarball into services/trex/plugin-artifacts/ so the trex image bakes it in via the
 # existing plugin-artifacts extract step. Reproducible counterpart to the CI atlas job.
 #
-# The sub-plugins (network, notebook-plugin, strategus, studies) live in the
-# trex-notebook submodule (plugins/atlas/trex-notebook) and are not published, so
-# they are built from source; plugins/atlas references them via file: deps.
-# The build list is plugins/atlas/scripts/builds.js.
-# results-viewer is consumed prebuilt from GitHub Packages (@ohdsi/results-viewer)
-# with its WebR/shinylive runtime included, so no R toolchain is needed here.
+# The five Sibyl plugins ship prebuilt on npmjs, including the viewer runtime.
+# Only local Atlas plugins in plugins/atlas/scripts/builds.js need source builds.
 #
-# Requires a GitHub token with read:packages (public @ohdsi/atlas3, @ohdsi/atlas-ui,
-# @ohdsi/pythia-* still need auth on GitHub Packages). Reads GITHUB_TOKEN or, locally,
-# falls back to `gh auth token`.
+# GitHub Packages still requires read:packages for @ohdsi/atlas3 and @ohdsi/atlas-ui.
+# Read GITHUB_TOKEN or fall back to `gh auth token` locally.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-# The Atlas3 sub-plugins come from the trex-notebook submodule pinned here. It is a
-# SECOND checkout of that repo: plugins/ui/libs/react-notebook stays on the older,
-# single-package commit that the portal's webr-notebook builds against, while this one
-# tracks the restructured monorepo. Keeping it out of plugins/ui also keeps its deps
-# out of that bun workspace.
-SUBMODULE="plugins/atlas/trex-notebook"
 ATLAS_DIR="plugins/atlas"
 ARTIFACTS_DIR="services/trex/plugin-artifacts"
 
@@ -35,9 +24,6 @@ if [ -z "${GITHUB_TOKEN}" ]; then
 fi
 export GITHUB_TOKEN
 export NODE_AUTH_TOKEN="$GITHUB_TOKEN"
-
-echo "[build-atlas] Ensuring trex-notebook submodule is checked out..."
-git submodule update --init --recursive "$SUBMODULE"
 
 echo "[build-atlas] Building the Atlas plugin (npm run build in $ATLAS_DIR)..."
 ( cd "$ATLAS_DIR" && npm run build )

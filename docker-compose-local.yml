@@ -31,14 +31,11 @@ services:
     build:
       context: ./services/trex
       dockerfile: ./Dockerfile.v2
-      # GitHub Packages token for installing @ohdsi/* plugins (the Pythia agent).
-      secrets:
-        - github_token
       args:
         # No TREXSQL_REF here: a local build uses Dockerfile.v2's default, the
         # lean prod base. docker-compose-devx.yml sets the full-base pin.
         # Local builds pull published plugins from the feed; CI uses plugin-artifacts/.
-        PLUGINS_FROM_REGISTRY: ${PLUGINS_FROM_REGISTRY:-@data2evidence/d2e-ui @data2evidence/d2e-functions @data2evidence/fhir @data2evidence/sibyl @data2evidence/d2e-flows @data2evidence/search-embedding-flow @data2evidence/data-management-flow @data2evidence/hades-flow @data2evidence/loyalty-score-flow @data2evidence/cohort-discovery-flow @data2evidence/eq5d5l-index-calculation-flow @data2evidence/data-transformation-flow @ohdsi/pythia-agent@0.1.0-develop.47.g1daa83a}
+        PLUGINS_FROM_REGISTRY: ${PLUGINS_FROM_REGISTRY:-@data2evidence/d2e-ui @data2evidence/d2e-functions @data2evidence/fhir @data2evidence/sibyl @data2evidence/d2e-flows @data2evidence/search-embedding-flow @data2evidence/data-management-flow @data2evidence/hades-flow @data2evidence/loyalty-score-flow @data2evidence/cohort-discovery-flow @data2evidence/eq5d5l-index-calculation-flow @data2evidence/data-transformation-flow}
         # Keep in sync with the `docker build --build-arg WITH_R=true` used to
         # produce the d2e-trex:withr tag above — `docker compose build trex`
         # must also bake R or it silently reverts to an R-less image.
@@ -148,33 +145,8 @@ services:
             }
           }
         }
-      WATCH: |-
-        {
-          "analytics-svc": false,
-          "mri-pg-config": false,
-          "fhir-gateway": false,
-          "alp-dataflow-gen-init": false,
-          "query-gen-svc": false,
-          "alp-usermgmt": false,
-          "bookmark-svc": false,
-          "mri-pa-config": false,
-          "cdw-svc": false,
-          "jobplugins": false,
-          "dataset": false,
-          "alpdb": false,
-          "concept-mapping": false,
-          "terminology-svc": false,
-          "code-suggestion": false,
-          "data-mapping": false,
-          "portal": false,
-          "files-manager": false,
-          "demo": false,
-          "d2e-webapi": false,
-          "perseus": false,
-          "white-rabbit": false,
-          "strategus-analysis": false,
-          "mcp-server": false
-        }
+      # Watch all local D2E functions or select directories with a JSON map.
+      WATCH: "${D2E_FUNCTION_WATCH:-false}"
 
   alp-caddy:
     ports:
@@ -293,9 +265,6 @@ volumes:
   flows-dev:
   trex-secrets:
 
-# Build-time GitHub Packages token for installing @ohdsi/* plugins.
 secrets:
-  github_token:
-    environment: GITHUB_TOKEN
   github_pat:
     environment: GITHUB_PAT

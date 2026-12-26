@@ -188,20 +188,19 @@ if (existsSync(loginSrc)) {
 // @ohdsi/atlas3 itself is staged; see plugins.standalone.json for registration.
 const PLUGINS = [
   {
-    pkg: '@ohdsi/pythia-plugin',
+    pkg: 'pythia-plugin',
     id: 'pythia-plugin',
-    // Point the chat endpoint at the agent fn served by trex at /d2e/agent.
-    repoints: [['/WebAPI/trexsql/agent', '/d2e/agent']],
+    repoints: [],
   },
   {
-    pkg: '@ohdsi/results-viewer',
+    pkg: 'sibyl-results-viewer',
     id: 'results-viewer',
     repoints: [],
   },
-  { pkg: '@ohdsi/strategus-plugin', id: 'strategus-plugin', repoints: [] },
-  { pkg: '@ohdsi/notebook-plugin', id: 'notebook-plugin', repoints: [] },
-  { pkg: '@ohdsi/network-plugin', id: 'network-plugin', repoints: [] },
-  { pkg: '@ohdsi/studies-plugin', id: 'studies-plugin', repoints: [] },
+  { pkg: 'sibyl-strategus', id: 'strategus-plugin', repoints: [] },
+  { pkg: 'sibyl-notebook', id: 'notebook-plugin', repoints: [] },
+  { pkg: 'sibyl-network', id: 'network-plugin', repoints: [] },
+  { pkg: 'sibyl-studies', id: 'studies-plugin', repoints: [] },
   { pkg: '@data2evidence/atlas-data-quality', id: 'data-quality', repoints: [] },
   { pkg: '@data2evidence/atlas-account', id: 'account', repoints: [] },
 ];

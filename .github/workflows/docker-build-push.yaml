@@ -62,8 +62,6 @@ jobs:
         run: echo "random_runner=$(shuf -e ubuntu-22.04 ubuntu-24.04 | head -n 1)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
 
       - id: tag
@@ -282,8 +280,6 @@ jobs:
           swap-storage: true
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -480,7 +476,16 @@ jobs:
             IMAGE=${REG_URL}/${name}
             [ "$(ls "$name" | wc -l)" -eq 2 ] || { echo "::error::expected 2 digests for ${name}, got: $(ls "$name")"; exit 1; }
             docker buildx imagetools create -t "${IMAGE}:${RUN_TAG}" $(cd "$name" && printf "${IMAGE}@sha256:%s " *)
-            docker buildx imagetools inspect "${IMAGE}:${RUN_TAG}"
+            # GHCR may briefly return "not found" after accepting a new tag.
+            for delay in 2 4 8 16 0; do
+              docker buildx imagetools inspect "${IMAGE}:${RUN_TAG}" && break
+              if [ "$delay" -eq 0 ]; then
+                echo "::error::Could not verify ${IMAGE}:${RUN_TAG} after 5 attempts"
+                exit 1
+              fi
+              echo "Retrying manifest inspection in ${delay}s"
+              sleep "$delay"
+            done
           done
 
       - name: Publish run tags for skipped build
@@ -567,7 +572,6 @@ jobs:
           swap-storage: true
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
           fetch-depth: 0
 
       - name: Use Node.js
@@ -759,8 +763,6 @@ jobs:
           swap-storage: true
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -813,10 +815,8 @@ jobs:
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
-            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.47.g1daa83a
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
-            "github_token=${{ secrets.GITHUB_TOKEN }}"
 
       # Built on every run, not just develop, so the tag exists for whatever
       # DOCKER_TAG_NAME a local stack is pointed at — release tags included.
@@ -835,11 +835,9 @@ jobs:
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
-            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.47.g1daa83a
-            TREXSQL_REF=sha-510db40f7f4de16db58bb6f90edb782ce2e171f6@sha256:92f77ba1d727b242b9e3200868fb643a1eb0001cf021fcccf4a48da2c9b482b6
+            TREXSQL_REF=0.5.0-beta.1@sha256:c01f44aa05359e46525f012ee177818012d37d9423decb45825f8d23281f06bf
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
-            "github_token=${{ secrets.GITHUB_TOKEN }}"
 
       - name: Prune system
         if: always()
@@ -1129,8 +1127,6 @@ jobs:
           sudo swapon --show
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -1149,14 +1145,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # --legacy-peer-deps: @trex/notebook (reached through the nested file:
-        # link chain atlas -> notebook-plugin -> notebook) pulls webr, which
-        # pulls react-data-grid@^7.0.0-beta.44. That floats to a beta whose
-        # peers moved to react@^19.2, conflicting with the react@^18.2.0 pinned
-        # here. Resolving that conflict across the link chain crashes npm 10.8.2
-        # with "Cannot read properties of null (reading 'edgesOut')". Skipping
-        # peer resolution avoids the code path entirely. Same flag, same reason
-        # as the patient-analytics install above.
         run: npm install --legacy-peer-deps
 
       - name: Patch seed config for e2e tests
@@ -1447,8 +1435,6 @@ jobs:
           sudo swapon --show
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -1467,14 +1453,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # --legacy-peer-deps: @trex/notebook (reached through the nested file:
-        # link chain atlas -> notebook-plugin -> notebook) pulls webr, which
-        # pulls react-data-grid@^7.0.0-beta.44. That floats to a beta whose
-        # peers moved to react@^19.2, conflicting with the react@^18.2.0 pinned
-        # here. Resolving that conflict across the link chain crashes npm 10.8.2
-        # with "Cannot read properties of null (reading 'edgesOut')". Skipping
-        # peer resolution avoids the code path entirely. Same flag, same reason
-        # as the patient-analytics install above.
         run: npm install --legacy-peer-deps
 
       - name: Patch seed config for e2e tests
@@ -1498,7 +1476,6 @@ jobs:
         with:
           ref: ${{ env.LOGTO_ERA_REF }}
           path: legacy
-          submodules: recursive
 
       # Without this, a tag missing for one image surfaces three minutes later
       # as `alp-logto-post-init Error manifest unknown` buried in compose's
@@ -1632,8 +1609,6 @@ jobs:
           swap-storage: true
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3

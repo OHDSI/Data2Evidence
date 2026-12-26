@@ -1162,6 +1162,10 @@ spec:
                 secretKeyRef:
                   name: "{{ .Release.Name }}-{{ .Chart.Name }}"
                   key: PG__SSL
+            - name: SIBYL_STUDIES_WORKER_IMAGE
+              value: {{ .Values.sibylStudiesWorkerImage | default "" | quote }}
+            - name: SIBYL_STRATEGUS_ROUTE
+              value: {{ .Values.sibylStrategusRoute | default "canonical" | quote }}
             - name: PREFECT_API_URL
               value: https://dataflow-gen.{{ .Release.Namespace }}.svc.cluster.local:443/d2e/api
             - name: PREFECT_HEALTH_CHECK
