@@ -39,7 +39,7 @@ Deno.test("buildExecuteSql escapes and orders args", () => {
   });
   assertEquals(
     sql,
-    "SELECT hades_execute('/data/hades/runs/x/spec.json','cdm','work'," +
+    "SELECT trex_hades_execute('/data/hades/runs/x/spec.json','cdm','work'," +
     "'/data/hades/runs/x','o''brien','study1','/data/hades/envs') AS result",
   );
 });
