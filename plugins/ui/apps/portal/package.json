@@ -23,7 +23,6 @@
     "@axa-fr/react-oidc": "6.10.9",
     "@babel/runtime": "^7.18.9",
     "@d4l/web-components-library": "^3.20.2",
-    "@data2evidence/d2e-starboard-wrap": "https://github.com/data2evidence/d2e-starboard-wrap.git#develop",
     "@emotion/react": "^11.9.0",
     "@emotion/styled": "^11.8.1",
     "@monaco-editor/react": "^4.7.0",

@@ -41,6 +41,7 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByTestId('button').click()
   const featureSave = await featureSaveResponse
   expect(featureSave.ok()).toBeTruthy()
+  expect(featureSavePayload?.features).not.toContainEqual(expect.objectContaining({ feature: 'starboard' }))
   expect(featureSavePayload?.features).toContainEqual(
     expect.objectContaining({ feature: 'conceptRecordCounts', isEnabled: true })
   )

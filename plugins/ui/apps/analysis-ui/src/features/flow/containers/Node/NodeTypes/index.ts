@@ -93,7 +93,7 @@ export const NodeChoiceMap: { [key in NodeTypeChoice]: NodeChoiceAttr } = {
   },
   cohort_diagnostic_node: {
     title: "Cohort Diagnostic Module Specifications",
-    description: "Run cohort diagnostic starboard.",
+    description: "Run cohort diagnostics.",
     tag: NodeTag.Experimental,
     defaultData: {
       runInclusionStatistics: true,
