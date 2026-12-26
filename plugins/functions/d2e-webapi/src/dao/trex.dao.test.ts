@@ -38,3 +38,38 @@ Deno.test("WebAPI binds concept lists once per distinct argument", async () => {
     Reflect.set(globalThis, "Trex", original);
   }
 });
+
+Deno.test("WebAPI domain and vocabulary queries alias columns to lowercase", async () => {
+  const calls: string[] = [];
+  const connection = {
+    execute(sql: string, _params: unknown[], done: (err: null, rows: unknown[]) => void) {
+      calls.push(sql);
+      done(null, []);
+    },
+  };
+  const original = Reflect.get(globalThis, "Trex");
+  Reflect.set(globalThis, "Trex", {
+    databaseManager: () => ({ getConnection: () => connection }),
+  });
+  try {
+    const dao = new TrexDAO("db", "cache", "cdm", "vocab", "results");
+    await dao.getDomains();
+    await dao.getVocabularies();
+    for (const col of ["domain_id", "domain_name", "domain_concept_id"]) {
+      match(calls[0], new RegExp(`\\b${col} as ${col}\\b`));
+    }
+    for (
+      const col of [
+        "vocabulary_id",
+        "vocabulary_name",
+        "vocabulary_reference",
+        "vocabulary_version",
+        "vocabulary_concept_id",
+      ]
+    ) {
+      match(calls[1], new RegExp(`\\b${col} as ${col}\\b`));
+    }
+  } finally {
+    Reflect.set(globalThis, "Trex", original);
+  }
+});

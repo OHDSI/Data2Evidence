@@ -199,7 +199,7 @@ export class TrexDAO {
     try {
       // Sql referenced from OHDSI WebAPI getDomains.sql
       const sql = `
-        select domain_id, domain_name, domain_concept_id 
+        select domain_id as domain_id, domain_name as domain_name, domain_concept_id as domain_concept_id
         from ${this.vocabSchemaName}.domain
         order by DOMAIN_NAME asc
       `;
@@ -216,7 +216,8 @@ export class TrexDAO {
     try {
       // Sql referenced from OHDSI WebAPI getVocabularies.sql
       const sql = `
-        select vocabulary_id, vocabulary_name, vocabulary_reference, vocabulary_version, vocabulary_concept_id
+        select vocabulary_id as vocabulary_id, vocabulary_name as vocabulary_name, vocabulary_reference as vocabulary_reference,
+          vocabulary_version as vocabulary_version, vocabulary_concept_id as vocabulary_concept_id
         from ${this.vocabSchemaName}.vocabulary
         order by VOCABULARY_NAME asc
       `;
