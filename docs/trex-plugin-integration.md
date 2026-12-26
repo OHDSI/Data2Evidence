@@ -261,7 +261,20 @@ into the Trex container so you can test without publishing anything.
 **Function.** `plugins/functions` is mounted into the Trex container
 (`/usr/src/plugins/d2ef` and `/usr/src/bundled-plugins/d2e-functions`). Edit
 `plugins/functions/demo/` and `plugins/functions/package.json`, then restart the
-`trex` container; no image rebuild is needed.
+`trex` container. No image rebuild is needed.
+
+To reload a function on the next request after a source edit, add this line
+to `.env.local` and recreate the local `trex` container once.
+
+```dotenv
+D2E_FUNCTION_WATCH='{"demo":true,"jobplugins":true}'
+```
+
+Use directory names under `plugins/functions`, even when the HTTP route has a
+different name. Set `D2E_FUNCTION_WATCH=true` for all D2E functions or omit it
+to keep watching off. Watched functions also reload after changes to `_shared`
+or their import map. A reload resets in-memory state. Changes to route
+registrations still require a restart.
 
 **Flow.**
 - Unit test the flow code first with `pytest`. Existing tests sit next to each

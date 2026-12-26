@@ -190,6 +190,15 @@ RUN chmod 755 /app/run-flow.sh /entrypoint.sh
 COPY --from=staging /staged/hades-flow /var/lib/d2e-flows/hades-flow
 COPY --from=staging /staged/cohort-discovery-flow /var/lib/d2e-flows/cohort-discovery-flow
 
+# Optional synthetic validation target. Build inputs are prepared by
+# sibyl/artifacts.py. Legacy targets do not depend on any Sibyl files.
+FROM worker-studies AS worker-studies-sibyl
+COPY services/alp-dataflow-gen-worker/sibyl/artifacts/*.tgz /app/sibyl/artifacts/
+COPY services/alp-dataflow-gen-worker/sibyl/pins.json services/alp-dataflow-gen-worker/sibyl/artifacts.py services/alp-dataflow-gen-worker/sibyl/deployment.py /app/sibyl/
+COPY --chmod=755 services/alp-dataflow-gen-worker/run-flow.sh /app/run-flow-legacy.sh
+COPY --chmod=755 services/alp-dataflow-gen-worker/sibyl/run-flow.sh /app/run-flow.sh
+RUN --network=none python3 /app/sibyl/deployment.py --smoke
+
 # -------------------------------------------------------------------- worker-etl
 FROM worker-base AS worker-etl
 # xvfb: required by white_rabbit_plugin (Java AWT headless display) and not
