@@ -84,9 +84,6 @@ def dqd_plugin(options: DqdOptionsType):
 def execute_dqd(dqd_params: DqdParams, flow_run_id: str, is_hana: bool):
     logger = get_run_logger()
 
-    logger.info("Running DQD with input parameters:")
-    logger.info(pformat(dqd_params.to_json_dict(), indent=2))
-
     set_trex_env_string = set_trex_env_var(dqd_params.use_trex_connection)
     logger.debug(f"set_trex_env_string is {set_trex_env_string}")
     r_script_path = os.path.join(os.path.dirname(__file__), "execute_dqd.R")
@@ -108,6 +105,10 @@ def execute_dqd(dqd_params: DqdParams, flow_run_id: str, is_hana: bool):
             vocab_database_schema = f"{catalog}.{dqd_params.vocabSchemaName}"
             cdm_source_name = f"{catalog}.{dqd_params.schemaName}"
 
+        cohort_schema = dqd_params.resolve_cohort_schema(cdm_database_schema, is_hana=is_hana)
+        logger.info("Running DQD with input parameters:")
+        logger.info(pformat(dqd_params.to_json_dict(cohort_schema=cohort_schema), indent=2))
+
         r_execute_dqd(
             set_trex_env_string=set_trex_env_string,
             setDBDriverEnv=dqd_params.setDBDriverEnv,
@@ -126,7 +127,7 @@ def execute_dqd(dqd_params: DqdParams, flow_run_id: str, is_hana: bool):
             checkNames = robjects.StrVector(dqd_params.checkNames) if dqd_params.checkNames else robjects.NULL,
             cohortDefinitionId = convert_to_int_vector(dqd_params.cohortDefinitionId),
             cdmVersion = dqd_params.cdmVersionNumber,
-            cohortDatabaseSchema = dqd_params.cohortDatabaseSchemaR,
+            cohortDatabaseSchema = cohort_schema,
             cohortTableName = dqd_params.cohortTableName if dqd_params.cohortTableName else "",
             # Render HANA-dialect SQL while keeping the postgres/pgwire JDBC driver:
             # the R side overrides the connection's `dbms` attribute to this value.
