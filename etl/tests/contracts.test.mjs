@@ -18,7 +18,7 @@ test('deployment inventory and queue are independent of the worker profile', () 
     'questionnaire_plugin', 'waveform_etl_plugin', 'white_rabbit_plugin'
   ])
   assert.match(read('scripts/cli.ts'), /flow_worker_enabled\(options.etl, "D2E_ETL_WORKER"\)/)
-  assert.match(read('docker-compose.yml'), /alp-dataflow-gen-worker-etl:\s+profiles: \[etl\]/)
+  assert.match(read('docker-compose.yml'), /alp-dataflow-gen-worker-etl:\s+(?:<<: .*\s+)?profiles: \[etl\]/)
 })
 test('notebook submissions and researcher data quality remain available', () => {
   const root = 'plugins/functions/jobplugins/src/'

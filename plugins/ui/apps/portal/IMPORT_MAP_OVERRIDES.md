@@ -2,7 +2,7 @@
 
 This portal supports **import-map-overrides**, allowing you to override micro-frontend module URLs during development. This is particularly useful for:
 
-- Testing local changes to notebook-ui or analysis-ui without rebuilding the portal
+- Testing local changes to notebook-ui without rebuilding the portal
 - Debugging single-spa applications in isolation
 
 ## Quick Start
