@@ -21,8 +21,7 @@ env:
   # has never been published for any branch (build_trex_image pushes only
   # <sha>-devx, and the promote matrix iterates image names, not suffixes).
   # The pull therefore fails with "manifest unknown", compose falls back to
-  # building trex from source, and that build dies on `npm pack
-  # @ohdsi/pythia-agent` because this workflow has no Packages write token.
+  # building trex from source instead of testing the published image.
   #
   # The lean tag is published on every develop promote and does exist. The
   # two images differ only in TREXSQL_REF: devx adds playwright, chromium

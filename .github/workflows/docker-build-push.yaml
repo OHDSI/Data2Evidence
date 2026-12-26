@@ -806,10 +806,8 @@ jobs:
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
-            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.47.g1daa83a
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
-            "github_token=${{ secrets.GITHUB_TOKEN }}"
 
       # Built on every run, not just develop, so the tag exists for whatever
       # DOCKER_TAG_NAME a local stack is pointed at — release tags included.
@@ -828,11 +826,9 @@ jobs:
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
-            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.47.g1daa83a
             TREXSQL_REF=0.5.0-beta.1@sha256:c01f44aa05359e46525f012ee177818012d37d9423decb45825f8d23281f06bf
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
-            "github_token=${{ secrets.GITHUB_TOKEN }}"
 
       - name: Prune system
         if: always()
