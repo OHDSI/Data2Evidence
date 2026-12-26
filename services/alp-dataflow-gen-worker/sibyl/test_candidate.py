@@ -168,6 +168,29 @@ class CandidateTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertEqual(result.stdout, b"")
 
+    def test_studies_runtime_for_smoke_and_execution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pixi = Path(tmp) / "pixi"
+            pixi.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+            pixi.chmod(0o755)
+            for package in ("cohort-discovery-flow", "sibyl-cohort-discovery-flow", HADES):
+                for program in ("prefect", "python"):
+                    with self.subTest(package=package, program=program):
+                        argv = subprocess.check_output(
+                            [HERE / "run-studies.sh", package, program, "arg with space"],
+                            env={"PATH": f"{tmp}:/usr/bin:/bin"},
+                            cwd=tmp,
+                            text=True,
+                        ).splitlines()
+                        expected = program
+                        if package.endswith("cohort-discovery-flow"):
+                            expected = f"/var/lib/d2e-flows/hades-flow/baked/.pixi/envs/default/bin/{program}"
+                        self.assertEqual(argv[-2:], [expected, "arg with space"])
+                        self.assertEqual(
+                            Path(argv[argv.index("--manifest-path") + 1]),
+                            Path(tmp).resolve() / "pyproject.toml",
+                        )
+
     def test_create_only_and_refuse_drift(self):
         writes = []
 

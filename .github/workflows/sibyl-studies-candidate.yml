@@ -43,6 +43,7 @@ jobs:
           python3 "$WORKER/sibyl/test_parity.py"
           python3 "$WORKER/sibyl/deployment.py"
           bash -n "$WORKER/sibyl/run-flow.sh"
+          bash -n "$WORKER/sibyl/run-studies.sh"
       - name: Test registration, dispatch and cancellation against ephemeral Prefect
         env:
           PREFECT_SERVER_ANALYTICS_ENABLED: "false"

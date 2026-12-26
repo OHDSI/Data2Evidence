@@ -161,22 +161,31 @@ def check_canonical(name, flows, env, request=api):
 
 
 def smoke():
+    # Discovery imports DBDao lazily, after the flow starts. Check it and
+    # the worker protocol here so a successful entrypoint import is sufficient.
+    worker_prefect = subprocess.check_output(
+        ["/opt/worker/.pixi/envs/default/bin/python", "-c",
+         "from importlib.metadata import version; print(version('prefect'))"],
+        text=True,
+    ).strip()
     for name in PACKAGES:
         with tempfile.TemporaryDirectory() as tmp:
             flows = stage(name, ARCHIVES, Path(tmp), CACHE)
             for flow in flows:
                 subprocess.run(
                     [
-                        "pixi",
-                        "run",
-                        "--as-is",
+                        str(HERE / "run-studies.sh"),
+                        name,
                         "python",
                         "-c",
                         (
                             "from importlib import import_module; import sys; "
-                            "m,f=sys.argv[1].rsplit('.',1); assert callable(getattr(import_module(m),f))"
+                            "m,f=sys.argv[1].rsplit('.',1); assert callable(getattr(import_module(m),f)); "
+                            "from prefect import __version__; assert __version__ == sys.argv[2]; "
+                            "from adapters.d2e import DBDao; assert callable(DBDao)"
                         ),
                         flow["entrypoint"],
+                        worker_prefect,
                     ],
                     cwd=Path(tmp) / "package",
                     check=True,

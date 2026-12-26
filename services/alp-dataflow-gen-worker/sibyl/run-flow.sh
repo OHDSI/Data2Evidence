@@ -37,4 +37,4 @@ launcher_pid=$$
 ) </dev/null >/dev/null 2>&1 &
 python3 -E "$app/sibyl/deployment.py" "$mode" "$1" "$run_root"
 cd "$run_root/package"
-exec pixi run --as-is -e default --manifest-path "$PWD/pyproject.toml" prefect flow-run execute
+exec "$app/sibyl/run-studies.sh" "$1" prefect flow-run execute
