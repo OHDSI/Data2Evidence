@@ -811,10 +811,6 @@
           "gateway.terminology.concept.searchByName.read",
           "gateway.terminology.concept.searchById.read",
           "gateway.terminology.concept.searchByCode.read",
-          "dataflowmgmt.analysisflow.read",
-          "dataflowmgmt.analysisflow.add",
-          "dataflowmgmt.analysisflow.delete",
-          "dataflowmgmt.analysisflow.revision.delete",
           "prefect.read",
           "prefect.delete",
           "prefect.post",
@@ -943,7 +939,6 @@
           "jobplugins.flowRun.strategus.removeResults.add",
           "jobplugins.dqd.researcher.execute",
           "jobplugins.cohortDqd.researcher.execute",
-          "jobplugins.analysisUi.researcher.execute",
           "portal.dataset.read",
           "strategus.results.write",
           "strategus.results.read",
@@ -1083,16 +1078,6 @@
           "path": "^/jobplugins/researcher/cohort-dqd/flow-run(.*)",
           "scopes": [
             "jobplugins.cohortDqd.researcher.execute"
-          ],
-          "httpMethods": [
-            "GET",
-            "POST"
-          ]
-        },
-        {
-          "path": "^/jobplugins/researcher/analysis-ui/flow-run(.*)",
-          "scopes": [
-            "jobplugins.analysisUi.researcher.execute"
           ],
           "httpMethods": [
             "GET",
@@ -2504,42 +2489,6 @@
           ]
         },
         {
-          "path": "^/jobplugins/analysisflow/(.*)",
-          "scopes": [
-            "dataflowmgmt.analysisflow.read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
-          "path": "^/jobplugins/analysisflow(.*)",
-          "scopes": [
-            "dataflowmgmt.analysisflow.add"
-          ],
-          "httpMethods": [
-            "POST"
-          ]
-        },
-        {
-          "path": "^/jobplugins/analysisflow/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
-          "scopes": [
-            "dataflowmgmt.analysisflow.delete"
-          ],
-          "httpMethods": [
-            "DELETE"
-          ]
-        },
-        {
-          "path": "^/jobplugins/analysisflow/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-          "scopes": [
-            "dataflowmgmt.analysisflow.revision.delete"
-          ],
-          "httpMethods": [
-            "DELETE"
-          ]
-        },
-        {
           "path": "^/jobplugins/prefect/flow/list$",
           "scopes": [
             "dataflowmgmt.prefect.flow.read"
@@ -2689,15 +2638,6 @@
         },
         {
           "path": "^/jobplugins/prefect/flow-run/(.*)",
-          "scopes": [
-            "dataflowmgmt.prefect.flowRun.add"
-          ],
-          "httpMethods": [
-            "POST"
-          ]
-        },
-        {
-          "path": "^/jobplugins/prefect/analysis-run/(.*)",
           "scopes": [
             "dataflowmgmt.prefect.flowRun.add"
           ],

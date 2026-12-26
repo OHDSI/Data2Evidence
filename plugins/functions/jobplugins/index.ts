@@ -1,6 +1,5 @@
 import express from "npm:express";
 import pg from "npm:pg";
-import { AnalysisController } from "./src/controllers/AnalysisController.ts";
 import { CachedbController } from "./src/controllers/CachedbController.ts";
 import { CohortController } from "./src/controllers/CohortController.ts";
 import { CohortSurvivalController } from "./src/controllers/CohortSurvivalController.ts";
@@ -44,7 +43,6 @@ app.use("/jobplugins/search-embedding", new SearchEmbeddingController().router);
 app.use("/jobplugins/datamodel", new DataModelFlowController().router);
 app.use("/jobplugins/dataflow", new DataTransformationController().router);
 app.use("/jobplugins/prefect", new PrefectController().router);
-app.use("/jobplugins/analysisflow", new AnalysisController().router);
 app.use("/jobplugins/cachedb", new CachedbController().router);
 app.use("/jobplugins/white-rabbit", new WhiteRabbitController().router);
 app.use("/jobplugins/perseus", new PerseusController().router);

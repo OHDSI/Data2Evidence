@@ -27,3 +27,12 @@ test('notebook submissions and researcher data quality remain available', () => 
   assert.match(read(root + 'const.ts'), /ANALYSIS_DATA_FLOW = "strategus_plugin"/)
   assert.ok(read('plugins/functions/package.json').includes('/jobplugins/prefect/jupyter-kernel/flow-run/strategus'))
 })
+
+test('Analysis Flow no longer registers handlers, scopes or UI', () => {
+  const removed = /analysisflow|analysis-ui|prefect\/analysis-run|analysisUi\.researcher/i
+  for (const path of ['plugins/functions/package.json', 'plugins/functions/jobplugins/index.ts',
+    'plugins/ui/package.json', 'plugins/functions/jobplugins/src/services/PrefectService.ts']) {
+    assert.doesNotMatch(read(path), removed)
+  }
+  assert.equal(existsSync(file('plugins/ui/apps/analysis-ui')), false)
+})

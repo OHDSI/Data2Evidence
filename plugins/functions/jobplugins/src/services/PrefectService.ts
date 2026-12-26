@@ -3,27 +3,20 @@ import { PrefectAPI } from "../api/PrefectAPI.ts";
 import { StrategusAnalysisApi } from "../api/StrategusAnalysis.ts";
 import { PrefectDeploymentName, PrefectFlowName } from "../const.ts";
 import {
-  PrefectAnalysisParamsTransformer,
   PrefectParamsTransformer,
 } from "../utils/DataflowParser.ts";
-import { AnalysisService } from "./AnalysisService.ts";
 import { TransformationService } from "./DataTransformationService.ts";
 import { env } from "../env.ts";
 
 export class PrefectService {
   private dataflowService;
   private prefectParamsTransformer;
-  private prefectAnalysisParamsTransformer;
   private prefectApi;
   private strategusAnalysisApi;
-  private analysisflowService;
 
   constructor() {
     this.dataflowService = new TransformationService();
-    this.analysisflowService = new AnalysisService();
     this.prefectParamsTransformer = new PrefectParamsTransformer();
-    this.prefectAnalysisParamsTransformer =
-      new PrefectAnalysisParamsTransformer();
   }
 
   public async createFlowrun(id: string, token) {
@@ -41,81 +34,6 @@ export class PrefectService {
     );
     await this.dataflowService.createDataflowRun(id, flowrunId);
     return flowrunId;
-  }
-
-  public async createAnalysisFlowRun(
-    id: string,
-    datasetId: string,
-    tokenStudyCode: string,
-    uploadResults: boolean | undefined,
-    token: string,
-  ) {
-    const revision =
-      await this.analysisflowService.getLastAnalysisflowRevision(id);
-    const studyName = revision.canvas.name;
-    const prefectParams = this.prefectAnalysisParamsTransformer.transform(
-      revision.flow,
-    );
-    const portalServerApi = new PortalServerAPI(token);
-    const dataset = await portalServerApi.getDataset(datasetId);
-    const { schemaName, databaseCode } = dataset;
-    const cacheId = dataset.cacheId ?? databaseCode;
-
-    this.strategusAnalysisApi = new StrategusAnalysisApi(token);
-    await this.strategusAnalysisApi.saveAnalysis(
-      tokenStudyCode,
-      revision.canvas.name,
-      JSON.stringify(prefectParams),
-      env.TREX__STRATEGUS_RESULTS_DB_NAME,
-      "analysis-ui",
-    );
-
-    const prefectDeploymentName = PrefectDeploymentName.ANALYSIS_DATA_FLOW;
-    const prefectFlowName = PrefectFlowName.ANALYSIS_DATA_FLOW;
-    const prefectApi = new PrefectAPI(token);
-
-    const flowRunId = await prefectApi.createFlowRun(
-      revision.canvas.name,
-      prefectDeploymentName,
-      prefectFlowName,
-      {
-        ...prefectParams,
-        options: {
-          ...prefectParams.options,
-          datasetId,
-          schemaName,
-          databaseCode,
-          cacheId,
-          studyName,
-          tokenStudyCode,
-          ...(uploadResults !== undefined ? { uploadResults } : {}),
-        },
-      },
-    );
-    console.log(
-      `creating auth token for flowrun (PrefectService): ${flowRunId}`,
-    );
-    await prefectApi.createInputAuthToken(flowRunId);
-    Promise.any([
-      new Promise(() => {
-        setTimeout(
-          async () => {
-            const msg = "Prefect input authtoken deletion";
-            try {
-              (await prefectApi.deleteInputAuthToken(flowRunId))
-                ? console.log(`${msg} successful`)
-                : console.log(`${msg} failed`);
-            } catch (error) {
-              console.log(`${msg} failed`);
-              console.error(error);
-            }
-          },
-          1000 * 60 * 5,
-        );
-      }),
-    ]);
-    await this.analysisflowService.createAnalysisflowRun(id, flowRunId);
-    return flowRunId;
   }
 
   public async createAnalaysisRunByJupyterKernel(token, flowRunParams) {
