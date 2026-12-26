@@ -46,9 +46,9 @@ for (const [dialect, hanaOnly] of [["hana", true], ["duckdb", false]] as const) 
     assert(sqls.length === 2, "details and patient queries both ran");
     for (const sql of sqls.slice(0, 1)) {
       assert(/VIEW_COLUMNS/.test(sql) === hanaOnly);
-      assert(/pg_attribute/.test(sql) === !hanaOnly);
+      assert(/information_schema/.test(sql) === !hanaOnly);
     }
     assert(/VIEW_COLUMNS/.test(sqls[1]) === hanaOnly);
-    assert(/pg_attribute/.test(sqls[1]) === !hanaOnly);
+    assert(/information_schema/.test(sqls[1]) === !hanaOnly);
   });
 }

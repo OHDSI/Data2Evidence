@@ -748,9 +748,9 @@ export class FFHConfig {
         `INSERT INTO "ConfigDbModels_Config"
             ("Id", "Version", "Status", "Name", "Type", "ParentId", "ParentVersion",
             "Creator", "Created", "Modifier", "Modified","Data")
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%t,%s,%t,TO_NCLOB(%s))`,
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%t,%s,%t,%b)`,
       UPDATE_CONFIG: `UPDATE "ConfigDbModels_Config"
-                SET "Name" = %s, "Data" = TO_NCLOB(%s), "Status" = %s,
+                SET "Name" = %s, "Data" = %b, "Status" = %s,
                 "ParentId" = %s, "ParentVersion" = %s, "Modifier" = %s, "Modified" = %t
                 WHERE "Id" = %s AND "Version" = %s`,
       GET_NEW_VERSION:
@@ -851,9 +851,6 @@ export class FFHConfig {
     params.push(settings.configId);
     params.push(settings.configVersion);
 
-    querySql = utilsLib.isXS2()
-      ? querySql.replace('"Data" = TO_NCLOB(%s)', '"Data" = %b')
-      : querySql;
     params.unshift(querySql); // insert at the beginning
     const queryObj = QueryObject.format.apply(this, params); // Pass array as set of arguments
 
@@ -907,10 +904,6 @@ export class FFHConfig {
         ? Buffer.from(JSON.stringify(config), "utf8")
         : JSON.stringify(config),
     );
-
-    querySql = utilsLib.isXS2()
-      ? querySql.replace("TO_NCLOB(%s)", "%b")
-      : querySql;
 
     params.unshift(querySql); // insert at the beginning
     const queryObj = QueryObject.format.apply(this, params); // Pass array as set of arguments

@@ -1,15 +1,17 @@
 #!/usr/bin/env node
-// Compares the HTTP test runs made under SQL_TRANSLATOR=legacy, shadow and sqlrender-rs.
-// "sqlrender-rs-analytics" is sqlrender-rs for analytics-svc only, after a legacy setup.
+// Compares the HTTP test runs made under SQL_TRANSLATOR=legacy, shadow and sqlrender-rs (the
+// default). "sqlrender-rs-analytics" is sqlrender-rs for analytics-svc only, after a legacy setup.
 //
 //   node compare.mjs <results dir> <summary.md> <report.json>
 //
 // <results dir>/<mode>/ holds what _test-http-duckdb.yml captured for that mode: outcomes.json,
 // responses.jsonl, events.jsonl, load.json. Missing modes are reported as missing.
 //
-// Exit code 1 only when shadow mode is not invisible: the translator failed to load, shadow
-// produced no events, or a test that passes under legacy does not pass under shadow.
-// Text differences and sqlrender-rs results are reported, never fatal.
+// Exit code 1 when shadow mode is not invisible (the translator failed to load, shadow produced
+// no events, or a test that passes under legacy does not pass under shadow), or when the default
+// sqlrender-rs mode falls behind legacy (no outcomes, a load failure, or a test that passes under
+// legacy does not pass under sqlrender-rs). Text and response differences are reported, never
+// fatal; sqlrender-rs-analytics is informational.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -21,7 +23,7 @@ if (!resultsDir || !summaryFile || !reportFile) {
 }
 
 const RS_MODES = {
-  "sqlrender-rs": "every function translates with sqlrender-rs, dataset setup and config writes included",
+  "sqlrender-rs": "every function translates with sqlrender-rs (the default), dataset setup and config writes included",
   "sqlrender-rs-analytics": "sqlrender-rs translates for analytics-svc only; dataset setup and config (every other function) stay on legacy",
 };
 const MODES = ["legacy", "shadow", ...Object.keys(RS_MODES)];
@@ -242,7 +244,16 @@ if (shadow.outcomes && legacy.outcomes) {
   if (broken.length) fail(`${broken.length} tests pass under legacy but not under shadow`);
 }
 
-md.push(`## Shadow gate: ${report.gate.ok ? "PASS" : "FAIL"}`);
+// sqlrender-rs is the default: it must pass whatever legacy passes.
+const rs = runs["sqlrender-rs"];
+if (!rs.present || !rs.outcomes) fail("sqlrender-rs run produced no test outcomes");
+if (rs.load?.loadFailures?.length) fail(`sqlrender-rs failed to load in sqlrender-rs mode (${rs.load.loadFailures.length} times)`);
+if (rs.outcomes && legacy.outcomes) {
+  const broken = compareTo("legacy", "sqlrender-rs").outcomeDiffs.filter((d) => d.legacy === "passed");
+  if (broken.length) fail(`${broken.length} tests pass under legacy but not under sqlrender-rs`);
+}
+
+md.push(`## Gate (shadow invisible, sqlrender-rs passes what legacy passes): ${report.gate.ok ? "PASS" : "FAIL"}`);
 for (const r of report.gate.reasons) md.push(`- ${r}`);
 const legacyFailed = (legacy.outcomes ?? []).filter((o) => o.state === "failed");
 if (legacyFailed.length) {
@@ -373,6 +384,16 @@ function diffTables(title, cmp, other) {
 
 diffTables("Shadow vs legacy (must not differ in outcome)", shadowCmp, "shadow");
 
+function isConfigVersionTypeOnly(parts, metaTypes, [legacyVersion, otherVersion]) {
+  if (parts.some((p) => p !== "meta")) return false;
+  if (metaTypes.length !== 1 || metaTypes[0] !== "configVersion: number → string") return false;
+  try {
+    return String(JSON.parse(legacyVersion)) === JSON.parse(otherVersion);
+  } catch {
+    return false;
+  }
+}
+
 // For config responses the capture records per-part hashes, meta field types and the config
 // version: list which parts differ, so a body difference has a cause without logging the body.
 function configDiffs(cmp, mode) {
@@ -387,12 +408,16 @@ function configDiffs(cmp, mode) {
       const metaTypes = [...new Set([...Object.keys(l.metaTypes ?? {}), ...Object.keys(o.metaTypes ?? {})])]
         .filter((k) => l.metaTypes?.[k] !== o.metaTypes?.[k])
         .map((k) => `${k}: ${l.metaTypes?.[k] ?? "-"} → ${o.metaTypes?.[k] ?? "-"}`);
+      const configVersion = [l.configVersion ?? "-", o.configVersion ?? "-"];
       rows.push({
         title: d.title,
         index: i,
         parts,
         metaTypes,
-        configVersion: [l.configVersion ?? "-", o.configVersion ?? "-"],
+        configVersion,
+        // meta.configVersion is a string under sqlrender-rs, as HANA returns it (the Version
+        // column is text); legacy's regex drops TO_VARCHAR and returns a number.
+        expected: isConfigVersionTypeOnly(parts, metaTypes, configVersion),
       });
     }
   }
@@ -400,10 +425,10 @@ function configDiffs(cmp, mode) {
   if (!rows.length) return;
   md.push(`Config responses that differ (${mode}): which top-level parts differ, meta type changes, meta.configVersion`);
   md.push("");
-  md.push(`| test | differing parts | meta type changes | configVersion legacy → ${mode} |`);
-  md.push("|---|---|---|---|");
+  md.push(`| test | differing parts | meta type changes | configVersion legacy → ${mode} | expected |`);
+  md.push("|---|---|---|---|---|");
   for (const r of rows) {
-    md.push(`| ${short(r.title)} | ${cell(r.parts.join(", "))} | ${cell(r.metaTypes.join("; "))} | ${cell(`${r.configVersion[0]} → ${r.configVersion[1]}`)} |`);
+    md.push(`| ${short(r.title)} | ${cell(r.parts.join(", "))} | ${cell(r.metaTypes.join("; "))} | ${cell(`${r.configVersion[0]} → ${r.configVersion[1]}`)} | ${r.expected ? "yes" : ""} |`);
   }
   md.push("");
 }

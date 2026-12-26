@@ -30,6 +30,7 @@
 | `PG_SUPER_PASSWORD`                             | password       | All Permissions                                                                     |
 | `PG_WRITE_PASSWORD`                             | password       | Write Permissions Only                                                              |
 | `PG__LOGTO_MANAGER_PASSWORD`                    | string         |
+| `SQL_TRANSLATOR`                                | string         | HANA SQL translator for DuckDB/PostgreSQL: `sqlrender-rs` (default), `legacy` or `shadow` |
 | `TLS__CADDY_DIRECTIVE`                          | string         | Generate self-signed or public x509 certificate                                     |
 | `TLS__EXTRA__CA_CRTS`                           | string         | Extra trust anchors for non-internal upstreams; concatenated PEM blocks with real newlines |
 | `TLS__INTERNAL__DOMAIN`                         | string         | Internal DNS domain for service-to-service TLS; must match the certificate SAN (default `d2e.local`) |

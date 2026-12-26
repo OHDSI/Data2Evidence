@@ -7,6 +7,7 @@ import {
   loadSqlRenderRs,
   redactLiterals,
   setTranslatorLogSink,
+  sqlRenderRsExecutes,
   sqlTranslationErrorDetails,
   SqlTranslationError,
   statementHashCount,
@@ -27,7 +28,7 @@ async function withTranslator(
   if (mode === undefined) Deno.env.delete("SQL_TRANSLATOR");
   else Deno.env.set("SQL_TRANSLATOR", mode);
   try {
-    if (mode && mode !== "legacy") await loadSqlRenderRs();
+    if (mode !== "legacy") await loadSqlRenderRs();
     await body(events);
   } finally {
     setTranslatorLogSink(previousSink);
@@ -43,12 +44,20 @@ const duck = (sql: string, params?: { value: string | number; type?: string }[])
 
 // ---- SQL_TRANSLATOR ---------------------------------------------------------------------------
 
-Deno.test("SQL_TRANSLATOR defaults to legacy and accepts shadow and sqlrender-rs", async () => {
-  await withTranslator(undefined, () => assertEquals(getSqlTranslatorMode(), "legacy"));
+Deno.test("SQL_TRANSLATOR defaults to sqlrender-rs and accepts legacy and shadow", async () => {
+  await withTranslator(undefined, () => assertEquals(getSqlTranslatorMode(), "sqlrender-rs"));
+  await withTranslator("", () => assertEquals(getSqlTranslatorMode(), "sqlrender-rs"));
   await withTranslator("legacy", () => assertEquals(getSqlTranslatorMode(), "legacy"));
   await withTranslator("shadow", () => assertEquals(getSqlTranslatorMode(), "shadow"));
   await withTranslator("sqlrender-rs", () => assertEquals(getSqlTranslatorMode(), "sqlrender-rs"));
   await withTranslator("SQLRENDER-RS", () => assertEquals(getSqlTranslatorMode(), "sqlrender-rs"));
+});
+
+Deno.test("only sqlrender-rs mode executes sqlrender-rs's translation", async () => {
+  await withTranslator(undefined, () => assertEquals(sqlRenderRsExecutes(), true));
+  await withTranslator("legacy", () => assertEquals(sqlRenderRsExecutes(), false));
+  await withTranslator("shadow", () => assertEquals(sqlRenderRsExecutes(), false));
+  await withTranslator("sqlrender-rs", () => assertEquals(sqlRenderRsExecutes(), true));
 });
 
 Deno.test("an unknown SQL_TRANSLATOR value falls back to legacy", () => {
@@ -65,7 +74,7 @@ Deno.test("an unknown SQL_TRANSLATOR value falls back to legacy", () => {
 // ---- legacy path (unchanged behaviour) --------------------------------------------------------
 
 Deno.test("legacy: schema placeholders become quoted schema names", async () => {
-  await withTranslator(undefined, (events) => {
+  await withTranslator("legacy", (events) => {
     assertEquals(
       pg(`select * from $$SCHEMA$$."T" join $$VOCAB_SCHEMA$$.c on 1=1 join $$RESULT_SCHEMA$$.r on 1=1`),
       `select * from "cdm"."T" join "vocab".c on 1=1 join "results".r on 1=1`,
@@ -75,7 +84,7 @@ Deno.test("legacy: schema placeholders become quoted schema names", async () => 
 });
 
 Deno.test("legacy: temp tables, sequences, casts and date functions", async () => {
-  await withTranslator(undefined, () => {
+  await withTranslator("legacy", () => {
     const both = (input: string, expected: string) => {
       assertEquals(pg(input), expected);
       assertEquals(duck(input), expected);
@@ -96,7 +105,7 @@ Deno.test("legacy: temp tables, sequences, casts and date functions", async () =
 });
 
 Deno.test("legacy: DAYS_BETWEEN and LIKE_REGEXPR per dialect", async () => {
-  await withTranslator(undefined, () => {
+  await withTranslator("legacy", () => {
     const days = `TO_INTEGER(DAYS_BETWEEN ((("PATIENT"."DOB")),(("INTERACTION"."END"))) / 365)`;
     assertEquals(pg(days), `TO_INTEGER(("INTERACTION"."END"::date - "PATIENT"."DOB"::date) / 365)`);
     assertEquals(
@@ -110,7 +119,7 @@ Deno.test("legacy: DAYS_BETWEEN and LIKE_REGEXPR per dialect", async () => {
 });
 
 Deno.test("legacy: duckdb casts time parameters to DATE and datetime parameters to TIMESTAMP", async () => {
-  await withTranslator(undefined, () => {
+  await withTranslator("legacy", () => {
     assertEquals(
       duck(`SELECT * FROM $$SCHEMA$$.person p WHERE p.a >= ? AND p.b = ? AND p.c = ?`, [
         { value: SECRET, type: "datetime" },
@@ -221,7 +230,7 @@ Deno.test("sqlrender-rs: buffer and untyped byte parameters are binary, never ca
 Deno.test("shadow: returns the legacy result and logs both translations", async () => {
   const params = [{ value: SECRET, type: "time" }, { value: SECRET, type: "text" }];
   let legacy = "";
-  await withTranslator(undefined, () => {
+  await withTranslator("legacy", () => {
     legacy = duck(PARAM_SQL, params);
   });
   await withTranslator("shadow", async (events) => {
@@ -256,7 +265,7 @@ Deno.test("shadow: a sqlrender-rs error is logged by construct and the legacy re
   const sql = `SELECT "concept_name" FROM $$VOCAB_SCHEMA$$."concept" WHERE "concept_name" LIKE_REGEXPR ? FLAG 'i'`;
   const params = [{ value: SECRET, type: "text" }];
   let legacy = "";
-  await withTranslator(undefined, () => {
+  await withTranslator("legacy", () => {
     legacy = pg(sql, params);
   });
   await withTranslator("shadow", async (events) => {

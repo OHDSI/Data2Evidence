@@ -1,12 +1,10 @@
 # sqlrender-rs (WebAssembly), vendored
 
 The SQL translator used by `alp-base-utils/src/helpers/hanaTranslation.ts` when
-`SQL_TRANSLATOR` is `shadow` or `sqlrender-rs`. It is loaded only in those modes.
+`SQL_TRANSLATOR` is `sqlrender-rs` (the default) or `shadow`. It is not loaded under `legacy`.
 
-`shadow` is safe to enable. `sqlrender-rs` is not yet safe to enable globally: `SQL_TRANSLATOR`
-is in the shared function env, and catalog/config queries (`%s` placeholders, HANA system views)
-fail until they move out of translation, as do statements with constructs
-sqlrender-rs does not map yet.
+`legacy` (the regex translator) and `shadow` (legacy's result, with sqlrender-rs's compared and
+logged) stay selectable for one release.
 
 - Source: https://github.com/p-hoffmann/sqlrender-rs, branch `main`, commit
   `7b85c9f7a8738159cd9a86a30769d8fb41a7094d`

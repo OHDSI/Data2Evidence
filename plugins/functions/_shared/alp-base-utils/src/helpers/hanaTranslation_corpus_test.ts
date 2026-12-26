@@ -44,7 +44,7 @@ async function inMode(
   if (mode === undefined) Deno.env.delete("SQL_TRANSLATOR");
   else Deno.env.set("SQL_TRANSLATOR", mode);
   try {
-    if (mode) await loadSqlRenderRs();
+    if (mode !== "legacy") await loadSqlRenderRs();
     await body(events);
   } finally {
     setTranslatorLogSink(previousSink);
@@ -86,7 +86,7 @@ Deno.test("corpus subset: sqlrender-rs translates every statement for duckdb and
 
 Deno.test("corpus subset: shadow returns the legacy translation and logs no error", async () => {
   const legacy = new Map<string, string>();
-  await inMode(undefined, () => {
+  await inMode("legacy", () => {
     for (const row of corpus) {
       for (const [target, translate] of Object.entries(translators)) {
         legacy.set(`${row.id} ${target}`, translate(row));

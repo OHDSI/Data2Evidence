@@ -1,7 +1,9 @@
 // Translation of D2E's HANA SQL with sqlrender-rs (WebAssembly), selected by SQL_TRANSLATOR:
-//   legacy (default)  the regex translator in hanaTranslation.ts
-//   shadow            both run; the legacy result is used and the difference is logged
-//   sqlrender-rs      sqlrender-rs only; a statement it cannot translate fails the query
+//   sqlrender-rs (default)  sqlrender-rs only; a statement it cannot translate fails the query
+//   legacy                  the regex translator in hanaTranslation.ts
+//   shadow                  both run; the legacy result is used and the difference is logged
+// legacy and shadow remain selectable for one release. An unknown value falls back to legacy
+// with a warning.
 //
 // Logs carry the statement shape (parameters as `?`, every quoted string literal replaced by
 // `'?'`, since D2E inlines some values as literals), a hash of that redacted text, the
@@ -184,13 +186,23 @@ let warnedAboutMode = false;
 
 export function getSqlTranslatorMode(): SqlTranslatorMode {
   const raw = (Deno.env.get("SQL_TRANSLATOR") ?? "").trim().toLowerCase();
-  if (raw === "") return "legacy";
+  if (raw === "") return "sqlrender-rs";
   if ((MODES as string[]).includes(raw)) return raw as SqlTranslatorMode;
   if (!warnedAboutMode) {
     warnedAboutMode = true;
     console.warn(`SQL_TRANSLATOR=${raw} is not one of ${MODES.join(", ")}; using legacy`);
   }
   return "legacy";
+}
+
+/**
+ * Whether the SQL that DuckDB and PostgreSQL execute is sqlrender-rs's translation
+ * (SQL_TRANSLATOR=sqlrender-rs). Legacy and shadow execute the regex translator's output, which
+ * some call sites work around by writing target SQL instead of HANA; those sites write HANA only
+ * when this is true.
+ */
+export function sqlRenderRsExecutes(): boolean {
+  return getSqlTranslatorMode() === "sqlrender-rs";
 }
 
 let logSink: (event: TranslatorLogEvent) => void = (event) => {
