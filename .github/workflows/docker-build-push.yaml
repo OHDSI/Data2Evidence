@@ -482,7 +482,16 @@ jobs:
             IMAGE=${REG_URL}/${name}
             [ "$(ls "$name" | wc -l)" -eq 2 ] || { echo "::error::expected 2 digests for ${name}, got: $(ls "$name")"; exit 1; }
             docker buildx imagetools create -t "${IMAGE}:${RUN_TAG}" $(cd "$name" && printf "${IMAGE}@sha256:%s " *)
-            docker buildx imagetools inspect "${IMAGE}:${RUN_TAG}"
+            # GHCR may briefly return "not found" after accepting a new tag.
+            for delay in 2 4 8 16 0; do
+              docker buildx imagetools inspect "${IMAGE}:${RUN_TAG}" && break
+              if [ "$delay" -eq 0 ]; then
+                echo "::error::Could not verify ${IMAGE}:${RUN_TAG} after 5 attempts"
+                exit 1
+              fi
+              echo "Retrying manifest inspection in ${delay}s"
+              sleep "$delay"
+            done
           done
 
       - name: Publish run tags for skipped build

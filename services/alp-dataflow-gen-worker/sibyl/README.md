@@ -1,10 +1,18 @@
-# Optional Sibyl studies worker
+# Sibyl studies execution
 
-This is an opt-in candidate for isolated synthetic validation. Building it creates
-no Prefect deployments or schedules and changes no routes. Keep the default
-`worker-studies` target and the legacy registrations available for rollback.
+The standard `worker-studies` target executes the pinned release for canonical
+TREX deployments. Use `worker-studies-sibyl` for the separate dual-source pilot.
 The [pins](pins.json) select the unscoped Sibyl npm release and its reviewed
 SHA-256 digests. A public beta alone does not qualify a worker for production.
+
+## Discovery runtime
+
+Discovery beta.1 pins Prefect 3.8 and omits the database dependencies that
+D2E loads when resolving credentials. The studies launcher runs the Discovery
+parent with HADES' pinned Prefect 3.6.10 and Ibis. It keeps the current package
+directory and its manifest, so the child still runs in the isolated Python
+3.13 Bunny environment. The offline image check uses the same launcher to
+load the DAO and compare Prefect versions with the process worker.
 
 ## Build and verify
 
@@ -122,3 +130,22 @@ Keep the nine run IDs as evidence. Failure stops further submissions. A timeout
 does not cancel a running job. Check it before rerunning. This validates routing
 back to the original deployment while the candidate image still supports both
 implementations. Use the pre-cutover worker for this test.
+
+## Standard worker cutover
+
+1. Require successful synthetic comparisons for all three flows and a saved
+   previous image by digest. Reconcile open Relay tasks, pause submissions and
+   scheduling, drain running and queued jobs, and record IDs, schedule settings,
+   next fire times and historical result counts.
+2. Replace every studies poller together. Clear the pilot image override and
+   select the standard release or pin its digest explicitly. Use the canonical
+   route, with registration disabled. No deployment upserts, schedule copies
+   or Relay ownership changes are necessary. Existing TREX plugin_artifact
+   metadata no longer selects executable code for these three deployments.
+   The worker checks identity and entrypoint before launching a private copy.
+3. Submit one synthetic run per canonical deployment. Confirm its original ID,
+   expected package SHA in worker logs, result visibility and unchanged history.
+   Restore scheduling and submissions. Verify exactly one next fire per schedule.
+4. On drift, pause and drain again, restore all previous worker digests and
+   configuration together and reconcile results before resuming. Do not replay
+   any run automatically. The legacy route alias alone cannot restore old code.

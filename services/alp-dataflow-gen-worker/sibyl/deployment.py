@@ -130,23 +130,62 @@ def check_run(name, flows, env, request=api):
     )
 
 
+def check_canonical(name, flows, env, request=api):
+    require(not env.get("SIBYL_FLOW_SHA256"), "Candidate digest on canonical run")
+    run = request("/flow_runs/" + str(UUID(env["PREFECT__FLOW_RUN_ID"])))
+    dep = request("/deployments/" + str(UUID(run["deployment_id"])))
+    flow = next((f for f in flows if f["name"] == dep["name"]), None)
+    pool = env.get("D2E_WORKER_POOL") or env.get("PREFECT_POOL") or "process-pool"
+    require(
+        flow is not None
+        and dep["id"] == run["deployment_id"]
+        and dep["flow_id"] == run["flow_id"]
+        and dep["work_pool_name"] == pool
+        and dep["work_queue_name"] == "studies"
+        and dep["entrypoint"] == flow["entrypoint"]
+        and dep["job_variables"]["command"]
+        == "/app/run-flow.sh " + name.removeprefix("sibyl-")
+        and not any(dep.get(k) for k in ("path", "pull_steps", "storage_document_id"))
+        and not (run.get("job_variables") or {}).get("plugin_artifact"),
+        "Unexpected canonical studies deployment",
+    )
+    require(
+        not env.get("PREFECT__FLOW_ENTRYPOINT")
+        or env["PREFECT__FLOW_ENTRYPOINT"] == flow["entrypoint"],
+        "Unexpected canonical entrypoint",
+    )
+    # A TREX deployment may still advertise a D2E plugin_artifact. It is
+    # intentionally never downloaded by this launcher.
+    original = request(f"/deployments/name/{flow['name']}/{flow['name']}")
+    require(original["id"] == dep["id"], "Canonical deployment changed")
+
+
 def smoke():
+    # Discovery imports DBDao lazily, after the flow starts. Check it and
+    # the worker protocol here so a successful entrypoint import is sufficient.
+    worker_prefect = subprocess.check_output(
+        ["/opt/worker/.pixi/envs/default/bin/python", "-c",
+         "from importlib.metadata import version; print(version('prefect'))"],
+        text=True,
+    ).strip()
     for name in PACKAGES:
         with tempfile.TemporaryDirectory() as tmp:
             flows = stage(name, ARCHIVES, Path(tmp), CACHE)
             for flow in flows:
                 subprocess.run(
                     [
-                        "pixi",
-                        "run",
-                        "--as-is",
+                        str(HERE / "run-studies.sh"),
+                        name,
                         "python",
                         "-c",
                         (
                             "from importlib import import_module; import sys; "
-                            "m,f=sys.argv[1].rsplit('.',1); assert callable(getattr(import_module(m),f))"
+                            "m,f=sys.argv[1].rsplit('.',1); assert callable(getattr(import_module(m),f)); "
+                            "from prefect import __version__; assert __version__ == sys.argv[2]; "
+                            "from adapters.d2e import DBDao; assert callable(DBDao)"
                         ),
                         flow["entrypoint"],
+                        worker_prefect,
                     ],
                     cwd=Path(tmp) / "package",
                     check=True,
@@ -160,14 +199,16 @@ if __name__ == "__main__":
         "--register", choices=[f for p in PACKAGES.values() for f in p["flows"]]
     )
     mode.add_argument("--stage-run", nargs=2, metavar=("PACKAGE", "PRIVATE_DIR"))
+    mode.add_argument("--stage-canonical", nargs=2, metavar=("PACKAGE", "PRIVATE_DIR"))
     mode.add_argument("--register-all", action="store_true")
     mode.add_argument("--smoke", action="store_true")
     parser.add_argument("--pool", default="process-pool")
     args = parser.parse_args()
-    if args.stage_run:
-        name, folder = args.stage_run
+    if args.stage_run or args.stage_canonical:
+        name, folder = args.stage_run or args.stage_canonical
         flows = stage(name, ARCHIVES, Path(folder), CACHE)
-        check_run(name, flows, os.environ)
+        validate = check_canonical if args.stage_canonical else check_run
+        validate(name, flows, os.environ)
         print(f"Verified {name} {PACKAGES[name]['sha256']}")
     elif args.register_all:
         register_all(args.pool)

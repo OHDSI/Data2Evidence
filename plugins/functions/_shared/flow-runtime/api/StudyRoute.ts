@@ -14,7 +14,7 @@ export function studyRoute(
   legacy: string,
   image = "",
 ): string | Candidate {
-  if (setting === "legacy") return legacy;
+  if (setting === "canonical" || setting === "legacy") return legacy;
   const [mode, dataset, deploymentId, sha256, ...extra] = setting.split(":");
   const paused = mode === "paused" && deploymentId === undefined;
   const enabled = mode === "sibyl" && uuid.test(deploymentId) &&

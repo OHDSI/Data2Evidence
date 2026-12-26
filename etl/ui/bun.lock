@@ -149,7 +149,6 @@
         "@axa-fr/react-oidc": "6.10.9",
         "@babel/runtime": "^7.18.9",
         "@d4l/web-components-library": "^3.20.2",
-        "@data2evidence/d2e-starboard-wrap": "https://github.com/data2evidence/d2e-starboard-wrap.git#develop",
         "@dnd-kit/core": "^6.3.1",
         "@dnd-kit/sortable": "^10.0.0",
         "@dnd-kit/utilities": "^3.2.2",
@@ -722,10 +721,6 @@
     "@ctrl/tinycolor": ["@ctrl/tinycolor@3.6.1", "", {}, "sha512-SITSV6aIXsuVNV3f3O0f2n/cgyEDWoSqtZMYiAmcsYHydcKrOz3gUxB/iXd/Qf08+IZX4KpgNbvUdMBmWz+kcA=="],
 
     "@d4l/web-components-library": ["@d4l/web-components-library@3.25.0", "", {}, "sha512-iLnovNTG1S03Us5tGBfm2K3gyDGcj0xzzoNCz/GQVWmaHxoeeBoiEW4DIaThPblM2PfNXjU0qGvEt6zzYUe5iQ=="],
-
-    "@data2evidence/d2e-starboard-notebook": ["@alp-os/d2e-starboard-notebook-base@github:data2evidence/d2e-starboard-notebook-base#25f009e", {}, "data2evidence-d2e-starboard-notebook-base-25f009e", "sha512-0H4V6XFL/HsnCzvUJJhLZXiMQLi/hhir961nF+aqLEFnP76Ii0CLv8GBsnVLa0GOG58tzDySNcLDu1SopY2Z2Q=="],
-
-    "@data2evidence/d2e-starboard-wrap": ["@data2evidence/d2e-starboard-wrap@github:data2evidence/d2e-starboard-wrap#0682494", { "dependencies": { "@data2evidence/d2e-starboard-notebook": "https://github.com/data2evidence/d2e-starboard-notebook-base.git#d4l-0.15.7-develop", "@ungap/custom-elements": "^0.1.15" } }, "data2evidence-d2e-starboard-wrap-0682494", "sha512-BJXUkQs3DHDK6NwIt0DoiyAP3XTpfzeZyZs873xUmZ5xdqvAXExHUSgLmT7yZseFwLWlTBDb8Ss/zO7nU/WeKA=="],
 
     "@design-systems/utils": ["@design-systems/utils@2.12.0", "", { "dependencies": { "@babel/runtime": "^7.11.2", "clsx": "^1.0.4", "focus-lock": "^0.8.0", "react-merge-refs": "^1.0.0" }, "peerDependencies": { "@types/react": "*", "react": ">= 16.8.6", "react-dom": ">= 16.8.6" } }, "sha512-Y/d2Zzr+JJfN6u1gbuBUb1ufBuLMJJRZQk+dRmw8GaTpqKx5uf7cGUYGTwN02dIb3I+Tf+cW8jcGBTRiFxdYFg=="],
 
@@ -1648,8 +1643,6 @@
     "@typescript-eslint/utils": ["@typescript-eslint/utils@5.62.0", "", { "dependencies": { "@eslint-community/eslint-utils": "^4.2.0", "@types/json-schema": "^7.0.9", "@types/semver": "^7.3.12", "@typescript-eslint/scope-manager": "5.62.0", "@typescript-eslint/types": "5.62.0", "@typescript-eslint/typescript-estree": "5.62.0", "eslint-scope": "^5.1.1", "semver": "^7.3.7" }, "peerDependencies": { "eslint": "^6.0.0 || ^7.0.0 || ^8.0.0" } }, "sha512-n8oxjeb5aIbPFEtmQxQYOLI0i9n5ySBEY/ZEHHZqKQSFnxio1rv6dthascc9dLuwrL0RC5mPCxB7vnAVGAYWAQ=="],
 
     "@typescript-eslint/visitor-keys": ["@typescript-eslint/visitor-keys@5.62.0", "", { "dependencies": { "@typescript-eslint/types": "5.62.0", "eslint-visitor-keys": "^3.3.0" } }, "sha512-07ny+LHRzQXepkGg6w0mFY41fVUNBrL2Roj/++7V1txKugfjm/Ci/qSND03r2RhlJhJYMcTn9AhhSSqQp0Ysyw=="],
-
-    "@ungap/custom-elements": ["@ungap/custom-elements@0.1.15", "", {}, "sha512-3MoJcrgrLWsVZIP9Jl1+82ZtXxi0BTmuBOZXDOti2Mu6/zjhVjOvCUscYkh9uGa9v/lg292imFgJ35Sd2nKF0A=="],
 
     "@ungap/structured-clone": ["@ungap/structured-clone@1.4.1", "", {}, "sha512-Xbfi8Fb8nlnv2fxnjYiTB2lBaeXxMK6v7n+mQsSAZ6F1I8GA8Bv5j01/rjIPswXU2tRL34ZdWBqMYDpGxPpNcA=="],
 

@@ -8,11 +8,10 @@
   },
   "license": "Apache-2.0",
   "scripts": {
-    "build-all": "bunx nx run-many --targets=build --projects=@portal/components,@portal/plugin && bunx nx run-many --targets=build,build-mri --exclude @portal/components,@portal/plugin && bun build-ui5 && bun build-starboard",
+    "build-all": "bunx nx run-many --targets=build --projects=@portal/components,@portal/plugin && bunx nx run-many --targets=build,build-mri --exclude @portal/components,@portal/plugin && bun build-ui5",
     "build-docker": "docker build -f Dockerfile.build -t d2e-ui-builder . && docker run --rm -v \"$(pwd):/app\" -v \"$(pwd)/../../package.json:/package.json:ro\" d2e-ui-builder",
     "build-all-skip-cache": "bunx nx run-many --targets=build --projects=@portal/components,@portal/plugin --skip-nx-cache && bunx nx run-many --targets=build,build-mri --exclude @portal/components,@portal/plugin --skip-nx-cache && bun build-ui5",
     "build-ui5": "bunx ui5 build -a --clean-dest --dest ./resources/ui5",
-    "build-starboard": "node scripts/build-starboard.js",
     "portal-ui": "bun install; bunx nx build @portal/plugin; bunx nx build @portal/components; bunx nx build portal; bunx nx build-mri portal",
     "prepack": "bun build-all"
   },
@@ -44,20 +43,8 @@
           "target": "/resources/concept-sets"
         },
         {
-          "source": "/resources/notebook-ui",
-          "target": "/resources/notebook-ui"
-        },
-        {
           "source": "/jobs",
           "target": "/resources/jobs"
-        },
-        {
-          "source": "/starboard-jupyter",
-          "target": "/resources/starboard-jupyter"
-        },
-        {
-          "source": "/starboard-notebook-base",
-          "target": "/resources/starboard-notebook-base"
         },
         {
           "source": "/hc/hph/core/ui",
@@ -146,22 +133,6 @@
               "RESEARCHER"
             ],
             "route": "cohorts"
-          },
-          {
-            "visible": false,
-            "type": "app",
-            "featureFlag": "starboard",
-            "defaultEnabled": false,
-            "name": "Notebooks",
-            "nameI18nKey": "UI_PLUGIN_NOTEBOOKS",
-            "pluginPath": "/resources/notebook-ui/lifecycles.js",
-            "requiredRoles": [
-              "RESEARCHER"
-            ],
-            "route": "starboard",
-            "data": {
-              "uiFilesUrl": "https://$$FQDN$$/"
-            }
           },
           {
             "name": "Kaplan-Meier",
