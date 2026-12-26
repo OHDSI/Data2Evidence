@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from artifacts import PACKAGES, verify
 from deployment import ARCHIVES, plan
-from parity import exercise
+from parity import exercise, wait
 
 
 class ParityTest(unittest.TestCase):
@@ -41,7 +41,7 @@ class ParityTest(unittest.TestCase):
         if path == "/artifacts/filter":
             data = {
                 "metadata": {"generatedAt": len(self.runs)},
-                "availability": [1],
+                "availability": {"count": 1},
                 "errors": [],
             }
             return [
@@ -51,6 +51,25 @@ class ParityTest(unittest.TestCase):
                 }
             ]
         return self.db[path]
+
+    def test_cleanup_on_failure(self):
+        calls = []
+
+        def request(path, body=None, **kwargs):
+            calls.append((path, kwargs))
+            return {"deployment_id": "dep", "state_type": "FAILED"}
+
+        with self.assertRaisesRegex(ValueError, "FAILED"):
+            wait(
+                {"id": "run", "deployment_id": "dep"},
+                request,
+                1,
+                {"token": "synthetic"},
+            )
+        self.assertEqual(
+            calls[-1],
+            ("/flow_runs/run/input/authtoken", {"method": "DELETE", "optional": True}),
+        )
 
     def test_round_trip(self):
         exercise(self.parameters, lambda *_: [1], "pool", 1, self.request)

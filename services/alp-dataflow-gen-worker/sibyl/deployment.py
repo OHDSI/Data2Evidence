@@ -18,17 +18,19 @@ ARCHIVES = HERE / "artifacts"
 CACHE = Path("/var/lib/d2e-flows")
 
 
-def api(path, data=None, *, optional=False):
+def api(path, data=None, *, optional=False, method=None):
     url = os.environ["PREFECT_API_URL"].rstrip("/") + path
     headers = {"Content-Type": "application/json"}
     if key := os.getenv("PREFECT_API_KEY"):
         headers["Authorization"] = "Bearer " + key
     elif auth := os.getenv("PREFECT_API_AUTH_STRING"):
         headers["Authorization"] = "Basic " + base64.b64encode(auth.encode()).decode()
-    req = Request(url, json.dumps(data).encode() if data else None, headers)
+    req = Request(
+        url, json.dumps(data).encode() if data else None, headers, method=method
+    )
     try:
         with urlopen(req, timeout=15) as response:
-            return json.load(response)
+            return None if response.status == 204 else json.load(response)
     except HTTPError as exc:
         if optional and exc.code == 404:
             return None
