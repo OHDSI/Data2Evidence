@@ -685,6 +685,9 @@ jobs:
             exit 1
           fi
           for PACK_FILE in "${TGZ_FILES[@]}"; do
+            if [[ "${{ matrix.PKGPATH }}" == "./etl/functions/" ]]; then
+              tar -tzf "$PACK_FILE" package/_shared/flow-runtime/api/PortalServerAPI.ts >/dev/null
+            fi
             SIZE=$(wc -c < "$PACK_FILE")
             SIZE_MIB=$(awk "BEGIN {printf \"%.2f\", $SIZE / 1048576}")
             if [ "$SIZE" -gt "$MAX_SIZE" ]; then
