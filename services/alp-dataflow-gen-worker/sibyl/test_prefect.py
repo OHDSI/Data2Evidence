@@ -2,6 +2,7 @@ import os
 from unittest.mock import patch
 
 from deployment import ARCHIVES, PACKAGES, api, register_all, verify
+from parity import wait
 from prefect.settings import PREFECT_API_URL
 from prefect.testing.utilities import prefect_test_harness
 
@@ -49,6 +50,13 @@ def test_registration():
                 {"state": {"type": "CANCELLED", "name": "Cancelled"}},
             )
             assert api("/flow_runs/" + run["id"])["state_type"] == "CANCELLED"
+            try:
+                wait(run, api, 5, {"token": "synthetic"})
+            except ValueError as exc:
+                assert "CANCELLED" in str(exc)
+            else:
+                raise AssertionError("Cancelled run accepted")
+            assert api(f"/flow_runs/{run['id']}/input/authtoken", optional=True) is None
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -10,9 +11,32 @@ from artifacts import PACKAGES, require, verify
 from deployment import ARCHIVES, api, check_deployment, plan
 
 
-def wait(run, request, timeout):
+def wait(run, request, timeout, auth=None):
+    # Match jobplugins' short-lived Prefect input. Never embed tokens in
+    # parameters, result snapshots or logs. The flow may consume it first.
+    path = f"/flow_runs/{run['id']}/input"
+    pending = bool(auth)
+
+    def cleanup():
+        nonlocal pending
+        if pending:
+            request(path + "/authtoken", optional=True, method="DELETE")
+            pending = False
+
+    try:
+        expires = time.monotonic() + 300
+        if auth:
+            request(path, {"key": "authtoken", "value": json.dumps(auth)})
+        poll(run, request, timeout, expires, cleanup)
+    finally:
+        cleanup()
+
+
+def poll(run, request, timeout, expires, cleanup):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
+        if time.monotonic() >= expires:
+            cleanup()
         actual = request("/flow_runs/" + run["id"])
         require(actual["deployment_id"] == run["deployment_id"], "Wrong deployment")
         state = actual["state_type"]
@@ -40,12 +64,19 @@ def discovery(run_id, request):
     result = json.loads(
         rows[0]["data"].strip().removeprefix("```json").removesuffix("```")
     )
-    require(not result["errors"] and result["availability"], "Invalid discovery result")
+    require(
+        not result["errors"]
+        and (
+            result["availability"].get("count") is not None
+            or any(result["distributions"].values())
+        ),
+        "Invalid discovery result",
+    )
     result["metadata"].pop("generatedAt", None)
     return result
 
 
-def exercise(fixtures, snapshot, pool, timeout, request=api):
+def exercise(fixtures, snapshot, pool, timeout, request=api, auth=None):
     cases = []
     for package in PACKAGES:
         for flow in verify(package, ARCHIVES)[1]:
@@ -77,7 +108,7 @@ def exercise(fixtures, snapshot, pool, timeout, request=api):
             )
             print(name, phase, run["id"], flush=True)
             require(run["deployment_id"] == deployment["id"], "Wrong run")
-            wait(run, request, timeout)
+            wait(run, request, timeout, auth if name == "strategus_plugin" else None)
             result = (
                 discovery(run["id"], request)
                 if name == "cohort_discovery_plugin"
@@ -108,4 +139,15 @@ if __name__ == "__main__":
             subprocess.check_output([args.snapshot, name, run_id], timeout=120)
         )
 
-    exercise(json.loads(args.parameters.read_text()), export, args.pool, args.timeout)
+    parameters = json.loads(args.parameters.read_text())
+    auth = None
+    if not parameters["strategus_plugin"].get("options", {}).get("test_mode"):
+        auth = {
+            "token": os.environ.pop("D2E_AUTHORIZATION", ""),
+            "thirdpartytoken": os.environ.pop("D2E_THIRD_PARTY_TOKEN", ""),
+            "thirdpartyrefreshtoken": os.environ.pop(
+                "D2E_THIRD_PARTY_REFRESH_TOKEN", ""
+            ),
+        }
+        require(auth["token"], "Set D2E_AUTHORIZATION for the synthetic D2E user")
+    exercise(parameters, export, args.pool, args.timeout, auth=auth)

@@ -97,6 +97,11 @@ Turning this off leaves existing deployments intact and creates no schedules.
 Run only against a disposable D2E instance with the candidate image, all three
 paused candidates, the original deployments and synthetic data. Disable
 schedules in the fixture. Each case runs three times and writes results.
+For normal Strategus mode, inject a short-lived synthetic user's Authorization
+header via `D2E_AUTHORIZATION` and, when applicable, `D2E_THIRD_PARTY_TOKEN`
+and `D2E_THIRD_PARTY_REFRESH_TOKEN`. Use only a trusted isolated Prefect
+endpoint. The harness uses the jobplugins input format and cleans it up after
+five minutes or earlier on exit. No credentials belong in the fixture.
 Use a fixed existing cohortDefinitionId and deterministic study inputs.
 Provide a JSON object mapping each original flow name to its Prefect parameters.
 Use an executable snapshot reader accepting the original flow name and run UUID.
