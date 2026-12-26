@@ -8,7 +8,7 @@ from prefect.testing.utilities import prefect_test_harness
 
 
 def test_registration():
-    with prefect_test_harness(), patch.dict(os.environ):
+    with prefect_test_harness(server_startup_timeout=120), patch.dict(os.environ):
         assert PREFECT_API_URL.value().startswith(
             ("http://127.0.0.1:", "http://localhost:")
         )

@@ -79,8 +79,6 @@ jobs:
 
       - uses: actions/checkout@v4
         if: steps.gate.outputs.run == 'true'
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         if: steps.gate.outputs.run == 'true'

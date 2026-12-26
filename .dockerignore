@@ -8,7 +8,6 @@ docs
 jenkinsfile
 node_modules
 tests
-plugins/ui/apps/webr-notebook/public/kernel-assets
 plugins/atlas/subplugins/patient-analytics/dist-atlas
 plugins/atlas/subplugins/patient-analytics/dist-atlas-native
 plugins/atlas/subplugins/patient-analytics/node_modules.localnpm.bak/*

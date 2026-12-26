@@ -16,7 +16,7 @@
     "@data2evidence/atlas-account": "file:./subplugins/account",
     "@data2evidence/atlas-data-quality": "file:./subplugins/data-quality",
     "@ohdsi/atlas3": "3.0.2-20261204055757-f99e766",
-    "@ohdsi/pythia-plugin": "0.1.0-develop.48.ge165330",
+    "pythia-plugin": "0.1.0-beta.1",
     "markdown-it": "^14.3.4",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
