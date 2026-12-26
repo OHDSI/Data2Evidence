@@ -21,10 +21,10 @@ services:
         # Dockerfile.v2's default (the lean prod base) and quietly produce an
         # image with no devx tooling under a -devx tag.
         #
-        # The second of the two TREXSQL_REF pins; the other is the ARG default
-        # in services/trex/Dockerfile.v2. Shipping trex code means bumping both.
+        # Keep this full image aligned with the DevX build in docker-build-push.yaml
+        # and the matching prod image in services/trex/Dockerfile.v2.
         # See docs/trex-oidc-provider-cutover.md.
-        TREXSQL_REF: ${TREXSQL_REF:-sha-c2e6364c78801b01ba448d184efcf4788ed99323@sha256:62a20875d456a778c227eff78484b511c11d6674ee6e5d310fd9dc5ffd6f1a06}
+        TREXSQL_REF: ${TREXSQL_REF:-0.5.0-beta.1}
     volumes:
       - devx-workspaces:/tmp/devx-workspaces
       # The coder's per-task git worktrees. The workspaces above record them,
@@ -180,7 +180,7 @@ services:
   # Internal-only: no host port. trex proxies /plugins/trex/studio/** to it and
   # enforces its own admin-only gate.
   studio:
-    image: ghcr.io/ohdsi/trex-studio:latest
+    image: ghcr.io/ohdsi/trex-studio:0.5.0-beta.1
     container_name: ${PROJECT_NAME:-d2e}-studio
     hostname: ${PROJECT_NAME:-d2e}-studio.${TLS__INTERNAL__DOMAIN:-d2e.local}
     restart: unless-stopped
