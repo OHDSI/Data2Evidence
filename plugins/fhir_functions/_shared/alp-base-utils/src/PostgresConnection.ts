@@ -10,7 +10,7 @@ import { DBError } from "./DBError";
 import { CreateLogger } from "./Logger";
 import { Stream } from "node:stream";
 import Cursor from "npm:pg-cursor@^2.12.1";
-import { translateHanaToPostgres, translateHanaToDuckdb } from "./helpers/hanaTranslation";
+import { translateHanaToPostgres, translateHanaToDuckdb } from "../../../../functions/_shared/alp-base-utils/src/helpers/hanaTranslation.ts";
 import { EnvVarUtils } from "./EnvVarUtils";
 const logger = CreateLogger("Postgres Connection");
 
@@ -124,9 +124,9 @@ export class PostgresConnection implements ConnectionInterface {
   public parseSql(temp: string, parameters?: ParameterInterface[]): string {
     switch (this.dialect) {
       case "postgresql":
-        return translateHanaToPostgres(temp, this.schemaName, this.vocabSchemaName);
+        return translateHanaToPostgres(temp, this.schemaName, this.vocabSchemaName, this.schemaName, parameters);
       case "duckdb":
-        return translateHanaToDuckdb(temp, this.schemaName, this.vocabSchemaName, parameters);
+        return translateHanaToDuckdb(temp, this.schemaName, this.vocabSchemaName, this.schemaName, parameters);
       default:
         throw new Error("Invalid Dialect")
     }

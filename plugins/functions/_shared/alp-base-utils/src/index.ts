@@ -13,7 +13,7 @@ import { UserMgmtAPI } from "./api/UserMgmtAPI";
 import { EnvVarUtils } from "./EnvVarUtils";
 import { getUser } from "./GetUser";
 import { healthCheckMiddleware } from "./HealthCheckMiddleware";
-import { translateHanaToDuckdb } from "./helpers/hanaTranslation";
+import { nativeSql, translateHanaToDuckdb } from "./helpers/hanaTranslation";
 
 export {
   utils,
@@ -33,6 +33,7 @@ export {
   healthCheckMiddleware,
   UserMgmtAPI,
   translateHanaToDuckdb,
+  nativeSql,
 };
 
 import {
