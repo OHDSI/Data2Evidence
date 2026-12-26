@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
-# Only the optional candidate image installs this wrapper.
+# The worker image selects the implementation, never a caller-supplied flag.
 set -euo pipefail
 app="$(dirname "$0")"
+mode=--stage-run
+case "${1:-}" in
+  hades-flow|cohort-discovery-flow)
+    if [[ -f "$app/sibyl/canonical" ]]; then
+      set -- "sibyl-$1" "${@:2}"
+      mode=--stage-canonical
+    fi ;;
+esac
 case "${1:-}" in
   sibyl-hades-flow|sibyl-cohort-discovery-flow) ;;
   sibyl-* ) echo "Unknown Sibyl package" >&2; exit 1 ;;
@@ -27,6 +35,6 @@ launcher_pid=$$
   while kill -0 "$launcher_pid" 2>/dev/null; do sleep 5; done
   rm -rf -- "$run_root"
 ) </dev/null >/dev/null 2>&1 &
-python3 -E "$app/sibyl/deployment.py" --stage-run "$1" "$run_root"
+python3 -E "$app/sibyl/deployment.py" "$mode" "$1" "$run_root"
 cd "$run_root/package"
 exec pixi run --as-is -e default --manifest-path "$PWD/pyproject.toml" prefect flow-run execute

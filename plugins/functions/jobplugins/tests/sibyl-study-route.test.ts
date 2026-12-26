@@ -24,6 +24,7 @@ const approved = {
 };
 
 Deno.test("pilot, maintenance and rollback apply only to the canonical dataset", () => {
+  assert.equal(studyRoute("canonical", dataset, flow), flow);
   assert.equal(studyRoute("legacy", dataset, flow), flow);
   assert.equal(studyRoute(route, deploymentId, flow), flow);
   assert.equal(studyRoute(`paused:${dataset}`, deploymentId, flow), flow);

@@ -39,6 +39,7 @@ jobs:
         run: |
           python3 "$WORKER/sibyl/artifacts.py"
           python3 "$WORKER/sibyl/test_candidate.py"
+          python3 "$WORKER/sibyl/test_canonical.py"
           python3 "$WORKER/sibyl/test_parity.py"
           python3 "$WORKER/sibyl/deployment.py"
           bash -n "$WORKER/sibyl/run-flow.sh"

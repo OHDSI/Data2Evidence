@@ -167,7 +167,7 @@ WORKDIR /app
 ENTRYPOINT ["/entrypoint.sh"]
 
 # ---------------------------------------------------------------- worker-studies
-FROM worker-base AS worker-studies
+FROM worker-base AS studies-runtime
 COPY --from=dependency-staging /staged/hades-flow /var/lib/d2e-flows/hades-flow
 # Secret mount, not a build-arg: the token differs per CI run and an ARG would
 # poison this stage's cache key (registry cache would never hit).
@@ -190,14 +190,22 @@ RUN chmod 755 /app/run-flow.sh /entrypoint.sh
 COPY --from=staging /staged/hades-flow /var/lib/d2e-flows/hades-flow
 COPY --from=staging /staged/cohort-discovery-flow /var/lib/d2e-flows/cohort-discovery-flow
 
-# Optional synthetic validation target. Build inputs are prepared by
-# sibyl/artifacts.py. Legacy targets do not depend on any Sibyl files.
-FROM worker-studies AS worker-studies-sibyl
-COPY services/alp-dataflow-gen-worker/sibyl/artifacts/*.tgz /app/sibyl/artifacts/
-COPY services/alp-dataflow-gen-worker/sibyl/pins.json services/alp-dataflow-gen-worker/sibyl/artifacts.py services/alp-dataflow-gen-worker/sibyl/deployment.py /app/sibyl/
+# Independent of the caller's checkout and of the target CPU architecture.
+FROM --platform=$BUILDPLATFORM python:3.12-slim AS sibyl-release
+COPY services/alp-dataflow-gen-worker/sibyl/pins.json services/alp-dataflow-gen-worker/sibyl/artifacts.py services/alp-dataflow-gen-worker/sibyl/deployment.py /release/
+RUN python3 /release/artifacts.py
+
+# The pilot target still serves original deployments from their D2E packages.
+FROM studies-runtime AS worker-studies-sibyl
+COPY --from=sibyl-release /release /app/sibyl
 COPY --chmod=755 services/alp-dataflow-gen-worker/run-flow.sh /app/run-flow-legacy.sh
 COPY --chmod=755 services/alp-dataflow-gen-worker/sibyl/run-flow.sh /app/run-flow.sh
 RUN --network=none python3 /app/sibyl/deployment.py --smoke
+
+# Preserve canonical TREX commands, IDs, schedules and history. Only this
+# image opts canonical deployments into the verified private launcher.
+FROM worker-studies-sibyl AS worker-studies
+RUN touch /app/sibyl/canonical
 
 # -------------------------------------------------------------------- worker-etl
 FROM worker-base AS worker-etl

@@ -1,7 +1,7 @@
 import os
 from unittest.mock import patch
 
-from deployment import ARCHIVES, PACKAGES, api, register_all, verify
+from deployment import ARCHIVES, PACKAGES, api, check_canonical, register_all, verify
 from prefect.settings import PREFECT_API_URL
 from prefect.testing.utilities import prefect_test_harness
 
@@ -16,16 +16,25 @@ def test_registration():
         for name in PACKAGES:
             for flow in verify(name, ARCHIVES)[1]:
                 f = api("/flows/", {"name": flow["name"]})
-                api(
+                original = api(
                     "/deployments/",
                     {
                         "name": flow["name"],
+                        "job_variables": {
+                            "command": flow["command"].replace("sibyl-", "")
+                        },
                         "flow_id": f["id"],
                         "entrypoint": flow["entrypoint"],
                         "work_pool_name": "process-pool",
                         "work_queue_name": "studies",
                     },
                 )
+
+                run = api(
+                    f"/deployments/{original['id']}/create_flow_run",
+                    {"tags": ["synthetic"]},
+                )
+                check_canonical(name, [flow], {"PREFECT__FLOW_RUN_ID": run["id"]})
 
         def ids():
             return [
