@@ -18,7 +18,7 @@ import {
   AtlasIcon,
   AtlasProgressCircular,
   AtlasSkeleton,
-} from '@ohdsi/atlas-ui';
+} from 'atlas3-ui';
 import type { FlowRunStateType } from '../api/dqd';
 import type { DataQualityStatus } from '../composables/useLatestFlowRun';
 import { useHostContext } from '../composables/useHostContext';

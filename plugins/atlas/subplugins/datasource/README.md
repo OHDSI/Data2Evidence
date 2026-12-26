@@ -46,7 +46,7 @@ if a deployment mounts d2e somewhere else.
 ## Build
 
 ```bash
-npm install --legacy-peer-deps # requires NODE_AUTH_TOKEN with read:packages scope — see .npmrc
+npm install --legacy-peer-deps
 npm run build                  # SystemJS bundle -> dist-atlas/index.system.js
 ```
 

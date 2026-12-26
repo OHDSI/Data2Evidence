@@ -20,7 +20,7 @@
  *   /?view=checks        the Data quality checks view instead of the dashboard
  */
 import 'vuetify/styles';
-import '@ohdsi/atlas-ui/tokens.css';
+import 'atlas3-ui/tokens.css';
 import '@mdi/font/css/materialdesignicons.css';
 import './style.css';
 import '@d2e/ui/tokens.css';
@@ -29,7 +29,7 @@ import '@d2e/ui/style.css';
 import { createApp, h, ref } from 'vue';
 import { createVuetify } from 'vuetify';
 import { aliases, mdi } from 'vuetify/iconsets/mdi';
-import { AtlasCard } from '@ohdsi/atlas-ui';
+import { AtlasCard } from 'atlas3-ui';
 import DataQualityApp from './DataQualityApp.vue';
 import { DQ_HOST_CTX, type DqHostCtx } from './types';
 import type { OverviewResults } from './api/dqd';

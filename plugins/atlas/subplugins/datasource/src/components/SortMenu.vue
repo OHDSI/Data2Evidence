@@ -24,7 +24,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AtlasButton } from '@ohdsi/atlas-ui'
+import { AtlasButton } from 'atlas3-ui'
 import { D2eMenu } from '@d2e/ui'
 import type { D2eMenuItem } from '@d2e/ui'
 import type { SortMode } from '../composables/useDataSourceCatalog'

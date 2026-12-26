@@ -71,7 +71,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasIcon } from '@ohdsi/atlas-ui'
+import { AtlasIcon } from 'atlas3-ui'
 import { useDataSourceCatalog } from '../composables/useDataSourceCatalog'
 import DataSourceCard from '../components/DataSourceCard.vue'
 import DataSourceBanner from '../components/DataSourceBanner.vue'

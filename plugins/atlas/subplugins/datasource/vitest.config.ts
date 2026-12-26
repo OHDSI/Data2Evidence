@@ -22,13 +22,13 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
-    // @ohdsi/atlas-ui wraps Vuetify components, which import .css side-effect
+    // atlas3-ui wraps Vuetify components, which import .css side-effect
     // files directly. Node's ESM loader can't handle those; inlining vuetify
     // routes it through Vite's own transform pipeline instead (same fix
     // patient-analytics' vite.config.ts test.deps.inline uses).
     server: {
       deps: {
-        inline: ["vuetify", "@ohdsi/atlas-ui"],
+        inline: ["vuetify", "atlas3-ui"],
       },
     },
   },

@@ -590,7 +590,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.NODE_VERSION || '18.x' }}
-          registry-url: "https://npm.pkg.github.com"
+          registry-url: ${{ matrix.ATLAS && 'https://registry.npmjs.org' || 'https://npm.pkg.github.com' }}
           scope: "@data2evidence"
       - name: Setup bun
         if: ${{ matrix.NPM == 'bun' }}
@@ -641,8 +641,6 @@ jobs:
         working-directory: ${{ matrix.PKGPATH }}
         env:
           CI: "true"
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           npm run build
       - name: Patch Package

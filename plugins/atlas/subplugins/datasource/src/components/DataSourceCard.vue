@@ -43,7 +43,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasChip } from '@ohdsi/atlas-ui'
+import { AtlasChip } from 'atlas3-ui'
 import AccessChip from './AccessChip.vue'
 import CardMeta from './CardMeta.vue'
 import type { DataSourceCardVM } from '../composables/useDataSourceCatalog'
