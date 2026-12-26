@@ -35,9 +35,8 @@ runtime update. Do not bypass it by regenerating hashes from a failing build.
 
 The [CI workflow](../../../.github/workflows/sibyl-studies-candidate.yml)
 repeats the digest and compatibility checks. Manual dispatch with
-`build_worker` also builds the full image without publishing it. After release
-approval only, publish the tested tag with `docker push "$tag"`. Record the
-returned registry digest and pass the full immutable reference
+`build_worker` also builds the full image without publishing it. On relevant pushes to develop, CI publishes a sha-<commit> tag to GHCR after the offline smoke test. Record the
+registry digest from the job summary and pass the full immutable reference
 `ghcr.io/ohdsi/d2e-dataflow-gen-worker-studies-sibyl@sha256:<digest>` to the
 separate worker rollout. The image digest and npm package digests have
 different purposes. Never use a floating image tag for the rollout.
@@ -84,3 +83,11 @@ exercise cancellation and confirm that a wrong digest fails. To roll back,
 stop new candidate dispatch and let existing runs finish on their original
 worker. Restore the legacy route and image. Keep historical deployment IDs,
 artifacts and results available. Do not replay jobs or transfer schedules.
+
+## Startup registration
+
+After selecting the candidate image, set `SIBYL_REGISTER_ALL=true` in Compose
+or `--set sibylRegisterAll=true` in Helm. Enable on one studies worker first.
+Startup waits for TREX registration and creates missing paused deployments.
+An incompatible existing deployment or exhausted retries stop startup.
+Turning this off leaves existing deployments intact and creates no schedules.

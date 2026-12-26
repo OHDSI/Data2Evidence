@@ -6,8 +6,9 @@ import json
 import os
 import subprocess
 import tempfile
+import time
 from pathlib import Path
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from uuid import UUID
 
@@ -81,6 +82,28 @@ def register(name, flow, pool, request=api):
     return found["id"]
 
 
+def register_all(pool, attempts=12):
+    # TREX registers the original deployments independently at startup.
+    for name in PACKAGES:
+        _, flows = verify(name, ARCHIVES)
+        for flow in flows:
+            for attempt in range(attempts):
+                try:
+                    print(flow["name"], register(name, flow, pool), flush=True)
+                    break
+                except (URLError, TimeoutError) as error:
+                    if isinstance(error, HTTPError) and error.code not in (
+                        404,
+                        502,
+                        503,
+                        504,
+                    ):
+                        raise
+                    if attempt + 1 == attempts:
+                        raise
+                    time.sleep(5)
+
+
 def check_run(name, flows, env, request=api):
     require(
         env.get("SIBYL_FLOW_SHA256") == PACKAGES[name]["sha256"],
@@ -135,6 +158,7 @@ if __name__ == "__main__":
         "--register", choices=[f for p in PACKAGES.values() for f in p["flows"]]
     )
     mode.add_argument("--stage-run", nargs=2, metavar=("PACKAGE", "PRIVATE_DIR"))
+    mode.add_argument("--register-all", action="store_true")
     mode.add_argument("--smoke", action="store_true")
     parser.add_argument("--pool", default="process-pool")
     args = parser.parse_args()
@@ -143,6 +167,8 @@ if __name__ == "__main__":
         flows = stage(name, ARCHIVES, Path(folder), CACHE)
         check_run(name, flows, os.environ)
         print(f"Verified {name} {PACKAGES[name]['sha256']}")
+    elif args.register_all:
+        register_all(args.pool)
     elif args.smoke:
         smoke()
     else:

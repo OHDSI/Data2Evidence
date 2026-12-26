@@ -1032,6 +1032,9 @@ services:
         update-ca-certificates;
         printf '\n%s\n' "$$TLS__INTERNAL__CA_CRT" >> "$$(python -c 'import certifi; print(certifi.where())')";
         prefect work-pool create '${PREFECT_POOL:-process-pool}' --type ${WORKPOOL_TYPE:-process};
+        if [ "$$D2E_WORKER_QUEUE" = studies ] && [ "$$SIBYL_REGISTER_ALL" = true ]; then
+          python3 /app/sibyl/deployment.py --register-all --pool '${PREFECT_POOL:-process-pool}' || exit 1;
+        fi;
         prefect worker start --pool '${PREFECT_POOL:-process-pool}' --type ${WORKPOOL_TYPE:-process}
         --work-queue "$$D2E_WORKER_QUEUE"
         --name "prefect-${WORKPOOL_TYPE:-process}-worker-$$D2E_WORKER_QUEUE" --with-healthcheck
@@ -1121,6 +1124,7 @@ services:
     environment:
       <<: *x-dataflow-worker-env
       D2E_WORKER_QUEUE: studies
+      SIBYL_REGISTER_ALL: ${SIBYL_REGISTER_ALL:-false}
 
   alp-dataflow-gen-worker-etl:
     <<: *x-dataflow-worker
