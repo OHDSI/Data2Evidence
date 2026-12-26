@@ -39,8 +39,17 @@ jobs:
         run: |
           python3 "$WORKER/sibyl/artifacts.py"
           python3 "$WORKER/sibyl/test_candidate.py"
+          python3 "$WORKER/sibyl/test_parity.py"
           python3 "$WORKER/sibyl/deployment.py"
           bash -n "$WORKER/sibyl/run-flow.sh"
+      - name: Test registration, dispatch and cancellation against ephemeral Prefect
+        env:
+          PREFECT_SERVER_ANALYTICS_ENABLED: "false"
+        run: |
+          python3 -m venv "$RUNNER_TEMP/prefect"
+          source "$RUNNER_TEMP/prefect/bin/activate"
+          pip install "prefect==3.6.10" "fastapi==0.128.0" "importlib-metadata==8.7.0"
+          python "$WORKER/sibyl/test_prefect.py"
   image:
     needs: candidate
     if: github.event_name == 'push' || inputs.build_worker
