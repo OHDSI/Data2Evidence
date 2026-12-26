@@ -136,15 +136,6 @@
     - `myinput` is a name list mapping input node names to node output data.
     - Use `myinput$input_node_name` to access the data of a `Result` object.
 
-## Python Notebook Node (Experimental)
-
-- **Description:** Run python notebook with starboard.
-- **Input Nodes:** TBD.
-- **Output Data:** TBD. 
-- **How To Use:**  TBD.
-
-
-
 ## Sample Flow Parameters (Legacy)
 ```
 {

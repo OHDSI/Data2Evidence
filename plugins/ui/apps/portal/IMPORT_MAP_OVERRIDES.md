@@ -2,7 +2,7 @@
 
 This portal supports **import-map-overrides**, allowing you to override micro-frontend module URLs during development. This is particularly useful for:
 
-- Testing local changes to notebook-ui or analysis-ui without rebuilding the portal
+- Testing local changes to analysis-ui without rebuilding the portal
 - Debugging single-spa applications in isolation
 
 ## Quick Start
@@ -18,14 +18,12 @@ window.location.reload();
 
 This will display the import-map-overrides UI in the bottom-right corner of the portal.
 
-**Note:** Navigate to the Researcher section (`/researcher`) to see the import map populated with single-spa applications. The import map is initialized when the Researcher component mounts.
-
 ### 2. Override a Micro-Frontend
 
 1. Click the import-map-overrides UI button in the bottom-right
 2. Add a new override:
-   - **Module Name**: `/resources/notebook-ui/lifecycles.js`
-   - **Override URL**: `http://localhost:8084/lifecycles.js`
+   - **Module Name**: `/resources/analysis-ui/lifecycles.js`
+   - **Override URL**: `https://localhost:8083/lifecycles.js`
 3. Click "Apply"
 4. **IMPORTANT: Reload the page** (Cmd+R or Ctrl+R) for changes to take effect
 
