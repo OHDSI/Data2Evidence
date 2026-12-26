@@ -148,33 +148,8 @@ services:
             }
           }
         }
-      WATCH: |-
-        {
-          "analytics-svc": false,
-          "mri-pg-config": false,
-          "fhir-gateway": false,
-          "alp-dataflow-gen-init": false,
-          "query-gen-svc": false,
-          "alp-usermgmt": false,
-          "bookmark-svc": false,
-          "mri-pa-config": false,
-          "cdw-svc": false,
-          "jobplugins": false,
-          "dataset": false,
-          "alpdb": false,
-          "concept-mapping": false,
-          "terminology-svc": false,
-          "code-suggestion": false,
-          "data-mapping": false,
-          "portal": false,
-          "files-manager": false,
-          "demo": false,
-          "d2e-webapi": false,
-          "perseus": false,
-          "white-rabbit": false,
-          "strategus-analysis": false,
-          "mcp-server": false
-        }
+      # Watch all local D2E functions or select directories with a JSON map.
+      WATCH: "${D2E_FUNCTION_WATCH:-false}"
 
   alp-caddy:
     ports:
