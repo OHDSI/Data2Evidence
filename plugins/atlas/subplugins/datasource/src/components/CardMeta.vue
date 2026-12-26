@@ -6,7 +6,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasIcon } from '@ohdsi/atlas-ui'
+import { AtlasIcon } from 'atlas3-ui'
 
 defineProps<{ icon: string }>()
 </script>

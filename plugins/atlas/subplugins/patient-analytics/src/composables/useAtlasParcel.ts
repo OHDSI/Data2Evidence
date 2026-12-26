@@ -3,7 +3,7 @@
  *
  * Atlas3 has its own helper for this — `mountPluginParcel` in
  * `src/plugins/host/parcelLoader.ts` — but it is host-internal: not exported
- * from `@ohdsi/atlas-ui`, not on `window`, and not in the props a plugin
+ * from `atlas3-ui`, not on `window`, and not in the props a plugin
  * receives. So we reproduce the parts of it we need, deliberately matching its
  * prop bundle and its stylesheet link id so the two cannot disagree.
  *

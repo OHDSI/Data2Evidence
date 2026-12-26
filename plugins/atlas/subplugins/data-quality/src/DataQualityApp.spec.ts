@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { nextTick, ref } from 'vue';
 import { createVuetify } from 'vuetify';
-import { AtlasSkeleton } from '@ohdsi/atlas-ui';
+import { AtlasSkeleton } from 'atlas3-ui';
 import DataQualityApp from './DataQualityApp.vue';
 import { DQ_HOST_CTX, type DqHostCtx } from './types';
 import {

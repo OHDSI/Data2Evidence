@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Postinstall for the Atlas3 plugin: copy the prebuilt @ohdsi/atlas3 dist into
+ * Postinstall for the Atlas3 plugin: copy the prebuilt atlas3 dist into
  * resources/atlas, overlay d2e runtime config (config-local.json, plugins.json),
  * and apply d2e branding. Served as-is at /atlas; no Atlas3 source changes.
  */
@@ -15,7 +15,7 @@ const __dirname = dirname(__filename);
 const rootDir = join(__dirname, '..');
 
 const resourcesDir = join(rootDir, 'resources', 'atlas');
-const atlasDistDir = join(rootDir, 'node_modules', '@ohdsi', 'atlas3', 'dist');
+const atlasDistDir = join(rootDir, 'node_modules', 'atlas3', 'dist');
 
 console.log('[postinstall] Setting up Atlas3 plugin resources...');
 
@@ -48,8 +48,8 @@ if (existsSync(d2eLoginSrc)) {
 }
 
 if (!existsSync(atlasDistDir)) {
-  console.error('[postinstall] ERROR: @ohdsi/atlas3 dist not found at', atlasDistDir);
-  console.error('[postinstall] Did the GitHub Packages install succeed? Ensure GITHUB_TOKEN is set (see .npmrc).');
+  console.error('[postinstall] ERROR: atlas3 dist not found at', atlasDistDir);
+  console.error('[postinstall] Check that npm installed atlas3 from the public registry.');
   process.exit(1);
 }
 
@@ -58,10 +58,10 @@ rmSync(resourcesDir, { recursive: true, force: true });
 mkdirSync(resourcesDir, { recursive: true });
 
 // Copy the entire prebuilt Atlas3 dist (index.html, assets/, vendor/, config/, ...).
-console.log('[postinstall] Copying @ohdsi/atlas3 dist to resources/atlas...');
+console.log('[postinstall] Copying atlas3 dist to resources/atlas...');
 cpSync(atlasDistDir, resourcesDir, { recursive: true });
 
-// @ohdsi/atlas3 dist omits the single-spa + React UMD files its index.html loads
+// atlas3 dist omits the single-spa + React UMD files its index.html loads
 // to register the plugin runtime; supply them from node_modules.
 const vendorDir = join(resourcesDir, 'vendor');
 mkdirSync(vendorDir, { recursive: true });
@@ -185,7 +185,7 @@ if (existsSync(loginSrc)) {
 
 // Table-driven plugin loader: copy each published SystemJS plugin's dist into
 // resources/atlas/plugins/<id>/ and apply any endpoint repoints. Mirrors how
-// @ohdsi/atlas3 itself is staged; see plugins.standalone.json for registration.
+// atlas3 itself is staged; see plugins.standalone.json for registration.
 const PLUGINS = [
   {
     pkg: 'pythia-plugin',

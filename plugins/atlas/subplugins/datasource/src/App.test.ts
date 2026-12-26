@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
-import { buildVuetifyOptions } from '@ohdsi/atlas-ui'
+import { buildVuetifyOptions } from 'atlas3-ui'
 import App from './App.vue'
 import DataSourceCatalog from './views/DataSourceCatalog.vue'
 

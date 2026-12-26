@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
-import { buildVuetifyOptions } from '@ohdsi/atlas-ui'
+import { buildVuetifyOptions } from 'atlas3-ui'
 import SortMenu from './SortMenu.vue'
 
 const vuetify = createVuetify(buildVuetifyOptions())
