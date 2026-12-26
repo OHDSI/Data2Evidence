@@ -1,3 +1,0 @@
-[submodule "plugins/ui/libs/react-notebook"]
-	path = plugins/ui/libs/react-notebook
-	url = https://github.com/OHDSI/trex-notebook.git

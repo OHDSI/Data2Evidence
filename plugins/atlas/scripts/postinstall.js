@@ -188,10 +188,9 @@ if (existsSync(loginSrc)) {
 // @ohdsi/atlas3 itself is staged; see plugins.standalone.json for registration.
 const PLUGINS = [
   {
-    pkg: '@ohdsi/pythia-plugin',
+    pkg: 'pythia-plugin',
     id: 'pythia-plugin',
-    // Point the chat endpoint at the agent fn served by trex at /d2e/agent.
-    repoints: [['/WebAPI/trexsql/agent', '/d2e/agent']],
+    repoints: [],
   },
   {
     pkg: 'sibyl-results-viewer',

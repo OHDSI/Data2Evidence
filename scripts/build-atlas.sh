@@ -6,9 +6,8 @@
 # The five Sibyl plugins ship prebuilt on npmjs, including the viewer runtime.
 # Only local Atlas plugins in plugins/atlas/scripts/builds.js need source builds.
 #
-# Requires a GitHub token with read:packages (public @ohdsi/atlas3, @ohdsi/atlas-ui,
-# @ohdsi/pythia-* still need auth on GitHub Packages). Reads GITHUB_TOKEN or, locally,
-# falls back to `gh auth token`.
+# GitHub Packages still requires read:packages for @ohdsi/atlas3 and @ohdsi/atlas-ui.
+# Read GITHUB_TOKEN or fall back to `gh auth token` locally.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
