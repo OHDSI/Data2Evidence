@@ -32,6 +32,8 @@ jobs:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 60
     env:
+      # Use the CI login port from the first start, including seeding and restart.
+      PORT: "41100"
       VERSION: develop
       DOCKER_TAG_NAME: ${{ inputs.run_tag }}
       # The lean image, not the -devx one docker-compose-local.yml defaults to.
@@ -189,7 +191,7 @@ jobs:
         if: success() || failure()
         run: |
           ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions -c ./docker-compose-ci.yml stop
-          ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions -c ./docker-compose-ci.yml -p 41100 start
+          ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions -c ./docker-compose-ci.yml start
 
       - name: Log in and get Bearer token
         run: |
@@ -206,7 +208,7 @@ jobs:
           # wait for the cache to answer for itself before the scenarios run.
           for attempt in $(seq 1 60); do
             status=$(curl -sk \
-              "https://localhost:41100/system-portal/dataset/$DATASET_ID/cache-status" \
+              "https://localhost:${PORT}/system-portal/dataset/$DATASET_ID/cache-status" \
               --header "Authorization: Bearer $BEARER_TOKEN")
             echo "cache-status: $status"
             case "$status" in

@@ -53,6 +53,8 @@ jobs:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 80
     env:
+      # Use the CI login port from the first start, including seeding and restart.
+      PORT: "41100"
       VERSION: develop
       DOCKER_TAG_NAME: ${{ inputs.run_tag }}
       # The lean image, not the -devx one docker-compose-local.yml defaults to.
@@ -246,7 +248,7 @@ jobs:
             cp "$RUNNER_TEMP/package.json" plugins/functions/package.json
           fi
           ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions -c ./docker-compose-ci.yml stop
-          ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions -c ./docker-compose-ci.yml -p 41100 start
+          ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions -c ./docker-compose-ci.yml start
 
       - name: Wait for services to be ready to avoid mounting race condition
         if: inputs.changes_ui == 'true' || contains(github.base_ref, 'release/')
@@ -271,9 +273,6 @@ jobs:
       - name: The OIDC discovery document has not drifted
         run: |
           set -euo pipefail
-          # The port the restart above started the gateway on, and the one
-          # tests/backend_integration_tests/lib/ci-login.sh expects.
-          PORT=41100
           GOLDEN=tests/golden/trex-oidc-discovery.json
           test -f "$GOLDEN" || { echo "::error::$GOLDEN is missing"; exit 1; }
 
