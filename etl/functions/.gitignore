@@ -1,0 +1,5 @@
+/_shared/
+node_modules/
+package.org.json
+*.eszip
+*.tgz

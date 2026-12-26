@@ -12,21 +12,6 @@ export class PrefectController {
     this.prefectService = new PrefectService();
   }
 
-  private async createFlowrun(req: Request, res: Response) {
-    try {
-      const { id } = req.params;
-      const token = this.getToken(req);
-      const flowrunId = await this.prefectService.createFlowrun(id, token);
-      return res.status(200).send(flowrunId);
-    } catch (error) {
-      if (error instanceof WorkerUnavailableError) {
-        return res.status(error.status).send({ message: error.message });
-      }
-      console.log(`createFlowrun: ${error}`);
-      return res.status(500).send({ message: "Internal error occurred" });
-    }
-  }
-
   private async cancelFlowrun(req: Request, res: Response) {
     try {
       const { id } = req.params;
@@ -188,7 +173,6 @@ export class PrefectController {
 
 
   private registerRoutes() {
-    this.router.post("/flow-run/:id", this.createFlowrun.bind(this));
     this.router.post(
       "/flow-run/:id/cancellation",
       this.cancelFlowrun.bind(this),

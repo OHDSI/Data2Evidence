@@ -10,22 +10,18 @@
 /plugins/functions/bookmark-svc                              @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/functions/cdw-svc                                   @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/functions/code-suggestion                           @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
-/plugins/functions/concept-mapping                           @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/d2e-webapi                                @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/functions/dataset                                   @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/demo                                      @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/files-manager                             @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/jobplugins                                @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/strategus-analysis                        @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
-/plugins/functions/perseus                                   @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/jobplugins-init                           @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/supabase-storage-init                     @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
-/plugins/functions/white-rabbit-init                         @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/portal-init                               @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/alp-usermgmt-init                         @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/alp-idp-migration-init                    @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/strategus-analysis-init                   @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
-/plugins/functions/perseus-init                              @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/files-manager-init                        @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/mri-pa-config                             @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/functions/mri-pg-config                             @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
@@ -34,6 +30,8 @@
 /plugins/functions/query-gen-svc                             @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/functions/terminology-svc                           @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/functions/alp-dataflow-gen-init                     @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
+/etl/                                                        @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
+/etl/flows/                                                  @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/flows                                               @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/flows/hades/strategus_plugin                              @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /scripts                                             @brandantck @mwaiyee @SantanM @p-hoffmann

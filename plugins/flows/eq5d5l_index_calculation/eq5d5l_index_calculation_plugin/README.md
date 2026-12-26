@@ -116,7 +116,7 @@ After writing to `measurement`, this plugin upserts one `fhir_omop_key_map` row
 per computed index measurement - `(fhir_id=qrId, fhir_resource_type=
 "QuestionnaireResponse", omop_table_name="measurement", omop_id=<measurement_id>)`
 - into `{database_code}_{schema_name}_fhir_mapping.fhir_omop_key_map`, mirroring
-`FhirMappingNode` (`plugins/flows/data_transformation/dataflow_ui_plugin/nodes.py`).
+`FhirMappingNode` (`etl/flows/data_transformation/dataflow_ui_plugin/nodes.py`).
 
 This plugin never creates that mapping schema/table - it's a lineage *consumer*,
 appending to what the upstream FHIR->OMOP pipeline (`FhirMappingNode`) must

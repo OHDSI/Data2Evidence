@@ -14,7 +14,6 @@
     "build-ui5": "bunx ui5 build -a --clean-dest --dest ./resources/ui5",
     "build-starboard": "node scripts/build-starboard.js",
     "portal-ui": "bun install; bunx nx build @portal/plugin; bunx nx build @portal/components; bunx nx build portal; bunx nx build-mri portal",
-    "flow": "bun install; bunx nx build @portal/plugin; bunx nx build @portal/components; bunx nx build flow",
     "prepack": "bun build-all"
   },
   "workspaces": [
@@ -39,18 +38,6 @@
         {
           "source": "/portal",
           "target": "/resources/portal"
-        },
-        {
-          "source": "/flow",
-          "target": "/resources/flow"
-        },
-        {
-          "source": "/mapping",
-          "target": "/resources/mapping"
-        },
-        {
-          "source": "/resources/concept-mapping",
-          "target": "/resources/concept-mapping"
         },
         {
           "source": "/resources/concept-sets",
@@ -138,31 +125,6 @@
         }
       ],
       "uiplugins": {
-        "etl": [
-          {
-            "type": "app",
-            "visible": true,
-            "name": "ETL",
-            "nameI18nKey": "UI_PLUGIN_ETL",
-            "route": "etl",
-            "pluginPath": "/flow/lifecycles.js",
-            "requiredRoles": [
-              "SYSTEM_ADMIN"
-            ],
-            "data": {
-              "dnBaseUrl": "https://$$FQDN$$/",
-              "mappingSuggestion": true
-            }
-          },
-          {
-            "type": "app",
-            "autoMount": true,
-            "visible": false,
-            "name": "Concepts",
-            "pluginPath": "/resources/concept-sets/lifecycles.js",
-            "route": "concepts"
-          }
-        ],
         "researcher": [
           {
             "visible": true,
@@ -402,21 +364,6 @@
             "visible": true,
             "pluginPath": "plugins/SystemAdmin/Jobs/module",
             "route": "jobs"
-          },
-          {
-            "type": "app",
-            "name": "ETL",
-            "nameI18nKey": "UI_PLUGIN_ETL",
-            "visible": true,
-            "route": "etl",
-            "pluginPath": "/flow/lifecycles.js",
-            "requiredRoles": [
-              "SYSTEM_ADMIN"
-            ],
-            "data": {
-              "dnBaseUrl": "https://$$FQDN$$/",
-              "mappingSuggestion": false
-            }
           },
           {
             "name": "Setup",

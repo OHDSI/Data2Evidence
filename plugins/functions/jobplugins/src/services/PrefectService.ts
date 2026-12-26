@@ -2,39 +2,11 @@ import { PortalServerAPI } from "../api/PortalServerAPI.ts";
 import { PrefectAPI } from "../api/PrefectAPI.ts";
 import { StrategusAnalysisApi } from "../api/StrategusAnalysis.ts";
 import { PrefectDeploymentName, PrefectFlowName } from "../const.ts";
-import {
-  PrefectParamsTransformer,
-} from "../utils/DataflowParser.ts";
-import { TransformationService } from "./DataTransformationService.ts";
 import { env } from "../env.ts";
 
 export class PrefectService {
-  private dataflowService;
-  private prefectParamsTransformer;
   private prefectApi;
   private strategusAnalysisApi;
-
-  constructor() {
-    this.dataflowService = new TransformationService();
-    this.prefectParamsTransformer = new PrefectParamsTransformer();
-  }
-
-  public async createFlowrun(id: string, token) {
-    const revision = await this.dataflowService.getLatestGraphByCanvasId(id);
-    const prefectParams = this.prefectParamsTransformer.transform(
-      revision.flow,
-    );
-
-    const prefectApi = new PrefectAPI(token);
-    const flowrunId = await prefectApi.createFlowRun(
-      `Run ${revision.canvas.name}`,
-      PrefectDeploymentName.UI_DATA_FLOW,
-      PrefectFlowName.UI_DATA_FLOW,
-      prefectParams,
-    );
-    await this.dataflowService.createDataflowRun(id, flowrunId);
-    return flowrunId;
-  }
 
   public async createAnalaysisRunByJupyterKernel(token, flowRunParams) {
     const { json_graph, options } = flowRunParams;

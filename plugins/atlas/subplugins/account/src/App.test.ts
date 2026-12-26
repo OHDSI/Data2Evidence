@@ -140,7 +140,7 @@ describe('App', () => {
     await portal('Go to admin portal').trigger('click')
     expect(assign).toHaveBeenCalledWith('/d2e/portal/systemadmin')
     await portal('Go to ETL portal').trigger('click')
-    expect(assign).toHaveBeenCalledWith('/d2e/portal/etl')
+    expect(assign).toHaveBeenCalledWith('/etl/')
   })
 
   it('lists the Researcher portal first for a researcher who is also an admin', async () => {

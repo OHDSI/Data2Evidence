@@ -154,7 +154,7 @@ const MenuNav: FC<MenuNavProps> = ({ type, plugin, isSysAdmin, isEtl }) => {
                 {name}
               </a>
             ) : plugin && plugin.menus ? (
-              <Link to={menuLink} data-text={name} className="overview-title">
+              <Link to={isEtl ? { pathname: menuLink, search: location.search } : menuLink} data-text={name} className="overview-title">
                 {name}
               </Link>
             ) : null}
@@ -210,7 +210,7 @@ const MenuNav: FC<MenuNavProps> = ({ type, plugin, isSysAdmin, isEtl }) => {
       }
 
       return (
-        <Link to={menuLink} data-text={name} className="overview-title">
+        <Link to={isEtl ? { pathname: menuLink, search: location.search } : menuLink} data-text={name} className="overview-title">
           {name}
         </Link>
       );

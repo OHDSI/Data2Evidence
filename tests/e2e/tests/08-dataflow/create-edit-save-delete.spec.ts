@@ -21,6 +21,7 @@ test(TEST_NAME, async ({ page }) => {
 
   // Create dataflow
   await page.getByRole('link', { name: 'ETL' }).click()
+  await expect(page).toHaveURL(/\/etl\/flow[?]source=admin/)
   const firstFlowButton = page.getByRole('button', { name: 'Create your first dataflow' })
   await expect(firstFlowButton).toBeVisible()
   await firstFlowButton.click()

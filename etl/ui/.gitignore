@@ -1,0 +1,9 @@
+/libs/
+/apps/portal/
+/resources/
+/patches/
+node_modules/
+dist/
+.devServer/
+
+*.tgz

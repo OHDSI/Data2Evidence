@@ -129,20 +129,23 @@ jobs:
           filters: |
             src:
               - "plugins/flows/**"
+              - "etl/**"
               - "services/**"
               - "package.json"
               - "docker-compose.yml"
               - ".github/workflows/docker-build-push.yaml"
             # Everything the dataflow-gen-worker image bakes. Its Dockerfile
-            # COPYs only plugins/flows/* even though the build context is the
+            # copies both flow trees even though the build context is the
             # repo root, so a change anywhere else cannot alter the result — and
             # rebuilding it is the slowest job in the matrix (~1h50m).
             dataflow:
               - "plugins/flows/**"
+              - "etl/flows/**"
               - "services/alp-dataflow-gen-worker/**"
               - ".github/workflows/docker-build-push.yaml"
             plugins:
               - "plugins/flows/**"
+              - "etl/**"
               - "package.json"
               - "docker-compose.yml"
               - "plugins/ui/**"
@@ -154,6 +157,7 @@ jobs:
               - "services/trex/ext/**"
               - ".github/workflows/docker-build-push.yaml"
             http_tests:
+              - "etl/functions/**"
               - "plugins/functions/_shared/alp-libs/nodejs/**"
               - "plugins/functions/analytics-svc/**"
               - "plugins/functions/bookmark-svc/**"
@@ -177,12 +181,14 @@ jobs:
               - ".github/workflows/_test-regression.yml"
               - "plugins/flows/base/create_cachedb_file_plugin/**"
             ui:
+              - "etl/ui/**"
               - "plugins/ui/**"
               - ".github/workflows/docker-build-push.yaml"
             flow_package_json:
               - "plugins/flows/base/package.json"
               - ".github/workflows/docker-build-push.yaml"
             e2e:
+              - "etl/**"
               - "tests/e2e/**"
               - "docker-compose-local.yml"
               - "services/trex/**"
@@ -531,7 +537,13 @@ jobs:
           - PKGPATH: ./plugins/flows/loyalty_score/
           - PKGPATH: ./plugins/flows/cohort_discovery/
           - PKGPATH: ./plugins/flows/eq5d5l_index_calculation/
-          - PKGPATH: ./plugins/flows/data_transformation/
+          - PKGPATH: ./etl/flows/data_transformation/
+          - PKGPATH: ./etl/ui
+            NPM: bun
+            NODE_VERSION: "20.x"
+          - PKGPATH: ./etl/functions/
+            DESTPATH: /usr/src/data/plugins/@data2evidence/etl-functions
+            RUNNER: ubuntu-24.04
           - PKGPATH: ./plugins/ui
             NPM: bun
             NODE_VERSION: "20.x"
@@ -580,7 +592,7 @@ jobs:
         if: ${{ matrix.NPM == 'bun' }}
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.2.23
+          bun-version: ${{ matrix.PKGPATH == './etl/ui' && '1.3.14' || '1.2.23' }}
       - name: Setup NPM
         if: ${{ matrix.NPM && matrix.NPM != 'bun' }}
         run: npm install -g ${{ matrix.NPM }}
@@ -590,6 +602,10 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - name: Stage shared ETL dependencies
+        if: startsWith(matrix.PKGPATH, './etl/') && !startsWith(matrix.PKGPATH, './etl/flows/')
+        working-directory: ${{ matrix.PKGPATH }}
+        run: node scripts/prepare.mjs
       - name: Install dependencies
         if: ${{ matrix.DESTPATH }}
         run: |

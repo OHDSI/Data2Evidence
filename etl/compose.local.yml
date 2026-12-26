@@ -1,0 +1,9 @@
+# Append after docker-compose-local.yml from the repository root. Build both
+# UIs first so local Trex serves a matched pair of plugin manifests and assets.
+services:
+  trex:
+    volumes:
+      - ./etl/ui/package.json:/usr/src/bundled-plugins/etl-ui/package.json:ro
+      - ./etl/ui/resources:/usr/src/bundled-plugins/etl-ui/resources:ro
+      - ./plugins/ui/package.json:/usr/src/bundled-plugins/d2e-ui/package.json:ro
+      - ./plugins/ui/resources:/usr/src/bundled-plugins/d2e-ui/resources:ro

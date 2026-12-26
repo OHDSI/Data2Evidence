@@ -2,6 +2,7 @@
 # Context is the repo root; only flow plugins + worker sources are needed.
 *
 !plugins/flows
+!etl/flows
 !services/alp-dataflow-gen-worker
 **/.pixi
 **/__pycache__

@@ -9,7 +9,7 @@ import { AccountMenu } from "./AccountMenu/AccountMenu";
 import { SelectDataset, SelectPublicDataset } from "./SelectDataset/SelectDataset";
 import { SelectRelease } from "./SelectRelease/SelectRelease";
 import { config } from "../../config";
-import { useActiveDataset } from "../../contexts";
+import { useActiveDataset, useUser, useTranslation } from "../../contexts";
 import env from "../../env";
 import "./Header.scss";
 
@@ -24,6 +24,8 @@ interface HeaderProps {
 export const Header: FC<HeaderProps> = ({ nav, portalType, plugins, systemAdminPlugins, etlPlugins }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useUser();
+  const { getText, i18nKeys } = useTranslation();
   const isAuth = isAuthenticated();
   const { activeDataset } = useActiveDataset();
 
@@ -53,8 +55,8 @@ export const Header: FC<HeaderProps> = ({ nav, portalType, plugins, systemAdminP
   );
 
   const handleLogoClick = useCallback(() => {
-    navigate(subPath);
-  }, [navigate, subPath]);
+    navigate({ pathname: subPath, search: portalType === "etl" ? location.search : "" });
+  }, [navigate, subPath, portalType, location.search]);
 
   return (
     <header className="portal__header" data-testid="header">
@@ -96,6 +98,18 @@ export const Header: FC<HeaderProps> = ({ nav, portalType, plugins, systemAdminP
             systemAdminPlugins?.map((plugin) => (
               <MenuNav type={MenuType.Plugin} plugin={plugin} isSysAdmin={true} key={plugin.name} />
             ))}
+
+          {isAuth && portalType === "systemadmin" && user?.canAccessEtlPortal && (
+            <li className="header__menu-overview">
+              <a className="overview-title" href="/etl/flow?source=admin">{getText(i18nKeys.UI_PLUGIN_ETL)}</a>
+            </li>
+          )}
+
+          {isAuth && portalType === "etl" && user?.canAccessSystemAdminPortal && (
+            <li className="header__menu-overview">
+              <a className="overview-title" href="/d2e/portal/systemadmin">{getText(i18nKeys.USER_OVERVIEW__ADMIN)}</a>
+            </li>
+          )}
 
           {isAuth &&
             portalType === "etl" &&

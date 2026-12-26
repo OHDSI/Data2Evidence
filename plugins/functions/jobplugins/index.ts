@@ -1,28 +1,25 @@
+import { legacyEtl } from "./src/legacyEtl.ts";
 import express from "npm:express";
 import pg from "npm:pg";
 import { CachedbController } from "./src/controllers/CachedbController.ts";
 import { CohortController } from "./src/controllers/CohortController.ts";
 import { CohortSurvivalController } from "./src/controllers/CohortSurvivalController.ts";
-import { ConceptMappingSuggestionController } from "./src/controllers/ConceptMappingSuggestionController.ts";
 import { DataCharacterizationController } from "./src/controllers/DataCharacterizationController.ts";
 import { DataModelFlowController } from "./src/controllers/DataModelFlowController.ts";
-import { DataTransformationController } from "./src/controllers/DataTransformationController.ts";
 import { DbSvcController } from "./src/controllers/DbSvcController.ts";
 import { DqdController } from "./src/controllers/DqdController.ts";
-import { PerseusController } from "./src/controllers/PerseusController.ts";
 import { PhenotypeController } from "./src/controllers/PhenotypeController.ts";
 import { PrefectController } from "./src/controllers/PrefectController.ts";
 import { ResearcherController } from "./src/controllers/ResearcherController.ts";
 import { SearchEmbeddingController } from "./src/controllers/SearchEmbeddingController.ts";
 import { ShinyLiveController } from "./src/controllers/ShinyLiveController.ts";
 import { StrategusResultsController } from "./src/controllers/StrategusResultsController.ts";
-import { WhiteRabbitController } from "./src/controllers/WhiteRabbitController.ts";
-import { initialiseDataSource } from "./src/db/data-migration.ts";
 import extractUsernameFromJwt from "./src/middlewares/extractUsernameFromJwt.ts";
 
 const app = express();
 const env = Deno.env.toObject();
 
+app.use(legacyEtl);
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
@@ -30,10 +27,6 @@ app.use(extractUsernameFromJwt);
 app.use("/jobplugins/dqd/data-quality", new DqdController().router);
 app.use("/jobplugins/cohort", new CohortController().router);
 app.use("/jobplugins/cohort-survival", new CohortSurvivalController().router);
-app.use(
-  "/jobplugins/concept-mapping-suggestions",
-  new ConceptMappingSuggestionController().router,
-);
 app.use("/jobplugins/db-svc", new DbSvcController().router);
 app.use(
   "/jobplugins/dqd/data-characterization",
@@ -41,11 +34,8 @@ app.use(
 );
 app.use("/jobplugins/search-embedding", new SearchEmbeddingController().router);
 app.use("/jobplugins/datamodel", new DataModelFlowController().router);
-app.use("/jobplugins/dataflow", new DataTransformationController().router);
 app.use("/jobplugins/prefect", new PrefectController().router);
 app.use("/jobplugins/cachedb", new CachedbController().router);
-app.use("/jobplugins/white-rabbit", new WhiteRabbitController().router);
-app.use("/jobplugins/perseus", new PerseusController().router);
 app.use("/jobplugins/researcher", new ResearcherController().router);
 app.use("/jobplugins/phenotype", new PhenotypeController().router);
 app.use("/jobplugins/shiny-live", new ShinyLiveController().router);
@@ -196,5 +186,4 @@ app.get("/jobplugins/exec_datamodel/:datamodel", async (req, res) => {
   }
 });
 
-await initialiseDataSource();
 app.listen(8000);
