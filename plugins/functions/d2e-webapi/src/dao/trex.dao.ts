@@ -26,7 +26,8 @@ export class TrexDAO {
     cacheId: string,
     schemaName: string,
     vocabSchemaName: string,
-    resultsSchemaName: string
+    resultsSchemaName: string,
+    private readonly dialect = "duckdb"
   ) {
     try {
       this.conn = new TrexConnection(
@@ -62,14 +63,37 @@ export class TrexDAO {
       dataset.cacheId ?? dataset.databaseCode,
       schemaName,
       vocabSchemaName,
-      resultsSchemaName
+      resultsSchemaName,
+      dataset.dialect
     );
+  }
+
+  // Trex binds lists on DuckDB. Its HANA scan wraps SQL in a string and
+  // rejects array parameters, so only emit validated integer literals there.
+  private conceptLists(...lists: number[][]) {
+    if (this.dialect.toLowerCase() !== "hana") {
+      return {
+        predicates: lists.map((_, i) => `= ANY($${i + 1})`),
+        params: lists,
+      };
+    }
+
+    const predicates = lists.map((ids) => {
+      for (const id of ids) {
+        if (!Number.isSafeInteger(id)) {
+          throw new TypeError("Expected a safe integer concept ID");
+        }
+      }
+      return ids.length ? `IN (${ids.join(", ")})` : "IN (NULL)";
+    });
+    return { predicates, params: [] };
   }
 
   async getConceptsFromIdentifiers(
     searchConceptIds: number[]
   ): Promise<IWebapiConcept[]> {
     try {
+      const { predicates: [list], params } = this.conceptLists(searchConceptIds);
       const sql = `
                 select
                       CONCEPT_ID AS CONCEPT_ID,
@@ -85,11 +109,11 @@ export class TrexDAO {
                 from
                       ${this.vocabSchemaName}.concept
                 where
-                      CONCEPT_ID = ANY($1)
+                      CONCEPT_ID ${list}
                 order by
                       CONCEPT_NAME ASC
             `;
-      const result = await this.conn.query(sql, [searchConceptIds]);
+      const result = await this.conn.query(sql, params);
       return result;
     } catch (error) {
       console.error(error);
@@ -102,12 +126,13 @@ export class TrexDAO {
     descendants: number[]
   ): Promise<IAncestorsLookup[]> {
     try {
+      const { predicates: [ancestorList, descendantList], params } = this.conceptLists(ancestors, descendants);
       const sql = `
             select distinct ancestor_concept_id ancestor_id, descendant_concept_id descendant_id
             from ${this.vocabSchemaName}.concept_ancestor
-            where ancestor_concept_id = ANY($1) and descendant_concept_id = ANY($2);
+            where ancestor_concept_id ${ancestorList} and descendant_concept_id ${descendantList};
             `;
-      const result = await this.conn.query(sql, [ancestors, descendants]);
+      const result = await this.conn.query(sql, params);
       return result;
     } catch (error) {
       console.error(error);
@@ -119,12 +144,13 @@ export class TrexDAO {
     searchConceptIds: number[]
   ): Promise<IConceptRecommended[]> {
     try {
+      const { predicates: [list], params } = this.conceptLists(searchConceptIds);
       const sql = `
           select concept_id_1, concept_id_2, relationship_id from ${
             this.vocabSchemaName
-          }.concept_recommended WHERE concept_id_1 = ANY($1);
+          }.concept_recommended WHERE concept_id_1 ${list};
               `;
-      const result = await this.conn.query(sql, [searchConceptIds]);
+      const result = await this.conn.query(sql, params);
       return result;
     } catch (error) {
       console.error(error);
@@ -140,15 +166,16 @@ export class TrexDAO {
       const invalidReasonWhereClause = includeInvalid
         ? ""
         : `AND invalid_reason = '' `;
+      const { predicates: [list], params } = this.conceptLists(conceptIds);
       const sql = `
           select *
           from ${this.vocabSchemaName}.concept
           WHERE
-          concept_id = ANY($1)
+          concept_id ${list}
           ${invalidReasonWhereClause}
           `;
 
-      const result = await this.conn.query(sql, [conceptIds]);
+      const result = await this.conn.query(sql, params);
       return result as IConcept[];
     } catch (error) {
       console.error(error);
@@ -159,12 +186,13 @@ export class TrexDAO {
   async getMappedConceptsLookup(conceptIds: number[]): Promise<IConcept[]> {
     try {
       // Sql referenced from OHDSI WebAPI getMappedSourcecodes.sql
+      const { predicates: [list], params } = this.conceptLists(conceptIds);
       const sql = `
         -- get all of the concepts that were part of the list of concepts provided
         Select concept_id, concept_name, COALESCE(standard_concept, 'N') standard_concept, COALESCE(invalid_reason, 'V') invalid_reason,
         CONCEPT_CODE, CONCEPT_CLASS_ID, DOMAIN_ID, VOCABULARY_ID, VALID_START_DATE, VALID_END_DATE
         from ${this.vocabSchemaName}.concept
-        where concept_id = ANY($1)
+        where concept_id ${list}
 
         UNION
 
@@ -172,7 +200,7 @@ export class TrexDAO {
         select CONCEPT_ID, CONCEPT_NAME, COALESCE(STANDARD_CONCEPT,'N') STANDARD_CONCEPT, COALESCE(c.INVALID_REASON,'V') invalid_reason, CONCEPT_CODE, CONCEPT_CLASS_ID, DOMAIN_ID, VOCABULARY_ID, c.VALID_START_DATE, c.VALID_END_DATE
         from ${this.vocabSchemaName}.concept_relationship cr
         join ${this.vocabSchemaName}.concept c on c.concept_id = cr.concept_id_1
-        where cr.concept_id_2 = ANY($1)
+        where cr.concept_id_2 ${list}
         and cr.INVALID_REASON is null
         and relationship_id in ('Maps to')
 
@@ -182,12 +210,12 @@ export class TrexDAO {
         select 0 as CONCEPT_ID, SOURCE_CODE_DESCRIPTION as CONCEPT_NAME, 'N' as STANDARD_CONCEPT, COALESCE(INVALID_REASON,'V') invalid_reason,
         SOURCE_CODE as CONCEPT_CODE, NULL as CONCEPT_CLASS_ID, NULL as DOMAIN_ID, SOURCE_VOCABULARY_ID as VOCABULARY_ID, VALID_START_DATE, VALID_END_DATE
         from ${this.vocabSchemaName}.SOURCE_TO_CONCEPT_MAP
-        where TARGET_CONCEPT_ID = ANY($1)
+        where TARGET_CONCEPT_ID ${list}
         and INVALID_REASON is null
         order by domain_id, vocabulary_id;
       `;
 
-      const result = await this.conn.query(sql, [conceptIds]);
+      const result = await this.conn.query(sql, params);
       return result as IConcept[];
     } catch (error) {
       console.error(error);
@@ -296,13 +324,14 @@ export class TrexDAO {
 
     try {
       // Sql referenced from OHDSI WebAPI CDMCacheRepository.java
+      const { predicates: [list], params } = this.conceptLists(conceptIds);
       const sql = `
         select concept_id AS CONCEPT_ID, record_count AS RECORD_COUNT, descendant_record_count AS DESCENDANT_RECORD_COUNT, person_count AS PERSON_COUNT, descendant_person_count AS DESCENDANT_PERSON_COUNT
         from ${dcResultsSchemaName}.achilles_result_concept_count
-        where concept_id = ANY($1)
+        where concept_id ${list}
       `;
 
-      const result = await this.conn.query(sql, [conceptIds]);
+      const result = await this.conn.query(sql, params);
       return result as IConceptRecordCount[];
     } catch (error) {
       // Degrade gracefully when the Data Characterization concept-count table
