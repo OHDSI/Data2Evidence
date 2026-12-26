@@ -4,12 +4,13 @@ import copy
 import json
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
 from uuid import uuid4
 
-from artifacts import HERE, PACKAGES, PINS, stage, verify
+from artifacts import HERE, PACKAGES, PINS, runtime_inputs, stage, verify
 from deployment import ARCHIVES, check_run, plan, register
 
 HADES = "sibyl-hades-flow"
@@ -47,6 +48,20 @@ class CandidateTest(unittest.TestCase):
                 self.assertNotIn("plugin_artifact", spec["job_variables"])
             self.assertEqual(verify(package, ARCHIVES)[1], adapted)
 
+    def test_release_matches_worker_runtime_inputs(self):
+        for package, directory in [
+            (HADES, "hades"),
+            ("sibyl-cohort-discovery-flow", "cohort_discovery"),
+        ]:
+            source = HERE.parents[2] / "plugins/flows" / directory
+            with tarfile.open(ARCHIVES / f"{package}-{PINS['version']}.tgz") as tar:
+                for filename in runtime_inputs(package):
+                    with self.subTest(package=package, filename=filename):
+                        self.assertEqual(
+                            tar.extractfile("package/" + filename).read(),
+                            (source / filename).read_bytes(),
+                        )
+
     def test_exact_archive_and_runtime_only(self):
         for package in PACKAGES:
             with tempfile.TemporaryDirectory() as tmp:
@@ -57,8 +72,6 @@ class CandidateTest(unittest.TestCase):
                 (legacy / ".d2e-env-ready").touch()
                 # Build the mock provisioned environment from the candidate's
                 # actual lock inputs, without installing 10+ GB of runtimes.
-                import tarfile
-
                 filename = f"{package}-{PINS['version']}.tgz"
                 with tarfile.open(ARCHIVES / filename) as tar:
                     for member in tar:
@@ -110,6 +123,20 @@ class CandidateTest(unittest.TestCase):
             )
         with self.assertRaises(ConnectionError):
             check_run(HADES, [self.flow], self.env, lambda _: self.fail_lookup())
+
+    def test_runtime_entrypoint_must_match_selected_flow(self):
+        def lookup(path):
+            return self.run if path.startswith("/flow_runs/") else self.deployment
+
+        flows = verify(HADES, ARCHIVES)[1]
+        for value in ("", self.flow["entrypoint"]):
+            env = dict(self.env, PREFECT__FLOW_ENTRYPOINT=value)
+            check_run(HADES, flows, env, lookup)
+        # Even another verified flow from the same archive is a mismatch.
+        for value in (flows[1]["entrypoint"], "unrelated.py:main"):
+            env = dict(self.env, PREFECT__FLOW_ENTRYPOINT=value)
+            with self.assertRaisesRegex(ValueError, "Runtime entrypoint"):
+                check_run(HADES, flows, env, lookup)
 
     def fail_lookup(self):
         raise ConnectionError()

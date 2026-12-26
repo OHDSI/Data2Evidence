@@ -27,25 +27,9 @@ jobs:
       WORKER: services/alp-dataflow-gen-worker
     steps:
       - uses: actions/checkout@v4
-      - id: pins
+      - name: Verify npmjs release archives and test deployment compatibility
         run: |
-          jq -r '"sibyl=" + .sibyl, "d2e=" + .d2e' "$WORKER/sibyl/pins.json" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
-        with:
-          repository: OHDSI/Sibyl
-          ref: ${{ steps.pins.outputs.sibyl }}
-          path: .sibyl-source
-          sparse-checkout: execution
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ steps.pins.outputs.d2e }}
-          path: .d2e-baseline
-          sparse-checkout: plugins/flows/_shared_flow_utils
-          persist-credentials: false
-      - name: Build pinned packages and test deployment compatibility
-        run: |
-          python3 "$WORKER/sibyl/artifacts.py" --sibyl .sibyl-source --d2e .d2e-baseline
+          python3 "$WORKER/sibyl/artifacts.py"
           python3 "$WORKER/sibyl/test_candidate.py"
           python3 "$WORKER/sibyl/deployment.py"
           bash -n "$WORKER/sibyl/run-flow.sh"
