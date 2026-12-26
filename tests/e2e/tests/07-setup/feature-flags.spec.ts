@@ -28,11 +28,7 @@ test(TEST_NAME, async ({ page }) => {
   const conceptRecordCountsCheckbox = await page.getByLabel('Concept record counts')
   await expect(conceptRecordCountsCheckbox).toBeChecked()
 
-  const notebooksCheckbox = await page.getByText('Notebooks')
-  if (!(await notebooksCheckbox.isChecked())) {
-    await notebooksCheckbox.click()
-  }
-  await expect(notebooksCheckbox).toBeChecked()
+  await expect(page.getByText('Notebooks', { exact: true })).toHaveCount(0)
 
   let featureSavePayload: { features?: { feature: string; isEnabled: boolean }[] } | undefined
   const featureSaveResponse = page.waitForResponse(response => {

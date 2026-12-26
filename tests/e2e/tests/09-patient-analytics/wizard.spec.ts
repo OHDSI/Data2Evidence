@@ -935,7 +935,14 @@ test(TEST_NAME, async ({ page }) => {
 
     // Ensure the Shiny build job completed before returning to Atlas,
     // otherwise the dashboard assets won't exist yet and the iframe won't render.
-    await expect(page.locator('a:has-text("Job Runs")')).toBeVisible()
+    const jobRuns = page.getByRole('heading', { name: 'Job Runs' })
+    // As in job-overview.spec.ts, the Jobs app can mount blank on first open.
+    const mounted = await jobRuns
+      .waitFor({ timeout: 20000 })
+      .then(() => true)
+      .catch(() => false)
+    if (!mounted) await page.reload()
+    await expect(jobRuns).toBeVisible()
     const shinyBuildRun = page
       .locator('.flow-run-list-item')
       .filter({ has: page.locator('a:has-text("shiny_live_plugin")') })

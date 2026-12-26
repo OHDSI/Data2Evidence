@@ -192,6 +192,10 @@ RUN python3 /release/artifacts.py
 # Both image names now use the same release for every studies deployment.
 FROM studies-runtime AS worker-studies-sibyl
 COPY --from=sibyl-release /release /app/sibyl
+COPY --chmod=755 services/alp-dataflow-gen-worker/sibyl/run-studies.sh /app/sibyl/
+# The R connector requires an explicit default for direct cohort generation.
+# Strategus selects its own dialect when it creates its execution settings.
+ENV trex_connection=false
 COPY --chmod=755 services/alp-dataflow-gen-worker/run-flow.sh /app/run-flow-legacy.sh
 COPY --chmod=755 services/alp-dataflow-gen-worker/sibyl/run-flow.sh /app/run-flow.sh
 RUN --network=none python3 /app/sibyl/deployment.py --smoke && touch /app/sibyl/canonical

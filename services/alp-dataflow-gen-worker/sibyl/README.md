@@ -6,6 +6,15 @@ Retain the pre-cutover dual-source image by digest for baseline comparisons.
 The [pins](pins.json) select the unscoped Sibyl npm release and its reviewed
 SHA-256 digests. A public beta alone does not qualify a worker for production.
 
+## Discovery runtime
+
+Discovery beta.1 pins Prefect 3.8 and omits the database dependencies that
+D2E loads when resolving credentials. The studies launcher runs the Discovery
+parent with HADES' pinned Prefect 3.6.10 and Ibis. It keeps the current package
+directory and its manifest, so the child still runs in the isolated Python
+3.13 Bunny environment. The offline image check uses the same launcher to
+load the DAO and compare Prefect versions with the process worker.
+
 ## Build and verify
 
 Use a normal D2E checkout, Python 3.12 or 3.13, and Docker BuildKit. The
