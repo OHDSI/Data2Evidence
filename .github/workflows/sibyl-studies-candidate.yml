@@ -1,6 +1,14 @@
 name: Sibyl studies worker candidate
 
 on:
+  push:
+    branches: [develop]
+    paths:
+      - .github/workflows/sibyl-studies-candidate.yml
+      - services/alp-dataflow-gen-worker/**
+      - plugins/flows/hades/**
+      - plugins/flows/cohort_discovery/**
+      - plugins/flows/_shared_flow_utils/**
   pull_request:
     paths:
       - .github/workflows/sibyl-studies-candidate.yml
@@ -33,16 +41,38 @@ jobs:
           python3 "$WORKER/sibyl/test_candidate.py"
           python3 "$WORKER/sibyl/deployment.py"
           bash -n "$WORKER/sibyl/run-flow.sh"
+  image:
+    needs: candidate
+    if: github.event_name == 'push' || inputs.build_worker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/ohdsi/d2e-dataflow-gen-worker-studies-sibyl
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 services/alp-dataflow-gen-worker/sibyl/artifacts.py
       - uses: docker/setup-buildx-action@v3
-        if: inputs.build_worker
-      - name: Build worker-studies-sibyl without publishing
-        if: inputs.build_worker
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and smoke test studies worker
+        id: worker
         uses: docker/build-push-action@v6
         with:
           context: .
           file: services/alp-dataflow-gen-worker/Dockerfile
           target: worker-studies-sibyl
           platforms: linux/amd64
-          push: false
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
           cache-from: type=registry,ref=ghcr.io/ohdsi/d2e-dataflow-gen-worker-studies:buildcache
           secrets: ${{ format('github_pat={0}', secrets.GITHUB_TOKEN) }}
+      - name: Record rollout reference
+        if: github.event_name == 'push'
+        run: echo "$IMAGE@${{ steps.worker.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"

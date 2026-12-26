@@ -377,6 +377,9 @@ spec:
               openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt /etc/d2e/tls/ca.pem >/dev/null 2>&1 || { echo "FATAL: the internal CA is not present in /etc/ssl/certs/ca-certificates.crt after update-ca-certificates. SSL_CERT_FILE/REQUESTS_CA_BUNDLE point at that bundle, so every Python HTTP stack would fail verification. Refusing to start untrusted." >&2; exit 1; };
               python -c 'import certifi; open(certifi.where(), "a").write("\n" + open("/etc/d2e/tls/ca.pem").read() + "\n")';
               prefect work-pool create "${PREFECT_POOL:-process-pool}" --type ${WORKPOOL_TYPE:-process};
+              {{ if and (eq $w.queue "studies") $.Values.sibylRegisterAll }}
+              python3 /app/sibyl/deployment.py --register-all --pool "${PREFECT_POOL:-process-pool}" || exit 1;
+              {{ end }}
               prefect worker start --pool "${PREFECT_POOL:-process-pool}" --type ${WORKPOOL_TYPE:-process}
               --work-queue {{ $w.queue }}
               --name prefect-${WORKPOOL_TYPE:-process}-worker-{{ $w.queue }} --with-healthcheck
