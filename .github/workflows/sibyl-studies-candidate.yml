@@ -1,0 +1,64 @@
+name: Sibyl studies worker candidate
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/sibyl-studies-candidate.yml
+      - services/alp-dataflow-gen-worker/**
+      - plugins/flows/hades/**
+      - plugins/flows/cohort_discovery/**
+      - plugins/flows/_shared_flow_utils/**
+  workflow_dispatch:
+    inputs:
+      build_worker:
+        description: Build the full candidate and import each entry point offline
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      WORKER: services/alp-dataflow-gen-worker
+    steps:
+      - uses: actions/checkout@v4
+      - id: pins
+        run: |
+          jq -r '"sibyl=" + .sibyl, "d2e=" + .d2e' "$WORKER/sibyl/pins.json" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: OHDSI/Sibyl
+          ref: ${{ steps.pins.outputs.sibyl }}
+          path: .sibyl-source
+          sparse-checkout: execution
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pins.outputs.d2e }}
+          path: .d2e-baseline
+          sparse-checkout: plugins/flows/_shared_flow_utils
+          persist-credentials: false
+      - name: Build pinned packages and test deployment compatibility
+        run: |
+          python3 "$WORKER/sibyl/artifacts.py" --sibyl .sibyl-source --d2e .d2e-baseline
+          python3 "$WORKER/sibyl/test_candidate.py"
+          python3 "$WORKER/sibyl/deployment.py"
+          bash -n "$WORKER/sibyl/run-flow.sh"
+      - uses: docker/setup-buildx-action@v3
+        if: inputs.build_worker
+      - name: Build worker-studies-sibyl without publishing
+        if: inputs.build_worker
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/alp-dataflow-gen-worker/Dockerfile
+          target: worker-studies-sibyl
+          platforms: linux/amd64
+          push: false
+          cache-from: type=registry,ref=ghcr.io/ohdsi/d2e-dataflow-gen-worker-studies:buildcache
+          secrets: ${{ format('github_pat={0}', secrets.GITHUB_TOKEN) }}
