@@ -12,17 +12,13 @@ export class DatasetFilterService {
       .createQueryBuilder('dataset')
       .where('dataset.schemaName is not null')
       .getMany()
-    const encodedDatasetsWithSchema = encodeURIComponent(JSON.stringify(datasetsWithSchema))
-    return await this.analyticsApi.getFilterScopes(encodedDatasetsWithSchema)
+    return await this.analyticsApi.getFilterScopes(datasetsWithSchema)
   }
 
   async getDatabaseSchemaFilterResults(
     filterParams: IDatasetFilterParamsDto,
     datasetsWithSchema: { databaseCode: string; cacheId: string | null; schemaName: string }[]
   ) {
-    const encodedDatasetsWithSchema = encodeURIComponent(JSON.stringify(datasetsWithSchema))
-    const encodedFilterParams = encodeURIComponent(JSON.stringify(filterParams))
-
-    return await this.analyticsApi.getDatabaseSchemaFilter(encodedDatasetsWithSchema, encodedFilterParams)
+    return await this.analyticsApi.getDatabaseSchemaFilter(datasetsWithSchema, filterParams)
   }
 }
