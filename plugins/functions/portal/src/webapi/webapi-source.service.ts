@@ -241,12 +241,15 @@ export class WebApiSourceService {
   // Snapshot the cache build state for a dataset. Callers poll this and decide when
   // it is safe to query the cache catalog.
   //
-  // bao reported cacheExists/cacheAttached by stat-ing the file; the flow reports
-  // neither, so both are derived from the run reaching COMPLETED. lastModified comes
-  // from the flow run's end_time, and is only ever populated once the run has
-  // COMPLETED (getFlowRunState returns endTime for other terminal/in-flight states
-  // too when Prefect has one, but we deliberately only surface it on success).
-  async getCacheStatus(datasetId: string, authToken?: string): Promise<{
+  // trexsql reports whether the cache file exists and is attached; the flow run this
+  // portal started (in-memory, so lost on restart) only adds whether a build is in
+  // flight or failed. If trexsql cannot be asked, a completed run stands in for it.
+  // cacheId is null for a dataset that has no cache of its own.
+  async getCacheStatus(
+    datasetId: string,
+    authToken?: string,
+    cacheId: string | null = sanitizeIdForCacheId(datasetId)
+  ): Promise<{
     ready: boolean
     cacheExists: boolean
     cacheAttached: boolean
@@ -255,23 +258,27 @@ export class WebApiSourceService {
     lastJobError?: string | null
   }> {
     const flowRunId = this.cacheFlowRuns.get(datasetId)
-    if (!flowRunId) {
-      return {
-        ready: false,
-        cacheExists: false,
-        cacheAttached: false,
-        lastModified: null,
-        activeJobStatus: null,
-        lastJobError: null,
+    const run = flowRunId ? await this.jobPluginsApi.getFlowRunState(flowRunId, authToken) : null
+    const state = run && !run.pruned ? run.state : null
+    const runCompleted = state === 'COMPLETED'
+
+    let file: { cacheExists: boolean; cacheAttached: boolean; lastModified?: number | null } | null = null
+    if (cacheId) {
+      try {
+        file = await this.webApiSourceApi.getCacheFileStatus(datasetId, cacheId, authToken)
+      } catch (error) {
+        this.logger.warn(`trexsql cache status unreadable for ${datasetId}: ${error}`)
       }
     }
-    const { state, endTime } = await this.jobPluginsApi.getFlowRunState(flowRunId, authToken)
-    const ready = state === 'COMPLETED'
+
+    const cacheExists = file ? !!file.cacheExists : runCompleted
+    const cacheAttached = file ? !!file.cacheAttached : runCompleted
+    const fileModified = file?.cacheExists ? file.lastModified ?? null : null
     return {
-      ready,
-      cacheExists: ready,
-      cacheAttached: ready,
-      lastModified: ready ? endTime : null,
+      ready: cacheExists && cacheAttached && (state === null || runCompleted),
+      cacheExists,
+      cacheAttached,
+      lastModified: fileModified ?? (runCompleted ? run!.endTime : null),
       activeJobStatus: state,
       lastJobError: state === 'FAILED' ? `Cache flow run ${flowRunId} failed` : null,
     }
