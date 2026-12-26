@@ -1,15 +1,20 @@
 # Single-site Strategus pilot
 
-This change defaults to legacy dispatch. Do not switch production traffic. A pilot requires an approved Sibyl release and a D2E dual-package studies worker built and verified by D01. A checkout, an image tag or a successful render alone cannot qualify a site.
+This pilot applies to the dual-package validation image only. Do not switch production traffic. A pilot requires an approved Sibyl release and a D2E dual-package studies worker built and verified by D01. A checkout, an image tag or a successful render alone cannot qualify a site.
 
 The switch controls new Portal graph and Jupyter kernel submissions for one canonical Portal dataset UUID in one Trex installation. Dataset tokens are resolved before selection. Upload, drop and schema administration remain on their existing routes. Atlas loads the five prebuilt Sibyl plugins from npmjs. The routing switch leaves result handling, cohort generation, discovery, Relay and schedules unchanged. This pilot is on demand only. Sites using Strategus schedules must wait for a separate reviewed schedule migration.
 
 | Compose setting | Helm value on d2e-services | Purpose |
 |---|---|---|
-| SIBYL_STRATEGUS_ROUTE | sibylStrategusRoute | Default `legacy`, maintenance `paused:<dataset-uuid>`, pilot `sibyl:<dataset-uuid>:<deployment-uuid>:<package-sha256>` |
+| SIBYL_STRATEGUS_ROUTE | sibylStrategusRoute | Default `canonical` (`legacy` remains an alias for the same deployment), maintenance `paused:<dataset-uuid>`, pilot `sibyl:<dataset-uuid>:<deployment-uuid>:<package-sha256>` |
 | SIBYL_STUDIES_WORKER_IMAGE | sibylStudiesWorkerImage | Empty by default. Set to `ghcr.io/ohdsi/d2e-dataflow-gen-worker-studies-sibyl@sha256:<image-digest>` |
 
 Use the Compose `studies` profile or enable Helm `dataflowWorker.studies.enabled`. Set these values only on the consenting isolated installation. Keep a copy of the previous rendered configuration, immutable image digests, deployment IDs, schedules, active and scheduled run IDs, and historical result counts under the site's change record.
+
+The standard studies worker runs the pinned Sibyl package on the original
+deployment. Switching the route alone does not switch implementation.
+Rollback requires the previous image digest. See the
+[worker cutover](../../../../services/alp-dataflow-gen-worker/sibyl/README.md).
 
 ## Before dispatch
 

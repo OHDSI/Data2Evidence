@@ -4,7 +4,7 @@ const _env = Deno.env.toObject();
 
 export const env = {
   SIBYL_STUDIES_WORKER_IMAGE: _env.SIBYL_STUDIES_WORKER_IMAGE,
-  SIBYL_STRATEGUS_ROUTE: _env.SIBYL_STRATEGUS_ROUTE || "legacy",
+  SIBYL_STRATEGUS_ROUTE: _env.SIBYL_STRATEGUS_ROUTE || "canonical",
   SERVICE_ROUTES: _env.SERVICE_ROUTES || "{}",
   NODE_ENV: _env.NODE_ENV,
   SSL_CA_CERT: process.env.TLS__INTERNAL__CA_CRT?.replace(/\\n/g, "\n"),
