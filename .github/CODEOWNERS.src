@@ -35,7 +35,7 @@
 /plugins/functions/terminology-svc                           @data2evidence/analyze
 /plugins/functions/alp-dataflow-gen-init                     @data2evidence/analyze
 /plugins/flows                                               @data2evidence/analyze
-/plugins/flows/hades/strategus_plugin                              @data2evidence/integrate
+/plugins/flows/hades/                                              @data2evidence/integrate
 /scripts                                             @data2evidence/devops
 /services/alp-dataflow-gen                           @data2evidence/analyze
 /services/alp-dataflow-gen-worker                    @data2evidence/analyze
