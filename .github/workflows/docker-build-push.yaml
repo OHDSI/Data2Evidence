@@ -62,8 +62,6 @@ jobs:
         run: echo "random_runner=$(shuf -e ubuntu-22.04 ubuntu-24.04 | head -n 1)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
 
       - id: tag
@@ -282,8 +280,6 @@ jobs:
           swap-storage: true
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -567,8 +563,6 @@ jobs:
           swap-storage: true
       - uses: actions/checkout@v4
         with:
-          # Only the legacy Portal WebR app consumes the React source workspace.
-          submodules: ${{ matrix.PKGPATH == './plugins/ui' && 'recursive' || 'false' }}
           fetch-depth: 0
 
       - name: Use Node.js
@@ -760,8 +754,6 @@ jobs:
           swap-storage: true
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -1130,8 +1122,6 @@ jobs:
           sudo swapon --show
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -1440,8 +1430,6 @@ jobs:
           sudo swapon --show
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -1483,7 +1471,6 @@ jobs:
         with:
           ref: ${{ env.LOGTO_ERA_REF }}
           path: legacy
-          submodules: recursive
 
       # Without this, a tag missing for one image surfaces three minutes later
       # as `alp-logto-post-init Error manifest unknown` buried in compose's
@@ -1617,8 +1604,6 @@ jobs:
           swap-storage: true
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
