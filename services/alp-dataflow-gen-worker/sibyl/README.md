@@ -35,9 +35,8 @@ runtime update. Do not bypass it by regenerating hashes from a failing build.
 
 The [CI workflow](../../../.github/workflows/sibyl-studies-candidate.yml)
 repeats the digest and compatibility checks. Manual dispatch with
-`build_worker` also builds the full image without publishing it. After release
-approval only, publish the tested tag with `docker push "$tag"`. Record the
-returned registry digest and pass the full immutable reference
+`build_worker` also builds the full image without publishing it. On relevant pushes to develop, CI publishes a sha-<commit> tag to GHCR after the offline smoke test. Record the
+registry digest from the job summary and pass the full immutable reference
 `ghcr.io/ohdsi/d2e-dataflow-gen-worker-studies-sibyl@sha256:<digest>` to the
 separate worker rollout. The image digest and npm package digests have
 different purposes. Never use a floating image tag for the rollout.
@@ -84,3 +83,42 @@ exercise cancellation and confirm that a wrong digest fails. To roll back,
 stop new candidate dispatch and let existing runs finish on their original
 worker. Restore the legacy route and image. Keep historical deployment IDs,
 artifacts and results available. Do not replay jobs or transfer schedules.
+
+## Startup registration
+
+After selecting the candidate image, set `SIBYL_REGISTER_ALL=true` in Compose
+or `--set sibylRegisterAll=true` in Helm. Enable on one studies worker first.
+Startup waits for TREX registration and creates missing paused deployments.
+An incompatible existing deployment or exhausted retries stop startup.
+Turning this off leaves existing deployments intact and creates no schedules.
+
+## Compare execution and rollback
+
+Run only against a disposable D2E instance with the candidate image, all three
+paused candidates, the original deployments and synthetic data. Disable
+schedules in the fixture. Each case runs three times and writes results.
+For normal Strategus mode, inject a short-lived synthetic user's Authorization
+header via `D2E_AUTHORIZATION` and, when applicable, `D2E_THIRD_PARTY_TOKEN`
+and `D2E_THIRD_PARTY_REFRESH_TOKEN`. Use only a trusted isolated Prefect
+endpoint. The harness uses the jobplugins input format and cleans it up after
+five minutes or earlier on exit. No credentials belong in the fixture.
+Use a fixed existing cohortDefinitionId and deterministic study inputs.
+Provide a JSON object mapping each original flow name to its Prefect parameters.
+Use an executable snapshot reader accepting the original flow name and run UUID.
+It must verify fresh output for that run and emit a nonempty JSON object or
+array of sorted scientific results (Strategus) or cohort membership and dates
+(cohort generator). Do not return a success flag or reuse an earlier table.
+The reader is site specific because result stores and credentials differ.
+Discovery reads the run's Prefect artifact directly, ignoring only generatedAt.
+
+```sh
+python3 "$candidate/parity.py" --isolated-synthetic \
+  --parameters /fixtures/parameters.json --snapshot /fixtures/read-results
+```
+
+The harness checks all three deployment pairs before dispatch, then compares
+baseline, candidate and rollback outputs and re-reads the original deployment.
+Keep the nine run IDs as evidence. Failure stops further submissions. A timeout
+does not cancel a running job. Check it before rerunning. This validates routing
+back to the original deployment while the candidate image still supports both
+implementations. Use the pre-cutover worker for this test.
