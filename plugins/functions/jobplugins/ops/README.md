@@ -2,7 +2,7 @@
 
 This change defaults to legacy dispatch. Do not switch production traffic. A pilot requires an approved Sibyl release and a D2E dual-package studies worker built and verified by D01. A checkout, an image tag or a successful render alone cannot qualify a site.
 
-The switch controls new Portal graph and Jupyter kernel submissions for one canonical Portal dataset UUID in one Trex installation. Dataset tokens are resolved before selection. Upload, drop and schema administration remain on their existing routes. Results, Atlas pins, cohort generation, discovery, Relay and schedules are unchanged. This pilot is on demand only. Sites using Strategus schedules must wait for a separate reviewed schedule migration.
+The switch controls new Portal graph and Jupyter kernel submissions for one canonical Portal dataset UUID in one Trex installation. Dataset tokens are resolved before selection. Upload, drop and schema administration remain on their existing routes. Atlas loads the five prebuilt Sibyl plugins from npmjs. The routing switch leaves result handling, cohort generation, discovery, Relay and schedules unchanged. This pilot is on demand only. Sites using Strategus schedules must wait for a separate reviewed schedule migration.
 
 | Compose setting | Helm value on d2e-services | Purpose |
 |---|---|---|
@@ -13,7 +13,7 @@ Use the Compose `studies` profile or enable Helm `dataflowWorker.studies.enabled
 
 ## Before dispatch
 
-1. Confirm site and dataset approval, D01 launcher, runtime, driver and package verification, and compatibility with the pinned client. Record the approved image digest and the **package** digest from the reviewed D01 `sibyl-hades-flow` pin separately.
+1. Confirm site and dataset approval, D01 launcher, runtime, driver and package verification, and compatibility with the pinned client. Record the approved image digest and the **package** digest from the reviewed [`sibyl-hades-flow` pin](../../../../services/alp-dataflow-gen-worker/sibyl/pins.json) separately.
 2. Quiesce all submitters to the studies queue, including direct Prefect clients. Set the route to `paused:<dataset-uuid>` on Trex and confirm new requests for this dataset are rejected. This switch alone does not stop other clients. Wait for all scheduled, queued, running, retrying, cancelling and publishing work to settle on the original workers. Reconcile run IDs and late results. Keep the queue drained throughout worker replacement.
 3. Replace the single studies worker in place with the dual-package image, leaving dispatch paused. Do not create another worker or queue. No dev overlay or local build override is permitted. Check the actual running image digest in Docker or Kubernetes, the verified package digest inside the worker and the Prefect pollers for `process-pool/studies`. Block unscoped pool pollers and legacy workers from joining this queue. Freeze autoscaling and deployment edits. The gateway checks queue readiness on every submission but Prefect readiness alone cannot identify the polling image.
 4. Use D01's create-only registration for `strategus_plugin/sibyl_strategus_plugin`. Confirm it is paused and has no schedules. Independently record its approved ID. Export the deployment from Prefect by ID. Supply the following local JSON inventory to the read-only gate. Insert the deployment object in full, omitting any unrelated private fields. Never commit the inventory.
