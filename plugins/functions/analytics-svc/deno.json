@@ -4,7 +4,7 @@
     "allowScripts": [],
     "tasks": {
         "test": "deno test --allow-read --allow-env --no-check",
-        "test:ci": "deno test --allow-read --allow-env --no-check src/dao/CohortIdSequenceDAO_test.ts src/middleware/StudyDbCredential.test.ts src/utils/CdmSqlAuditLogger_test.ts src/utils/cohortCacheKey_test.ts src/utils/cohortCacheMaintenance_test.ts src/utils/cohortCacheTtl_test.ts src/utils/cohortDefinitionSyntax_test.ts src/utils/conceptSetRef.test.ts src/dao/catalogQueries_test.ts src/utils/dcResultsSchema.test.ts src/mri/endpoint/InclusionReportEndpoint_test.ts src/mri/endpoint/CohortEndpoint_test.ts src/mri/endpoint/CreatePluginEndpoint_test.ts"
+        "test:ci": "deno test --allow-read --allow-env --no-check src/dao/CohortIdSequenceDAO_test.ts src/middleware/StudyDbCredential.test.ts src/utils/CdmSqlAuditLogger_test.ts src/utils/cohortCacheKey_test.ts src/utils/cohortCacheMaintenance_test.ts src/utils/cohortCacheTtl_test.ts src/utils/cohortDefinitionSyntax_test.ts src/utils/conceptSetRef.test.ts src/dao/catalogQueries_test.ts src/utils/dcResultsSchema.test.ts src/mri/endpoint/InclusionReportEndpoint_test.ts src/mri/endpoint/CohortEndpoint_test.ts src/mri/endpoint/CreatePluginEndpoint_test.ts src/utils/trexParseSql_test.ts ../_shared/alp-base-utils/src/helpers/hanaTranslation_test.ts ../_shared/alp-base-utils/src/helpers/hanaTranslation_corpus_test.ts ../_shared/alp-base-utils/src/helpers/sqlRenderRsRecovery_test.ts"
     },
     "compilerOptions": {
         "lib": ["deno.window"],
@@ -55,8 +55,6 @@
         "../_shared/alp-base-utils/src/QueryObject": "../_shared/alp-base-utils/src/QueryObject.ts",
         "../_shared/alp-base-utils/src/User": "../_shared/alp-base-utils/src/User.ts",
         "../_shared/alp-base-utils/src/helpers/hanaTranslation": "../_shared/alp-base-utils/src/helpers/hanaTranslation.ts",
-        "../_shared/alp-base-utils/src/helpers/translateHanaToDuckdb.test": "../_shared/alp-base-utils/src/helpers/translateHanaToDuckdb.test.ts",
-        "../_shared/alp-base-utils/src/helpers/translateHanaToPostgres.test": "../_shared/alp-base-utils/src/helpers/translateHanaToPostgres.test.ts",
         "../_shared/alp-config-utils/src/utils/FFHConfig": "../_shared/alp-config-utils/src/utils/FFHConfig.ts",
         "../_shared/alp-config-utils/src/utils/mriConfigConnection": "../_shared/alp-config-utils/src/utils/mriConfigConnection.ts",
         "../_shared/alp-config-utils/src/utils/ruleValidator": "../_shared/alp-config-utils/src/utils/ruleValidator.ts",
