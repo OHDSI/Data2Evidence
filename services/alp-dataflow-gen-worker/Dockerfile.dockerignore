@@ -7,3 +7,4 @@
 **/__pycache__
 **/*.tgz
 **/node_modules
+!services/alp-dataflow-gen-worker/sibyl/artifacts/*.tgz
