@@ -35,7 +35,7 @@
 /plugins/functions/terminology-svc                           @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/functions/alp-dataflow-gen-init                     @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/flows                                               @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
-/plugins/flows/hades/strategus_plugin                              @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
+/plugins/flows/hades/                                              @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /scripts                                             @brandantck @mwaiyee @SantanM @p-hoffmann
 /services/alp-dataflow-gen                           @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /services/alp-dataflow-gen-worker                    @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann

@@ -1,7 +1,8 @@
 # Sibyl studies execution
 
 The standard `worker-studies` target executes the pinned release for canonical
-TREX deployments. Use `worker-studies-sibyl` for the separate dual-source pilot.
+TREX deployments. The `worker-studies-sibyl` alias now uses the same code.
+Retain the pre-cutover dual-source image by digest for baseline comparisons.
 The [pins](pins.json) select the unscoped Sibyl npm release and its reviewed
 SHA-256 digests. A public beta alone does not qualify a worker for production.
 
@@ -27,7 +28,7 @@ docker run --rm --network none --entrypoint python3 "$tag" /app/sibyl/deployment
 The builder downloads the two npm tarballs, verifies both digests and checks
 the embedded names, versions, commands and flow inventories before staging.
 The deployment version is the npm version. The tests compare the old request schemas and verify that only the
-launch commands differ. The image inherits both legacy groups. Its offline smoke
+launch commands differ. The image inherits both locked runtimes. Its offline smoke
 test checks each runtime input against the corresponding baked environment and
 imports all three candidate entry points. A mismatch requires a reviewed pin or
 runtime update. Do not bypass it by regenerating hashes from a failing build.
@@ -115,7 +116,8 @@ baseline, candidate and rollback outputs and re-reads the original deployment.
 Keep the nine run IDs as evidence. Failure stops further submissions. A timeout
 does not cancel a running job. Check it before rerunning. This validates routing
 back to the original deployment while the candidate image still supports both
-implementations. Use the pre-cutover worker for this test.
+implementations. Use the pre-cutover worker for this test. Supply three equivalent synthetic
+Relay tasks with distinct IDs on a dedicated test endpoint. Never poll live Relay.
 
 ## Standard worker cutover
 
