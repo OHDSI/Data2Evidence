@@ -1,3 +1,4 @@
+import { studyRoute } from "../api/StudyRoute.ts";
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
 import { PrefectAPI } from "../api/PrefectAPI.ts";
 import { StrategusAnalysisApi } from "../api/StrategusAnalysis.ts";
@@ -10,7 +11,6 @@ export class PrefectService {
 
   public async createAnalaysisRunByJupyterKernel(token, flowRunParams) {
     const { json_graph, options } = flowRunParams;
-    const prefectDeploymentName = PrefectDeploymentName.ANALYSIS_DATA_FLOW;
     const prefectFlowName = PrefectFlowName.ANALYSIS_DATA_FLOW;
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
@@ -20,6 +20,10 @@ export class PrefectService {
     const dataset = isUuid
       ? await portalServerApi.getDataset(options["datasetId"])
       : await portalServerApi.getDatasetByToken(options["datasetId"]);
+    const prefectDeploymentName = studyRoute(
+      env.SIBYL_STRATEGUS_ROUTE, dataset.id, PrefectDeploymentName.ANALYSIS_DATA_FLOW,
+      env.SIBYL_STUDIES_WORKER_IMAGE,
+    );
     const { schemaName, databaseCode } = dataset;
     const cacheId = dataset.cacheId ?? databaseCode;
 

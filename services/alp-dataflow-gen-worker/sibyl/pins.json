@@ -1,14 +1,12 @@
 {
-  "sibyl": "88c4b6b4600a57f5797e8bd6a759cd19f013af6a",
-  "d2e": "98127fca2065dfb2ed896fef3440d34403c2a922",
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0-beta.1",
   "packages": {
     "sibyl-hades-flow": {
-      "sha256": "d6cffcfb4193c82b7cbeaa12c22b6db38c94db4977a4a4e1055d69333a151292",
+      "sha256": "ddb4d989b1decf2a40de222867cd216717a69fad6d47c9b4f36aaea646d15961",
       "flows": ["strategus_plugin", "cohort_generator_plugin"]
     },
     "sibyl-cohort-discovery-flow": {
-      "sha256": "26f2e279010027bd495b53db2f4da4a1a6b5ee2a703972b5aab64c86bd00522a",
+      "sha256": "d2657668afdc9fcb71b93128a5c548b35b7b2fe86d248061cd3acc7be31c4039",
       "flows": ["cohort_discovery_plugin"]
     }
   }

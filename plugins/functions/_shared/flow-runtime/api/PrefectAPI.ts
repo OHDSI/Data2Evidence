@@ -1,3 +1,4 @@
+import { type Candidate, candidateName, verifyStudyDeployment } from "./StudyRoute.ts";
 import dayjs from "dayjs";
 import { decode } from "jsonwebtoken";
 import { services } from "../env.ts";
@@ -8,7 +9,7 @@ import { WorkerUnavailableError } from "./WorkerUnavailableError.ts";
 interface FlowRunParams {
   name: string;
   message: string;
-  deploymentName: string;
+  deploymentName: string | Candidate;
   flowName: string;
   parameters: object;
   schedule?: string | null;
@@ -106,7 +107,7 @@ export class PrefectAPI {
     }
   }
 
-  async getDeployment(deploymentName: string, flowName: string) {
+  async getDeployment(deploymentName: string, flowName: string, candidate?: Candidate) {
     const errorMessage = "Error while getting prefect deployment";
     try {
       const options = this.createOptions("GET");
@@ -118,6 +119,7 @@ export class PrefectAPI {
         throw new Error(`${errorMessage}: ${response.statusText}`);
       }
       const result = await response.json();
+      if (candidate) verifyStudyDeployment(candidate, result);
       return {
         deploymentId: result.id,
         infrastructureDocId: result.infrastructure_document_id,
@@ -198,7 +200,7 @@ export class PrefectAPI {
 
   async createFlowRun(
     name: string,
-    deploymentName: string,
+    deploymentName: string | Candidate,
     flowName: string,
     parameters: object,
     schedule = null,
@@ -224,10 +226,15 @@ export class PrefectAPI {
     schedule = null,
   }: FlowRunParams) {
     const errorMessage = "Error while executing flow run";
-    const { deploymentId, infrastructureDocId, workPoolName, workQueueName } =
-      await this.getDeployment(deploymentName, flowName);
+    const candidate = typeof deploymentName !== "string";
+    if (deploymentName === candidateName || (candidate && (flowName !== "strategus_plugin" || schedule))) {
+      throw new Error("Candidate requires a routed, on-demand Strategus run");
+    }
+    const { deploymentId, infrastructureDocId, workPoolName, workQueueName } = candidate
+      ? await this.getDeployment(candidateName, flowName, deploymentName)
+      : await this.getDeployment(deploymentName, flowName);
     if (!schedule) {
-      await this.assertWorkQueueReady(workPoolName, workQueueName);
+      await this.assertWorkQueueReady(workPoolName, workQueueName, candidate);
     }
     const data = {
       state: {
@@ -265,10 +272,11 @@ export class PrefectAPI {
 
   // The default queue's worker is always deployed; the optional ones (studies,
   // etl) may not be. Prefect marks a queue READY while a worker polls it. A
-  // failed lookup lets the run through rather than blocking on Prefect's API.
+  // failed lookup is tolerated for legacy clients only.
   private async assertWorkQueueReady(
     workPoolName: string | undefined,
     workQueueName: string | undefined,
+    requireReady = false,
   ) {
     if (!workPoolName || !workQueueName || workQueueName === "default") {
       return;
@@ -280,6 +288,7 @@ export class PrefectAPI {
       )}/queues/${encodeURIComponent(workQueueName)}`;
       const response = await fetch(url, this.createOptions("GET"));
       if (!response.ok) {
+        if (requireReady) throw new WorkerUnavailableError(workQueueName);
         console.warn(
           `Could not read work queue ${workQueueName}: ${response.status}`,
         );
@@ -287,6 +296,7 @@ export class PrefectAPI {
       }
       status = (await response.json()).status;
     } catch (error) {
+      if (requireReady) throw new WorkerUnavailableError(workQueueName);
       console.warn(`Could not read work queue ${workQueueName}: ${error}`);
       return;
     }

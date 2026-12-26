@@ -37,7 +37,7 @@ def api(path, data=None, *, optional=False):
 def plan(name, flow, pool):
     return {
         "name": "sibyl_" + flow["name"],
-        "version": PINS["sibyl"],
+        "version": PINS["version"],
         "work_pool_name": pool,
         "work_queue_name": "studies",
         "entrypoint": flow["entrypoint"],
@@ -97,6 +97,12 @@ def check_run(name, flows, env, request=api):
     )
     pool = env.get("D2E_WORKER_POOL") or env.get("PREFECT_POOL") or "process-pool"
     check_deployment(dep, plan(name, flow, pool))
+    # Prefect gives a nonempty run-level override priority over the deployment.
+    override = env.get("PREFECT__FLOW_ENTRYPOINT")
+    require(
+        not override or override == flow["entrypoint"],
+        "Runtime entrypoint differs from verified Sibyl flow",
+    )
 
 
 def smoke():

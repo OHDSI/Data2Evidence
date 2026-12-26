@@ -1,14 +1,13 @@
-"""Build scoped packages from Git objects. Verify the exact archive before each use."""
+"""Fetch release packages from npmjs. Verify the exact archive before each use."""
 
 import argparse
 import hashlib
 import io
 import json
-import subprocess
-import sys
 import tarfile
 import tempfile
 from pathlib import Path
+from urllib.request import urlopen
 
 HERE = Path(__file__).resolve().parent
 PINS = json.loads((HERE / "pins.json").read_bytes())
@@ -20,47 +19,18 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
-def prepare(sibyl, d2e, output):
-    # Exclude untracked files and edits from both checkouts.
-    snapshot = subprocess.check_output(
-        [
-            "git",
-            "-C",
-            sibyl,
-            "archive",
-            PINS["sibyl"],
-            "execution/build/package.py",
-            "execution/hades",
-            "execution/cohort_discovery",
-            "execution/NOTICE.md",
-            "execution/adapters/d2e",
-            "execution/upstream.json",
-            "execution/SibylRunner/R/prepared.R",
-        ]
-    )
-    with tempfile.TemporaryDirectory() as tmp:
-        with tarfile.open(fileobj=io.BytesIO(snapshot)) as source:
-            source.extractall(tmp, filter="data")
-        root = Path(tmp) / "execution"
-        require(
-            json.loads((root / "upstream.json").read_bytes())["commit"] == PINS["d2e"],
-            "Unexpected D2E adapter baseline",
-        )
-        subprocess.run(
-            [
-                sys.executable,
-                root / "build/package.py",
-                "--d2e",
-                d2e,
-                "--version",
-                PINS["version"],
-                "--output",
-                output,
-            ],
-            check=True,
-        )
-    for name in PACKAGES:
-        verify(name, output)
+def prepare(output):
+    # Download only the two pinned tarballs. Do not install or run npm scripts.
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output) as tmp:
+        for name in PACKAGES:
+            filename = f"{name}-{PINS['version']}.tgz"
+            url = f"https://registry.npmjs.org/{name}/-/{filename}"
+            with urlopen(url, timeout=60) as response:
+                (Path(tmp) / filename).write_bytes(response.read())
+            verify(name, Path(tmp))
+        for archive in Path(tmp).glob("*.tgz"):
+            archive.replace(output / archive.name)
 
 
 def verify(name, artifacts):
@@ -72,8 +42,8 @@ def verify(name, artifacts):
     with tarfile.open(fileobj=io.BytesIO(payload)) as archive:
         metadata = json.load(archive.extractfile("package/package.json"))
     require(
-        metadata["name"] == "@ohdsi/" + name and metadata["version"] == PINS["version"],
-        "Unexpected scoped package",
+        metadata["name"] == name and metadata["version"] == PINS["version"],
+        "Unexpected npm package",
     )
     group = metadata["trex"]["flow"]
     require(group["workQueue"] == "studies", "Unexpected queue")
@@ -85,6 +55,15 @@ def verify(name, artifacts):
     return payload, group["flows"]
 
 
+def runtime_inputs(name):
+    inputs = ["pyproject.toml", "pixi.lock"]
+    if name == "sibyl-hades-flow":
+        inputs += ["renv.lock", "renv.aarch64.lock", "setup_r.sh", "rprofile_java.R"]
+    else:
+        inputs += ["setup_assets.sh"]
+    return inputs
+
+
 def stage(name, artifacts, target, cache):
     payload, flows = verify(name, artifacts)
     baked = cache / name.removeprefix("sibyl-") / "baked"
@@ -92,12 +71,7 @@ def stage(name, artifacts, target, cache):
     with tarfile.open(fileobj=io.BytesIO(payload)) as archive:
         archive.extractall(target, filter="data")
     root = target / "package"
-    inputs = ["pyproject.toml", "pixi.lock"]
-    if name == "sibyl-hades-flow":
-        inputs += ["renv.lock", "renv.aarch64.lock", "setup_r.sh", "rprofile_java.R"]
-    else:
-        inputs += ["setup_assets.sh"]
-    for item in inputs:
+    for item in runtime_inputs(name):
         require(
             (baked / item).read_bytes() == (root / item).read_bytes(),
             f"{name}: baked runtime differs at {item}",
@@ -115,8 +89,6 @@ def stage(name, artifacts, target, cache):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sibyl", required=True, type=Path)
-    parser.add_argument("--d2e", required=True, type=Path)
     parser.add_argument("--output", type=Path, default=HERE / "artifacts")
     args = parser.parse_args()
-    prepare(args.sibyl, args.d2e, args.output)
+    prepare(args.output)
