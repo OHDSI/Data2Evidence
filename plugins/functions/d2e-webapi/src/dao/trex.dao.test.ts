@@ -1,0 +1,40 @@
+import { deepStrictEqual, match } from "node:assert/strict";
+
+Deno.env.set("SERVICE_ROUTES", "{}");
+const { TrexDAO } = await import("./trex.dao.ts");
+
+Deno.test("WebAPI binds concept lists once per distinct argument", async () => {
+  const calls: { sql: string; params: unknown[] }[] = [];
+  const connection = {
+    execute(sql: string, params: unknown[], done: (err: null, rows: unknown[]) => void) {
+      calls.push({ sql, params });
+      done(null, []);
+    },
+  };
+  const original = Reflect.get(globalThis, "Trex");
+  Reflect.set(globalThis, "Trex", {
+    databaseManager: () => ({ getConnection: () => connection }),
+  });
+  try {
+    const dao = new TrexDAO("db", "cache", "cdm", "vocab", "results");
+    const ids = [12345, 67890];
+    await dao.getConceptsFromIdentifiers(ids);
+    await dao.getExactConceptRecommended(ids);
+    await dao.getMultipleExactConcepts(ids);
+    await dao.getConceptRecordCount(ids, "results");
+    await dao.getMappedConceptsLookup(ids);
+    await dao.getAncestorsFromIdentifiers(ids, [42]);
+    await dao.getConceptsFromIdentifiers([]);
+    deepStrictEqual(calls.length, 7);
+    for (const call of calls.slice(0, 5)) {
+      match(call.sql, /ANY\(\$1\)/);
+      deepStrictEqual(call.params, [{ value: ids }]);
+    }
+    deepStrictEqual(calls[4].sql.match(/ANY\(\$1\)/g)?.length, 3);
+    match(calls[5].sql, /descendant_concept_id = ANY\(\$2\)/);
+    deepStrictEqual(calls[5].params, [{ value: ids }, { value: [42] }]);
+    deepStrictEqual(calls[6].params, [{ value: [] }]);
+  } finally {
+    Reflect.set(globalThis, "Trex", original);
+  }
+});

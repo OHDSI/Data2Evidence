@@ -70,9 +70,6 @@ export class TrexDAO {
     searchConceptIds: number[]
   ): Promise<IWebapiConcept[]> {
     try {
-      // TODO: Move searchConceptIds as a sql parameter instead of being in the sql statement itself.
-      // searchConceptIds has to be in sql statement now as trex-sql does not support array sql parameter types
-      // https://github.com/OHDSI/Data2Evidence/issues/1057
       const sql = `
                 select
                       CONCEPT_ID AS CONCEPT_ID,
@@ -88,11 +85,11 @@ export class TrexDAO {
                 from
                       ${this.vocabSchemaName}.concept
                 where
-                      CONCEPT_ID in (${searchConceptIds.join(", ")})
+                      CONCEPT_ID = ANY($1)
                 order by
                       CONCEPT_NAME ASC
             `;
-      const result = await this.conn.query(sql);
+      const result = await this.conn.query(sql, [searchConceptIds]);
       return result;
     } catch (error) {
       console.error(error);
@@ -105,17 +102,12 @@ export class TrexDAO {
     descendants: number[]
   ): Promise<IAncestorsLookup[]> {
     try {
-      // TODO: Move ancestors and descendants as a sql parameter instead of being in the sql statement itself.
-      // ancestors and descendants has to be in sql statement now as trex-sql does not support array sql parameter types
-      // https://github.com/OHDSI/Data2Evidence/issues/1057
       const sql = `
             select distinct ancestor_concept_id ancestor_id, descendant_concept_id descendant_id
             from ${this.vocabSchemaName}.concept_ancestor
-            where ancestor_concept_id in (${ancestors.join(
-              ", "
-            )}) and descendant_concept_id in (${descendants.join(", ")});
+            where ancestor_concept_id = ANY($1) and descendant_concept_id = ANY($2);
             `;
-      const result = await this.conn.query(sql);
+      const result = await this.conn.query(sql, [ancestors, descendants]);
       return result;
     } catch (error) {
       console.error(error);
@@ -127,17 +119,12 @@ export class TrexDAO {
     searchConceptIds: number[]
   ): Promise<IConceptRecommended[]> {
     try {
-      // TODO: Move searchConceptIds as a sql parameter instead of being in the sql statement itself.
-      // searchConceptIds has to be in sql statement now as trex-sql does not support array sql parameter types
-      // https://github.com/OHDSI/Data2Evidence/issues/1057
       const sql = `
           select concept_id_1, concept_id_2, relationship_id from ${
             this.vocabSchemaName
-          }.concept_recommended WHERE concept_id_1 IN (${searchConceptIds.join(
-        ", "
-      )});
+          }.concept_recommended WHERE concept_id_1 = ANY($1);
               `;
-      const result = await this.conn.query(sql);
+      const result = await this.conn.query(sql, [searchConceptIds]);
       return result;
     } catch (error) {
       console.error(error);
@@ -153,18 +140,15 @@ export class TrexDAO {
       const invalidReasonWhereClause = includeInvalid
         ? ""
         : `AND invalid_reason = '' `;
-      // TODO: Move conceptIds as a sql parameter instead of being in the sql statement itself.
-      // conceptIds has to be in sql statement now as trex-sql does not support array sql parameter types
-      // https://github.com/OHDSI/Data2Evidence/issues/1057
       const sql = `
           select *
           from ${this.vocabSchemaName}.concept
           WHERE
-          concept_id IN (${conceptIds.join(", ")})
+          concept_id = ANY($1)
           ${invalidReasonWhereClause}
           `;
 
-      const result = await this.conn.query(sql);
+      const result = await this.conn.query(sql, [conceptIds]);
       return result as IConcept[];
     } catch (error) {
       console.error(error);
@@ -180,7 +164,7 @@ export class TrexDAO {
         Select concept_id, concept_name, COALESCE(standard_concept, 'N') standard_concept, COALESCE(invalid_reason, 'V') invalid_reason,
         CONCEPT_CODE, CONCEPT_CLASS_ID, DOMAIN_ID, VOCABULARY_ID, VALID_START_DATE, VALID_END_DATE
         from ${this.vocabSchemaName}.concept
-        where concept_id in (${conceptIds.join(", ")})
+        where concept_id = ANY($1)
 
         UNION
 
@@ -188,7 +172,7 @@ export class TrexDAO {
         select CONCEPT_ID, CONCEPT_NAME, COALESCE(STANDARD_CONCEPT,'N') STANDARD_CONCEPT, COALESCE(c.INVALID_REASON,'V') invalid_reason, CONCEPT_CODE, CONCEPT_CLASS_ID, DOMAIN_ID, VOCABULARY_ID, c.VALID_START_DATE, c.VALID_END_DATE
         from ${this.vocabSchemaName}.concept_relationship cr
         join ${this.vocabSchemaName}.concept c on c.concept_id = cr.concept_id_1
-        where cr.concept_id_2 in (${conceptIds.join(", ")})
+        where cr.concept_id_2 = ANY($1)
         and cr.INVALID_REASON is null
         and relationship_id in ('Maps to')
 
@@ -198,12 +182,12 @@ export class TrexDAO {
         select 0 as CONCEPT_ID, SOURCE_CODE_DESCRIPTION as CONCEPT_NAME, 'N' as STANDARD_CONCEPT, COALESCE(INVALID_REASON,'V') invalid_reason,
         SOURCE_CODE as CONCEPT_CODE, NULL as CONCEPT_CLASS_ID, NULL as DOMAIN_ID, SOURCE_VOCABULARY_ID as VOCABULARY_ID, VALID_START_DATE, VALID_END_DATE
         from ${this.vocabSchemaName}.SOURCE_TO_CONCEPT_MAP
-        where TARGET_CONCEPT_ID in (${conceptIds.join(", ")})
+        where TARGET_CONCEPT_ID = ANY($1)
         and INVALID_REASON is null
         order by domain_id, vocabulary_id;
       `;
 
-      const result = await this.conn.query(sql);
+      const result = await this.conn.query(sql, [conceptIds]);
       return result as IConcept[];
     } catch (error) {
       console.error(error);
@@ -301,7 +285,7 @@ export class TrexDAO {
       return [];
     }
 
-    // Validate all IDs are finite integers before interpolation into SQL
+    // Validate all IDs are finite integers
     for (const id of conceptIds) {
       if (!Number.isFinite(id) || !Number.isInteger(id)) {
         throw new Error(
@@ -312,14 +296,13 @@ export class TrexDAO {
 
     try {
       // Sql referenced from OHDSI WebAPI CDMCacheRepository.java
-      // IDs are validated as integers above — safe to interpolate (no string user input)
       const sql = `
         select concept_id AS CONCEPT_ID, record_count AS RECORD_COUNT, descendant_record_count AS DESCENDANT_RECORD_COUNT, person_count AS PERSON_COUNT, descendant_person_count AS DESCENDANT_PERSON_COUNT
         from ${dcResultsSchemaName}.achilles_result_concept_count
-        where concept_id IN (${conceptIds.join(", ")})
+        where concept_id = ANY($1)
       `;
 
-      const result = await this.conn.query(sql);
+      const result = await this.conn.query(sql, [conceptIds]);
       return result as IConceptRecordCount[];
     } catch (error) {
       // Degrade gracefully when the Data Characterization concept-count table
