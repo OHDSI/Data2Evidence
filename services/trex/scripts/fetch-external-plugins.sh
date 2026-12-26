@@ -18,8 +18,8 @@ mkdir -p "$DEST"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# Registry pulls (npm pack) intermittently fail on transient GitHub Packages /
-# feed hiccups, which would otherwise abort the whole image build. Retry with
+# Registry pulls (npm pack) intermittently fail on transient npm or
+# registry hiccups, which would otherwise abort the whole image build. Retry with
 # exponential backoff before giving up.
 PACK_RETRIES="${PACK_RETRIES:-5}"
 PACK_BACKOFF="${PACK_BACKOFF:-3}"
@@ -63,7 +63,16 @@ while IFS= read -r LINE || [ -n "$LINE" ]; do
   esac
   echo "Fetching $PKG -> $DEST/$SHORT"
   rm -rf "$DEST/$SHORT"
-  mkdir -p "$DEST/$SHORT"
-  python3 "$EXTRACTOR" "$TGZ" "$DEST/$SHORT" 1
+  if [ "$NAME" = pythia-agent ]; then
+    # npm wraps the scoped Trex manifest and agent together under plugin/.
+    mkdir -p "$WORK/pythia"
+    python3 "$EXTRACTOR" "$TGZ" "$WORK/pythia" 1
+    test -f "$WORK/pythia/plugin/package.json"
+    test -f "$WORK/pythia/plugin/agent/agent.edn"
+    mv "$WORK/pythia/plugin" "$DEST/$SHORT"
+  else
+    mkdir -p "$DEST/$SHORT"
+    python3 "$EXTRACTOR" "$TGZ" "$DEST/$SHORT" 1
+  fi
   rm -f "$TGZ"
 done < "$MANIFEST"

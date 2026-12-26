@@ -19,9 +19,9 @@
 # one arg carries both.
 #
 # Bumping this pin is how trex code reaches a d2e stack — this file vendors no
-# core. There is a SECOND pin, for the devx base, in docker-compose-devx.yml;
-# both move together. See docs/trex-oidc-provider-cutover.md.
-ARG TREXSQL_REF=prod-sha-c2e6364c78801b01ba448d184efcf4788ed99323@sha256:78af9580105ee0352cc9542a3b549e838da8536eafc0ac2675a9fe1a8fd6d2e2
+# core. Update the full image in docker-compose-devx.yml and the DevX job in
+# docker-build-push.yaml together. See docs/trex-oidc-provider-cutover.md.
+ARG TREXSQL_REF=prod-0.5.0-beta.1@sha256:d192bafe934ba87fa81cec8f3d621d05beeaec7c4203290ca1caa3ffda75c96a
 FROM ghcr.io/ohdsi/trexsql:${TREXSQL_REF} AS base
 
 USER root
@@ -83,10 +83,10 @@ RUN --mount=type=bind,source=plugin-artifacts,target=/tmp/plugin-artifacts \
 COPY scripts/fetch-external-plugins.sh /scripts/
 COPY external-plugins.txt /scripts/
 ARG PLUGINS_FEED=d2e
-# @data2evidence/* packages to pull from the feed. Empty in CI (uses
+# Additional @data2evidence/* packages to pull from the feed. Empty in CI (uses
 # plugin-artifacts/); local builds set it via docker-compose-local.yml.
 ARG PLUGINS_FROM_REGISTRY=""
-RUN --mount=type=secret,id=PLUGINS_REGISTRY --mount=type=secret,id=github_token set -eu; \
+RUN --mount=type=secret,id=PLUGINS_REGISTRY set -eu; \
     REG="https://pkgs.dev.azure.com/data2evidence/d2e/_packaging/${PLUGINS_FEED}/npm/registry/"; \
     if [ -f /run/secrets/PLUGINS_REGISTRY ]; then \
       SECRET_REG="$(cat /run/secrets/PLUGINS_REGISTRY)"; \
@@ -94,16 +94,9 @@ RUN --mount=type=secret,id=PLUGINS_REGISTRY --mount=type=secret,id=github_token 
         REG="$SECRET_REG"; \
       fi; \
     fi; \
-    # Keep npm auth (incl. the @ohdsi GitHub Packages token) in a throwaway
-    # userconfig that is deleted when this layer's shell exits, so it is never
-    # written to a persistent .npmrc baked into the image.
     NPMRC="$(mktemp)"; export NPM_CONFIG_USERCONFIG="$NPMRC"; \
     trap 'rm -f "$NPMRC"' EXIT; \
     npm config set @data2evidence:registry "$REG"; \
-    if [ -s /run/secrets/github_token ]; then \
-      npm config set @ohdsi:registry "https://npm.pkg.github.com"; \
-      npm config set //npm.pkg.github.com/:_authToken "$(cat /run/secrets/github_token)"; \
-    fi; \
     sh /scripts/fetch-external-plugins.sh /scripts/external-plugins.txt /usr/src/bundled-plugins; \
     if [ -n "$PLUGINS_FROM_REGISTRY" ]; then \
       printf '%s' "$PLUGINS_FROM_REGISTRY" | tr ', ' '\n\n' > /tmp/registry-plugins.txt; \

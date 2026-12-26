@@ -34,8 +34,6 @@ jobs:
           docker-images: true
           swap-storage: true
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
       
       - name: Install d2e CLI
         if: success() || failure()
