@@ -2,7 +2,7 @@ import React, { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Loader } from "@portal/components";
 import SystemAdmin from "../containers/systemadmin/SystemAdmin";
-import Etl from "../containers/etl/Etl";
+import { EtlRedirect } from "./EtlRedirect";
 import NoAccess from "../containers/shared/NoAccess/NoAccess";
 import { NotFound } from "../containers/shared/NotFound/NotFound";
 import { NotFoundRedirect } from "../containers/shared/NotFound/NotFoundRedirect";
@@ -95,10 +95,11 @@ export const PrivateApp: FC = () => {
             {user?.canAccessSystemAdminPortal && (
               <Route path={`${config.ROUTES.systemadmin}/*`} element={<SystemAdmin />} />
             )}
+            {user?.canAccessEtlPortal && <Route path="/systemadmin/etl/*" element={<EtlRedirect />} />}
             {/* Retired researcher routes: always render the unavailable page,
                 never the researcher UI, regardless of role. */}
             <Route path={`${config.ROUTES.researcher}/*`} element={<PortalUnavailable />} />
-            {user?.canAccessEtlPortal && <Route path={`${config.ROUTES.etl}/*`} element={<Etl />} />}
+            {user?.canAccessEtlPortal && <Route path={`${config.ROUTES.etl}/*`} element={<EtlRedirect />} />}
             {/* Old account link, kept so existing links reach the Atlas account page. */}
             <Route path={config.ROUTES.atlasAccount} element={<AtlasAccountRedirect />} />
             <Route path={config.ROUTES.logout} element={<Logout />} />

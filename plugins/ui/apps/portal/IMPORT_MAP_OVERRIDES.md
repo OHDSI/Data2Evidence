@@ -2,7 +2,7 @@
 
 This portal supports **import-map-overrides**, allowing you to override micro-frontend module URLs during development. This is particularly useful for:
 
-- Testing local changes to analysis-ui without rebuilding the portal
+- Testing local changes to concept-sets without rebuilding the portal
 - Debugging single-spa applications in isolation
 
 ## Quick Start
@@ -22,8 +22,8 @@ This will display the import-map-overrides UI in the bottom-right corner of the 
 
 1. Click the import-map-overrides UI button in the bottom-right
 2. Add a new override:
-   - **Module Name**: `/resources/analysis-ui/lifecycles.js`
-   - **Override URL**: `https://localhost:8083/lifecycles.js`
+   - **Module Name**: `/resources/concept-sets/lifecycles.js`
+   - **Override URL**: `https://localhost:8082/lifecycles.js`
 3. Click "Apply"
 4. **IMPORTANT: Reload the page** (Cmd+R or Ctrl+R) for changes to take effect
 

@@ -40,9 +40,9 @@ const OidcAppInternal: FC = () => {
 
   useEffect(() => {
     if (!isAuthenticated && isValidRedirectUrl(location.pathname)) {
-      setPostLoginRedirectUri(location.pathname);
+      setPostLoginRedirectUri(location.pathname + location.search + location.hash);
     }
-  }, [location.pathname, isAuthenticated]);
+  }, [location.pathname, location.search, location.hash, isAuthenticated, setPostLoginRedirectUri]);
 
   useEffect(() => {
     if (locale && locale !== "default") {

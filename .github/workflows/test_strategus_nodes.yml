@@ -1,4 +1,4 @@
-name: d2e/flows/strategus analysis-ui flow nodes tests
+name: d2e/flows/strategus flow nodes tests
 
 on:
   pull_request:

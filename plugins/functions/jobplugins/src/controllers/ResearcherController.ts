@@ -1,17 +1,14 @@
 import { Request, Response, Router } from "express";
 import { validationResult } from "express-validator";
 import { validateDataQualityFlowRunDto } from "../middlewares/DqdRequestValidatorMiddlewares.ts";
-import { AnalysisService } from "../services/AnalysisService.ts";
 import { DqdService } from "../services/DqdService.ts";
 
 export class ResearcherController {
   private dqdService: DqdService;
-  private analysisService: AnalysisService;
   public router = Router();
 
   constructor() {
     this.dqdService = new DqdService();
-    this.analysisService = new AnalysisService();
     this.registerRoutes();
   }
 
@@ -42,13 +39,6 @@ export class ResearcherController {
       }
     );
 
-    // Researcher Analysis-UI execute endpoint
-    this.router.post(
-      "/analysis-ui/flow-run",
-      async (req: Request, res: Response) => {
-        await this.createAnalysisFlowRun(req, res);
-      }
-    );
   }
 
   // Execute flow methods
@@ -96,16 +86,4 @@ export class ResearcherController {
     }
   }
 
-  private async createAnalysisFlowRun(req: Request, res: Response) {
-    try {
-      const result = await this.analysisService.createAnalysisflow(
-        req.body,
-        req.username
-      );
-      return res.status(201).send(result);
-    } catch (error) {
-      console.error("Error in researcher createAnalysisFlowRun: ", error);
-      return res.status(500).send({ message: "Internal Server Error" });
-    }
-  }
 }

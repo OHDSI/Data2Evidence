@@ -22,6 +22,7 @@ run_ssh.sh
 **/.parcel-cache/
 !tests/e2e/package-lock.json
 !plugins/functions/package-lock.json
+!etl/functions/package-lock.json
 !plugins/fhir_functions/package-lock.json
 !plugins/sibyl_functions/package-lock.json
 !plugins/atlas/subplugins/patient-analytics/package-lock.json

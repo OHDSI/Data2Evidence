@@ -12,7 +12,7 @@ from Posit Package Manager's aarch64 build — see hades/setup_r.sh). linux-64
 is untouched: it keeps restoring the full renv.lock.
 
 Run from plugins/flows after changing renv.lock or the pins:
-    python3 build/sync_aarch64_renv_lock.py hades data_transformation base
+    python3 build/sync_aarch64_renv_lock.py hades ../../etl/flows/data_transformation base
     python3 build/sync_aarch64_renv_lock.py --check hades   # CI: fail on drift
 """
 import json

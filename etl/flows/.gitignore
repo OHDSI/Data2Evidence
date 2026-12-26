@@ -1,0 +1,8 @@
+**/__pycache__/
+**/.venv/
+**/.pixi/
+**/.env
+data_transformation/flows/
+data_transformation/_shared_flow_utils/
+data_transformation/__init__.py
+*.tgz

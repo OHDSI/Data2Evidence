@@ -3,6 +3,7 @@ name: Plugin Function Unit Tests
 on:
   pull_request:
     paths:
+      - 'etl/**'
       - 'plugins/functions/**'
       - 'plugins/atlas/d2e-login/**'
       - 'scripts/idp-mode-env.ts'
@@ -13,6 +14,7 @@ on:
   push:
     branches: [develop]
     paths:
+      - 'etl/**'
       - 'plugins/functions/**'
       - 'plugins/atlas/d2e-login/**'
       - 'scripts/idp-mode-env.ts'
@@ -26,6 +28,23 @@ permissions:
   contents: read
 
 jobs:
+  etl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: node etl/functions/scripts/prepare.mjs
+      - run: node --test etl/tests/contracts.test.mjs
+      - run: deno install --node-modules-dir && deno task test
+        working-directory: etl/functions/etl
+      - run: deno test -A --no-check --node-modules-dir=none --config deno.json ../../tests/repository.test.mjs ../../tests/upgrade.test.mjs
+        working-directory: etl/functions/etl
+
   deno-test:
     runs-on: ubuntu-latest
     strategy:
