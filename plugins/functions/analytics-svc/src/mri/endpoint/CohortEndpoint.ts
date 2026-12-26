@@ -4,7 +4,11 @@ import {
     QueryObjectType,
     ANALYTICS_DB_DIALECTS,
 } from "../../types";
-import { Logger, QueryObject as qo } from "@alp/alp-base-utils";
+import {
+    Logger,
+    QueryObject as qo,
+    sqlRenderRsExecutes,
+} from "@alp/alp-base-utils";
 import CreateLogger = Logger.CreateLogger;
 import QueryObject = qo.QueryObject;
 import { Connection as connLib } from "@alp/alp-base-utils";
@@ -17,6 +21,24 @@ import { CohortIdSequenceDAO } from "../../dao/CohortIdSequenceDAO.ts";
 const logger = CreateLogger("analytics-log");
 
 declare const Trex: any;
+
+// Stands for the schema of COHORT and COHORT_DEFINITION in the statements this endpoint runs.
+// executeCohortQuery resolves it to the cohort schema, or, for webapi datasets and the
+// write-through to the source, to that schema in trex's `<databaseCode>__srcdb` catalog.
+const COHORT_SCHEMA = "$$COHORT_SCHEMA$$";
+const COHORT_TABLE = /\$\$COHORT_SCHEMA\$\$\.(COHORT(?:_DEFINITION)?)\b/gi;
+
+function resolveCohortSchema(
+    sql: string,
+    schema: string,
+    sourceCatalog?: string
+): string {
+    return sql.replace(COHORT_TABLE, (_match, table: string) =>
+        sourceCatalog
+            ? `${sourceCatalog}.${schema}.${table.toUpperCase()}`
+            : `${schema}.${table}`
+    );
+}
 
 function buildHanaConnectionUrl(dbCredential: any): string {
     const host = dbCredential.host;
@@ -85,18 +107,23 @@ export class CohortEndpoint {
         private sourceResultsSchemaName?: string
     ) {}
 
-    // TO_NVARCHAR and TO_DATE are HANA built-ins. Every other dialect reaches
-    // this endpoint through trex, which executes the SQL in DuckDB, where
-    // neither function exists -- the query fails to bind before it can run.
-    // ANSI casts are equivalent here and are understood by both engines.
+    // The HANA form, unless the regex translator runs: it turns
+    // TO_DATE(cd.COHORT_INITIATION_DATE) into `cd::date`, so on DuckDB and
+    // PostgreSQL those modes keep the equivalent ANSI casts.
+    private writesHana(): boolean {
+        return (
+            this.dialect === ANALYTICS_DB_DIALECTS.HANA || sqlRenderRsExecutes()
+        );
+    }
+
     private toText(expression: string): string {
-        return this.dialect === ANALYTICS_DB_DIALECTS.HANA
+        return this.writesHana()
             ? `TO_NVARCHAR(${expression})`
             : `CAST(${expression} AS VARCHAR)`;
     }
 
     private toDate(expression: string): string {
-        return this.dialect === ANALYTICS_DB_DIALECTS.HANA
+        return this.writesHana()
             ? `TO_DATE(${expression})`
             : `CAST(${expression} AS DATE)`;
     }
@@ -230,16 +257,10 @@ export class CohortEndpoint {
         ) {
             // Special case for webapi, only needs to execute on source database and treats source database as default instead of cache
             if (this.datasetType === "webapi") {
-                query.queryString = query.queryString.replace(
-                    new RegExp(`${this.schemaName}\\.COHORT\\b`, "gi"),
-                    `${this.databaseCode}__srcdb.${this.schemaName}.COHORT`
-                );
-                query.queryString = query.queryString.replace(
-                    new RegExp(
-                        `${this.schemaName}\\.COHORT_DEFINITION\\b`,
-                        "gi"
-                    ),
-                    `${this.databaseCode}__srcdb.${this.schemaName}.COHORT_DEFINITION`
+                query.queryString = resolveCohortSchema(
+                    query.queryString,
+                    this.schemaName,
+                    `${this.databaseCode}__srcdb`
                 );
                 // Return early
                 return await query.executeQueryOnWriteConnection(
@@ -261,38 +282,45 @@ export class CohortEndpoint {
                 }
 
                 // Point COHORT and COHORT_DEFINITION schema relation to source database, so sql query reads from cache, and inserts into source.
-                queryClone.queryString = queryClone.queryString.replace(
-                    new RegExp(`${this.schemaName}\\.COHORT\\b`, "gi"),
-                    `${this.databaseCode}__srcdb.${this.sourceResultsSchemaName}.COHORT`
-                );
-                queryClone.queryString = queryClone.queryString.replace(
-                    new RegExp(
-                        `${this.schemaName}\\.COHORT_DEFINITION\\b`,
-                        "gi"
-                    ),
-                    `${this.databaseCode}__srcdb.${this.sourceResultsSchemaName}.COHORT_DEFINITION`
+                queryClone.queryString = resolveCohortSchema(
+                    queryClone.queryString,
+                    this.sourceResultsSchemaName,
+                    `${this.databaseCode}__srcdb`
                 );
                 await queryClone.executeQueryOnWriteConnection(this.connection);
             }
+            query.queryString = resolveCohortSchema(
+                query.queryString,
+                this.schemaName
+            );
             return await query.executeQueryOnWriteConnection(this.connection);
         } else {
+            query.queryString = resolveCohortSchema(
+                query.queryString,
+                this.schemaName
+            );
             return await query.executeQuery(this.connection);
         }
     }
 
     private replaceSchemaAliasWithCohortSchema(sql: string) {
-        // Replace $$SCHEMA$$.COHORT
+        sql = sql.replace(
+            /\$\$SCHEMA\$\$\.(COHORT(?:_DEFINITION)?)\b/g,
+            (_match, table: string) => `${COHORT_SCHEMA}.${table}`
+        );
         sql = sql.replace(
             /\$\$SCHEMA\$\$\.COHORT/g,
             `${this.schemaName}.COHORT`
         );
-        // Replace $$SCHEMA$$.COHORT_DEFINITION
+        // `i` matches query-gen's lower-case `cohort_definition`; the placeholder itself stays
+        // case-sensitive (startsWith), as the plain $$RESULT_SCHEMA$$ replacement below is.
         sql = sql.replace(
-            /\$\$SCHEMA\$\$\.COHORT_DEFINITION/g,
-            `${this.schemaName}.COHORT_DEFINITION`
+            /\$\$RESULT_SCHEMA\$\$\.(COHORT(?:_DEFINITION)?)\b/gi,
+            (match, table: string) =>
+                match.startsWith("$$RESULT_SCHEMA$$")
+                    ? `${COHORT_SCHEMA}.${table}`
+                    : match
         );
-
-        // Replace $$RESULT_SCHEMA$$
         sql = sql.replace(/\$\$RESULT_SCHEMA\$\$/g, `${this.schemaName}`);
 
         return sql;
@@ -312,7 +340,7 @@ export class CohortEndpoint {
                     ${this.toText("COHORT_DEFINITION_DESCRIPTION")} AS COHORT_DEFINITION_DESCRIPTION,
                     COHORT_INITIATION_DATE,
                     ${this.toText("COHORT_DEFINITION_SYNTAX")} AS COHORT_DEFINITION_SYNTAX
-                FROM ${this.schemaName}.COHORT_DEFINITION cd
+                FROM ${COHORT_SCHEMA}.COHORT_DEFINITION cd
         `;
 
         const countsAndSelectQueryString = `
@@ -321,7 +349,7 @@ export class CohortEndpoint {
                 SELECT
                     c.COHORT_DEFINITION_ID,
                     COUNT(DISTINCT c.SUBJECT_ID) AS count
-                FROM ${this.schemaName}.COHORT c
+                FROM ${COHORT_SCHEMA}.COHORT c
                 INNER JOIN filtered_cd cd
                     ON cd.COHORT_DEFINITION_ID = c.COHORT_DEFINITION_ID
                 GROUP BY c.COHORT_DEFINITION_ID
@@ -428,7 +456,7 @@ export class CohortEndpoint {
 
     // Get count of cohort definitions
     public async queryCohortDefinitionCount(queryParams: Object) {
-        let baseQueryString = `SELECT COUNT(*) as count FROM ${this.schemaName}.COHORT_DEFINITION cd
+        let baseQueryString = `SELECT COUNT(*) as count FROM ${COHORT_SCHEMA}.COHORT_DEFINITION cd
         `;
 
         try {
@@ -469,7 +497,7 @@ export class CohortEndpoint {
             SUBJECT_CONCEPT_ID AS "SUBJECT_CONCEPT_ID",
             COHORT_INITIATION_DATE AS "COHORT_INITIATION_DATE"
         FROM
-            ${this.schemaName}.COHORT_DEFINITION
+            ${COHORT_SCHEMA}.COHORT_DEFINITION
         WHERE
             COHORT_DEFINITION_ID = %s;
         `;
@@ -493,7 +521,7 @@ export class CohortEndpoint {
         cohortDefinition: CohortDefinitionTableType
     ): Promise<number> {
         const queryString = `
-        INSERT INTO ${this.schemaName}.COHORT_DEFINITION (
+        INSERT INTO ${COHORT_SCHEMA}.COHORT_DEFINITION (
             COHORT_DEFINITION_ID,
             COHORT_DEFINITION_NAME,
             COHORT_DEFINITION_DESCRIPTION,
@@ -533,7 +561,7 @@ export class CohortEndpoint {
         updateInitiationDate = false
     ) {
         const queryString = `
-        UPDATE ${this.schemaName}.COHORT_DEFINITION SET (
+        UPDATE ${COHORT_SCHEMA}.COHORT_DEFINITION SET (
             COHORT_DEFINITION_NAME,
             COHORT_DEFINITION_DESCRIPTION,
             DEFINITION_TYPE_CONCEPT_ID,
@@ -573,7 +601,7 @@ export class CohortEndpoint {
         name: string
     ) {
         let queryString = `
-        UPDATE ${this.schemaName}.COHORT_DEFINITION SET (
+        UPDATE ${COHORT_SCHEMA}.COHORT_DEFINITION SET (
             COHORT_DEFINITION_NAME
             )
         = (%s)
@@ -652,6 +680,10 @@ export class CohortEndpoint {
                 ]
             );
 
+            insertQuery.queryString = resolveCohortSchema(
+                insertQuery.queryString,
+                this.schemaName
+            );
             const preparedQuery = insertQuery._prepareQuery();
             const translatedSql = this.connection.getTranslatedSql(
                 preparedQuery.sql
@@ -710,7 +742,7 @@ export class CohortEndpoint {
 
     public async deleteCohortDefinitionFromDb(cohortId: number) {
         // Delete from cohort definition table
-        let queryString = `DELETE FROM ${this.schemaName}.COHORT_DEFINITION WHERE COHORT_DEFINITION_ID = %s`;
+        let queryString = `DELETE FROM ${COHORT_SCHEMA}.COHORT_DEFINITION WHERE COHORT_DEFINITION_ID = %s`;
 
         try {
             const query = QueryObject.format(queryString, cohortId);
@@ -724,7 +756,7 @@ export class CohortEndpoint {
 
     public async deleteCohortFromDb(cohortId: number) {
         // Delete from cohort table
-        let queryString = `DELETE FROM ${this.schemaName}.COHORT WHERE COHORT_DEFINITION_ID = %s`;
+        let queryString = `DELETE FROM ${COHORT_SCHEMA}.COHORT WHERE COHORT_DEFINITION_ID = %s`;
 
         try {
             const query = QueryObject.format(queryString, cohortId);
@@ -738,7 +770,7 @@ export class CohortEndpoint {
 
     // Get patient list based on cohort definition ID
     async queryPatientIds(cohortDefinitionId: string): Promise<string[]> {
-        let selectQueryString = `SELECT SUBJECT_ID FROM ${this.schemaName}.COHORT
+        let selectQueryString = `SELECT SUBJECT_ID FROM ${COHORT_SCHEMA}.COHORT
         WHERE COHORT_DEFINITION_ID=%s
         `;
         try {
@@ -771,9 +803,6 @@ export class CohortEndpoint {
 
     /**
      * Resolves a single fully qualified relation to test whether it exists.
-     * Deliberately bypasses executeCohortQuery, which rewrites bare
-     * `<schema>.COHORT` references into `<catalog>.<schema>.COHORT` and would
-     * therefore double qualify an already qualified name.
      */
     private async trexRelationExists(
         qualifiedTableName: string

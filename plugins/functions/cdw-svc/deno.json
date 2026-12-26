@@ -2,7 +2,7 @@
   "workspace": [],
   "nodeModulesDir": "auto",
   "tasks": {
-    "test:ci": "deno test --allow-read --allow-env --no-check --sloppy-imports src/qe/catalogQueries.test.ts src/qe/config/configSuggestion.test.ts ../_shared/alp-config-utils/src/utils/userDefaultConfigQuery.test.ts"
+    "test:ci": "deno test --allow-read --allow-env --no-check --sloppy-imports src/qe/catalogQueries.test.ts src/qe/config/configSuggestion.test.ts ../_shared/alp-config-utils/src/utils/userDefaultConfigQuery.test.ts src/cfg-utils/config_test.ts"
   },
   "compilerOptions": {
     "lib": ["deno.window"],
