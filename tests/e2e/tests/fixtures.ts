@@ -284,12 +284,19 @@ export async function openAtlasDataExploration(page: Page, datasetName = 'Demo d
   await expect(combobox).toHaveValue(datasetName)
 }
 
+// Dataset cache rows render their own "Update" buttons (data-testid cache-update-<id>) on the same pages.
+export function conceptSetUpdateButton(page: Page): Locator {
+  return page
+    .getByRole('button', { name: 'Update' })
+    .and(page.locator(':not([data-testid^="cache-update-"])'))
+}
+
 /**
  * Call right after clicking Create in the concept set dialog. The dialog either closes by
  * itself or switches to Update mode; either way the new set ends up selected on the card.
  */
 export async function finishConceptSetCreate(page: Page, card: Locator, conceptSetName: string) {
-  const update = page.getByRole('button', { name: 'Update' })
+  const update = conceptSetUpdateButton(page)
   const chip = card.getByText(conceptSetName, { exact: true })
   await expect(update.or(chip).first()).toBeVisible()
   if (await update.isVisible()) {
