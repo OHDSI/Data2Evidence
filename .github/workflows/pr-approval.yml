@@ -166,18 +166,6 @@ jobs:
               console.log(`Approval percentage: ${(approvalPercentage * 100).toFixed(1)}%`);
               console.log(`Required: ${(APPROVAL_THRESHOLD * 100).toFixed(0)}%`);
               
-              // Export results for GitHub Actions outputs
-              console.log(`\n=== 📤 GitHub Actions Outputs ===`);
-              console.log(`::set-output name=weighted_thumbs_up_count::${weightedThumbsUpCount}`);
-              console.log(`::set-output name=weighted_thumbs_down_count::${weightedThumbsDownCount}`);
-              console.log(`::set-output name=net_approval_count::${netApprovalCount}`);
-              console.log(`::set-output name=total_required::${totalRequired}`);
-              console.log(`::set-output name=approval_percentage::${(approvalPercentage * 100).toFixed(1)}`);
-              console.log(`::set-output name=approved::${approvalPercentage >= APPROVAL_THRESHOLD}`);
-              console.log(`::set-output name=approvers_thumbs_up::${approversWhoGaveThumbsUp.join(',')}`);
-              console.log(`::set-output name=approvers_thumbs_down::${approversWhoGaveThumbsDown.join(',')}`);
-              console.log(`::set-output name=missing_approvers::${missingApprovers.join(',')}`);
-              
               if (approvalPercentage >= APPROVAL_THRESHOLD) {
                 console.log(`\n✅ SUCCESS: PR has sufficient net approvals (${(approvalPercentage * 100).toFixed(1)}% >= ${(APPROVAL_THRESHOLD * 100).toFixed(0)}%)`);
                 process.exit(0);
