@@ -435,9 +435,8 @@ spec:
           # then execs `prefect server start`. Overriding it would skip nginx
           # and leave the hop plaintext.
           #
-          # This image is FROM prefecthq/prefect:3.6.10-python3.12 -- the same
-          # base and version the chart ran directly -- plus nginx and that
-          # entrypoint, so the swap changes no Prefect behaviour.
+          # This image is FROM prefecthq/prefect:3.9.9-python3.12 plus
+          # nginx and that entrypoint.
           image: ghcr.io/ohdsi/d2e-dataflow-gen:{{ .Values.global.image.tag }}
           imagePullPolicy: Always
           ports:
