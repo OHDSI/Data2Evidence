@@ -227,7 +227,7 @@ export class TrexDAO {
     try {
       // Sql referenced from OHDSI WebAPI getDomains.sql
       const sql = `
-        select domain_id, domain_name, domain_concept_id 
+        select domain_id as domain_id, domain_name as domain_name, domain_concept_id as domain_concept_id
         from ${this.vocabSchemaName}.domain
         order by DOMAIN_NAME asc
       `;
@@ -244,7 +244,8 @@ export class TrexDAO {
     try {
       // Sql referenced from OHDSI WebAPI getVocabularies.sql
       const sql = `
-        select vocabulary_id, vocabulary_name, vocabulary_reference, vocabulary_version, vocabulary_concept_id
+        select vocabulary_id as vocabulary_id, vocabulary_name as vocabulary_name, vocabulary_reference as vocabulary_reference,
+          vocabulary_version as vocabulary_version, vocabulary_concept_id as vocabulary_concept_id
         from ${this.vocabSchemaName}.vocabulary
         order by VOCABULARY_NAME asc
       `;
@@ -264,7 +265,7 @@ export class TrexDAO {
       // Sql referenced from OHDSI WebAPI getRelatedConcepts.sql
       const sql = `
         select distinct * from (
-            select c.CONCEPT_ID, CONCEPT_NAME, COALESCE(STANDARD_CONCEPT,'N') standard_concept, COALESCE(c.INVALID_REASON,'V') invalid_reason, CONCEPT_CODE, CONCEPT_CLASS_ID, DOMAIN_ID, c.VOCABULARY_ID, c.VALID_START_DATE, c.VALID_END_DATE, RELATIONSHIP_NAME, 1 relationship_distance
+            select c.CONCEPT_ID as concept_id, CONCEPT_NAME as concept_name, COALESCE(STANDARD_CONCEPT,'N') as standard_concept, COALESCE(c.INVALID_REASON,'V') as invalid_reason, CONCEPT_CODE as concept_code, CONCEPT_CLASS_ID as concept_class_id, DOMAIN_ID as domain_id, c.VOCABULARY_ID as vocabulary_id, c.VALID_START_DATE as valid_start_date, c.VALID_END_DATE as valid_end_date, RELATIONSHIP_NAME as relationship_name, 1 as relationship_distance
             from ${this.vocabSchemaName}.concept_relationship cr
             join ${this.vocabSchemaName}.concept c on cr.CONCEPT_ID_2 = c.CONCEPT_ID
             join ${this.vocabSchemaName}.relationship r on cr.RELATIONSHIP_ID = r.RELATIONSHIP_ID
