@@ -360,6 +360,12 @@ class D2ECli {
       // Encrypts stored AI provider API keys (AES-256-GCM), so it must be base64
       // of exactly 32 random bytes.
       AI_CONFIG_ENCRYPTION_KEY: crypto.randomBytes(32).toString("base64"),
+      FHIR__API_KEY: `${this.generate_random_password(
+        this.DEFAULT_PASSWORD_LENGTH,
+      )}`,
+      TREX_AUTHENTICATOR_PASSWORD: `${this.generate_random_password(
+        this.DEFAULT_PASSWORD_LENGTH,
+      )}`,
       JASYPT_ENCRYPTOR_ENABLED: `true`,
       JASYPT_ENCRYPTOR_PASSWORD: `${this.generate_random_password(
         this.DEFAULT_PASSWORD_LENGTH,

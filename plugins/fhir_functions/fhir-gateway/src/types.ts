@@ -70,6 +70,7 @@ export const filterHeaders = (
     "x-forwarded-host",
     "x-forwarded-proto",
     "x-source-origin",
+    "x-fhir-api-key",
     "postman-token",
   ];
 

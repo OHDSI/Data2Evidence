@@ -1,5 +1,5 @@
 import axios, { AxiosRequestConfig } from "axios";
-import { services } from "../env";
+import { env, services } from "../env";
 import { HTTPMethod, Headers } from "../types";
 import {
   IFhirApiResponse,
@@ -27,6 +27,7 @@ export class FhirServerAPI {
       headers: {
         ...(this.token ? { Authorization: this.token } : {}),
         "Content-Type": "application/json",
+        ...(env.FHIR__API_KEY ? { "X-FHIR-API-Key": env.FHIR__API_KEY } : {}),
       },
     };
   }
