@@ -67,8 +67,8 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      # test:ci lists the unit tests that pass today; the rest of the suite
-      # (spec/, and some src/ tests) is stale and fails on its own.
+      # Discover src tests. Legacy Jasmine specs need a separate runner.
+      # File-based audit tests create temporary directories under /tmp.
       - name: analytics-svc tests
         working-directory: plugins/functions/analytics-svc
         run: deno task test:ci
@@ -80,9 +80,8 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      # The specs use jasmine-style globals, supplied by a preload. test:ci
-      # lists the specs that pass today; the others (spyOn, jasmine, missing
-      # npm imports) are stale.
+      # Discover src and spec tests. The BDD preload supports describe/it.
+      # Three specs still depend on Jasmine or the old SQL AST layout.
       - name: query-gen-svc tests
         working-directory: plugins/functions/query-gen-svc
         run: deno task test:ci

@@ -136,18 +136,18 @@ const ifrWithConcepts = {
                             content: [
                                 {
                                     _configPath:
-                                        "patient.interactions.conditionera.attributes.attrNotConceptSet",
+                                        "patient.interactions.conditionera.attributes.attrConceptSet",
                                     _instanceID:
                                         "patient.interactions.conditionera.1.attributes.attrConceptSet",
                                     _constraints: {
                                         content: [
                                             {
                                                 _operator: "=",
-                                                _value: "1",
+                                                _value: 1,
                                             },
                                             {
                                                 _operator: "=",
-                                                _value: "2",
+                                                _value: 2,
                                             },
                                         ],
                                         op: "OR",
@@ -184,13 +184,15 @@ const ifrWithConcepts = {
     },
 };
 
+const originalLookup = mockables.getConceptIdsFromTerminologySvc;
 const bearerToken = "bearerToken";
 
 describe("getConceptsFromConceptSets", () => {
     beforeEach(() => {
-        spyOn(mockables, "getConceptIdsFromTerminologySvc").and.returnValue(
-            Promise.resolve([1, 2])
-        );
+        mockables.getConceptIdsFromTerminologySvc = async () => [1, 2];
+    });
+    afterEach(() => {
+        mockables.getConceptIdsFromTerminologySvc = originalLookup;
     });
     it("should get and format the results correctly", async function () {
         const ifrConceptSets = [
@@ -217,11 +219,12 @@ describe("getConceptsFromConceptSets", () => {
 
 describe("updateIfrWithConcepts", () => {
     beforeEach(() => {
-        spyOn(mockables, "getConceptIdsFromTerminologySvc").and.returnValue(
-            Promise.resolve([1, 2])
-        );
+        mockables.getConceptIdsFromTerminologySvc = async () => [1, 2];
     });
-    xit("should get and format the results correctly", async function () {
+    afterEach(() => {
+        mockables.getConceptIdsFromTerminologySvc = originalLookup;
+    });
+    it("should get and format the results correctly", async function () {
       expect(
         await updateIfrWithConcepts(config, ifrWithConceptSets, "", bearerToken)
       ).toEqual(ifrWithConcepts);
