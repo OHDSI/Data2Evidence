@@ -48,6 +48,9 @@ function buildOrderByClause(
   return `ORDER BY ${sortBy} ${direction}`;
 }
 
+type FtsAvailability = { concept: boolean; synonym: boolean };
+const FTS_AVAILABLE: FtsAvailability = { concept: true, synonym: true };
+
 export class CachedbDAO {
   private readonly vocabSchemaName: string;
   private readonly semanticRatio: number;
@@ -113,7 +116,9 @@ export class CachedbDAO {
   //
   // match_bm25 is evaluated once in the inner select and filtered on the alias:
   // repeating the call in the WHERE makes DuckDB compute it twice.
-  private readonly getSynonymScoresCTE = (): string => `
+  private readonly getSynonymScoresCTE = (fts: FtsAvailability): string =>
+    fts.synonym
+      ? `
     synonym_scores as (
       select
         cs.concept_id,
@@ -133,7 +138,76 @@ export class CachedbDAO {
       where cs.raw_bm25 IS NOT NULL
       group by cs.concept_id
     )
+  `
+      : `
+    synonym_scores as (
+      select
+        cs.concept_id,
+        MAX(CASE
+          WHEN cs.synonym_name_lower = LOWER($1) THEN ${this.scoreSynonymEquals}
+          WHEN starts_with(cs.synonym_name_lower, LOWER($1)) THEN ${this.scoreSynonymPrefix}
+          ELSE 0
+        END) as syn_exact_score,
+        MAX(${this.getLikeScore("cs.synonym_name_lower")}) as syn_bm25
+      from (
+        select concept_id, LOWER(concept_synonym_name) as synonym_name_lower
+        from ${this.vocabSchemaName}.concept_synonym
+      ) cs
+      where ${this.getLikeScore("cs.synonym_name_lower")} IS NOT NULL
+      group by cs.concept_id
+    )
   `;
+
+  // Stand-in for match_bm25 when a cache has no FTS index for the table (e.g.
+  // caches built by Trex, which only index concept): a small BM25-scale score
+  // for exact, prefix and substring matches, NULL otherwise.
+  private readonly getLikeScore = (lowerExpression: string): string => `
+    CASE
+      WHEN ${lowerExpression} = LOWER($1) THEN 3
+      WHEN starts_with(${lowerExpression}, LOWER($1)) THEN 2
+      WHEN ${lowerExpression} LIKE '%' || LOWER($2) || '%' ESCAPE '\\' THEN 1
+    END
+  `;
+
+  private readonly getConceptBm25 = (fts: FtsAvailability): string =>
+    fts.concept
+      ? `${this.fts_concept_identifier}.match_bm25(c.concept_id, $1)`
+      : this.getLikeScore("LOWER(c.concept_name)");
+
+  private async getFtsAvailability(
+    client: TrexConnection,
+    searchText: string,
+  ): Promise<FtsAvailability> {
+    if (searchText === "" || isIdentifierQuery(searchText)) return FTS_AVAILABLE;
+    const result = await client.query(
+      `
+      select
+        exists(
+          select 1 from duckdb_functions()
+          where database_name = current_database()
+            and lower(schema_name) = lower($1) and function_name = 'match_bm25'
+        ) as concept,
+        exists(
+          select 1 from duckdb_functions()
+          where database_name = current_database()
+            and lower(schema_name) = lower($2) and function_name = 'match_bm25'
+        ) and exists(
+          select 1 from information_schema.columns
+          where table_catalog = current_database()
+            and lower(table_schema) = lower($3)
+            and lower(table_name) = 'concept_synonym'
+            and lower(column_name) = 'fts_document_identifier_id'
+        ) as synonym
+      `,
+      [
+        this.fts_concept_identifier,
+        this.fts_concept_synonym_identifier,
+        this.vocabSchemaName,
+      ],
+    );
+    const row = result.rows[0] ?? {};
+    return { concept: Boolean(row.concept), synonym: Boolean(row.synonym) };
+  }
 
   private readonly getBestBm25Score = (
     conceptBm25Expression: string,
@@ -177,8 +251,9 @@ export class CachedbDAO {
         this.effectiveSemanticRatio(searchText) > 0
           ? (await getGTEEmbedding(searchText)).join(",")
           : "";
+      const fts = await this.getFtsAvailability(client, searchText);
       const [duckdbFtsBaseQuery, duckdbFtsBaseQueryParams] =
-        this.getOptimizedSearchQuery(searchText, textEmbedding, filters);
+        this.getOptimizedSearchQuery(searchText, textEmbedding, filters, fts);
       const orderByClause = buildOrderByClause(
         sortBy,
         sortOrder,
@@ -230,10 +305,12 @@ export class CachedbDAO {
         this.effectiveSemanticRatio(searchText) > 0
           ? (await getGTEEmbedding(searchText)).join(",")
           : "";
+      const fts = await this.getFtsAvailability(client, searchText);
       const [baseQuery, baseParams] = this.getOptimizedSearchQuery(
         searchText,
         textEmbedding,
         filters,
+        fts,
       );
 
       const sql = `${baseQuery} select concept_id as id from fts`;
@@ -254,8 +331,9 @@ export class CachedbDAO {
         this.effectiveSemanticRatio(searchText) > 0
           ? (await getGTEEmbedding(searchText)).join(",")
           : "";
+      const fts = await this.getFtsAvailability(client, searchText);
       const [duckdbFtsBaseQuery, duckdbFtsBaseQueryParams] =
-        this.getOptimizedSearchQuery(searchText, textEmbedding, filters);
+        this.getOptimizedSearchQuery(searchText, textEmbedding, filters, fts);
 
       const countSql = `${duckdbFtsBaseQuery} select count(concept_id) as count from fts`;
       const countSqlParams = duckdbFtsBaseQueryParams;
@@ -331,10 +409,12 @@ export class CachedbDAO {
         this.effectiveSemanticRatio(searchText) > 0
           ? (await getGTEEmbedding(searchText)).join(",")
           : "";
+      const fts = await this.getFtsAvailability(client, searchText);
       const [baseQuery, baseQueryParams] = this.getDuckdbFtsBaseQuery(
         searchText,
         textEmbedding,
         filters,
+        fts,
       );
       // Create a single consolidated query that gets all facet data at once
       const sql = `
@@ -431,6 +511,7 @@ export class CachedbDAO {
     searchText: string,
     textEmbedding: string,
     filters: Filters,
+    fts: FtsAvailability = FTS_AVAILABLE,
     columns: string[] = [],
   ): [string, any[]] => {
     const filterWhereClause = this.generateFilterWhereClause(filters);
@@ -476,13 +557,13 @@ export class CachedbDAO {
       // on its select-list alias, so the score is filtered one level up.
       return [
         `
-      with ${this.getSynonymScoresCTE()},
+      with ${this.getSynonymScoresCTE(fts)},
       sem_fts_scores as (
         select * from (
           select
             ${columnsToSelect},
             ${this.getBestBm25Score(
-              `${this.fts_concept_identifier}.match_bm25(c.concept_id, $1)`,
+              this.getConceptBm25(fts),
               "sy.syn_bm25",
             )} as fts_score,
             array_cosine_similarity(e.concept_name_embedding, string_split($3, ',')::FLOAT[384]) as embd_score
@@ -513,13 +594,13 @@ export class CachedbDAO {
       const escapedSearchText = this.escapeLike(searchText);
       return [
         `
-      with ${this.getSynonymScoresCTE()},
+      with ${this.getSynonymScoresCTE(fts)},
       fts as (
         select * from (
           select
             ${columnsToSelect},
             ${this.getBestBm25Score(
-              `${this.fts_concept_identifier}.match_bm25(c.concept_id, $1)`,
+              this.getConceptBm25(fts),
               "sy.syn_bm25",
             )} as score
           from
@@ -560,6 +641,7 @@ export class CachedbDAO {
     searchText: string,
     textEmbedding: string,
     filters: Filters,
+    fts: FtsAvailability = FTS_AVAILABLE,
     columns: string[] = [],
   ): [string, any[]] => {
     const filterWhereClause = this.generateFilterWhereClause(filters);
@@ -605,7 +687,7 @@ export class CachedbDAO {
         [searchText],
       ];
     } else {
-      const synonymCte = this.getSynonymScoresCTE();
+      const synonymCte = this.getSynonymScoresCTE(fts);
       const escapedSearchText = this.escapeLike(searchText);
 
       // Name-match tiers are scored over the candidate set (concepts with a
@@ -635,9 +717,9 @@ export class CachedbDAO {
               -- second CTE over the whole vocabulary: this scan already
               -- evaluates match_bm25, so retaining the score removes a full
               -- pass over all ~9.3M concept rows.
-              ${this.fts_concept_identifier}.match_bm25(c.concept_id, $1) as concept_bm25
+              ${this.getConceptBm25(fts)} as concept_bm25
             from ${this.vocabSchemaName}.concept c
-            where ${this.fts_concept_identifier}.match_bm25(c.concept_id, $1) IS NOT NULL
+            where ${this.getConceptBm25(fts)} IS NOT NULL
                or c.concept_id in (select concept_id from synonym_scores)
           ) c
         ),
@@ -656,7 +738,7 @@ export class CachedbDAO {
             select
               ${columnsToSelect}${columns.length === 0 ? ", " : ""}
               ${this.getBestBm25Score(
-                `${this.fts_concept_identifier}.match_bm25(concept_id, $1)`,
+                this.getConceptBm25(fts),
                 "sy.syn_bm25",
               )} as fts_score,
               array_cosine_similarity(e.concept_name_embedding, string_split($3, ',')::FLOAT[384]) as embd_score,

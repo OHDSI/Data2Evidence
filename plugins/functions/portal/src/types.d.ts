@@ -186,7 +186,8 @@ export interface IDatasetResponseDto {
 }
 
 export interface IDatasetSearchDto {
-  tokenDatasetCode: string;
+  tokenDatasetCode?: string;
+  databaseCode?: string;
 }
 
 export type IPublicDatasetQueryDto = IDatasetSearchFilterDto;
