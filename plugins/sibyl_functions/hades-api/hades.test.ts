@@ -7,7 +7,7 @@ Deno.test("splitModules parses a comma list and trims", () => {
   assertEquals(splitModules(null), []);
 });
 
-Deno.test("normalizeJob maps hades_jobs row to HadesJob", () => {
+Deno.test("normalizeJob maps trex_hades_jobs row to HadesJob", () => {
   const job = normalizeJob({
     job_id: "j1", status: "RUNNING", pid: 42,
     current_module: "CohortGeneratorModule", modules_completed: "A,B",
