@@ -660,6 +660,59 @@ const writeSignal = () => {
   return { fired, fire };
 };
 
+Deno.test("overlapping stale reads share one refresh only within the same scope", async () => {
+  const release = writeSignal();
+  const bookmarks = [makeBookmark("b1")];
+  await withStubs(
+    {
+      bookmarks,
+      lookup: () =>
+        Promise.resolve({
+          entries: { b1: negativeEntry() },
+          missing: [],
+          stale: true,
+        }),
+      write: () => release.fired,
+    },
+    async (calls) => {
+      await getCohortDefinitionList(TOKEN, "first");
+      await getCohortDefinitionList(TOKEN, "first");
+      assertEquals(calls.getFilteredCohorts, 1);
+      await getCohortDefinitionList("other", "first");
+      await getCohortDefinitionList(TOKEN, "second");
+      bookmarks[0] = makeBookmark("b1", 2);
+      await getCohortDefinitionList(TOKEN, "first");
+      assertEquals(calls.getFilteredCohorts, 4);
+      assertEquals(calls.write.length, 4);
+      release.fire();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await getCohortDefinitionList(TOKEN, "first");
+      assertEquals(calls.getFilteredCohorts, 5);
+    },
+  );
+});
+
+Deno.test("a failed refresh allows the next request to retry", async () => {
+  await withStubs(
+    {
+      bookmarks: [makeBookmark("b1")],
+      lookup: () =>
+        Promise.resolve({
+          entries: { b1: negativeEntry() },
+          missing: [],
+          stale: true,
+        }),
+      write: () => Promise.reject(new Error("write failed")),
+    },
+    async (calls) => {
+      await getCohortDefinitionList(TOKEN, "retry-write");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await getCohortDefinitionList(TOKEN, "retry-write");
+      assertEquals(calls.write.length, 2);
+    },
+  );
+});
+
 Deno.test("a stale hit is served from the cache without waiting for a refresh", async () => {
   const staleCohort = makeCohort(11, "b1", 1);
   const freshCohort = makeCohort(11, "b1", 111);
