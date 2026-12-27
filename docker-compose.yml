@@ -957,9 +957,10 @@ services:
       # No edge to alp-logto-post-init: it sits behind the logto profile and
       # compose cannot express a dependency that applies only when a profile is
       # active, so waiting on it would break every default start.
-      # Needs the alp_pg_* users, which trex's bootstrap creates.
+      # Trex starts listening after bootstrap. Prefect's startup migrations
+      # can deadlock with its GRANT ON ALL TABLES in the public schema.
       trex:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       interval: 30s
       retries: 30
