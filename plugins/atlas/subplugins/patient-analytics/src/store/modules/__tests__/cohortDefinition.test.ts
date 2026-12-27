@@ -40,6 +40,17 @@ describe('store - cohortDefinition', () => {
       ).rejects.toThrow('boom')
       expect(setAlertMessage).toHaveBeenCalledWith({ message: 'MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_ERROR' })
     })
+
+    it('shows the server message for a duplicate name', async () => {
+      const message = 'A cohort definition named "Taken" already exists'
+      const dispatch = vi.fn().mockRejectedValue({ response: { status: 409, data: { message } } })
+      await expect(
+        cohortDefinitionModule.actions.fireCreateAtlasCohortDefinitionQuery(context(dispatch), {
+          content: { id: 0 },
+        })
+      ).rejects.toBeTruthy()
+      expect(setAlertMessage).toHaveBeenCalledWith({ message })
+    })
   })
 
   describe('module actions', () => {

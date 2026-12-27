@@ -79,5 +79,6 @@ export type Criteria =
     | {
           Value: number | string;
           Op: string;
+          Extent?: number | string;
       }
     | { [key: string]: string | number }[];

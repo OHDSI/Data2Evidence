@@ -46,7 +46,7 @@ Deno.test("HANA synonym search drops substring fuzzy mode for NCLOB columns", as
 Deno.test("HANA search scores exact concept_code and concept_name matches highest", async () => {
   const calls = await runCountSearch("VOCAB_EXACT", "NVARCHAR", " E11 ");
   const search = calls[1];
-  deepStrictEqual(search.sql.includes("select concept_id, 1 as match_score"), true);
+  deepStrictEqual(search.sql.includes("select concept_id, 2 as match_score"), true);
   deepStrictEqual(search.sql.includes("UPPER(concept_code) = UPPER(?) OR LOWER(concept_name) = LOWER(?)"), true);
   deepStrictEqual(search.params, ['" E11 "', '" E11 "', "E11", "E11"]);
   deepStrictEqual(search.sql.split("?").length - 1, search.params.length);

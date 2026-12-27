@@ -1,4 +1,22 @@
 Performance tool
+## Performance recordings
+
+Run the performance tools from `tests/performance` with Node 20+.
+A local HAR file takes precedence. For the original recordings, both runners
+read the pinned Git revision in `recordings.json` on demand and verify the
+SHA-256 checksum. The lookup requires Git and does not download anything.
+
+In shallow clones, fetch the pinned snapshot once if it is missing.
+
+```sh
+git fetch --depth=1 origin 042a65b79f9e6f0e6803a1528e2d3025cf0b1bda
+node lib/recording.js
+```
+
+The verification command checks all recordings without replaying requests.
+This reduces checkout size. Full clones still include the old Git objects.
+Keep new captures local and remove credentials and personal data before sharing.
+
 
 - How does the tool work
 
