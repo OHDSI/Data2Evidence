@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 env:
   BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
@@ -27,16 +28,30 @@ jobs:
         with:
           filters: |
             has_strategus_changes:
-              - 'plugins/flows/hades/strategus_plugin/**'
+              - 'plugins/flows/hades/**'
+              - 'services/alp-dataflow-gen-worker/sibyl/**'
+              - '.github/workflows/test_strategus_nodes.yml'
 
       - name: Determine condition to run
         env:
-          SHOULD_WF_RUN: ${{ env.BRANCH_NAME == 'develop' || contains(env.BRANCH_NAME, 'release/') || contains(github.base_ref, 'release/') || github.event_name == 'merge_group' || steps.check_file_changed.outputs.has_strategus_changes == 'True' }}
+          SHOULD_WF_RUN: ${{ env.BRANCH_NAME == 'develop' || contains(env.BRANCH_NAME, 'release/') || contains(github.base_ref, 'release/') || github.event_name == 'merge_group' || steps.check_file_changed.outputs.has_strategus_changes == 'true' }}
         run: |
           echo WF_RUN=$SHOULD_WF_RUN | tee -a $GITHUB_ENV | tee -a $GITHUB_STEP_SUMMARY
 
-      - name: temporary build docker image for flow-hades
+      - uses: actions/setup-python@v5
+        if: env.WF_RUN == 'true'
+        with:
+          python-version: '3.12'
+      - name: Run the pinned Strategus node tests in the HADES runtime
         if: env.WF_RUN == 'true'
         run: |
-          docker pull --platform linux/amd64 ghcr.io/ohdsi/d2e/flow-hades:develop
-          docker compose -f ./plugins/flows/hades/strategus_plugin/dc-local.yml up
+          cd plugins/flows/hades
+          npm pack --pack-destination "$RUNNER_TEMP" --silent
+          mkdir "$RUNNER_TEMP/nodes"
+          tar -xzf "$RUNNER_TEMP"/data2evidence-hades-flow-*.tgz --strip-components=1 -C "$RUNNER_TEMP/nodes"
+          cd "$RUNNER_TEMP/nodes"
+          mkdir flows/hades
+          ln -s ../strategus_plugin flows/hades/strategus_plugin
+          docker run --rm -e IS_DEV_ENV=true -e PYTHONPATH=/release -w /release \
+            -v "$PWD:/release:ro" --entrypoint /app/.venv/bin/python \
+            ghcr.io/ohdsi/d2e/flow-hades:develop -m pytest flows/strategus_plugin/tests

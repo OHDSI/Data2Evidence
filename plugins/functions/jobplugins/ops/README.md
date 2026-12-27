@@ -1,6 +1,6 @@
 # Single-site Strategus pilot
 
-This pilot applies to the dual-package validation image only. Do not switch production traffic. A pilot requires an approved Sibyl release and a D2E dual-package studies worker built and verified by D01. A checkout, an image tag or a successful render alone cannot qualify a site.
+This pilot requires the saved pre-cutover dual-package validation image by digest. Both current image targets use Sibyl for all studies. Do not switch production traffic. A pilot requires an approved Sibyl release and a D2E dual-package studies worker built and verified by D01. A checkout, an image tag or a successful render alone cannot qualify a site.
 
 The switch controls new Portal graph and Jupyter kernel submissions for one canonical Portal dataset UUID in one Trex installation. Dataset tokens are resolved before selection. Upload, drop and schema administration remain on their existing routes. Atlas loads the five prebuilt Sibyl plugins from npmjs. The routing switch leaves result handling, cohort generation, discovery, Relay and schedules unchanged. This pilot is on demand only. Sites using Strategus schedules must wait for a separate reviewed schedule migration.
 
