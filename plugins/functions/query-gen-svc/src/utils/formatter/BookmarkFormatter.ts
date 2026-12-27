@@ -54,6 +54,35 @@ function parseBookmarkElementToIFRBackend(object) {
   }
 }
 
+/**
+ * Axis entries come either as {categoryId: "x1"} (patient analytics) or as
+ * {axis: "x1" | "stack" | "y", seq} (wizard bookmarks), where seq is only the
+ * list index. Stack maps to x4, the slot patient analytics uses for it.
+ */
+export function resolveAxisPosition(
+  axis,
+): { axis: string; seq: number } | null {
+  const id = axis.categoryId ?? axis.measureId;
+  if (typeof id === "string" && id.length > 1) {
+    return { axis: id.substring(0, 1), seq: parseInt(id.substring(1), 10) };
+  }
+  if (typeof axis.axis !== "string") {
+    return null;
+  }
+  if (axis.axis === "stack") {
+    return { axis: "x", seq: 4 };
+  }
+  const match = /^([xy])(\d+)?$/.exec(axis.axis);
+  if (!match) {
+    return null;
+  }
+  if (match[2]) {
+    return { axis: match[1], seq: parseInt(match[2], 10) };
+  }
+  const seq = Number(axis.seq);
+  return { axis: match[1], seq: Number.isFinite(seq) ? seq : 1 };
+}
+
 export async function bookmarkToIFRBackend(bookmark) {
   const bookmarkObj =
     typeof bookmark === "object" ? bookmark : JSON.parse(bookmark);
@@ -118,9 +147,10 @@ export async function bookmarkToIFRBackend(bookmark) {
     let axes = [];
     for (let i = 0; i < bookmarkObj.axisSelection.length; i += 1) {
       const axis = bookmarkObj.axisSelection[i];
-      if (axis.attributeId !== "n/a") {
-        const axisType = axis.categoryId.substring(0, 1);
-        const axisSequence = parseInt(axis.categoryId.substring(1), 10);
+      const position = resolveAxisPosition(axis);
+      if (axis.attributeId && axis.attributeId !== "n/a" && position) {
+        const axisType = position.axis;
+        const axisSequence = position.seq;
         const attributeId = axis.attributeId;
         const instanceID = attributeId.split(".attributes.")[0];
         const configPathArr = instanceID.split(".");
