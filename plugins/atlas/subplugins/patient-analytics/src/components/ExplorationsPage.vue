@@ -435,7 +435,6 @@ import {
   D2eCheckbox,
   D2eDialog,
   D2eExplorationCard,
-  D2eExplorationCardStatus,
   D2eIconButton,
   D2eMenu,
   D2ePageHeader,
@@ -459,7 +458,7 @@ import { filterAndSort, toCardId, type ExplorationSortKey } from './helpers/expl
 import { sortByColumn, type ExplorationColumnSort } from './helpers/explorationTableSort'
 import { isOpenable } from './helpers/explorationTableRow'
 import { quickActionMenuItems, quickActionState, type QuickAction } from './helpers/explorationQuickActions'
-import { dataQualityCohortId, dataQualityTooltipKey, isDataQualityBusy } from './helpers/explorationDataQuality'
+import { dataQualityTooltipKey, isDataQualityBusy } from './helpers/explorationDataQuality'
 import { useDataQualityRun } from '../composables/useDataQualityRun'
 import { allSelected, someSelected } from './helpers/explorationSelection'
 import {
@@ -476,9 +475,8 @@ import { sortByLabel } from './helpers/sortByLabel'
 import { chartQueryFor } from './helpers/explorationSqlQuery'
 import { deleteExploration, type DeleteExplorationDeps } from './helpers/deleteExploration'
 import { canDeleteAll, runBulkDelete } from './helpers/bulkDeleteExplorations'
-import { cardStatus } from './helpers/explorationCardStatus'
+import { EMPTY_VALUE, toExplorationCard } from './helpers/explorationCard'
 import { canModifyBookmark, getBookmarkType } from '../utils/BookmarkUtils'
-import DateUtils from '../utils/DateUtils'
 import ExplorationMaterializeIcon from './icons/ExplorationMaterializeIcon.vue'
 import ExplorationDataQualityIcon from './icons/ExplorationDataQualityIcon.vue'
 import ExplorationFilterSummaryIcon from './icons/ExplorationFilterSummaryIcon.vue'
@@ -541,8 +539,6 @@ const IGNORED_CLICK_TARGETS = [
  * below.
  */
 const SHOW_DATA_QUALITY = import.meta.env.VITE_ATLAS_NATIVE === 'true'
-
-const EMPTY_VALUE = '-'
 
 const searchQuery = ref(explorations.listView.searchQuery)
 const sortKey = ref<ExplorationSortKey>(explorations.listView.sortKey)
@@ -806,65 +802,11 @@ const emptyState = computed(() => {
 // was showing the correctly-clamped page underneath it.
 const currentPage = computed(() => clampPage(page.value, matchedCards.value.length, pageSize.value))
 
-const cards = computed(() => {
-  return pageSlice(orderedCards.value, currentPage.value, pageSize.value).map((card: BookmarkDisplay) => {
-    const bookmark = card.bookmark
-    const cohortDefinition = card.cohortDefinition
-    const id = toCardId(card)
-    const status = cardStatus(card)
-    const isStale = status === D2eExplorationCardStatus.STALE
-    const idLabel = getText('MRI_PA_EXPLORATIONS_ID_LABEL')
-    const personCount =
-      typeof cohortDefinition?.patientCount === 'number' ? cohortDefinition.patientCount.toLocaleString() : undefined
-    const lastMaterialized = DateUtils.displayExplorationDate(cohortDefinition?.createdOn) || EMPTY_VALUE
-    const cohortId = cohortDefinition?.id ?? EMPTY_VALUE
-    const description = cohortDefinition?.description || EMPTY_VALUE
-    const createdBy = bookmark?.username || EMPTY_VALUE
-    const lastUpdated = DateUtils.displayExplorationDate(bookmark?.dateModified) || EMPTY_VALUE
-    const version = bookmark?.version ?? EMPTY_VALUE
-
-    return {
-      id,
-      source: card,
-      name: card.displayName,
-      bmkId: bookmark?.id ?? null,
-      chartType: bookmark?.chartType ?? null,
-      isMaterialised: Boolean(cohortDefinition),
-      // DQD reports on a cohort definition, so a never-materialised
-      // exploration has nothing to open. The rule lives in the helper, beside
-      // the Analyze one, so it is testable without mounting the page.
-      cohortDefinitionId: dataQualityCohortId(card),
-      // A type 'M' record has no bookmark, so there is nothing to materialise;
-      // offering it posts a URL with "null".
-      canBeMaterialised: Boolean(bookmark),
-      status,
-      // A stale card offers Re-materialize in place of Materialize.
-      materializeLabel: getText(isStale ? 'MRI_PA_BUTTON_REMATERIALIZE' : 'MRI_PA_BUTTON_ADD_TO_COLLECTION'),
-      // The card prop is documented as pre-formatted, so localise here.
-      personCount,
-      description,
-      lastMaterialized,
-      cohortId,
-      createdBy,
-      lastUpdated,
-      version,
-      // A never-materialised exploration keeps its rows and shows a dash, rather
-      // than dropping them and changing the card's height (Figma 1810:241322).
-      metadata: [
-        { label: getText('MRI_PA_EXPLORATIONS_LAST_MATERIALISED'), value: lastMaterialized },
-        // The frame's id row is the materialised cohort's id, so a card that has
-        // never been materialised shows a dash (Figma 1798:192928).
-        { label: idLabel, value: cohortId },
-        { label: getText('MRI_PA_EXPLORATIONS_DESCRIPTION_LABEL'), value: description },
-      ],
-      bookmarkRows: [
-        { label: getText('MRI_PA_EXPLORATIONS_CREATED_BY'), value: createdBy },
-        { label: getText('MRI_PA_EXPLORATIONS_LAST_UPDATED'), value: lastUpdated },
-        { label: getText('MRI_PA_EXPLORATIONS_VERSION'), value: version },
-      ],
-    }
-  })
-})
+const cards = computed(() =>
+  pageSlice(orderedCards.value, currentPage.value, pageSize.value).map((card: BookmarkDisplay) =>
+    toExplorationCard(card, getText),
+  ),
+)
 
 /* ---- bulk selection --------------------------------------------------- */
 
