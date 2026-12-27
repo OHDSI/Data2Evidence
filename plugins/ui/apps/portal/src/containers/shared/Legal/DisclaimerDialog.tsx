@@ -1,10 +1,9 @@
 import React, { FC, useState, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
-import { Dialog, Button, Loader, Feedback } from "@portal/components";
+import { Button, Dialog, Spinner } from "ui-react";
 import { api } from "../../../axios/api";
 import { ConfigTypes } from "../../../constant";
-import Divider from "@mui/material/Divider";
 import { useDisclaimer, useTranslation } from "../../../contexts";
 import { config } from "../../../config";
 import { i18nKeys } from "../../../contexts/app-context/states";
@@ -29,19 +28,19 @@ export const DisclaimerDialog: FC = () => {
   const { getText } = useTranslation();
   const [configs, setConfigs] = useState<{ [key: string]: string }>({});
   const [loading, setLoading] = useState(false);
-  const [feedback, setFeedback] = useState<Feedback>({});
+  const [error, setError] = useState<{ title: string; message: string }>();
 
   const shouldOpen = disclaimer.shouldDisplay === true && !disclaimer.isDisclaimerAccepted;
 
   const handleAccept = useCallback(async () => {
-    setFeedback({});
+    setError(undefined);
     setIsDisclaimerAccepted(true);
     // Persist acceptance to localStorage (only store when accepted)
     saveDisclaimerToStorage(true);
     void logUserResponse(LogResponseType.ACCEPTED);
   }, [setIsDisclaimerAccepted]);
 
-  const handleLogout = useCallback(() => {
+  const handleReject = useCallback(() => {
     void logUserResponse(LogResponseType.DECLINED);
     navigate(config.ROUTES.logout);
   }, [navigate]);
@@ -53,15 +52,10 @@ export const DisclaimerDialog: FC = () => {
       setConfigs({ ...configs });
     } catch (error: any) {
       console.error("err", error);
-      if (error?.data?.message) {
-        setFeedback({ type: "error", message: error?.data?.message });
-      } else {
-        setFeedback({
-          type: "error",
-          message: getText(i18nKeys.DISCLAIMER_DIALOG_DIALOG__ERROR),
-          description: getText(i18nKeys.DISCLAIMER_DIALOG_DIALOG__DESCRIPTION),
-        });
-      }
+      setError({
+        title: getText(i18nKeys.DISCLAIMER_DIALOG_DIALOG__ERROR),
+        message: error?.data?.message || getText(i18nKeys.DISCLAIMER_DIALOG_DIALOG__DESCRIPTION),
+      });
     } finally {
       setLoading(false);
     }
@@ -76,20 +70,24 @@ export const DisclaimerDialog: FC = () => {
 
   return (
     <Dialog
-      title={getText(i18nKeys.DISCLAIMER_DIALOG__TITLE)}
-      className="disclaimer-dialog"
       open={shouldOpen}
-      maxWidth="lg"
-      feedback={feedback}
+      title={getText(i18nKeys.DISCLAIMER_DIALOG__TITLE)}
+      className="license-agreement-dialog"
+      size="l"
+      showClose={false}
+      closeOnEscape={false}
+      banner={error && { severity: "error", title: error.title, message: error.message }}
+      actions={
+        <>
+          <Button variant="ghost" onClick={handleReject}>
+            {getText(i18nKeys.DISCLAIMER_DIALOG__REJECT)}
+          </Button>
+          <Button onClick={handleAccept}>{getText(i18nKeys.DISCLAIMER_DIALOG__ACCEPT)}</Button>
+        </>
+      }
     >
-      <div className="disclaimer-dialog__content">
-        {loading ? <Loader /> : <ReactMarkdown>{configs[ConfigTypes.DISCLAIMER]}</ReactMarkdown>}
-      </div>
-
-      <Divider />
-      <div className="button-group-actions">
-        <Button variant="outlined" block onClick={handleLogout} text={getText(i18nKeys.ACCOUNT__LOGOUT)} />
-        <Button block onClick={handleAccept} text={getText(i18nKeys.DISCLAIMER_DIALOG__ACCEPT)} />
+      <div className="license-agreement-dialog__content" tabIndex={0}>
+        {loading ? <Spinner /> : <ReactMarkdown>{configs[ConfigTypes.DISCLAIMER]}</ReactMarkdown>}
       </div>
     </Dialog>
   );

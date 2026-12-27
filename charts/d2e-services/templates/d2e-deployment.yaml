@@ -632,6 +632,8 @@ spec:
                   key: EXCLUDE_ANALYSIS_IDS
             - name: HANA_HINT
               value: USE_HEX_PLAN
+            - name: TREX_HANA_WRITABLE
+              value: "true"
             - name: GATEWAY__IDP_AUTH_TYPE
               value: logto
             - name: GATEWAY__IDP_SUBJECT_PROP
@@ -792,6 +794,8 @@ spec:
                   key: POSTGRES_SUPERUSER_PASSWORD
             - name: DATASOURCE_OHDSI_SCHEMA
               value: webapi
+            - name: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+              value: "30"
             - name: SPRING_JPA_PROPERTIES_HIBERNATE_DEFAULT_SCHEMA
               value: webapi
             - name: SPRING_BATCH_REPOSITORY_TABLEPREFIX
@@ -1162,6 +1166,10 @@ spec:
                 secretKeyRef:
                   name: "{{ .Release.Name }}-{{ .Chart.Name }}"
                   key: PG__SSL
+            - name: SIBYL_STUDIES_WORKER_IMAGE
+              value: {{ .Values.sibylStudiesWorkerImage | default "" | quote }}
+            - name: SIBYL_STRATEGUS_ROUTE
+              value: {{ .Values.sibylStrategusRoute | default "canonical" | quote }}
             - name: PREFECT_API_URL
               value: https://dataflow-gen.{{ .Release.Namespace }}.svc.cluster.local:443/d2e/api
             - name: PREFECT_HEALTH_CHECK

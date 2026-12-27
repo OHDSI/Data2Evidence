@@ -3,6 +3,12 @@ import { IDatasetFilterParamsDto } from '../types.d.ts'
 import { DatasetRepository } from './repository/index.ts'
 import { AnalyticsApi } from '../analytics/analytics.api.ts'
 
+type DatasetSchemaRef = { databaseCode: string; cacheId: string | null; schemaName: string }
+
+// analytics-svc only needs these fields; sending whole entities makes the request too large to forward.
+const toSchemaRefs = (datasets: DatasetSchemaRef[]): DatasetSchemaRef[] =>
+  datasets.map(({ databaseCode, cacheId, schemaName }) => ({ databaseCode, cacheId, schemaName }))
+
 @Injectable()
 export class DatasetFilterService {
   constructor(private readonly datasetRepo: DatasetRepository, private readonly analyticsApi: AnalyticsApi) {}
@@ -12,17 +18,13 @@ export class DatasetFilterService {
       .createQueryBuilder('dataset')
       .where('dataset.schemaName is not null')
       .getMany()
-    const encodedDatasetsWithSchema = encodeURIComponent(JSON.stringify(datasetsWithSchema))
-    return await this.analyticsApi.getFilterScopes(encodedDatasetsWithSchema)
+    return await this.analyticsApi.getFilterScopes(toSchemaRefs(datasetsWithSchema))
   }
 
   async getDatabaseSchemaFilterResults(
     filterParams: IDatasetFilterParamsDto,
-    datasetsWithSchema: { databaseCode: string; cacheId: string | null; schemaName: string }[]
+    datasetsWithSchema: DatasetSchemaRef[]
   ) {
-    const encodedDatasetsWithSchema = encodeURIComponent(JSON.stringify(datasetsWithSchema))
-    const encodedFilterParams = encodeURIComponent(JSON.stringify(filterParams))
-
-    return await this.analyticsApi.getDatabaseSchemaFilter(encodedDatasetsWithSchema, encodedFilterParams)
+    return await this.analyticsApi.getDatabaseSchemaFilter(toSchemaRefs(datasetsWithSchema), filterParams)
   }
 }

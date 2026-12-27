@@ -243,6 +243,15 @@ describe("findConceptSetsInIfr", () => {
 });
 
 describe("generateConceptConstraints", () => {
+    it("should match no patients when the concept set resolves to no concepts", function () {
+        const noMatch = {
+            content: [{ _operator: "=", _value: -1 }],
+            op: "OR",
+        };
+        expect(generateConceptConstraints([])).toEqual(noMatch);
+        expect(generateConceptConstraints([null])).toEqual(noMatch);
+    });
+
     it("should get and format the results correctly", async function () {
         expect(generateConceptConstraints([1, 2])).toEqual({
             content: [

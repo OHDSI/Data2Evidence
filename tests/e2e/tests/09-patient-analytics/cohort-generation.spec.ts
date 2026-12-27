@@ -1,4 +1,4 @@
-import { test, expect, openAtlasDataExploration } from '../fixtures'
+import { test, expect, openAtlasDataExploration, conceptSetUpdateButton } from '../fixtures'
 import { deleteExploration } from '../explorations'
 
 const TEST_NAME = 'cohort-generation'
@@ -93,7 +93,7 @@ test('cohort-generation', async ({ page }) => {
 
   // Create the concept set and verify it's ready for use
   await page.getByRole('button', { name: 'Create' }).click()
-  await expect(page.getByRole('button', { name: 'Update' })).toBeVisible()
+  await expect(conceptSetUpdateButton(page)).toBeVisible()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
 
   // ========================

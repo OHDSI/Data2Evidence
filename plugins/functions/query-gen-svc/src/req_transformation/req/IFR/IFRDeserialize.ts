@@ -195,7 +195,7 @@ export class IFRFilter implements ISerializable<IFRFilter> {
             }
         });
         this.configMetadata = new ConfigMetadata().deserialize(input.configData);
-        this.axes = (input.axes as any[]).map((e) => new Axis().deserialize(e));
+        this.axes = ((input.axes ?? []) as any[]).map((e) => new Axis().deserialize(e));
         input.cards.content.forEach((element) => {
             if ( element.content.length ) {
                 this.matchAny.push(
