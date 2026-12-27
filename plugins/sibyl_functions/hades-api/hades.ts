@@ -64,23 +64,23 @@ export function isValidEnvName(name: string): boolean {
 }
 
 export function buildExecuteSql(a: ExecuteArgs): string {
-  return `SELECT hades_execute(${lit(a.specPath)},${lit(a.cdmSchema)},` +
+  return `SELECT trex_hades_execute(${lit(a.specPath)},${lit(a.cdmSchema)},` +
     `${lit(a.workSchema)},${lit(a.outputPath)},${lit(a.dbName)},` +
     `${lit(a.envName)},${lit(a.envBaseDir)}) AS result`;
 }
 
 export function buildJobsSql(): string {
-  return "SELECT * FROM hades_jobs()";
+  return "SELECT * FROM trex_hades_jobs()";
 }
 export function buildStatusSql(id: string): string {
-  return `SELECT * FROM hades_status(${lit(id)})`;
+  return `SELECT * FROM trex_hades_status(${lit(id)})`;
 }
 export function buildCancelSql(id: string): string {
-  return `SELECT hades_cancel(${lit(id)}) AS result`;
+  return `SELECT trex_hades_cancel(${lit(id)}) AS result`;
 }
 export function buildEnvsSql(base: string): string {
-  return `SELECT * FROM hades_envs(${lit(base)})`;
+  return `SELECT * FROM trex_hades_envs(${lit(base)})`;
 }
 export function buildSetupEnvSql(lockfile: string, env: string, base: string): string {
-  return `SELECT hades_setup_env(${lit(lockfile)},${lit(env)},${lit(base)}) AS result`;
+  return `SELECT trex_hades_setup_env(${lit(lockfile)},${lit(env)},${lit(base)}) AS result`;
 }
