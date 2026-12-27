@@ -27,7 +27,7 @@
     "sass": "^1.32.8",
     "vue-tsc": "^2.1.0",
     "@types/markdown-it": "^14.1.2",
-    "vitest": "4.1.11",
+    "vitest": "4.1.12",
     "@vue/test-utils": "^2.4.0",
     "jsdom": "^27.1.0"
   }
