@@ -1,4 +1,4 @@
-// Translation of D2E's HANA SQL with sqlrender-rs (WebAssembly), selected by SQL_TRANSLATOR:
+// Translation of D2E's HANA SQL with sqlrender-rs (Trex native or WASM), selected by SQL_TRANSLATOR:
 //   legacy (default)  the regex translator in hanaTranslation.ts
 //   shadow            both run; the legacy result is used and the difference is logged
 //   sqlrender-rs      sqlrender-rs only; a statement it cannot translate fails the query
@@ -6,6 +6,8 @@
 // Logs carry the statement shape (parameters as `?`, every quoted string literal replaced by
 // `'?'`, since D2E inlines some values as literals), a hash of that redacted text, the
 // parameter types and the construct sqlrender-rs names. They never carry parameter values.
+
+import { loadBackend, type SqlRenderModule } from "./sqlRenderBackend.ts";
 
 export type SqlTranslatorMode = "legacy" | "shadow" | "sqlrender-rs";
 export type SqlRenderTarget = "duckdb" | "postgresql";
@@ -226,11 +228,6 @@ export function logTranslatorEvent(event: TranslatorLogEvent) {
   }
 }
 
-type SqlRenderModule = {
-  translateFrom: (sql: string, source: string, target: string, options?: object) => string;
-  reinitialize: () => Promise<void>;
-};
-
 let sqlRender: SqlRenderModule | null = null;
 let loadError: unknown = null;
 let loading: Promise<void> | null = null;
@@ -238,7 +235,7 @@ let lastLoadAttempt = 0;
 const LOAD_RETRY_MS = 60_000;
 
 /**
- * Loads the WebAssembly translator. After a failure it is retried at most once per minute, and
+ * Loads the selected translator. After a failure it is retried at most once per minute, and
  * each failed attempt is logged once.
  */
 export function loadSqlRenderRs(): Promise<void> {
@@ -247,11 +244,12 @@ export function loadSqlRenderRs(): Promise<void> {
   if (loadError && Date.now() - lastLoadAttempt < LOAD_RETRY_MS) return Promise.resolve();
   lastLoadAttempt = Date.now();
   const started = performance.now();
-  loading = import("../../../sqlrender-rs/index.js")
-    .then((m) => {
-      sqlRender = m as SqlRenderModule;
+  loading = loadBackend()
+    .then(({ translator, backend, revision }) => {
+      sqlRender = translator;
       loadError = null;
-      console.info(`sqlrender-rs loaded in ${Math.round(performance.now() - started)} ms`);
+      const elapsed = Math.round(performance.now() - started);
+      console.info(`sqlrender-rs loaded in ${elapsed} ms backend=${backend} revision=${revision ?? "vendored"}`);
     })
     .catch((err) => {
       loadError = err;
@@ -324,9 +322,10 @@ export function translateWithSqlRenderRs(
       paramStyle: "dollar",
       paramTypes,
     });
-  } catch (err) {
+  } catch (cause) {
+    const err = cause as { kind?: string; construct?: string; message?: string };
     if (err?.kind === "TooDeep" || err?.kind === "InstanceUnusable") {
-      sqlRender.reinitialize().catch(() => undefined);
+      sqlRender.reinitialize?.().catch(() => undefined);
     }
     throw new SqlTranslationError(
       err?.kind ?? "Other",
@@ -411,8 +410,7 @@ export function translateHana(
         event: "sql_translator_error",
         ...eventBase(),
         outcome: "error",
-        kind: err?.kind,
-        construct: err?.construct,
+        ...sqlTranslationErrorDetails(err),
       });
       throw err;
     }
@@ -438,8 +436,7 @@ export function translateHana(
         event: "sql_translator_shadow",
         ...base,
         outcome: "error",
-        kind: err?.kind,
-        construct: err?.construct,
+        ...sqlTranslationErrorDetails(err),
       });
     }
   });

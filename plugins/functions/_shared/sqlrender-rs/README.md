@@ -1,7 +1,38 @@
-# sqlrender-rs (WebAssembly), vendored
+# SQLRender backends for D2E
 
-The SQL translator used by `alp-base-utils/src/helpers/hanaTranslation.ts` when
-`SQL_TRANSLATOR` is `shadow` or `sqlrender-rs`. It is loaded only in those modes.
+The shared HANA translator reads `SQL_TRANSLATOR`. The default `legacy` mode
+uses the regex translator without initializing either Rust backend. In `shadow`
+and `sqlrender-rs` modes, `SQLRENDER_BACKEND` selects the implementation at worker startup.
+
+| Backend | Behavior |
+| --- | --- |
+| `auto` (default) | Prefer `Trex.databaseManager().sqlrender`. Use WASM for older images and standalone Deno without the API. |
+| `native` | Require the Trex extension. A missing API or failed version check reports a load failure. |
+| `wasm` | Force the vendored backend for rollback. |
+
+A native translation failure never retries the query through WASM. Load events
+include the backend and native revision. Check for `backend=native` during rollout.
+
+## Cutover
+
+Update the released Trex image tags and digests together in `services/trex/Dockerfile.v2`,
+`docker-compose-devx.yml` and `.github/workflows/docker-build-push.yaml`.
+Run the SQL translator shadow workflow with the new images and verify native loading,
+HTTP results and redacted errors. Keep the rollback package until all supported images
+expose the native API. Removing it also requires switching standalone Deno CI to
+the native test adapter and dropping the WASM recovery test.
+
+To compare the two backends locally, build a trusted Trex checkout with
+`make configure && make debug` in `plugins/sqlrender`. From the D2E root run
+
+```sh
+preload=/path/to/trex/plugins/sqlrender/tests/preload.ts
+deno run --no-config --allow-read --allow-env --allow-ffi --preload "$preload" .github/sql-translator/native-parity.ts
+cd plugins/functions/analytics-svc
+SQLRENDER_BACKEND=native deno test --allow-ffi --preload "$preload" $(node -p "require('./deno.json').tasks['test:ci'].slice(10)")
+```
+
+## Vendored WASM fallback
 
 `shadow` is safe to enable. `sqlrender-rs` is not yet safe to enable globally: `SQL_TRANSLATOR`
 is in the shared function env, and catalog/config queries (`%s` placeholders, HANA system views)
@@ -28,8 +59,6 @@ Differences from the artifact:
 - `reinitialize()` installs the spare only once when several callers await it (`index.js.patch`;
   without it a second caller installs `null` and every later translation throws).
 - The artifact's `README.md`, `package.json` and `sqlrender_wasm_bg.wasm.d.ts` are left out.
-
-This copy will be replaced by the published package once there is one.
 
 ## Refreshing
 
