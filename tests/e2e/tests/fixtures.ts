@@ -289,7 +289,10 @@ export async function openAtlasDataExploration(page: Page, datasetName = 'Demo d
  * itself or switches to Update mode; either way the new set ends up selected on the card.
  */
 export async function finishConceptSetCreate(page: Page, card: Locator, conceptSetName: string) {
-  const update = page.getByRole('button', { name: 'Update' })
+  // Dataset cache actions can stay visible while the concept editor closes.
+  const update = page
+    .getByRole('button', { name: 'Update', exact: true })
+    .and(page.locator(':not([data-testid^="cache-update-"])'))
   const chip = card.getByText(conceptSetName, { exact: true })
   await expect(update.or(chip).first()).toBeVisible()
   if (await update.isVisible()) {
