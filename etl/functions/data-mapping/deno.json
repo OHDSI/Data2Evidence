@@ -10,7 +10,7 @@
     "emitDecoratorMetadata": true
   },
   "imports": {
-    "express": "npm:express@^4.19.2",
+    "express": "npm:express@4.22.3",
     "express-validator": "npm:express-validator@^7.2.0",
     "./src/env": "./src/env.ts",
     "./src/types": "./src/types.ts",

@@ -12,7 +12,7 @@
   "imports": {
     "UserMgmtAPI": "../_shared/alp-base-utils/src/api/UserMgmtAPI.ts",
     "../_shared/alp-base-utils/src/api/request-util": "../_shared/alp-base-utils/src/api/request-util.ts",
-    "express": "npm:express@^4.19.2",
+    "express": "npm:express@4.22.3",
     "express-validator": "npm:express-validator@^7.2.0",
     "reflect-metadata": "npm:reflect-metadata@^0.2.2",
     "typedi": "npm:typedi@^0.10.0",
