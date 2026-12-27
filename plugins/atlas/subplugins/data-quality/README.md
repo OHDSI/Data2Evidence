@@ -9,10 +9,7 @@ The dev server renders the dashboard outside Atlas with a stubbed host context,
 an `AtlasCard` container, and mocked `/jobplugins` responses. It does not need
 a running TREX instance.
 
-`npm install` needs `NODE_AUTH_TOKEN`: this package's `.npmrc` resolves
-`@ohdsi/atlas-ui` through GitHub Packages, so the token must carry
-`read:packages`. (`scripts/build-atlas.sh` exports it for you from `GITHUB_TOKEN`
-or `gh auth token`; running npm here directly does not.)
+Install `atlas3-ui` from public npm. No GitHub token is required.
 
 This package imports the built `dist/` of the `@d2e/ui` library, which is not in
 git. Build the library before you start the dev server or run the package checks,
@@ -20,7 +17,6 @@ and build it again after each change to the library.
 
 ```sh
 cd plugins/atlas/subplugins/data-quality
-export NODE_AUTH_TOKEN="${GITHUB_TOKEN:-$(gh auth token)}"
 (cd ../../libs/d2e-ui && npm ci && npm run build)
 npm install
 npm run dev
@@ -63,5 +59,4 @@ changes:
 
 The script installs dependencies, runs this package's production build, builds
 the parent Atlas plugin, and writes its tarball to
-`services/trex/plugin-artifacts/`. The script requires `GITHUB_TOKEN` (or an
-authenticated `gh` CLI session) with `read:packages` access.
+`services/trex/plugin-artifacts/`.

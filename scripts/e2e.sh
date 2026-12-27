@@ -891,7 +891,6 @@ cmd_init() {
         log_info "Checking out branch: $BRANCH"
         git fetch origin
         git checkout "$BRANCH"
-        git submodule update --recursive
     fi
 
     # Install dependencies

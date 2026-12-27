@@ -21,7 +21,7 @@ const vuetifyDir = dirname(require.resolve('vuetify/package.json'));
 // PluginLoader imports as /atlas/plugins/data-quality/index.system.js.
 // `vue` is the only external — the host re-exports it through the SystemJS
 // import map in resources/atlas/index.html, so the plugin must not bundle a
-// second copy. Everything else (vuetify, @ohdsi/atlas-ui) is bundled.
+// second copy. Everything else (vuetify, atlas3-ui) is bundled.
 const OUT_DIR = process.env.DATA_QUALITY_OUT_DIR
   ? join(__dirname, process.env.DATA_QUALITY_OUT_DIR)
   : join(__dirname, 'dist');
@@ -70,9 +70,9 @@ export default defineConfig(({ command }) => ({
     globals: false,
     include: ['src/**/*.spec.ts', 'tests/**/*.spec.ts'],
     exclude: ['tests/e2e/**'],
-    // Transform vuetify and @ohdsi/atlas-ui rather than treating them as
+    // Transform vuetify and atlas3-ui rather than treating them as
     // external, so their `.css` imports go through vite instead of Node's ESM
     // loader — otherwise rendering either throws "Unknown file extension .css".
-    server: { deps: { inline: ['vuetify', '@ohdsi/atlas-ui'] } },
+    server: { deps: { inline: ['vuetify', 'atlas3-ui'] } },
   },
 }));

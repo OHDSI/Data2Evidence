@@ -14,12 +14,14 @@ D2E half.
 2. **A published `ghcr.io/ohdsi/trexsql` image built from the trex branch.**
 3. **A `TREXSQL_REF` bump in d2e, in all three places that pin it:**
    - `services/trex/Dockerfile.v2` — the `ARG TREXSQL_REF` default (lean/prod),
-   - `docker-compose-local.yml` — the devx pin under the `trex` build args,
+   - `docker-compose-devx.yml` — the devx pin under the `trex` build args,
    - `.github/workflows/docker-build-push.yaml` — the `TREXSQL_REF=` line in the
      devx image's `build-args`.
 
-   They pin two different refs (a `prod-sha-` and a `sha-`) and all three must
-   move. The workflow one is the pin that decides what **CI** builds: it is a
+   Use `prod-<version>` for the lean image and `<version>` for both DevX builds.
+   Pin each variant to its own multi-platform digest from the Trex release
+   and update the Studio sidecar in `docker-compose-devx.yml` to match.
+   The DevX workflow passes the full image as a
    `--build-arg`, so it overrides the `Dockerfile.v2` default outright. An
    earlier version of this list named only the first two, and a bump that
    obeyed it left every CI image on the old base while looking correct in the

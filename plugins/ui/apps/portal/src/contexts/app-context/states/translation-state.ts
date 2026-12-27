@@ -1290,8 +1290,6 @@ export const i18nDefault = {
     UI_PLUGIN_JOBS: "Jobs",
     UI_PLUGIN_KAPLAN_MEIER: "Kaplan-Meier",
     UI_PLUGIN_METADATA: "Metadata",
-    UI_PLUGIN_NOTEBOOKS: "Notebooks",
-    UI_PLUGIN_WEBR_NOTEBOOKS: "Notebooks",
     UI_PLUGIN_OVERVIEW_DESCRIPTION: "Platform content & legal texts",
     UI_PLUGIN_PATIENT_ANALYTICS_CONFIG: "Data exploration configuration",
     UI_PLUGIN_PLUGINS: "Plugins",

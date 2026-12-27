@@ -18,7 +18,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AtlasSelect } from '@ohdsi/atlas-ui'
+import { AtlasSelect } from 'atlas3-ui'
 import type { DataSourceCardVM } from '../composables/useDataSourceCatalog'
 
 const props = defineProps<{

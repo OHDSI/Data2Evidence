@@ -1,0 +1,88 @@
+{
+  "version": "0.0.99",
+  "license": "Apache-2.0",
+  "workspaces": [
+    "libs/*",
+    "apps/*"
+  ],
+  "overrides": {
+    "dompurify": "^3.5.1",
+    "lodash": "^4.18.1",
+    "moment": "^2.31.0",
+    "vite": "6.4.2",
+    "vue": "3.5.22"
+  },
+  "patchedDependencies": {
+    "@nlux/themes@2.17.1": "patches/@nlux%2Fthemes@2.17.1.patch",
+    "@prefecthq/prefect-design@2.16.4": "patches/@prefecthq%2Fprefect-design@2.16.4.patch",
+    "monaco-editor@0.58.0": "patches/monaco-editor@0.58.0.patch"
+  },
+  "name": "@data2evidence/etl-ui",
+  "files": [
+    "resources/etl",
+    "resources/flow",
+    "resources/mapping",
+    "resources/concept-mapping"
+  ],
+  "scripts": {
+    "stage": "node scripts/prepare.mjs",
+    "build": "bun run --cwd libs/portal-plugin build && bun run --cwd libs/portal-components build && bun run --cwd libs/ui-react build && bun run --cwd apps/flow build && bun run --cwd apps/mapping build && bun run --cwd apps/concept-mapping build && bun run --cwd apps/portal build --base=/etl/ --outDir=../../resources/etl",
+    "prepack": "bun run build"
+  },
+  "trex": {
+    "ui": {
+      "routes": [
+        {
+          "source": "/etl",
+          "target": "/resources/etl"
+        },
+        {
+          "source": "/flow",
+          "target": "/resources/flow"
+        },
+        {
+          "source": "/mapping",
+          "target": "/resources/mapping"
+        },
+        {
+          "source": "/resources/concept-mapping",
+          "target": "/resources/concept-mapping"
+        }
+      ],
+      "uiplugins": {
+        "etl": [
+          {
+            "type": "app",
+            "visible": true,
+            "name": "ETL",
+            "nameI18nKey": "UI_PLUGIN_ETL",
+            "route": "flow",
+            "pluginPath": "/flow/lifecycles.js",
+            "requiredRoles": [
+              "SYSTEM_ADMIN"
+            ],
+            "data": {
+              "dnBaseUrl": "https://$$FQDN$$/",
+              "mappingSuggestion": true
+            }
+          },
+          {
+            "type": "app",
+            "autoMount": true,
+            "visible": false,
+            "name": "Concepts",
+            "pluginPath": "/resources/concept-sets/lifecycles.js",
+            "route": "concepts"
+          }
+        ]
+      }
+    }
+  },
+  "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "^1.1.0",
+    "date-fns": "^3.3.1",
+    "lodash.isequal": "^4.5.0",
+    "@types/node": "^22.0.0",
+    "typescript": "~5.8.3"
+  }
+}

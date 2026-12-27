@@ -166,7 +166,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import MarkdownIt from 'markdown-it'
-import { AtlasButton, AtlasTooltip, AtlasIcon } from '@ohdsi/atlas-ui'
+import { AtlasButton, AtlasTooltip, AtlasIcon } from 'atlas3-ui'
 import AccessChip from '../components/AccessChip.vue'
 import { useDataSourceAccess } from '../composables/useDataSourceAccess'
 import { useDataSourceResources } from '../composables/useDataSourceResources'

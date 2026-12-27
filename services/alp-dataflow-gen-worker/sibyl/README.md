@@ -1,10 +1,18 @@
-# Optional Sibyl studies worker
+# Sibyl studies execution
 
-This is an opt-in candidate for isolated synthetic validation. Building it creates
-no Prefect deployments or schedules and changes no routes. Keep the default
-`worker-studies` target and the legacy registrations available for rollback.
+The standard `worker-studies` target executes the pinned release for canonical
+TREX deployments. Use `worker-studies-sibyl` for the separate dual-source pilot.
 The [pins](pins.json) select the unscoped Sibyl npm release and its reviewed
 SHA-256 digests. A public beta alone does not qualify a worker for production.
+
+## Discovery runtime
+
+Discovery beta.1 pins Prefect 3.8 and omits the database dependencies that
+D2E loads when resolving credentials. The studies launcher runs the Discovery
+parent with HADES' pinned Prefect 3.6.10 and Ibis. It keeps the current package
+directory and its manifest, so the child still runs in the isolated Python
+3.13 Bunny environment. The offline image check uses the same launcher to
+load the DAO and compare Prefect versions with the process worker.
 
 ## Build and verify
 
@@ -35,9 +43,8 @@ runtime update. Do not bypass it by regenerating hashes from a failing build.
 
 The [CI workflow](../../../.github/workflows/sibyl-studies-candidate.yml)
 repeats the digest and compatibility checks. Manual dispatch with
-`build_worker` also builds the full image without publishing it. After release
-approval only, publish the tested tag with `docker push "$tag"`. Record the
-returned registry digest and pass the full immutable reference
+`build_worker` also builds the full image without publishing it. On relevant pushes to develop, CI publishes a sha-<commit> tag to GHCR after the offline smoke test. Record the
+registry digest from the job summary and pass the full immutable reference
 `ghcr.io/ohdsi/d2e-dataflow-gen-worker-studies-sibyl@sha256:<digest>` to the
 separate worker rollout. The image digest and npm package digests have
 different purposes. Never use a floating image tag for the rollout.
@@ -84,3 +91,61 @@ exercise cancellation and confirm that a wrong digest fails. To roll back,
 stop new candidate dispatch and let existing runs finish on their original
 worker. Restore the legacy route and image. Keep historical deployment IDs,
 artifacts and results available. Do not replay jobs or transfer schedules.
+
+## Startup registration
+
+After selecting the candidate image, set `SIBYL_REGISTER_ALL=true` in Compose
+or `--set sibylRegisterAll=true` in Helm. Enable on one studies worker first.
+Startup waits for TREX registration and creates missing paused deployments.
+An incompatible existing deployment or exhausted retries stop startup.
+Turning this off leaves existing deployments intact and creates no schedules.
+
+## Compare execution and rollback
+
+Run only against a disposable D2E instance with the candidate image, all three
+paused candidates, the original deployments and synthetic data. Disable
+schedules in the fixture. Each case runs three times and writes results.
+For normal Strategus mode, inject a short-lived synthetic user's Authorization
+header via `D2E_AUTHORIZATION` and, when applicable, `D2E_THIRD_PARTY_TOKEN`
+and `D2E_THIRD_PARTY_REFRESH_TOKEN`. Use only a trusted isolated Prefect
+endpoint. The harness uses the jobplugins input format and cleans it up after
+five minutes or earlier on exit. No credentials belong in the fixture.
+Use a fixed existing cohortDefinitionId and deterministic study inputs.
+Provide a JSON object mapping each original flow name to its Prefect parameters.
+Use an executable snapshot reader accepting the original flow name and run UUID.
+It must verify fresh output for that run and emit a nonempty JSON object or
+array of sorted scientific results (Strategus) or cohort membership and dates
+(cohort generator). Do not return a success flag or reuse an earlier table.
+The reader is site specific because result stores and credentials differ.
+Discovery reads the run's Prefect artifact directly, ignoring only generatedAt.
+
+```sh
+python3 "$candidate/parity.py" --isolated-synthetic \
+  --parameters /fixtures/parameters.json --snapshot /fixtures/read-results
+```
+
+The harness checks all three deployment pairs before dispatch, then compares
+baseline, candidate and rollback outputs and re-reads the original deployment.
+Keep the nine run IDs as evidence. Failure stops further submissions. A timeout
+does not cancel a running job. Check it before rerunning. This validates routing
+back to the original deployment while the candidate image still supports both
+implementations. Use the pre-cutover worker for this test.
+
+## Standard worker cutover
+
+1. Require successful synthetic comparisons for all three flows and a saved
+   previous image by digest. Reconcile open Relay tasks, pause submissions and
+   scheduling, drain running and queued jobs, and record IDs, schedule settings,
+   next fire times and historical result counts.
+2. Replace every studies poller together. Clear the pilot image override and
+   select the standard release or pin its digest explicitly. Use the canonical
+   route, with registration disabled. No deployment upserts, schedule copies
+   or Relay ownership changes are necessary. Existing TREX plugin_artifact
+   metadata no longer selects executable code for these three deployments.
+   The worker checks identity and entrypoint before launching a private copy.
+3. Submit one synthetic run per canonical deployment. Confirm its original ID,
+   expected package SHA in worker logs, result visibility and unchanged history.
+   Restore scheduling and submissions. Verify exactly one next fire per schedule.
+4. On drift, pause and drain again, restore all previous worker digests and
+   configuration together and reconcile results before resuming. Do not replay
+   any run automatically. The legacy route alias alone cannot restore old code.

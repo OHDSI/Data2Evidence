@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
-import { buildVuetifyOptions } from '@ohdsi/atlas-ui'
+import { buildVuetifyOptions } from 'atlas3-ui'
 import DataSourceCard from './DataSourceCard.vue'
 import type { DataSourceCardVM } from '../composables/useDataSourceCatalog'
 

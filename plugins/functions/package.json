@@ -37,16 +37,6 @@
           "env": "files-manager"
         },
         {
-          "function": "/perseus-init",
-          "imports": "/perseus-init/deno.json",
-          "env": "perseus"
-        },
-        {
-          "function": "/jobplugins/src/init",
-          "imports": "/jobplugins/deno.json",
-          "env": "jobplugins"
-        },
-        {
           "function": "/alp-usermgmt-init",
           "imports": "/alp-usermgmt-init/deno.json",
           "env": "alp-usermgmt"
@@ -69,11 +59,6 @@
           "function": "/portal-init",
           "imports": "/portal-init/deno.json",
           "env": "portal"
-        },
-        {
-          "function": "/white-rabbit-init",
-          "imports": "/white-rabbit-init/deno.json",
-          "env": "white-rabbit"
         },
         {
           "function": "/supabase-storage-init",
@@ -140,12 +125,6 @@
           "function": "/mcp-server",
           "imports": "/mcp-server/deno.json",
           "env": "mcp-server"
-        },
-        {
-          "source": "/data-mapping",
-          "function": "/data-mapping",
-          "imports": "/data-mapping/deno.json",
-          "env": "data-mapping"
         },
         {
           "source": "/analytics-svc/api/services/bookmark",
@@ -240,28 +219,10 @@
           "service": "prefect"
         },
         {
-          "source": "/concept-mapping",
-          "function": "/concept-mapping",
-          "env": "concept-mapping",
-          "imports": "/concept-mapping/deno.json"
-        },
-        {
           "source": "/files-manager/api",
           "function": "/files-manager",
           "env": "files-manager",
           "imports": "/files-manager/deno.json"
-        },
-        {
-          "source": "/backend",
-          "function": "/perseus",
-          "env": "perseus",
-          "imports": "/perseus/deno.json"
-        },
-        {
-          "source": "/white-rabbit",
-          "function": "/white-rabbit",
-          "env": "white-rabbit",
-          "imports": "/white-rabbit/deno.json"
         },
         {
           "source": "/demo",
@@ -424,13 +385,6 @@
           "PG__LOGTO_MANAGER_USER": "${PG__LOGTO_MANAGER_USER:-logto_postgres}",
           "PG__LOGTO_MANAGER_PASSWORD": "${PG__LOGTO_MANAGER_PASSWORD:-}"
         },
-        "white-rabbit": {
-          "PG_ADMIN_PASSWORD": "${PG_ADMIN_PASSWORD}",
-          "PG_ADMIN_USER": "${PG_ADMIN_USER:-alp_pg_admin_user}",
-          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}",
-          "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
-          "PG_SCHEMA": "white_rabbit"
-        },
         "supabase-storage": {
           "PG_ADMIN_PASSWORD": "${PG_ADMIN_PASSWORD}",
           "PG_ADMIN_USER": "${PG_ADMIN_USER:-alp_pg_admin_user}",
@@ -502,7 +456,6 @@
           "PG_PORT": "${PG_PORT:-5432}",
           "PG_DATABASE": "${PG_DB_NAME:-alp}"
         },
-        "concept-mapping": {},
         "portal": {
           "PG_MANAGE_USER": "${PG_ADMIN_USER:-alp_pg_admin_user}",
           "PG_MANAGE_PASSWORD": "${PG_ADMIN_PASSWORD}",
@@ -546,13 +499,6 @@
           "TREX__SQL__PASSWORD": "${TREX__SQL__PASSWORD}",
           "TREX__SQL__DBNAME": "${TREX__SQL__DBNAME:-postgres}"
         },
-        "perseus": {
-          "PG_ADMIN_PASSWORD": "${PG_ADMIN_PASSWORD}",
-          "PG_ADMIN_USER": "${PG_ADMIN_USER:-alp_pg_admin_user}",
-          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}",
-          "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
-          "PG_SCHEMA": "perseus"
-        },
         "code-suggestion": {
           "OPENAI_API_KEY": "${OPENAI_API_KEY:-null}",
           "AZURE_OPENAI_API_KEY": "${AZURE_OPENAI_API_KEY:-null}",
@@ -565,14 +511,6 @@
           "GOOGLE_API_KEY": "${GOOGLE_API_KEY:-null}",
           "AI_MODEL": "${AI_MODEL:-null}",
           "COHORT_HISTORY_MAX_TOKENS": "${COHORT_HISTORY_MAX_TOKENS:-4000}"
-        },
-        "data-mapping": {
-          "OPENAI_API_KEY": "${OPENAI_API_KEY:-null}",
-          "AZURE_OPENAI_API_KEY": "${AZURE_OPENAI_API_KEY:-null}",
-          "AZURE_OPENAI_API_VERSION": "${AZURE_OPENAI_API_VERSION:-null}",
-          "AZURE_OPENAI_API_INSTANCE_NAME": "${AZURE_OPENAI_API_INSTANCE_NAME:-null}",
-          "AZURE_OPENAI_API_DEPLOYMENT_NAME": "${AZURE_OPENAI_API_DEPLOYMENT_NAME:-null}",
-          "AI_MODEL": "${AI_MODEL:-null}"
         },
         "demo": {
           "DEMO__DB_CODE": "demo_database",
@@ -814,10 +752,6 @@
           "gateway.terminology.concept.searchByName.read",
           "gateway.terminology.concept.searchById.read",
           "gateway.terminology.concept.searchByCode.read",
-          "dataflowmgmt.analysisflow.read",
-          "dataflowmgmt.analysisflow.add",
-          "dataflowmgmt.analysisflow.delete",
-          "dataflowmgmt.analysisflow.revision.delete",
           "prefect.read",
           "prefect.delete",
           "prefect.post",
@@ -946,7 +880,6 @@
           "jobplugins.flowRun.strategus.removeResults.add",
           "jobplugins.dqd.researcher.execute",
           "jobplugins.cohortDqd.researcher.execute",
-          "jobplugins.analysisUi.researcher.execute",
           "portal.dataset.read",
           "strategus.results.write",
           "strategus.results.read",
@@ -975,37 +908,6 @@
             "GET",
             "POST",
             "DELETE"
-          ]
-        },
-        {
-          "path": "^/backend/api/(.*)",
-          "scopes": [
-            "perseus.read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
-          "path": "^/white-rabbit/api/(.*)",
-          "scopes": [
-            "whiteRabbit.read",
-            "whiteRabbit.post"
-          ],
-          "httpMethods": [
-            "GET",
-            "POST"
-          ]
-        },
-        {
-          "path": "^/concept-mapping",
-          "scopes": [
-            "conceptmapping.read",
-            "conceptmapping.post"
-          ],
-          "httpMethods": [
-            "GET",
-            "POST"
           ]
         },
         {
@@ -1086,16 +988,6 @@
           "path": "^/jobplugins/researcher/cohort-dqd/flow-run(.*)",
           "scopes": [
             "jobplugins.cohortDqd.researcher.execute"
-          ],
-          "httpMethods": [
-            "GET",
-            "POST"
-          ]
-        },
-        {
-          "path": "^/jobplugins/researcher/analysis-ui/flow-run(.*)",
-          "scopes": [
-            "jobplugins.analysisUi.researcher.execute"
           ],
           "httpMethods": [
             "GET",
@@ -2507,42 +2399,6 @@
           ]
         },
         {
-          "path": "^/jobplugins/analysisflow/(.*)",
-          "scopes": [
-            "dataflowmgmt.analysisflow.read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
-          "path": "^/jobplugins/analysisflow(.*)",
-          "scopes": [
-            "dataflowmgmt.analysisflow.add"
-          ],
-          "httpMethods": [
-            "POST"
-          ]
-        },
-        {
-          "path": "^/jobplugins/analysisflow/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
-          "scopes": [
-            "dataflowmgmt.analysisflow.delete"
-          ],
-          "httpMethods": [
-            "DELETE"
-          ]
-        },
-        {
-          "path": "^/jobplugins/analysisflow/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-          "scopes": [
-            "dataflowmgmt.analysisflow.revision.delete"
-          ],
-          "httpMethods": [
-            "DELETE"
-          ]
-        },
-        {
           "path": "^/jobplugins/prefect/flow/list$",
           "scopes": [
             "dataflowmgmt.prefect.flow.read"
@@ -2692,15 +2548,6 @@
         },
         {
           "path": "^/jobplugins/prefect/flow-run/(.*)",
-          "scopes": [
-            "dataflowmgmt.prefect.flowRun.add"
-          ],
-          "httpMethods": [
-            "POST"
-          ]
-        },
-        {
-          "path": "^/jobplugins/prefect/analysis-run/(.*)",
           "scopes": [
             "dataflowmgmt.prefect.flowRun.add"
           ],
@@ -3110,15 +2957,6 @@
           "scopes": [
             "mcpchat.read",
             "mcpchat.tenantview.read"
-          ],
-          "httpMethods": [
-            "POST"
-          ]
-        },
-        {
-          "path": "^/data-mapping",
-          "scopes": [
-            "datamapping.post"
           ],
           "httpMethods": [
             "POST"
