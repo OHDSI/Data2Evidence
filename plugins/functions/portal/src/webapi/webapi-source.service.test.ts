@@ -22,6 +22,7 @@ function createApiStub(existingSource: unknown = null, otherSources: unknown[] |
     }
     if (method === 'getRoles') return Promise.resolve([])
     if (method === 'createCacheFlowRun') return Promise.resolve({ flowRunId: 'run-1' })
+    if (method === 'getCacheFileStatus') return Promise.resolve({ cacheExists: false, cacheAttached: false })
     return Promise.resolve(undefined)
   }
   const api: Partial<WebApiSourceApi> = {
@@ -32,6 +33,7 @@ function createApiStub(existingSource: unknown = null, otherSources: unknown[] |
     deleteSource: record('deleteSource'),
     getRoles: record('getRoles'),
     deleteRole: record('deleteRole'),
+    getCacheFileStatus: record('getCacheFileStatus'),
   }
   const jobPlugins = { createCacheFlowRun: record('createCacheFlowRun') }
   return { api, jobPlugins, calls, methods: () => calls.map((c) => c.method) }
@@ -443,6 +445,64 @@ describe('WebApiSourceService.getCacheStatus via flow run', () => {
     const status = await svc.getCacheStatus('never-built', 'tok')
     assertEquals(status.ready, false)
     assertEquals(status.activeJobStatus, null)
+  })
+})
+
+describe('WebApiSourceService.getCacheStatus via trexsql', () => {
+  type FileStatus = { cacheExists: boolean; cacheAttached: boolean; lastModified?: number | null }
+
+  function svcWith(file: FileStatus | Error, runState?: string) {
+    const calls: unknown[][] = []
+    const api = {
+      getCacheFileStatus: (...args: unknown[]) => {
+        calls.push(args)
+        return file instanceof Error ? Promise.reject(file) : Promise.resolve(file)
+      },
+    }
+    const jobPlugins = {
+      createCacheFlowRun: () => Promise.resolve({ flowRunId: 'run-1' }),
+      getFlowRunState: () => Promise.resolve({ state: runState, endTime: null }),
+    }
+    // deno-lint-ignore no-explicit-any
+    return { svc: new WebApiSourceService(api as any, jobPlugins as any), calls }
+  }
+
+  it('reports a cache trexsql has attached as ready without a known flow run', async () => {
+    const { svc, calls } = svcWith({ cacheExists: true, cacheAttached: true, lastModified: 42 })
+    const status = await svc.getCacheStatus('0a-b', 'tok')
+    assertEquals(status.ready, true)
+    assertEquals(status.cacheExists, true)
+    assertEquals(status.lastModified, 42)
+    assertEquals(status.activeJobStatus, null)
+    assertEquals(calls[0].slice(0, 2), ['0a-b', '_0a_b'])
+  })
+
+  it('reports a missing cache file as not ready', async () => {
+    const { svc } = svcWith({ cacheExists: false, cacheAttached: false, lastModified: null })
+    const status = await svc.getCacheStatus('a-b', 'tok')
+    assertEquals(status.ready, false)
+    assertEquals(status.cacheExists, false)
+  })
+
+  it('is not ready while a rebuild is in flight over an existing file', async () => {
+    const { svc } = svcWith({ cacheExists: true, cacheAttached: true }, 'RUNNING')
+    await svc.refreshCache('a-b', 'cdm', 'tok')
+    const status = await svc.getCacheStatus('a-b', 'tok')
+    assertEquals(status.ready, false)
+    assertEquals(status.cacheExists, true)
+    assertEquals(status.activeJobStatus, 'RUNNING')
+  })
+
+  it('falls back to the flow run when trexsql cannot be asked', async () => {
+    const { svc } = svcWith(new Error('502'), 'COMPLETED')
+    const warnings: unknown[] = []
+    // deno-lint-ignore no-explicit-any
+    ;(svc as any).logger = { warn: (msg: unknown) => warnings.push(msg) }
+    await svc.refreshCache('a-b', 'cdm', 'tok')
+    const status = await svc.getCacheStatus('a-b', 'tok')
+    assertEquals(status.ready, true)
+    assertEquals(status.cacheAttached, true)
+    assertEquals(warnings.length, 1)
   })
 })
 
