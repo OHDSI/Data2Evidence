@@ -28,6 +28,7 @@ import { IExplorationListResponseDto } from "../dto/explorations.ts";
 import { ICohortExpression } from "../types.ts";
 import { TrexDAO } from "../dao/trex.dao.ts";
 import { CohortCacheShapeError } from "../errors/CohortCacheErrors.ts";
+import { CohortDefinitionNameConflictError } from "../errors/CohortDefinitionErrors.ts";
 import { deriveBookmarkMaterializedCohortStatus } from "./bookmarkMaterializedCohortStatus.ts";
 
 const MATERIALIZED_COHORT_RETRY_ATTEMPTS = 5;
@@ -221,6 +222,10 @@ export const createCohortDefinition = async (
   cohortDefinitionDto: z.infer<typeof AtlasCohortDefinitionDto>,
 ) => {
   const webApiApi = new WebAPIAPI(token);
+  await assertCohortDefinitionNameIsFree(
+    webApiApi,
+    cohortDefinitionDto.name,
+  );
   const cohortDefinition =
     await webApiApi.createCohortDefinition(cohortDefinitionDto);
   return normalizeCohortDefinitionExpression(cohortDefinition);
@@ -422,6 +427,11 @@ export const updateCohortDefinition = async (
   cohortDefinitionDto: z.infer<typeof AtlasCohortDefinitionDto>,
 ) => {
   const webApiApi = new WebAPIAPI(token);
+  await assertCohortDefinitionNameIsFree(
+    webApiApi,
+    cohortDefinitionDto.name,
+    cohortDefinitionId,
+  );
   const cohortDefinition = await webApiApi.updateCohortDefinition({
     ...cohortDefinitionDto,
     id: cohortDefinitionId,
@@ -480,15 +490,41 @@ export const checkIfAtlasCohortDefinitionExists = async (
   cohortDefinitionName: string,
 ): Promise<number> => {
   const webApiApi = new WebAPIAPI(token);
-  const webApiCohortDefinitions = await webApiApi.getCohortDefinitionList();
+  const nameUsed = await isCohortDefinitionNameUsed(
+    webApiApi,
+    cohortDefinitionName,
+    cohortDefinitionId,
+  );
+  return nameUsed ? 1 : 0;
+};
 
-  const nameUsedInOtherDefinition = webApiCohortDefinitions.find(
+const isCohortDefinitionNameUsed = async (
+  webApiApi: WebAPIAPI,
+  cohortDefinitionName: string,
+  ignoredCohortDefinitionId?: number,
+): Promise<boolean> => {
+  const webApiCohortDefinitions = await webApiApi.getCohortDefinitionList();
+  return webApiCohortDefinitions.some(
     (cohortDefinition) =>
-      cohortDefinition.id !== cohortDefinitionId &&
+      cohortDefinition.id !== ignoredCohortDefinitionId &&
       cohortDefinition.name === cohortDefinitionName,
   );
-  const result = nameUsedInOtherDefinition ? 1 : 0;
-  return result;
+};
+
+const assertCohortDefinitionNameIsFree = async (
+  webApiApi: WebAPIAPI,
+  cohortDefinitionName: string,
+  ignoredCohortDefinitionId?: number,
+): Promise<void> => {
+  if (
+    await isCohortDefinitionNameUsed(
+      webApiApi,
+      cohortDefinitionName,
+      ignoredCohortDefinitionId,
+    )
+  ) {
+    throw new CohortDefinitionNameConflictError(cohortDefinitionName);
+  }
 };
 
 export const checkV2 = async (

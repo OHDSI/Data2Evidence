@@ -11,3 +11,16 @@ export class CohortDefinitionNotFoundError extends Error {
     this.name = "CohortDefinitionNotFoundError";
   }
 }
+
+/**
+ * Thrown when a cohort definition name is already taken. WebAPI enforces a
+ * unique name and otherwise fails the insert with a 500.
+ */
+export class CohortDefinitionNameConflictError extends Error {
+  readonly statusCode = 409;
+
+  constructor(public readonly cohortDefinitionName: string) {
+    super(`A cohort definition named "${cohortDefinitionName}" already exists`);
+    this.name = "CohortDefinitionNameConflictError";
+  }
+}
