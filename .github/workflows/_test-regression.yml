@@ -34,6 +34,7 @@ jobs:
     env:
       # Use the CI login port from the first start, including seeding and restart.
       PORT: "41100"
+      CADDY_HTTP_PORT: "0"  # Let Docker allocate the unused plain HTTP host port.
       VERSION: develop
       DOCKER_TAG_NAME: ${{ inputs.run_tag }}
       # The lean image, not the -devx one docker-compose-local.yml defaults to.
