@@ -354,6 +354,7 @@ const _loadExplorationListParts = async (
     );
   } else if (shouldRevalidateCohortCache) {
     _revalidateCohortCacheInBackground(
+      token,
       analyticsSvcAPI,
       datasetId,
       parsedbookmarks,
@@ -727,6 +728,10 @@ const _writeCohortCacheEntries = (
   });
 };
 
+// Worker-local only. Never log these keys. Keep requests with different
+// credentials, datasets or bookmark revisions independent.
+const pendingRefreshes = new Set<string>();
+
 /**
  * Refreshes a dataset's cache entries after the response has been sent.
  *
@@ -739,6 +744,7 @@ const _writeCohortCacheEntries = (
  * for the next load to retry.
  */
 const _revalidateCohortCacheInBackground = (
+  token: string,
   analyticsSvcAPI: AnalyticsSvcAPI,
   datasetId: string,
   bookmarks: IBookmark[],
@@ -746,6 +752,14 @@ const _revalidateCohortCacheInBackground = (
   if (bookmarks.length === 0) {
     return;
   }
+
+  const key = JSON.stringify([
+    token,
+    datasetId,
+    bookmarks.map(({ bmkId, version }) => [bmkId, version]),
+  ]);
+  if (pendingRefreshes.has(key)) return;
+  pendingRefreshes.add(key);
 
   (async () => {
     const cohorts = await analyticsSvcAPI.getFilteredCohorts(datasetId, {
@@ -761,7 +775,7 @@ const _revalidateCohortCacheInBackground = (
         cohorts,
       ),
     );
-  })().catch((error) => {
+  })().finally(() => pendingRefreshes.delete(key)).catch((error) => {
     console.error("Cohort cache revalidation failed, entries stay stale:", {
       datasetId,
       bookmarkCount: bookmarks.length,
