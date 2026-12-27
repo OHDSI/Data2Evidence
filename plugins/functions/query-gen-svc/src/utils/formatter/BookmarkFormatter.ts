@@ -76,11 +76,7 @@ export function resolveAxisPosition(
   if (!match) {
     return null;
   }
-  if (match[2]) {
-    return { axis: match[1], seq: parseInt(match[2], 10) };
-  }
-  const seq = Number(axis.seq);
-  return { axis: match[1], seq: Number.isFinite(seq) ? seq : 1 };
+  return { axis: match[1], seq: match[2] ? parseInt(match[2], 10) : 1 };
 }
 
 export async function bookmarkToIFRBackend(bookmark) {
