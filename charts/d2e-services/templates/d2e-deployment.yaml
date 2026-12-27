@@ -1309,6 +1309,14 @@ spec:
               value: "/usr/src/plugins-dev:/usr/src/bundled-plugins"
             - name: D2E_COMPAT
               value: "true"
+            - name: D2E_BROWSER_ORIGIN
+              value: {{ (.Values.global.authPilot).browserOrigin | default "" | quote }}
+            - name: D2E_NATIVE_EXCHANGE
+              value: {{ (.Values.global.authPilot).nativeExchange | default false | quote }}
+            - name: TREX_SCOPE_SHADOW
+              value: {{ (.Values.global.authPilot).scopeShadow | default false | quote }}
+            - name: D2E_WEBAPI_AUTH_METRICS
+              value: {{ (.Values.global.authPilot).webapiMetrics | default false | quote }}
             # atlas-db-init reads only regular files (Deno readDir isFile), but
             # a ConfigMap volume exposes each key as a symlink into ..data/, so
             # pointed at the mount root it logs "no .sql files" and seeds

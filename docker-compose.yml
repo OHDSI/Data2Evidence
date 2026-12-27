@@ -709,6 +709,10 @@ services:
       SCHEMA_DIR: /usr/src/core/schema
       PLUGINS_DEV_PATH: "/usr/src/plugins-dev:/usr/src/bundled-plugins"
       D2E_COMPAT: "true"
+      D2E_BROWSER_ORIGIN: ${D2E_BROWSER_ORIGIN:-}
+      D2E_NATIVE_EXCHANGE: "${D2E_NATIVE_EXCHANGE:-false}"
+      TREX_SCOPE_SHADOW: "${TREX_SCOPE_SHADOW:-false}"
+      D2E_WEBAPI_AUTH_METRICS: "${D2E_WEBAPI_AUTH_METRICS:-false}"
       # OpenTelemetry is off by default: deno_telemetry is only turned on when
       # trex is started with --enable-otel (see the command above), not by
       # these OTEL_EXPORTER_* vars alone.
