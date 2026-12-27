@@ -782,7 +782,8 @@ export class HanaHDBDao {
           AND COLUMN_NAME = 'CONCEPT_SYNONYM_NAME'`,
       [this.vocabSchemaName],
     )) as { DATA_TYPE_NAME: string }[];
-    const supported = HANA_STRING_TYPES.has(rows[0]?.DATA_TYPE_NAME);
+    // No row when concept_synonym is a view or synonym: keep substring search.
+    const supported = rows.length === 0 || HANA_STRING_TYPES.has(rows[0].DATA_TYPE_NAME);
     synonymSubstringSearchCache.set(key, supported);
     return supported;
   }
