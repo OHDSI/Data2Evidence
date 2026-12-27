@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@fontsource-variable/ibm-plex-sans": "^5.2.8",
-    "axios": "^1.7.3",
+    "axios": "^1.22.0",
     "classnames": "^2.5.1",
     "lodash": "^4.18.1",
     "pako": "^1.0.11",
@@ -43,9 +43,9 @@
     "jsdom": "^24.0.0",
     "sass": "^1.77.8",
     "typescript": "^5.2.2",
-    "vite": "^6.4.2",
+    "vite": "^6.4.6",
     "vite-plugin-css-injected-by-js": "^3.5.1",
-    "vitest": "^4.0.18"
+    "vitest": "^4.1.11"
   },
   "nx": {
     "targets": {
