@@ -22,6 +22,9 @@ import {
   DatasetRepository,
 } from "../repository/index.ts";
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const SWAP_TO = {
   STUDY: ["dataset", "study"],
   DATASET: ["study", "dataset"],
@@ -70,10 +73,7 @@ export class DatasetQueryService {
     }
     // Lookup supports UUID id, sanitized cache_id (analytics-svc passes this on
     // the CDM-version path), or tokenDatasetCode.
-    const isUuid =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        lookupValue,
-      );
+    const isUuid = UUID_PATTERN.test(lookupValue);
     const isCacheId =
       /^_?[0-9a-f]{8}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{12}$/i.test(
         lookupValue,
@@ -290,6 +290,9 @@ export class DatasetQueryService {
   }
 
   async getDatasetReleases(datasetId: string) {
+    if (!datasetId || !UUID_PATTERN.test(datasetId)) {
+      throw new HttpException(400, "datasetId must be a valid UUID");
+    }
     const releases = await this.releaseRepo
       .createQueryBuilder("dataset_release")
       .where("dataset_release.datasetId = :datasetId", { datasetId })
@@ -306,11 +309,19 @@ export class DatasetQueryService {
     });
   }
 
-  async getDatasetReleaseById(id: number) {
+  async getDatasetReleaseById(id: number | string) {
+    const releaseId = Number(id);
+    // dataset_release.id is a Postgres integer (serial)
+    if (!/^\d+$/.test(String(id)) || releaseId > 2147483647) {
+      throw new HttpException(400, "Release id must be an integer");
+    }
     const release = await this.releaseRepo
       .createQueryBuilder("dataset_release")
-      .where("dataset_release.id = :id", { id })
+      .where("dataset_release.id = :id", { id: releaseId })
       .getOne();
+    if (!release) {
+      throw new HttpException(404, `Release ${releaseId} not found`);
+    }
 
     return {
       id: release.id,

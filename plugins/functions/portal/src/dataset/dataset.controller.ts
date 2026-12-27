@@ -133,7 +133,7 @@ export class DatasetController {
   }
 
   @Get("release/:id")
-  async getReleaseById(@Param("id") id: number) {
+  async getReleaseById(@Param("id") id: string) {
     return await this.datasetQueryService.getDatasetReleaseById(id);
   }
 
