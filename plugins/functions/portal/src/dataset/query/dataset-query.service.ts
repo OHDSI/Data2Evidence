@@ -47,9 +47,21 @@ export class DatasetQueryService {
   }
 
   async hasDataset(searchParams: IDatasetSearchDto) {
-    return await this.datasetRepo.findOne({
-      where: searchParams,
-    });
+    const where: Partial<Pick<Dataset, "tokenDatasetCode" | "databaseCode">> =
+      {};
+    if (searchParams?.tokenDatasetCode) {
+      where.tokenDatasetCode = searchParams.tokenDatasetCode;
+    }
+    if (searchParams?.databaseCode) {
+      where.databaseCode = searchParams.databaseCode;
+    }
+    if (Object.keys(where).length === 0) {
+      throw new HttpException(
+        400,
+        "tokenDatasetCode or databaseCode is required",
+      );
+    }
+    return await this.datasetRepo.findOne({ where });
   }
 
   async getDataset({
