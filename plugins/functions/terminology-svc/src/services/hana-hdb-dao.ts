@@ -827,9 +827,9 @@ export class HanaHDBDao {
           from ${this.vocabSchemaName}.concept_synonym
           WHERE CONTAINS (concept_synonym_name, (?), FUZZY(${env.HANA_FTS_FUZZY}${synonymSubstringSearch ? ", 'similarCalculationMode=substringsearch'" : ""}))
           union all
-          -- Fuzzy SCORE() can rank an exact code or name below loose matches
-          -- (or miss it), so exact hits get the maximum score.
-          select concept_id, 1 as match_score
+          -- Fuzzy SCORE() is at most 1 and gives every substring hit 1, so exact
+          -- code or name hits score above any fuzzy match.
+          select concept_id, 2 as match_score
           from ${this.vocabSchemaName}.concept
           WHERE UPPER(concept_code) = UPPER(?) OR LOWER(concept_name) = LOWER(?)
         ),
