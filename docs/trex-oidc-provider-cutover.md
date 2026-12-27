@@ -12,6 +12,10 @@ D2E half.
    `plugins/atlas/d2e-login/`, the Caddy `X-Forwarded-For` fix, and the
    discovery golden file.
 2. **A published `ghcr.io/ohdsi/trexsql` image built from the trex branch.**
+   Edit the release version and three image index digests in `services/trex/images.json`,
+   then run `node scripts/trex-images.mjs --write`. Review the generated pins
+   (including Trex Studio) and run `node scripts/trex-images.mjs` to verify.
+
 3. **A `TREXSQL_REF` bump in d2e, in all three places that pin it:**
    - `services/trex/Dockerfile.v2` — the `ARG TREXSQL_REF` default (lean/prod),
    - `docker-compose-devx.yml` — the devx pin under the `trex` build args,
