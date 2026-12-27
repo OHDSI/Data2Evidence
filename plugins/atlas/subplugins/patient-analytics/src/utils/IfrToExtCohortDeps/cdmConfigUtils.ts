@@ -3,6 +3,7 @@ import {
   CdmAttributeType,
   CdmConfig,
   Criteria,
+  IFRContentForComplexFilter,
   IFRContentForSimpleFilter,
   IFRDefinition,
   IFRFilterCard,
@@ -166,6 +167,7 @@ export const convertAttributeContentToCriteria = ({ attrType, content }: Params)
     '>': 'gt',
     '<=': 'lte',
     '<': 'lt',
+    '=': 'eq',
   }
   // TODO: implement logic
   switch (attrType) {
@@ -215,6 +217,33 @@ export const convertAttributeContentToCriteria = ({ attrType, content }: Params)
   }
 }
 
+// A range such as "40-60" arrives as an AND container of a lower and an upper bound.
+const convertNumConstraintToCriteria = (constraint?: IFRContentForSimpleFilter | IFRContentForComplexFilter) => {
+  if (!constraint) {
+    return null
+  }
+  if (!('op' in constraint)) {
+    return typeof constraint.value === 'number'
+      ? convertAttributeContentToCriteria({ attrType: 'num', content: constraint })
+      : null
+  }
+  const bounds = (constraint.content as unknown as IFRContentForSimpleFilter[]).filter(
+    expression => typeof expression?.value === 'number'
+  )
+  if (bounds.length === 1) {
+    return convertAttributeContentToCriteria({ attrType: 'num', content: bounds[0] })
+  }
+  const lower = bounds.find(b => b.operator === '>=' || b.operator === '>')
+  const upper = bounds.find(b => b.operator === '<=' || b.operator === '<')
+  if (bounds.length !== 2 || !lower || !upper) {
+    return null
+  }
+  // ATLAS "bt" is inclusive on both ends
+  const lowerValue = lower.operator === '>' ? (lower.value as number) + 1 : (lower.value as number)
+  const upperValue = upper.operator === '<' ? (upper.value as number) - 1 : (upper.value as number)
+  return { Op: 'bt', Value: lowerValue, Extent: upperValue }
+}
+
 export const createDemographicCriteriaList = async (
   demography: IFRFilterCard | undefined,
   cdmConfig: CdmConfig,
@@ -238,33 +267,32 @@ export const createDemographicCriteriaList = async (
 
     const conceptIdentifierType: 'name' | 'code' | 'id' | null =
       get(cdmConfig, `${filterCard.configPath}.conceptIdentifierType`) || null
-    const constraintContent = filterCard.constraints.content[0]
-    if (constraintContent && 'operator' in constraintContent) {
-      const valueOrConceptName = constraintContent && 'value' in constraintContent ? constraintContent.value : undefined
+    const constraintContents = filterCard.constraints.content
 
-      if (conceptIdentifierType) {
-        const concept = await getConcept(constraintContent.value, datasetId, conceptIdentifierType)
-
-        if (!concept) {
+    if (conceptIdentifierType) {
+      const concepts = []
+      for (const constraintContent of constraintContents) {
+        if (!('operator' in constraintContent)) {
           continue
         }
-        demographicCriteriaList[attributeInfo.key] = [
-          {
+        const concept = await getConcept(constraintContent.value, datasetId, conceptIdentifierType)
+        if (concept) {
+          concepts.push({
             CONCEPT_CODE: concept.CONCEPT_CODE,
             CONCEPT_ID: concept.CONCEPT_ID,
             CONCEPT_NAME: concept.CONCEPT_NAME,
             DOMAIN_ID: concept.DOMAIN_ID,
             VOCABULARY_ID: concept.VOCABULARY_ID,
-          },
-        ]
-      } else if (typeof valueOrConceptName === 'number' && attributeInfo.type !== 'time') {
-        const criteria = convertAttributeContentToCriteria({
-          attrType: attributeInfo.type,
-          content: constraintContent,
-        })
-        if (criteria) {
-          demographicCriteriaList[attributeInfo.key] = criteria
+          })
         }
+      }
+      if (concepts.length) {
+        demographicCriteriaList[attributeInfo.key] = concepts
+      }
+    } else if (attributeInfo.type === 'num') {
+      const criteria = convertNumConstraintToCriteria(constraintContents[0])
+      if (criteria) {
+        demographicCriteriaList[attributeInfo.key] = criteria
       }
     }
   }

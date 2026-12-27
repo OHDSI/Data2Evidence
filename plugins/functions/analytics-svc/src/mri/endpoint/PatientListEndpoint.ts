@@ -15,6 +15,29 @@ import {
     QuerySvcResultType,
 } from "../../types";
 
+/**
+ * The query generator reads a patient list request as an IFR as-is, so fill in
+ * what a stored bookmark or a column-less request leaves out. Bookmarks (with a
+ * `filter`) are converted by the query generator and only need their config.
+ */
+export function completePatientListRequest(
+    bookmarkInputStr: string,
+    configId: string,
+    configVersion: string
+): string {
+    const request = JSON.parse(bookmarkInputStr);
+    if (!request || typeof request !== "object" || Array.isArray(request)) {
+        return bookmarkInputStr;
+    }
+    if (request.filter) {
+        request.filter.configMetadata ??= { id: configId, version: configVersion };
+    } else {
+        request.configData ??= { configId, configVersion };
+        request.axes ??= [];
+    }
+    return JSON.stringify(request);
+}
+
 export class PatientListEndpoint extends BaseQueryEngineEndpoint {
     constructor(
         connection: ConnectionInterface,
@@ -121,7 +144,11 @@ export class PatientListEndpoint extends BaseQueryEngineEndpoint {
                         configVersion,
                         datasetId,
                         queryType: "patientdetail",
-                        bookmarkInputStr,
+                        bookmarkInputStr: completePatientListRequest(
+                            bookmarkInputStr,
+                            configId,
+                            configVersion
+                        ),
                         language,
                     },
                 };
