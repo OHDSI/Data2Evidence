@@ -76,8 +76,8 @@ export const filterHeaders = (
 
   const originalContentType = filteredHeaders["content-type"];
 
-  headersToExclude.forEach((header: string) => {
-    delete filteredHeaders[header];
+  Object.keys(filteredHeaders).forEach((header) => {
+    if (headersToExclude.includes(header.toLowerCase())) delete filteredHeaders[header];
   });
 
   if (

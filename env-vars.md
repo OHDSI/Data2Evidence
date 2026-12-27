@@ -75,3 +75,19 @@ The `network-api` function (`plugins/functions/network-api`) is inactive until t
 | `NETWORK_CLIENT_SECRET`       | password | Per-site Cognito confidential client secret paired with `NETWORK_MACHINE_CLIENT_ID`. |
 | `NETWORK_TOKEN_SCOPE`         | string   | Optional OAuth scope requested on the client-credentials token exchange.            |
 | `NETWORK_ENC_KEY`             | password | Key used to encrypt stored network credentials at rest.                             |
+
+### Coordinated Trex updates
+
+Use a Trex build supporting the new settings before enabling them. In Compose
+set the variables on the Trex service. Helm uses the same names in global.secrets.
+Restart the replicas at each step and check gateway health.
+
+* Set `FHIR__API_KEY_REQUIRED=true` with `FHIR__API_KEY`. Stage
+  `FHIR__API_KEY_NEXT` and an absolute `FHIR__API_KEY_CUTOVER` (Unix seconds,
+  within 24 hours). After every server accepts both, set `FHIR__GATEWAY_KEY`
+  to the next value. Verify the gateway before the deadline. Promote the new
+  value to `FHIR__API_KEY`, then clear the three temporary variables together.
+  Keep the new value on rollback.
+* For an authenticator change, update `TREX_AUTHENTICATOR_PASSWORD` and
+  increment `TREX_AUTHENTICATOR_VERSION` (initially 1) in the same deployment.
+  Drain old instances first. Use the latest version and password on rollback.
