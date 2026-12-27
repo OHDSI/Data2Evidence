@@ -65,7 +65,7 @@
     "../_shared/alp-config-utils/src/utils/validator": "../_shared/alp-config-utils/src/utils/validator.ts",
     "../_shared/alp-config-utils/src/types": "../_shared/alp-config-utils/src/types.ts",
     "../_shared/alp-config-utils/src/index": "../_shared/alp-config-utils/src/index.ts",
-    "express": "npm:express@^4.22.1",
+    "express": "npm:express@4.22.3",
     "dotenv": "npm:dotenv@16.0.1",
     "helmet": "npm:helmet@^5.1.1",
     "zod": "npm:zod@3.17.10",
