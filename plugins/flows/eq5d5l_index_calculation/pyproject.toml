@@ -24,7 +24,7 @@ dependencies = [
     "prefect[docker,shell]==3.6.10",
     "psycopg2-binary==2.9.9",
     "pydantic==2.10.6",
-    "pyjwt==2.13.0",
+    "pyjwt==2.15.0",
     "python-dotenv==1.2.2",
     "sqlalchemy==2.0.38",
     "sqlalchemy-bigquery==1.14.1",
