@@ -16,6 +16,7 @@ export const SQLTERM_INEQUALITY_SYMBOL_LESS = "<";
 export const SQLTERM_INEQUALITY_SYMBOL_GREATER = ">";
 export const SQLTERM_INEQUALITY_SYMBOL_GREATEROREQUAL = ">=";
 export const SQLTERM_INEQUALITY_SYMBOL_NOTEQUAL = "<>";
+export const SQLTERM_INEQUALITY_SYMBOL_IN = "IN";
 
 export const SQLTERM_INEQUALITY_ISNULL = "IsNull";
 export const SQLTERM_INEQUALITY_ISNOTNULL = "IsNotNull";
@@ -26,6 +27,7 @@ export const SQLTERM_INEQUALITY_LESS = "Less";
 export const SQLTERM_INEQUALITY_GREATER = "Greater";
 export const SQLTERM_INEQUALITY_GREATEROREQUAL = "GreaterOrEqual";
 export const SQLTERM_INEQUALITY_NOTEQUAL = "NotEqual";
+export const SQLTERM_INEQUALITY_IN = "In";
 /***************************CQL CONTEXT***************************/
 export const CQLTERM_EXPRESSIONREF = "ExpressionRef";
 export const CQLTERM_PROPERTY = "Property";

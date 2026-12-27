@@ -247,12 +247,17 @@ describe("generateConceptConstraints", () => {
         expect(generateConceptConstraints([1, 2])).toEqual({
             content: [
                 {
-                    _operator: "=",
-                    _value: 1,
+                    _operator: "IN",
+                    _value: [1, 2],
                 },
+            ],
+            op: "OR",
+        });
+        expect(generateConceptConstraints([null, 1])).toEqual({
+            content: [
                 {
                     _operator: "=",
-                    _value: 2,
+                    _value: 1,
                 },
             ],
             op: "OR",

@@ -207,6 +207,12 @@ export class OperandFactory {
                         Keys.SQLTERM_INEQUALITY_ISNULL : Keys.SQLTERM_INEQUALITY_ISNOTNULL,
                         new BaseOperandExpression(Keys.CQLTERM_PROPERTY, path, alias, pathId, axis));
                 }
+                if (filter.op === Keys.SQLTERM_INEQUALITY_SYMBOL_IN && Array.isArray(filter.value)) {
+                    // <property> IN (<value>, ...)
+                    return new Operand(filter.op,
+                                       new BaseOperandExpression(Keys.CQLTERM_PROPERTY, path, alias, pathId, axis),
+                                       ...filter.value.map((v) => new BaseOperandValue(Keys.CQLTERM_LITERAL, Keys.CQLTERM_DATATYPES_STRING, v)));
+                }
                 return new Operand(filter.op,
                                    new BaseOperandExpression(Keys.CQLTERM_PROPERTY, path, alias, pathId, axis),
                                    new BaseOperandValue(Keys.CQLTERM_LITERAL, Keys.CQLTERM_DATATYPES_STRING, filter.value));

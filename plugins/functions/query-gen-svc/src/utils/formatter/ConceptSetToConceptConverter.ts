@@ -71,8 +71,8 @@ type Config = {
 };
 type ConstraintContent = {
     _operator: string;
-    // Concept Id is a number, but sent as string in ifr
-    _value: string | number;
+    // Concept Id is a number, but sent as string in ifr. A list for IN.
+    _value: string | number | number[];
 };
 type Constraint = {
     content: ConstraintContent[];
@@ -181,12 +181,14 @@ const generateConceptConstraints = (
     // It is possible for the concept id to be null. This happens when a concept set is built using
     // a dataset where the concepts are available, but searched on a dataset which does not contain
     // the concepts.
+    const ids = conceptIds.filter((id) => id);
+    // Use one IN instead of an OR of "=": concept sets can have thousands of
+    // concepts, and the OR chain is slow to generate and to run.
+    if (ids.length > 1) {
+        return { content: [{ _operator: "IN", _value: ids }], op: "OR" };
+    }
     return {
-        content: conceptIds
-            .filter((id) => id)
-            .map((id) => {
-                return { _operator: "=", _value: id };
-            }),
+        content: ids.map((id) => ({ _operator: "=", _value: id })),
         op: "OR",
     };
 };
