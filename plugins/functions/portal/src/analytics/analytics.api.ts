@@ -3,9 +3,11 @@ import axios, { AxiosRequestConfig } from "../../../_shared/_axios.ts";
 import { services } from "../env.ts";
 import {
   IDatabaseSchemaFilterResult,
+  IDatasetFilterParamsDto,
   IDatasetFilterScopesResult,
 } from "../types.d.ts";
 import { RequestContextService } from "../common/request-context.service.ts";
+import { createLogger } from "../logger.ts";
 // import { Agent } from "node:https";
 
 @Injectable({ scope: SCOPE.REQUEST })
@@ -14,6 +16,7 @@ export class AnalyticsApi {
   private readonly requestContextService: RequestContextService;
   private readonly jwt: string;
   private readonly channel;
+  private readonly logger = createLogger(this.constructor.name);
   // private readonly httpsAgent: Agent
 
   constructor(requestContextService: RequestContextService) {
@@ -32,42 +35,42 @@ export class AnalyticsApi {
   }
 
   async getFilterScopes(
-    datasetsWithSchema: string
+    datasetsWithSchema: object[]
   ): Promise<IDatasetFilterScopesResult> {
-    const options = this.getRequestConfig();
-    const params = new URLSearchParams();
-    params.append("datasetsWithSchema", datasetsWithSchema);
-    const url = `${
-      this.url
-    }/analytics-svc/api/services/dataset-filter/filter-scopes?${params.toString()}`;
-
-    try {
-      const result = await this.channel.get(url, options);
-      return result.data;
-    } catch (error) {
-      if (axios.isAxiosError(error)) {
-        throw new Error(
-          `HTTP error! status: ${error.response?.status}, message: ${error.message}`
-        );
-      }
-      throw error;
-    }
+    const url = `${this.url}/analytics-svc/api/services/dataset-filter/filter-scopes`;
+    return await this.post(
+      url,
+      { datasetsWithSchema },
+      "Failed to get dataset filter scopes"
+    );
   }
 
   async getDatabaseSchemaFilter(
-    datasetsWithSchema: string,
-    filterParams: any
+    datasetsWithSchema: { databaseCode: string; cacheId: string | null; schemaName: string }[],
+    filterParams: IDatasetFilterParamsDto
   ): Promise<IDatabaseSchemaFilterResult> {
-    const options = this.getRequestConfig();
-    const params = new URLSearchParams();
-    params.append("datasetsWithSchema", datasetsWithSchema);
-    params.append("filterParams", JSON.stringify(filterParams));
+    const url = `${this.url}/analytics-svc/api/services/dataset-filter/database-schema-filter`;
+    return await this.post(
+      url,
+      { datasetsWithSchema, filterParams },
+      "Failed to get dataset filter results"
+    );
+  }
 
-    const url = `${
-      this.url
-    }/analytics-svc/api/services/dataset-filter/database-schema-filter?${params.toString()}`;
-    const result = await this.channel.get(url, options);
-    return result.data;
+  private async post(url: string, body: object, failureMessage: string) {
+    try {
+      const result = await this.channel.post(url, body, this.getRequestConfig());
+      return result.data;
+    } catch (error) {
+      this.handleError(error, failureMessage);
+    }
+  }
+
+  // Danet serializes a thrown error's own properties into the response, so rethrow a plain Error.
+  private handleError(error, failureMessage: string): never {
+    const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+    this.logger.error(`${failureMessage}: status ${status}, ${error?.message}`);
+    throw new Error(failureMessage);
   }
 
   private getRequestConfig(): AxiosRequestConfig {
