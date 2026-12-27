@@ -160,7 +160,6 @@ jobs:
             init: ${{ steps.init.outcome }}\n
             pull: ${{ steps.pull.outcome }}\n
             start: ${{ steps.start.outcome }}\n
-            patchdemodb: ${{ steps.patchdemodb.outcome }}\n
             setupdemo: ${{ steps.setupdemo.outcome }}\n
             checkflow: ${{ steps.checkflow.outcome }}\n
             stop: ${{ steps.stop.outcome }}"

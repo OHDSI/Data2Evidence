@@ -1,3 +1,4 @@
+import { registerRequestContext } from "./helpers/requestContext.ts";
 import fastify from "fastify";
 import fastifySwagger from "@fastify/swagger";
 import fastifySwaggerUI from "@fastify/swagger-ui";
@@ -15,6 +16,8 @@ const main = () => {
   const app = fastify({
     bodyLimit: 10485760, // 10MiB
   });
+
+  registerRequestContext(app);
 
   // Add wildcard parser for DELETE requests with invalid Content-Type
   // This runs BEFORE default parsers, so it only catches requests they would reject

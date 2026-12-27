@@ -320,7 +320,6 @@ jobs:
           # reproducible, so the digest can match a version pushed days ago, and
           # another run's untagged-version cleanup would delete it before merge.
           push: true
-          pull: ${{ matrix.pull_base == 'true' || false }}
           tags: ${{ env.REG_URL }}/${{ matrix.AZ_REG_REPOSITORY }}:${{ env.RUN_TAG }}${{ matrix.push_by_digest == 'true' && format('-{0}', matrix.ARCH) || '' }}
           provenance: false
           sbom: false
@@ -948,7 +947,7 @@ jobs:
     # (trexsql-base) trex image; running it on helm needs the trex/WebAPI runtime
     # env + DB-bootstrap gating wired into the chart. Re-enabled in a follow-up PR.
     # When skipped, test_helm_kind_gate skips and docker-success treats it as OK.
-    if: false
+    if: vars.ENABLE_HELM_KIND_TEST == 'true'
     needs: [setup, build_images, merge_worker_image, build_trex_image]
     runs-on: ubuntu-latest
     timeout-minutes: 30
