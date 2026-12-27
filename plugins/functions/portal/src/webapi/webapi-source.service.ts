@@ -244,12 +244,9 @@ export class WebApiSourceService {
   // trexsql reports whether the cache file exists and is attached; the flow run this
   // portal started (in-memory, so lost on restart) only adds whether a build is in
   // flight or failed. If trexsql cannot be asked, a completed run stands in for it.
-  // cacheId is null for a dataset that has no cache of its own.
-  async getCacheStatus(
-    datasetId: string,
-    authToken?: string,
-    cacheId: string | null = sanitizeIdForCacheId(datasetId)
-  ): Promise<{
+  // The file checked is the one refreshCache builds, not the row's cache_id, which
+  // can differ (see JobPluginsApi.createCacheFlowRun).
+  async getCacheStatus(datasetId: string, authToken?: string): Promise<{
     ready: boolean
     cacheExists: boolean
     cacheAttached: boolean
@@ -263,12 +260,10 @@ export class WebApiSourceService {
     const runCompleted = state === 'COMPLETED'
 
     let file: { cacheExists: boolean; cacheAttached: boolean; lastModified?: number | null } | null = null
-    if (cacheId) {
-      try {
-        file = await this.webApiSourceApi.getCacheFileStatus(datasetId, cacheId, authToken)
-      } catch (error) {
-        this.logger.warn(`trexsql cache status unreadable for ${datasetId}: ${error}`)
-      }
+    try {
+      file = await this.webApiSourceApi.getCacheFileStatus(datasetId, sanitizeIdForCacheId(datasetId), authToken)
+    } catch (error) {
+      this.logger.warn(`trexsql cache status unreadable for ${datasetId}: ${error}`)
     }
 
     const cacheExists = file ? !!file.cacheExists : runCompleted

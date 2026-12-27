@@ -22,6 +22,7 @@ function createApiStub(existingSource: unknown = null, otherSources: unknown[] |
     }
     if (method === 'getRoles') return Promise.resolve([])
     if (method === 'createCacheFlowRun') return Promise.resolve({ flowRunId: 'run-1' })
+    if (method === 'getCacheFileStatus') return Promise.resolve({ cacheExists: false, cacheAttached: false })
     return Promise.resolve(undefined)
   }
   const api: Partial<WebApiSourceApi> = {
@@ -32,6 +33,7 @@ function createApiStub(existingSource: unknown = null, otherSources: unknown[] |
     deleteSource: record('deleteSource'),
     getRoles: record('getRoles'),
     deleteRole: record('deleteRole'),
+    getCacheFileStatus: record('getCacheFileStatus'),
   }
   const jobPlugins = { createCacheFlowRun: record('createCacheFlowRun') }
   return { api, jobPlugins, calls, methods: () => calls.map((c) => c.method) }
@@ -489,15 +491,6 @@ describe('WebApiSourceService.getCacheStatus via trexsql', () => {
     assertEquals(status.ready, false)
     assertEquals(status.cacheExists, true)
     assertEquals(status.activeJobStatus, 'RUNNING')
-  })
-
-  it('uses the given cache id and skips trexsql for a dataset without one', async () => {
-    const { svc, calls } = svcWith({ cacheExists: true, cacheAttached: true })
-    await svc.getCacheStatus('a-b', 'tok', 'custom_id')
-    assertEquals(calls[0][1], 'custom_id')
-    const none = await svc.getCacheStatus('a-b', 'tok', null)
-    assertEquals(calls.length, 1)
-    assertEquals(none.ready, false)
   })
 
   it('falls back to the flow run when trexsql cannot be asked', async () => {

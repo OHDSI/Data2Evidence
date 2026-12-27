@@ -271,11 +271,7 @@ export class DatasetController {
   async getCacheStatus(@Param("id") id: string) {
     const authToken = this.requestContextService.getOriginalToken();
     const dataset = await this.datasetQueryService.getDataset({ id });
-    return await this.webApiSourceService.getCacheStatus(
-      dataset.id,
-      authToken,
-      dataset.cacheId ?? null,
-    );
+    return await this.webApiSourceService.getCacheStatus(dataset.id, authToken);
   }
 
   @Post(":id/refresh-cache")
