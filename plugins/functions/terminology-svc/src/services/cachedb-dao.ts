@@ -185,17 +185,18 @@ export class CachedbDAO {
         exists(
           select 1 from duckdb_functions()
           where database_name = current_database()
-            and schema_name = $1 and function_name = 'match_bm25'
+            and lower(schema_name) = lower($1) and function_name = 'match_bm25'
         ) as concept,
         exists(
           select 1 from duckdb_functions()
           where database_name = current_database()
-            and schema_name = $2 and function_name = 'match_bm25'
+            and lower(schema_name) = lower($2) and function_name = 'match_bm25'
         ) and exists(
           select 1 from information_schema.columns
           where table_catalog = current_database()
-            and table_schema = $3 and table_name = 'concept_synonym'
-            and column_name = 'fts_document_identifier_id'
+            and lower(table_schema) = lower($3)
+            and lower(table_name) = 'concept_synonym'
+            and lower(column_name) = 'fts_document_identifier_id'
         ) as synonym
       `,
       [
