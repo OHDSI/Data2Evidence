@@ -792,6 +792,8 @@ spec:
                   key: POSTGRES_SUPERUSER_PASSWORD
             - name: DATASOURCE_OHDSI_SCHEMA
               value: webapi
+            - name: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+              value: "30"
             - name: SPRING_JPA_PROPERTIES_HIBERNATE_DEFAULT_SCHEMA
               value: webapi
             - name: SPRING_BATCH_REPOSITORY_TABLEPREFIX
