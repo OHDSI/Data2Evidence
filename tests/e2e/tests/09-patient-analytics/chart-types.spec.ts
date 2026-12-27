@@ -15,7 +15,7 @@ import {
   pickAxis,
   pickChartType,
   setChartTypes,
-  setupAgeByGender,
+  setupMonthOfBirthByGender,
   signInAsAdmin,
   waitForChart,
   warningDialog,
@@ -49,12 +49,12 @@ async function openNewExploration(page: Page) {
   await waitForChart(page)
 }
 
-async function startAgeByGender(page: Page) {
+async function startMonthOfBirthByGender(page: Page) {
   await signInAsAdmin(page)
   await openAtlasDataExploration(page)
   await openNewExploration(page)
-  await setupAgeByGender(page)
-  await expect.poll(() => xTicks(page)).toContain('40 - 50')
+  await setupMonthOfBirthByGender(page)
+  await expect.poll(() => xTicks(page)).toContain('6 - 9')
 }
 
 async function barmode(page: Page) {
@@ -116,7 +116,7 @@ async function expectWarning(page: Page) {
 
 test('menu, warning and overlapping types', async ({ page }) => {
   test.slow()
-  await startAgeByGender(page)
+  await startMonthOfBirthByGender(page)
 
   await expect(chartTypeButton(page)).toContainText('Stacked Bar Chart')
   await openChartTypeMenu(page)
@@ -165,7 +165,7 @@ test('menu, warning and overlapping types', async ({ page }) => {
 
 test('distribution curve', async ({ page }) => {
   test.slow()
-  await startAgeByGender(page)
+  await startMonthOfBirthByGender(page)
 
   await switchWithWarning(page, 'Overlapping Histogram')
   await addDistributionCurve(page)
@@ -192,7 +192,7 @@ test('distribution curve', async ({ page }) => {
 
 test('kernel density plot', async ({ page }) => {
   test.slow()
-  await startAgeByGender(page)
+  await startMonthOfBirthByGender(page)
 
   await switchWithWarning(page, 'Kernel Density Plot')
   await expect.poll(() => yTitle(page)).toBe('Density')
@@ -204,14 +204,14 @@ test('kernel density plot', async ({ page }) => {
     expect(trace.hovertemplate).toContain('Density:')
   }
   const kdpTicks = await xTicks(page)
-  expect(kdpTicks).toContain('40')
-  expect(kdpTicks).not.toContain('40 - 50')
+  expect(kdpTicks).toContain('6')
+  expect(kdpTicks).not.toContain('6 - 9')
   await expectChartScreenshot(page, 'kernel-density-plot')
   await openChartTypeMenu(page)
   await expect(distributionCurve(page)).toBeDisabled()
 
   await switchQuietly(page, 'Stacked Bar Chart')
-  await expect.poll(() => xTicks(page)).toContain('40 - 50')
+  await expect.poll(() => xTicks(page)).toContain('6 - 9')
 
   await pickAxis(page, 'stack', ['Reset Selection'])
   await page.getByTitle('Basic Data - Gender').getByText('All').click()
@@ -245,7 +245,7 @@ async function reloadNewExploration(page: Page) {
 }
 
 async function saveOverlappingBarWithCurve(page: Page, name: string) {
-  await startAgeByGender(page)
+  await startMonthOfBirthByGender(page)
   await switchWithWarning(page, 'Overlapping Bar Chart')
   await addDistributionCurve(page)
   await page.getByTestId('pa-save-cohort-btn').click()
