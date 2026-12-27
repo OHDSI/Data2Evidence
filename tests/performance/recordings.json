@@ -1,0 +1,22 @@
+{
+  "revision": "042a65b79f9e6f0e6803a1528e2d3025cf0b1bda",
+  "sha256": {
+    "add_filter_site_popover.har": "1e04f422c45ead6b3bb65c517171b7f8949271b166f8e5eb4371c49b017c6eff",
+    "gene_alteration_new_category.har": "d14da15b9baf2ada894ca0c8e81fbb47e7855b14ccf2d99261ee07260771d79b",
+    "hgvs.har": "bdc5bcec4684a89d57c028f389f1ab08b9359cf5a95ba495db9baccce3ac3344",
+    "search.har": "aa9918e62c3bcf601a722ae07ad42f0475e603ea399db87563370d04bf7a11d5",
+    "sitepopover.har": "cbaa5020033e9c549bb4aaec514a2119f0bbd012a0be4c74222774bd0f19d89c",
+    "specs/configs/cdm_save_and_activation.har": "bac275c2a699d5c95ee3050cd2903c35ba4fc188e67b1b8e6aa568339c2f4f03",
+    "specs/configs/cdm_test_attributes.har": "290b0492b3a3ece8309a7a250f40865b1e787e610aea757ffb0864e9a76d24ac",
+    "specs/configs/cdm_validation.har": "bb85b5a31e3e7f3354e1004bf8d8e17a1ae874e6450de22edaf5a41234126d2c",
+    "specs/configs/pa_validation_activation.har": "a67e75d9a9418cb74dfe616ad528bc414024c71ce31751adff3c052eda6a6622",
+    "specs/patient_analytics/basicfilter_barchart.har": "fdadc586dedb2002a0099dfcde99d529830e06daa4f4baa36d029297b78dcbd4",
+    "specs/patient_analytics/boxplot.har": "3a83b7af44a481d08d14b9431c5d3ae1a1e399baf10ea30e61ace73ec0e24fe8",
+    "specs/patient_analytics/complexfilter_barchart.har": "dc2dc4731a7102b2afce6c845ebd800d621e623cc1da6e7eeb1daa9b0ddb0216",
+    "specs/patient_analytics/domain_value_services.har": "b869bba3ad4c093693f01adfe695c90930a267f2efa8238bee5fba9614ab9c57",
+    "specs/patient_analytics/km.har": "d21f9a8c8d725162a8f3bfb6ef5803e827f7f6e8cc54e41cf9eb8fa0055a689c",
+    "specs/patient_analytics/km_complex.har": "9ed7a79f0e6b1917a85650a0d5537569d91afc2bcde8a5621ba31124e03d052e",
+    "specs/patient_analytics/patientlist.har": "db6f4d312001fd3c2e731909c502987d1ee975d1f0271ce4aad145279cb0f672",
+    "specs/patient_analytics/patientlist_exportcsv.har": "fed03291b815376a811f319ce106ced0732aee7946a01689105bf7484f88d194"
+  }
+}
