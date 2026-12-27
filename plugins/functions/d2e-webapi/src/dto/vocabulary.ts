@@ -71,8 +71,8 @@ export const VocabulariesResponseDto = z.array(
   z.object({
     VOCABULARY_ID: z.string(),
     VOCABULARY_NAME: z.string(),
-    VOCABULARY_REFERENCE: z.string(),
-    VOCABULARY_VERSION: z.string(),
+    VOCABULARY_REFERENCE: z.string().nullable(),
+    VOCABULARY_VERSION: z.string().nullable(),
     VOCABULARY_CONCEPT_ID: z.number(),
   })
 );

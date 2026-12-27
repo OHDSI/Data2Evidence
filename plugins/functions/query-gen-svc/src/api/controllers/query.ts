@@ -73,8 +73,11 @@ export async function generateQuery(req: IMRIRequest, res, next) {
 
         if (!ifrRequest) {
             if (queryType === "patientdetail") {
-                // for Patient list, IFRRequest is already created in UI, hence no need to use BookmarkFormatter
-                ifrRequest = JSON.parse(bookmarkInputStr);
+                // The patient list UI sends an IFR; stored bookmarks still need converting
+                const parsed = JSON.parse(bookmarkInputStr);
+                ifrRequest = parsed?.filter
+                    ? await bookmarkToIFRBackend(parsed)
+                    : parsed;
             } else {
                 // For the the other flows (i.e. except PatientListEndpoint & PluginEndpoint) where the IFRRequest should be created using the BookmarkFormatter
                 ifrRequest = await bookmarkToIFRBackend(bookmarkInputStr);

@@ -86,3 +86,57 @@ Deno.test("HANA vocabulary queries use integer IN lists without Trex array param
     Reflect.set(globalThis, "Trex", original);
   }
 });
+
+Deno.test("WebAPI domain, vocabulary and related-concept queries alias columns to lowercase", async () => {
+  const calls: string[] = [];
+  const connection = {
+    execute(sql: string, _params: unknown[], done: (err: null, rows: unknown[]) => void) {
+      calls.push(sql);
+      done(null, []);
+    },
+  };
+  const original = Reflect.get(globalThis, "Trex");
+  Reflect.set(globalThis, "Trex", {
+    databaseManager: () => ({ getConnection: () => connection }),
+  });
+  try {
+    const dao = new TrexDAO("db", "cache", "cdm", "vocab", "results");
+    await dao.getDomains();
+    await dao.getVocabularies();
+    await dao.getRelatedConceptsFromIdentifier(8507);
+    for (const col of ["domain_id", "domain_name", "domain_concept_id"]) {
+      match(calls[0], new RegExp(`\\b${col} as ${col}\\b`));
+    }
+    for (
+      const col of [
+        "vocabulary_id",
+        "vocabulary_name",
+        "vocabulary_reference",
+        "vocabulary_version",
+        "vocabulary_concept_id",
+      ]
+    ) {
+      match(calls[1], new RegExp(`\\b${col} as ${col}\\b`));
+    }
+    for (
+      const col of [
+        "concept_id",
+        "concept_name",
+        "standard_concept",
+        "invalid_reason",
+        "concept_code",
+        "concept_class_id",
+        "domain_id",
+        "vocabulary_id",
+        "valid_start_date",
+        "valid_end_date",
+        "relationship_name",
+        "relationship_distance",
+      ]
+    ) {
+      match(calls[2], new RegExp(`\\bas ${col}\\b`));
+    }
+  } finally {
+    Reflect.set(globalThis, "Trex", original);
+  }
+});
