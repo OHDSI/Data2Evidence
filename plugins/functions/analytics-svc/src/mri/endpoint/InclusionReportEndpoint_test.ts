@@ -98,3 +98,28 @@ Deno.test("does not treat a non-patient card as Basic Data just because of its n
         "patient.interactions.conditionoccurrence"
     );
 });
+
+const getBasicDataAxisCard = (query: any, axes: any[]) =>
+    (
+        new InclusionReportEndpoint(null as any, true) as any
+    ).getBasicDataAxisCard(query, axes);
+
+Deno.test("finds a Basic Data x-axis in either axis shape", () => {
+    const query = mriquery("Basic Data");
+    for (const axes of [
+        [{ attributeId: "patient.attributes.gender", categoryId: "x1" }],
+        [{ attributeId: "patient.attributes.gender", axis: "x1", seq: 0 }],
+        [{ attributeId: "patient.attributes.gender", axis: "stack", seq: 3 }],
+    ]) {
+        const card = getBasicDataAxisCard(query, axes);
+        assert.equal(card.content[0].configPath, "patient");
+        assert.equal(card.content[0].attributes.content[0].constraints.content.length, 0);
+    }
+    assert.equal(
+        getBasicDataAxisCard(query, [
+            { attributeId: "patient.attributes.pcount", axis: "y", seq: 4 },
+            { attributeId: "n/a", axis: "x2", seq: 1 },
+        ]),
+        null
+    );
+});

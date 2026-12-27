@@ -41,6 +41,11 @@ const IDENTIFIER_PATTERNS: readonly RegExp[] = [
   /^\d{3}[A-Za-z]\d{5}[A-Za-z]$/, // NUCC taxonomy (207Q00000X)
   /^\d{4}\/\d$/, // ICD-O morphology (8000/3)
 ];
+// similarCalculationMode=substringsearch is rejected for non-string columns;
+// some OMOP schemas declare concept_synonym_name as NCLOB.
+const HANA_STRING_TYPES = new Set(["VARCHAR", "NVARCHAR", "ALPHANUM", "SHORTTEXT"]);
+const synonymSubstringSearchCache = new Map<string, boolean>();
+
 function isIdentifierQuery(s: string): boolean {
   const t = s.trim();
   if (t.length === 0 || /\s/.test(t)) return false;
@@ -204,7 +209,11 @@ export class HanaHDBDao {
       }
 
       const [hanaFtsBaseQuery, hanaFtsBaseQueryParams] =
-        this.getHanaFtsBaseQuery(searchText, filters);
+        this.getHanaFtsBaseQuery(
+          searchText,
+          filters,
+          searchText !== "" && (await this.supportsSynonymSubstringSearch(client)),
+        );
       const orderByClause = buildOrderByClause(
         sortBy,
         sortOrder,
@@ -555,6 +564,7 @@ export class HanaHDBDao {
       const [baseQuery, baseParams] = this.getHanaFtsBaseQuery(
         searchText,
         filters,
+        searchText !== "" && (await this.supportsSynonymSubstringSearch(client)),
       );
       const sql = `${baseQuery} select concept_id as id from fts`;
       const result = (await this.asyncExec(client, sql, baseParams)) as {
@@ -573,7 +583,11 @@ export class HanaHDBDao {
     const client = await this.getHanaHDBConnection();
     try {
       const [hanaFtsBaseQuery, hanaFtsBaseQueryParams] =
-        this.getHanaFtsBaseQuery(searchText, filters);
+        this.getHanaFtsBaseQuery(
+          searchText,
+          filters,
+          searchText !== "" && (await this.supportsSynonymSubstringSearch(client)),
+        );
 
       const countSql = `${hanaFtsBaseQuery} select count(concept_id) as count from fts`;
       const countSqlParams = hanaFtsBaseQueryParams;
@@ -677,10 +691,14 @@ export class HanaHDBDao {
 
     const client = await this.getHanaHDBConnection();
     try {
+      const synonymSubstringSearch =
+        searchText !== "" && (await this.supportsSynonymSubstringSearch(client));
       const facetPromises = Object.values(facetColumns).map(
         (column: string) => {
           const [hanaFtsBaseQuery, hanaFtsBaseQueryParams] =
-            this.getHanaFtsBaseQuery(searchText, filters, [column]);
+            this.getHanaFtsBaseQuery(searchText, filters, synonymSubstringSearch, [
+              column,
+            ]);
           let facetSql;
           if (column === "valid_end_date") {
             facetSql = getValidityFacetSql(column);
@@ -753,9 +771,27 @@ export class HanaHDBDao {
     }
   }
 
+  private async supportsSynonymSubstringSearch(client: any): Promise<boolean> {
+    const key = `${this.databaseCode}.${this.vocabSchemaName}`;
+    const cached = synonymSubstringSearchCache.get(key);
+    if (cached !== undefined) return cached;
+    const rows = (await this.asyncExec(
+      client,
+      `SELECT DATA_TYPE_NAME FROM SYS.TABLE_COLUMNS
+        WHERE SCHEMA_NAME = UPPER(?) AND TABLE_NAME = 'CONCEPT_SYNONYM'
+          AND COLUMN_NAME = 'CONCEPT_SYNONYM_NAME'`,
+      [this.vocabSchemaName],
+    )) as { DATA_TYPE_NAME: string }[];
+    // No row when concept_synonym is a view or synonym: keep substring search.
+    const supported = rows.length === 0 || HANA_STRING_TYPES.has(rows[0].DATA_TYPE_NAME);
+    synonymSubstringSearchCache.set(key, supported);
+    return supported;
+  }
+
   private getHanaFtsBaseQuery = (
     searchText: string,
     filters: Filters,
+    synonymSubstringSearch: boolean,
     columns: string[] = [],
   ): [string, string[]] => {
     const filterWhereClause = this.generateFilterWhereClause(filters);
@@ -789,7 +825,13 @@ export class HanaHDBDao {
           union all
           select concept_id, SCORE() as match_score
           from ${this.vocabSchemaName}.concept_synonym
-          WHERE CONTAINS (concept_synonym_name, (?), FUZZY(${env.HANA_FTS_FUZZY}, 'similarCalculationMode=substringsearch'))
+          WHERE CONTAINS (concept_synonym_name, (?), FUZZY(${env.HANA_FTS_FUZZY}${synonymSubstringSearch ? ", 'similarCalculationMode=substringsearch'" : ""}))
+          union all
+          -- Fuzzy SCORE() can rank an exact code or name below loose matches
+          -- (or miss it), so exact hits get the maximum score.
+          select concept_id, 1 as match_score
+          from ${this.vocabSchemaName}.concept
+          WHERE UPPER(concept_code) = UPPER(?) OR LOWER(concept_name) = LOWER(?)
         ),
         matched_concepts as (
           select concept_id, MAX(match_score) as score
@@ -809,7 +851,7 @@ export class HanaHDBDao {
         `,
         // Use similarCalculationMode=substringsearch so that fuzzy search works on search text as a subpart
         // Wrap searchText with double quotes as it might contains spaces
-        [`"${searchText}"`, `"${searchText}"`],
+        [`"${searchText}"`, `"${searchText}"`, searchText.trim(), searchText.trim()],
       ];
     }
   };

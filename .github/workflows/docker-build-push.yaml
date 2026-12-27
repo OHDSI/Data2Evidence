@@ -1121,6 +1121,7 @@ jobs:
     env:
       # Avoid host port 443 collisions on runners. The CLI and browser must use the same origin.
       PORT: "41100"
+      CADDY_HTTP_PORT: "0"  # Let Docker allocate the unused plain HTTP host port.
       VERSION: develop
       DOCKER_TAG_NAME: ${{ needs.setup.outputs.run_tag }}
       PLUGINS_IMAGE_TAG: ${{ needs.setup.outputs.run_tag }}
@@ -1414,6 +1415,7 @@ jobs:
     env:
       # Use the same non-default HTTPS port for the legacy seed, upgrade and browser.
       PORT: "41100"
+      CADDY_HTTP_PORT: "0"  # Let Docker allocate the unused plain HTTP host port.
       VERSION: develop
       COMPOSE_PROJECT_NAME: d2e
       # The installation this job starts from, to produce the Logto-era
@@ -1616,6 +1618,7 @@ jobs:
     env:
       # Match the demo and HTTP tests without binding host port 443.
       PORT: "41100"
+      CADDY_HTTP_PORT: "0"  # Let Docker allocate the unused plain HTTP host port.
       VERSION: develop
       DOCKER_TAG_NAME: ${{ needs.setup.outputs.run_tag }}
       PLUGINS_IMAGE_TAG: ${{ needs.setup.outputs.run_tag }}

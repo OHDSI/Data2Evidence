@@ -935,7 +935,7 @@ services:
       "
     ports:
       - ${CADDY_PORT:-${PORT:-443}}:443
-      - 41180:41180  # plain-http route (no TLS) so service workers work locally
+      - "${CADDY_HTTP_PORT:-41180}:41180"  # plain-http route (no TLS) so service workers work locally
       # - 3002:3002 # Enable if need to access admin console
       # - 8080:8080 # Enable if need to access admin console
     restart: ${DOCKER__RESTART_POLICY:-unless-stopped}

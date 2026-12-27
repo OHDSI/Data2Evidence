@@ -9,6 +9,7 @@ import {
   Req,
 } from "@danet/core";
 import { Buffer } from "node:buffer";
+import { validate as isUuid } from "uuid";
 import { requestUser, ResourceService } from "./resource.service.ts";
 import { getResourceUploadConfig } from "./resource-upload.config.ts";
 
@@ -18,7 +19,7 @@ export class ResourceController {
 
   @Get("list")
   async getResources(@Query("datasetId") datasetId: string) {
-    if (!datasetId) {
+    if (!datasetId || !isUuid(datasetId)) {
       throw new HttpException(400, "Invalid datasetId");
     }
     return await this.resourceService.getResources(datasetId);
