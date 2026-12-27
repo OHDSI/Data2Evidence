@@ -7,7 +7,7 @@ SHA-256 digests. A public beta alone does not qualify a worker for production.
 
 ## Discovery runtime
 
-Discovery beta.1 pins Prefect 3.8 and omits the database dependencies that
+Discovery pins Prefect 3.9.9 and omits the database dependencies that
 D2E loads when resolving credentials. The studies launcher runs the Discovery
 parent with HADES' pinned Prefect 3.9.9 and Ibis. It keeps the current package
 directory and its manifest, so the child still runs in the isolated Python

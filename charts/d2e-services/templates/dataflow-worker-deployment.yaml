@@ -165,7 +165,7 @@ spec:
               value: WARNING
           command: ["/bin/sh"]
           args: ["-c", "prefect server database upgrade -y"]
-          image: prefecthq/prefect:3.6.10-python3.12
+          image: prefecthq/prefect:3.9.9-python3.12
           imagePullPolicy: IfNotPresent
           resources:
             requests:

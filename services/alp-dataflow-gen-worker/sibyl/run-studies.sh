@@ -6,9 +6,9 @@ program="$2"
 shift 2
 case "$package" in
   cohort-discovery-flow)
-    # Discovery beta.1 lacks the D2E DAO dependencies and uses a newer
-    # Prefect event protocol. Share the worker's pinned HADES interpreter
-    # for the parent only. The child still selects Discovery's Bunny env.
+    # Discovery lacks the D2E DAO dependencies. Share the worker's pinned
+    # HADES interpreter for the parent only. The child still selects
+    # Discovery's Bunny env.
     program="/var/lib/d2e-flows/hades-flow/baked/.pixi/envs/default/bin/$program"
     ;;
   hades-flow) ;;
