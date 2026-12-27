@@ -1,4 +1,4 @@
-import { quoteLiteral } from "../../src/utils/quoteLiteral";
+import { quoteLiteral } from "../../src/utils/quoteLiteral.ts";
 
 describe("quoteLiteral", () => {
     it("wraps plain values unchanged", () => {

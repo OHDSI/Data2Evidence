@@ -17,7 +17,7 @@ import {
 } from "../../types";
 import { QueryObject as qo } from "@alp/alp-base-utils";
 import QueryObject = qo.QueryObject;
-import { quoteLiteral } from "../../utils/quoteLiteral";
+import { quoteLiteral } from "../../utils/quoteLiteral.ts";
 
 export class StackedBarChartCohortSvc extends BaseCohortSvc {
     /* 
