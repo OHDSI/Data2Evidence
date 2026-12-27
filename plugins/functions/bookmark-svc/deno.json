@@ -59,7 +59,7 @@
     "../_shared/alp-config-utils/src/types": "../_shared/alp-config-utils/src/types.ts",
     "../_shared/alp-config-utils/src/index": "../_shared/alp-config-utils/src/index.ts",
     "dotenv": "npm:dotenv@16.0.1",
-    "express": "npm:express@^4.18",
+    "express": "npm:express@4.22.3",
     "helmet": "npm:helmet@^5.1.0",
     "knex": "npm:knex@2.4.2",
     "zod": "npm:zod@3.20.6",

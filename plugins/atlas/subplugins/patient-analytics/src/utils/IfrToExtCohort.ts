@@ -19,9 +19,18 @@ export const convertIFRToExtCohort = async (
     ifrDefinition.filter.cards.content,
     datasetId
   )
-  const demography = ifrDefinition.filter.cards.content.shift() as IFRFilterCard | undefined
-  const demographicCriteriaList = await createDemographicCriteriaList(demography, cdmConfig, datasetId)
-  const criteriaList = await createCriteriaList(cdmConfig, ifrDefinition, conceptSets, datasetId)
+  // The caller's IFR is the store's cached getter value, so it must not be mutated.
+  const [demography, ...nonBasicCards] = ifrDefinition.filter.cards.content
+  const nonBasicIfr = {
+    ...ifrDefinition,
+    filter: { ...ifrDefinition.filter, cards: { ...ifrDefinition.filter.cards, content: nonBasicCards } },
+  }
+  const demographicCriteriaList = await createDemographicCriteriaList(
+    demography as IFRFilterCard | undefined,
+    cdmConfig,
+    datasetId
+  )
+  const criteriaList = await createCriteriaList(cdmConfig, nonBasicIfr, conceptSets, datasetId)
   return {
     ConceptSets: conceptSets,
     PrimaryCriteria: {

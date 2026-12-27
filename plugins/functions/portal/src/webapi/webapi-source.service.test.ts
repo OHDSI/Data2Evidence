@@ -582,7 +582,7 @@ describe('WebApiSourceService trexsql cache sources', () => {
     assertEquals(request.dialect, 'postgresql')
   })
 
-  it('points a hana dataset at the read-only HANA catalog trex attaches', async () => {
+  it('points a hana dataset at the HANA catalog trex attaches', async () => {
     const request = (await createdRequest(cachedDataset({
       dialect: 'hana' as never,
       databaseCode: 'HANA_DB',

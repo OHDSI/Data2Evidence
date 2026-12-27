@@ -42,8 +42,12 @@ const actions = {
             data: 'An error occurred',
           },
         })
+        const conflictMessage = error?.response?.status === 409 ? error.response.data?.message : undefined
         useNotificationStore().setAlertMessage({
-          message: rootGetters.getText('MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_ERROR'),
+          message:
+            typeof conflictMessage === 'string'
+              ? conflictMessage
+              : rootGetters.getText('MRI_PA_CREATE_ATLAS_COHORT_DEFINITION_ERROR'),
         })
         throw error
       })

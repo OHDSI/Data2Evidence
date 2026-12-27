@@ -1,4 +1,4 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertRejects } from "@std/assert";
 
 // Stub the Trex global and SERVICE_ROUTES env BEFORE importing any module
 // that constructs an API class or reads env at load time. Static imports are
@@ -38,8 +38,15 @@ Deno.env.set(
   }),
 );
 
-const { getCohortDefinitionList, getExplorationList } = await import(
-  "./cohortdefinition.service.ts"
+const {
+  createCohortDefinition,
+  getCohortDefinitionList,
+  getExplorationList,
+  updateCohortDefinition,
+} = await import("./cohortdefinition.service.ts");
+const { WebAPIAPI } = await import("../api/WebAPIAPI.ts");
+const { CohortDefinitionNameConflictError } = await import(
+  "../errors/CohortDefinitionErrors.ts"
 );
 const { AnalyticsSvcAPI } = await import("../api/AnalyticsAPI.ts");
 const { BookmarksAPI } = await import("../api/BookmarksAPI.ts");
@@ -64,6 +71,9 @@ type ICohortCacheEntry = import("../api/types.ts").ICohortCacheEntry;
 type ICohortCacheLookupResponse = import(
   "../api/types.ts"
 ).ICohortCacheLookupResponse;
+type IWebAPICohortDefinition = import(
+  "../api/WebAPIAPI.ts"
+).IWebAPICohortDefinition;
 type ICohortCacheWriteEntry = import(
   "../api/types.ts"
 ).ICohortCacheWriteEntry;
@@ -1130,5 +1140,107 @@ Deno.test("the getExplorationList result passes ExplorationListResponseDto", asy
   await withStubs(explorationHitStubs(), async () => {
     const result = await getExplorationList(TOKEN, DATASET_ID);
     assertEquals(ExplorationListResponseDto.safeParse(result).success, true);
+  });
+});
+
+const atlasCohortDefinition = (name: string) => ({
+  id: 0,
+  name,
+  description: "d",
+  expressionType: "SIMPLE_EXPRESSION",
+  expression: {},
+  createdBy: "user",
+  createdDate: 0,
+  modifiedBy: "user",
+  modifiedDate: 0,
+  tags: [],
+});
+
+/**
+ * Serves `existing` as the WebAPI cohort definition list and records every
+ * create and update sent to WebAPI.
+ */
+const withWebApiStubs = async (
+  existing: { id: number; name: string }[],
+  run: (writes: { method: string; name: string }[]) => Promise<void>,
+) => {
+  const original = {
+    list: WebAPIAPI.prototype.getCohortDefinitionList,
+    create: WebAPIAPI.prototype.createCohortDefinition,
+    update: WebAPIAPI.prototype.updateCohortDefinition,
+  };
+  const writes: { method: string; name: string }[] = [];
+  // deno-lint-ignore no-explicit-any
+  const echo = (method: string) => (definition: any) => {
+    writes.push({ method, name: definition.name });
+    return Promise.resolve({ ...definition, id: definition.id || 99 });
+  };
+  try {
+    WebAPIAPI.prototype.getCohortDefinitionList = () =>
+      Promise.resolve(existing as unknown as IWebAPICohortDefinition[]);
+    WebAPIAPI.prototype.createCohortDefinition = echo("create");
+    WebAPIAPI.prototype.updateCohortDefinition = echo("update");
+    await run(writes);
+  } finally {
+    WebAPIAPI.prototype.getCohortDefinitionList = original.list;
+    WebAPIAPI.prototype.createCohortDefinition = original.create;
+    WebAPIAPI.prototype.updateCohortDefinition = original.update;
+  }
+};
+
+Deno.test("creating a cohort definition with a taken name is rejected as a 409 before WebAPI is called", async () => {
+  await withWebApiStubs([{ id: 7, name: "Taken" }], async (writes) => {
+    const error = await assertRejects(
+      () =>
+        createCohortDefinition(
+          TOKEN,
+          DATASET_ID,
+          atlasCohortDefinition("Taken"),
+        ),
+      CohortDefinitionNameConflictError,
+      'A cohort definition named "Taken" already exists',
+    );
+    assertEquals(error.statusCode, 409);
+    assertEquals(writes, []);
+  });
+});
+
+Deno.test("creating a cohort definition with a free name reaches WebAPI", async () => {
+  await withWebApiStubs([{ id: 7, name: "Taken" }], async (writes) => {
+    const result = await createCohortDefinition(
+      TOKEN,
+      DATASET_ID,
+      atlasCohortDefinition("Fresh"),
+    );
+    assertEquals(result.id, 99);
+    assertEquals(writes, [{ method: "create", name: "Fresh" }]);
+  });
+});
+
+Deno.test("renaming a cohort definition to another definition's name is rejected", async () => {
+  await withWebApiStubs([{ id: 7, name: "Taken" }], async (writes) => {
+    await assertRejects(
+      () =>
+        updateCohortDefinition(
+          TOKEN,
+          DATASET_ID,
+          8,
+          atlasCohortDefinition("Taken"),
+        ),
+      CohortDefinitionNameConflictError,
+    );
+    assertEquals(writes, []);
+  });
+});
+
+Deno.test("updating a cohort definition may keep its own name", async () => {
+  await withWebApiStubs([{ id: 7, name: "Taken" }], async (writes) => {
+    await updateCohortDefinition(
+      TOKEN,
+      DATASET_ID,
+      7,
+      atlasCohortDefinition("Taken"),
+    );
+    assertEquals(writes, [{ method: "update", name: "Taken" }]);
   });
 });

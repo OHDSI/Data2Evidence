@@ -33,7 +33,8 @@ const WEBAPI_SUPPORTED_DIALECTS = new Set([
 // trexsql's Quack endpoint inside the same container as WebAPI and the portal.
 const TREXSQL_CONNECTION_STRING = 'jdbc:trexdb://127.0.0.1:9494?disable_ssl=true'
 
-// trex attaches a HANA database read-only as `<databaseCode>__srcdb` (TYPE hana).
+// trex attaches a HANA database as `<databaseCode>__srcdb` (TYPE hana); WebAPI writes cohort and
+// results tables there, so trex must run with TREX_HANA_WRITABLE=true.
 const HANA_SOURCE_CATALOG_SUFFIX = '__srcdb'
 
 type RefreshCacheResult = { success: boolean; databaseCode: string; flowRunId?: string; error?: string }
@@ -361,8 +362,8 @@ export class WebApiSourceService {
   }
 
   // The trexsql catalog WebAPI reads the dataset through, or null for a direct JDBC
-  // source. HANA has no DuckDB cache: trex attaches the HANA database itself,
-  // read-only, as `<databaseCode>__srcdb`. Otherwise a cacheId equal to the
+  // source. HANA has no DuckDB cache: trex attaches the HANA database itself
+  // as `<databaseCode>__srcdb`. Otherwise a cacheId equal to the
   // databaseCode (a dataset transformed from a source row) names the live source
   // connection, not a cache, so it keeps the direct JDBC source.
   private trexsqlCatalog(dataset: Dataset): string | null {

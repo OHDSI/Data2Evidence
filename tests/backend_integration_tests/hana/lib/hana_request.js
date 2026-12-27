@@ -9,7 +9,7 @@
 'use strict'
 
 var _ = require('underscore')
-var request = require('request')
+var request = require('@cypress/request')
 var querystring = require('querystring')
 var assert = require('assert')
 var utils = require('./utils')

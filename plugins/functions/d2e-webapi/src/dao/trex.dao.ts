@@ -89,6 +89,28 @@ export class TrexDAO {
     return { predicates, params: [] };
   }
 
+  private conceptParam(id: number) {
+    if (this.dialect.toLowerCase() !== "hana") {
+      return { ref: "$1", params: [id] };
+    }
+    if (!Number.isSafeInteger(id)) {
+      throw new TypeError("Expected a safe integer concept ID");
+    }
+    return { ref: String(id), params: [] };
+  }
+
+  // HANA folds unquoted aliases to uppercase while DuckDB keeps them as
+  // written, so normalize rows read through lowercase interfaces.
+  // deno-lint-ignore no-explicit-any
+  private async queryLowercase<T>(sql: string, params: any[] = []): Promise<T[]> {
+    const rows: Record<string, unknown>[] = await this.conn.query(sql, params);
+    return rows.map((row) =>
+      Object.fromEntries(
+        Object.entries(row).map(([key, value]) => [key.toLowerCase(), value]),
+      ) as T
+    );
+  }
+
   async getConceptsFromIdentifiers(
     searchConceptIds: number[]
   ): Promise<IWebapiConcept[]> {
@@ -132,7 +154,7 @@ export class TrexDAO {
             from ${this.vocabSchemaName}.concept_ancestor
             where ancestor_concept_id ${ancestorList} and descendant_concept_id ${descendantList};
             `;
-      const result = await this.conn.query(sql, params);
+      const result = await this.queryLowercase<IAncestorsLookup>(sql, params);
       return result;
     } catch (error) {
       console.error(error);
@@ -150,7 +172,7 @@ export class TrexDAO {
             this.vocabSchemaName
           }.concept_recommended WHERE concept_id_1 ${list};
               `;
-      const result = await this.conn.query(sql, params);
+      const result = await this.queryLowercase<IConceptRecommended>(sql, params);
       return result;
     } catch (error) {
       console.error(error);
@@ -175,8 +197,7 @@ export class TrexDAO {
           ${invalidReasonWhereClause}
           `;
 
-      const result = await this.conn.query(sql, params);
-      return result as IConcept[];
+      return await this.queryLowercase<IConcept>(sql, params);
     } catch (error) {
       console.error(error);
       throw error;
@@ -215,8 +236,7 @@ export class TrexDAO {
         order by domain_id, vocabulary_id;
       `;
 
-      const result = await this.conn.query(sql, params);
-      return result as IConcept[];
+      return await this.queryLowercase<IConcept>(sql, params);
     } catch (error) {
       console.error(error);
       throw error;
@@ -232,8 +252,7 @@ export class TrexDAO {
         order by DOMAIN_NAME asc
       `;
 
-      const result = await this.conn.query(sql);
-      return result as IDomain[];
+      return await this.queryLowercase<IDomain>(sql);
     } catch (error) {
       console.error(error);
       throw error;
@@ -250,8 +269,7 @@ export class TrexDAO {
         order by VOCABULARY_NAME asc
       `;
 
-      const result = await this.conn.query(sql);
-      return result as IVocabulary[];
+      return await this.queryLowercase<IVocabulary>(sql);
     } catch (error) {
       console.error(error);
       throw error;
@@ -262,6 +280,7 @@ export class TrexDAO {
     conceptId: number
   ): Promise<IRelatedConceptsFromIdentifier[]> {
     try {
+      const { ref, params } = this.conceptParam(conceptId);
       // Sql referenced from OHDSI WebAPI getRelatedConcepts.sql
       const sql = `
         select distinct * from (
@@ -269,23 +288,23 @@ export class TrexDAO {
             from ${this.vocabSchemaName}.concept_relationship cr
             join ${this.vocabSchemaName}.concept c on cr.CONCEPT_ID_2 = c.CONCEPT_ID
             join ${this.vocabSchemaName}.relationship r on cr.RELATIONSHIP_ID = r.RELATIONSHIP_ID
-            where cr.CONCEPT_ID_1 = $1 and cr.INVALID_REASON IS NULL
+            where cr.CONCEPT_ID_1 = ${ref} and cr.INVALID_REASON IS NULL
             union
             select ANCESTOR_CONCEPT_ID, CONCEPT_NAME, COALESCE(STANDARD_CONCEPT,'N') standard_concept, COALESCE(c.INVALID_REASON,'V') invalid_reason, CONCEPT_CODE, CONCEPT_CLASS_ID, DOMAIN_ID, c.VOCABULARY_ID, c.VALID_START_DATE, c.VALID_END_DATE, 'Has ancestor of' , MIN_LEVELS_OF_SEPARATION relationship_distance
             from ${this.vocabSchemaName}.concept_ancestor ca
             join ${this.vocabSchemaName}.concept c on c.CONCEPT_ID = ca.ANCESTOR_CONCEPT_ID
-            where DESCENDANT_CONCEPT_ID = $1
-            and ANCESTOR_CONCEPT_ID <> $1
+            where DESCENDANT_CONCEPT_ID = ${ref}
+            and ANCESTOR_CONCEPT_ID <> ${ref}
             union 
             select DESCENDANT_CONCEPT_ID, CONCEPT_NAME, COALESCE(STANDARD_CONCEPT,'N') standard_concept, COALESCE(c.INVALID_REASON,'V') invalid_reason, CONCEPT_CODE, CONCEPT_CLASS_ID, DOMAIN_ID, c.VOCABULARY_ID, c.VALID_START_DATE, c.VALID_END_DATE, 'Has descendant of' , MIN_LEVELS_OF_SEPARATION relationship_distance
             from ${this.vocabSchemaName}.concept_ancestor ca
             join ${this.vocabSchemaName}.concept c on c.CONCEPT_ID = ca.DESCENDANT_CONCEPT_ID
-            where ANCESTOR_CONCEPT_ID = $1
-            and DESCENDANT_CONCEPT_ID <> $1
+            where ANCESTOR_CONCEPT_ID = ${ref}
+            and DESCENDANT_CONCEPT_ID <> ${ref}
             union
             select distinct c3.CONCEPT_ID, c3.CONCEPT_NAME,COALESCE(c3.standard_concept,'N') standard_concept, COALESCE(c3.INVALID_REASON,'V') invalid_reason, c3.CONCEPT_CODE, c3.CONCEPT_CLASS_ID, c3.DOMAIN_ID, c3.VOCABULARY_ID, c3.VALID_START_DATE, c3.VALID_END_DATE, CONCAT('Has relation to descendant of : ', RELATIONSHIP_NAME) RELATIONSHIP_NAME, min_levels_of_separation relationship_distance
             from (
-                    select * from ${this.vocabSchemaName}.concept where concept_id = $1
+                    select * from ${this.vocabSchemaName}.concept where concept_id = ${ref}
             ) c1
             join ${this.vocabSchemaName}.concept_ancestor ca1 on c1.concept_id = ca1.ancestor_concept_id
             join ${this.vocabSchemaName}.concept_relationship cr1 on ca1.descendant_concept_id = cr1.concept_id_2 and cr1.relationship_id = 'Maps to' and cr1.invalid_reason IS NULL
@@ -295,8 +314,7 @@ export class TrexDAO {
         order by relationship_distance ASC;
       `;
 
-      const result = await this.conn.query(sql, [conceptId]);
-      return result as IRelatedConceptsFromIdentifier[];
+      return await this.queryLowercase<IRelatedConceptsFromIdentifier>(sql, params);
     } catch (error) {
       console.error(error);
       throw error;
