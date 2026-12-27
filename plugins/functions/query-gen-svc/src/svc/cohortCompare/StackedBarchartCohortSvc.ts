@@ -17,6 +17,7 @@ import {
 } from "../../types";
 import { QueryObject as qo } from "@alp/alp-base-utils";
 import QueryObject = qo.QueryObject;
+import { quoteLiteral } from "../../utils/quoteLiteral";
 
 export class StackedBarChartCohortSvc extends BaseCohortSvc {
     /* 
@@ -179,8 +180,8 @@ export class StackedBarChartCohortSvc extends BaseCohortSvc {
 
                     let dict = {
                         ...cohortdict,
-                        bmkId,
-                        bookmarkname,
+                        bmkId: quoteLiteral(bmkId),
+                        bookmarkname: quoteLiteral(bookmarkname),
                         cohortSubquery,
 
                         // each value in xaxis will have its own context
@@ -245,8 +246,8 @@ export class StackedBarChartCohortSvc extends BaseCohortSvc {
                     let sql = `WITH CohortContext AS (%(cohortSubquery)Q)
                     %(xaxisContext)Q 
                     SELECT
-                    '%(bmkId)UNSAFE' as "cohortId",
-                    '%(bookmarkname)UNSAFE' as "cohortName" 
+                    %(bmkId)UNSAFE as "cohortId",
+                    %(bookmarkname)UNSAFE as "cohortName" 
                     ${otherYAxisInProjection}
                     %(groupBy)Q 
                     FROM CohortContext %(xaxisJoin)Q
