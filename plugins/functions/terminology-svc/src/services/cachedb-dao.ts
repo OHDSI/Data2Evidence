@@ -838,15 +838,12 @@ export class CachedbDAO {
     }
     const client = this.getTrexConnection();
     try {
-      const placeholders = relationshipIds
-        .map((_, index) => `$${index + 1}`)
-        .join(", ");
       const sql = `
       select *
           from ${this.vocabSchemaName}.relationship
-          WHERE relationship_id in (${placeholders})
+          WHERE relationship_id = ANY($1)
           `;
-      const result = await client.query(sql, relationshipIds);
+      const result = await client.query(sql, [relationshipIds]);
       const data = {
         hits: result.rows,
         totalHits: result.rowCount,
@@ -883,17 +880,12 @@ export class CachedbDAO {
   ): Promise<IConceptRecommended[]> {
     const client = this.getTrexConnection();
     try {
-      // TODO: Move searchConceptIds as a sql parameter instead of being in the sql statement itself.
-      // searchConceptIds has to be in sql statement now as trex-sql does not support array sql parameter types
-      // https://github.com/OHDSI/Data2Evidence/issues/1057
       const sql = `
         select concept_id_1, concept_id_2, relationship_id from ${
           this.vocabSchemaName
-        }.concept_recommended WHERE concept_id_1 IN (${searchConceptIds.join(
-          ", ",
-        )});
+        }.concept_recommended WHERE concept_id_1 = ANY($1);
             `;
-      const result = await client.query(sql);
+      const result = await client.query(sql, [searchConceptIds]);
       return result.rows ?? [];
     } catch (error) {
       console.error(error);
@@ -907,18 +899,13 @@ export class CachedbDAO {
     searchConceptIds: number[],
   ): Promise<IConceptAncestor[]> {
     const client = this.getTrexConnection();
-    // TODO: Move searchConceptIds as a sql parameter instead of being in the sql statement itself.
-    // searchConceptIds has to be in sql statement now as trex-sql does not support array sql parameter types
-    // https://github.com/OHDSI/Data2Evidence/issues/1057
     try {
       const sql = `
       select ancestor_concept_id, descendant_concept_id, min_levels_of_separation, max_levels_of_separation from ${
         this.vocabSchemaName
-      }.concept_ancestor WHERE ancestor_concept_id IN (${searchConceptIds.join(
-        ", ",
-      )});
+      }.concept_ancestor WHERE ancestor_concept_id = ANY($1);
       `;
-      const result = await client.query(sql);
+      const result = await client.query(sql, [searchConceptIds]);
       return result.rows ?? [];
     } catch (error) {
       console.error(error);
@@ -934,17 +921,12 @@ export class CachedbDAO {
   ): Promise<IConceptRelationship[]> {
     const client = this.getTrexConnection();
     try {
-      // TODO: Move searchConceptIds as a sql parameter instead of being in the sql statement itself.
-      // searchConceptIds has to be in sql statement now as trex-sql does not support array sql parameter types
-      // https://github.com/OHDSI/Data2Evidence/issues/1057
       const sql = `
         select concept_id_1, concept_id_2, relationship_id, valid_start_date, valid_end_date, invalid_reason from ${
           this.vocabSchemaName
-        }.concept_relationship WHERE concept_id_2 IN (${searchConceptIds.join(
-          ", ",
-        )}) AND relationship_id = ? AND invalid_reason IS NULL;
+        }.concept_relationship WHERE concept_id_2 = ANY($1) AND relationship_id = $2 AND invalid_reason IS NULL;
             `;
-      const result = await client.query(sql, [conceptRelationshipType]);
+      const result = await client.query(sql, [searchConceptIds, conceptRelationshipType]);
       return result.rows;
     } catch (error) {
       console.error(error);

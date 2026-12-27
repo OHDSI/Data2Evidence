@@ -35,7 +35,7 @@ services:
         # No TREXSQL_REF here: a local build uses Dockerfile.v2's default, the
         # lean prod base. docker-compose-devx.yml sets the full-base pin.
         # Local builds pull published plugins from the feed; CI uses plugin-artifacts/.
-        PLUGINS_FROM_REGISTRY: ${PLUGINS_FROM_REGISTRY:-@data2evidence/d2e-ui @data2evidence/d2e-functions @data2evidence/fhir @data2evidence/sibyl @data2evidence/d2e-flows @data2evidence/search-embedding-flow @data2evidence/data-management-flow @data2evidence/hades-flow @data2evidence/loyalty-score-flow @data2evidence/cohort-discovery-flow @data2evidence/eq5d5l-index-calculation-flow @data2evidence/data-transformation-flow}
+        PLUGINS_FROM_REGISTRY: ${PLUGINS_FROM_REGISTRY:-@data2evidence/d2e-ui @data2evidence/etl-ui @data2evidence/etl-functions @data2evidence/d2e-functions @data2evidence/fhir @data2evidence/sibyl @data2evidence/d2e-flows @data2evidence/search-embedding-flow @data2evidence/data-management-flow @data2evidence/hades-flow @data2evidence/loyalty-score-flow @data2evidence/cohort-discovery-flow @data2evidence/eq5d5l-index-calculation-flow @data2evidence/data-transformation-flow}
         # Keep in sync with the `docker build --build-arg WITH_R=true` used to
         # produce the d2e-trex:withr tag above — `docker compose build trex`
         # must also bake R or it silently reverts to an R-less image.
@@ -56,6 +56,8 @@ services:
       - trex:/usr/src/data  # Persist plugins and cache data - must match PLUGINS_PATH
       - flows-dev:/usr/src/flows-dev
       - trex-secrets:/trex-secrets
+      - ./etl/functions:/usr/src/bundled-plugins/etl-functions
+      - ${D2E_FUNCTIONS:-./plugins/functions}/_shared:/usr/src/bundled-plugins/etl-functions/_shared:ro
       - ${D2E_FUNCTIONS:-./plugins/functions}:/usr/src/plugins/d2ef
       # PLUGINS_DEV_PATH resolves /usr/src/bundled-plugins before /usr/src/plugins,
       # so the registry-published d2e-functions there (no /hades-api route) wins

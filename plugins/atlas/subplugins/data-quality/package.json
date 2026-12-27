@@ -20,7 +20,7 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
-    "@ohdsi/atlas-ui": "^0.1.0-20260721210553-c51900d",
+    "atlas3-ui": "3.0.2",
     "vue": "^3.4.0",
     "vuetify": "^3.5.0"
   },

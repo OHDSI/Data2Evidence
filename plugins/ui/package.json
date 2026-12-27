@@ -13,8 +13,6 @@
     "build-all-skip-cache": "bunx nx run-many --targets=build --projects=@portal/components,@portal/plugin --skip-nx-cache && bunx nx run-many --targets=build,build-mri --exclude @portal/components,@portal/plugin --skip-nx-cache && bun build-ui5",
     "build-ui5": "bunx ui5 build -a --clean-dest --dest ./resources/ui5",
     "portal-ui": "bun install; bunx nx build @portal/plugin; bunx nx build @portal/components; bunx nx build portal; bunx nx build-mri portal",
-    "flow": "bun install; bunx nx build @portal/plugin; bunx nx build @portal/components; bunx nx build flow",
-    "analysis": "bun install; bunx nx build @portal/plugin; bunx nx build @portal/components; bunx nx build analysis_flow",
     "prepack": "bun build-all"
   },
   "workspaces": [
@@ -41,24 +39,8 @@
           "target": "/resources/portal"
         },
         {
-          "source": "/flow",
-          "target": "/resources/flow"
-        },
-        {
-          "source": "/mapping",
-          "target": "/resources/mapping"
-        },
-        {
-          "source": "/resources/concept-mapping",
-          "target": "/resources/concept-mapping"
-        },
-        {
           "source": "/resources/concept-sets",
           "target": "/resources/concept-sets"
-        },
-        {
-          "source": "/resources/analysis-ui",
-          "target": "/resources/analysis-ui"
         },
         {
           "source": "/jobs",
@@ -126,31 +108,6 @@
         }
       ],
       "uiplugins": {
-        "etl": [
-          {
-            "type": "app",
-            "visible": true,
-            "name": "ETL",
-            "nameI18nKey": "UI_PLUGIN_ETL",
-            "route": "etl",
-            "pluginPath": "/flow/lifecycles.js",
-            "requiredRoles": [
-              "SYSTEM_ADMIN"
-            ],
-            "data": {
-              "dnBaseUrl": "https://$$FQDN$$/",
-              "mappingSuggestion": true
-            }
-          },
-          {
-            "type": "app",
-            "autoMount": true,
-            "visible": false,
-            "name": "Concepts",
-            "pluginPath": "/resources/concept-sets/lifecycles.js",
-            "route": "concepts"
-          }
-        ],
         "researcher": [
           {
             "visible": true,
@@ -176,19 +133,6 @@
               "RESEARCHER"
             ],
             "route": "cohorts"
-          },
-          {
-            "visible": true,
-            "type": "app",
-            "name": "Analysis",
-            "nameI18nKey": "UI_PLUGIN_ANALYSIS",
-            "route": "analysis",
-            "pluginPath": "/resources/analysis-ui/lifecycles.js",
-            "featureFlag": "strategus",
-            "defaultEnabled": true,
-            "requiredRoles": [
-              "RESEARCHER"
-            ]
           },
           {
             "name": "Kaplan-Meier",
@@ -371,21 +315,6 @@
             "visible": true,
             "pluginPath": "plugins/SystemAdmin/Jobs/module",
             "route": "jobs"
-          },
-          {
-            "type": "app",
-            "name": "ETL",
-            "nameI18nKey": "UI_PLUGIN_ETL",
-            "visible": true,
-            "route": "etl",
-            "pluginPath": "/flow/lifecycles.js",
-            "requiredRoles": [
-              "SYSTEM_ADMIN"
-            ],
-            "data": {
-              "dnBaseUrl": "https://$$FQDN$$/",
-              "mappingSuggestion": false
-            }
           },
           {
             "name": "Setup",

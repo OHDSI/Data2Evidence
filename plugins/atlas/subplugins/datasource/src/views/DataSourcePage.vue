@@ -61,7 +61,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AtlasCard, AtlasList, AtlasListItem, AtlasPageShell } from '@ohdsi/atlas-ui'
+import { AtlasCard, AtlasList, AtlasListItem, AtlasPageShell } from 'atlas3-ui'
 import DataSourceDescription from './DataSourceDescription.vue'
 import DataSourcePicker from '../components/DataSourcePicker.vue'
 import { useDataSourceOptions } from '../composables/useDataSourceOptions'

@@ -333,7 +333,7 @@ def _require_fhir_mapping_table(mapping_dao, mapping_schema: str) -> None:
     This plugin is a lineage *consumer*: it only ever appends key-map rows for the
     measurements it computed, on top of a mapping schema/table that the upstream
     EQ5D5L-to-OMOP-Observation FHIR->OMOP pipeline (FhirMappingNode, see
-    plugins/flows/data_transformation/dataflow_ui_plugin/nodes.py) must already have
+    etl/flows/data_transformation/dataflow_ui_plugin/nodes.py) must already have
     created by writing the 5 dimension observation rows. It deliberately does not
     create the schema/table itself - a missing one means that prerequisite ETL run
     hasn't happened for this dataset, which should fail loudly here rather than be

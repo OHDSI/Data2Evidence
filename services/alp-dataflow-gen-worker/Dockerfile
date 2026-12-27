@@ -63,7 +63,7 @@ COPY plugins/flows/search_embedding /src/plugins/flows/search_embedding
 RUN stage_group search_embedding search-embedding-flow
 COPY plugins/flows/base /src/plugins/flows/base
 RUN stage_group base d2e-flows
-COPY plugins/flows/data_transformation /src/plugins/flows/data_transformation
+COPY etl/flows/data_transformation /src/plugins/flows/data_transformation
 RUN stage_group data_transformation data-transformation-flow
 
 # Stage each plugin's manifests, lockfiles, and provisioning scripts.
@@ -105,12 +105,12 @@ COPY \
     /staged/hades-flow/baked/
 # data-transformation-flow
 COPY \
-    plugins/flows/data_transformation/pyproject.toml \
-    plugins/flows/data_transformation/pixi.lock \
-    plugins/flows/data_transformation/renv.lock \
-    plugins/flows/data_transformation/renv.aarch64.lock \
-    plugins/flows/data_transformation/setup_assets.sh \
-    plugins/flows/data_transformation/setup_r.sh \
+    etl/flows/data_transformation/pyproject.toml \
+    etl/flows/data_transformation/pixi.lock \
+    etl/flows/data_transformation/renv.lock \
+    etl/flows/data_transformation/renv.aarch64.lock \
+    etl/flows/data_transformation/setup_assets.sh \
+    etl/flows/data_transformation/setup_r.sh \
     /staged/data-transformation-flow/baked/
 # d2e-flows
 COPY \

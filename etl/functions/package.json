@@ -1,0 +1,271 @@
+{
+  "name": "@data2evidence/etl-functions",
+  "version": "0.0.99",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "cd etl && deno task test",
+    "prebuild": "cp package.json package.org.json",
+    "build": "tbuild .",
+    "stage": "node scripts/prepare.mjs"
+  },
+  "devDependencies": {
+    "@trex/cli": "latest"
+  },
+  "trex": {
+    "functions": {
+      "init": [
+        {
+          "function": "/perseus-init",
+          "imports": "/perseus-init/deno.json",
+          "env": "perseus"
+        },
+        {
+          "function": "/white-rabbit-init",
+          "imports": "/white-rabbit-init/deno.json",
+          "env": "white-rabbit"
+        }
+      ],
+      "api": [
+        {
+          "source": "/data-mapping",
+          "function": "/data-mapping",
+          "imports": "/data-mapping/deno.json",
+          "env": "data-mapping"
+        },
+        {
+          "source": "/concept-mapping",
+          "function": "/concept-mapping",
+          "env": "concept-mapping",
+          "imports": "/concept-mapping/deno.json"
+        },
+        {
+          "source": "/backend",
+          "function": "/perseus",
+          "env": "perseus",
+          "imports": "/perseus/deno.json"
+        },
+        {
+          "source": "/white-rabbit",
+          "function": "/white-rabbit",
+          "env": "white-rabbit",
+          "imports": "/white-rabbit/deno.json"
+        },
+        {
+          "source": "/etl-api",
+          "function": "/etl",
+          "imports": "/etl/deno.json",
+          "env": "etl"
+        }
+      ],
+      "env": {
+        "_shared": {
+          "DB_SVC__IDP_SUBJECT_PROP": "sub",
+          "DB_SVC__LOG_LEVEL": "info",
+          "DB_SVC__PATH": "/alpdb",
+          "DISABLE_SSL": "TRUE",
+          "HANA__READ_ROLE": "TENANT_READ_ROLE",
+          "LB__LOG_LEVEL": "${LB__LOG_LEVEL:-FINE}",
+          "PG__READ_ROLE": "postgres_tenant_read_role",
+          "IDP__ALP_SVC__CLIENT_ID": "${LOGTO__D2E_SVC__CLIENT_ID:-${LOGTO__ALP_SVC__CLIENT_ID}}",
+          "IDP__ALP_SVC__CLIENT_SECRET": "${LOGTO__D2E_SVC__CLIENT_SECRET:-${LOGTO__ALP_SVC__CLIENT_SECRET}}",
+          "IDP__SCOPE": "https://alp-default",
+          "IDP_SUBJECT_PROP": "sub",
+          "MINIO__ACCESS_KEY": "${MINIO__ACCESS_KEY:-root}",
+          "MINIO__ENDPOINT": "${MINIO__ENDPOINT:-${PROJECT_NAME:-d2e}-minerva-s3}",
+          "MINIO__PORT": "${MINIO__PORT:-9000}",
+          "MINIO__REGION": "${MINIO__REGION:-ap-southeast-1}",
+          "MINIO__SECRET_KEY": "${MINIO__SECRET_KEY}",
+          "MINIO__SSL": "${MINIO__SSL:-false}",
+          "NODE_ENV": "${NODE_ENV:-development}",
+          "PROJECT_NAME": "${PROJECT_NAME:-d2e}",
+          "PG__DB_NAME": "${PG_DB_NAME:-alp}",
+          "TREX__STRATEGUS_RESULTS_DB_NAME": "${TREX__STRATEGUS_RESULTS_DB_NAME:-strategus_results}",
+          "PG__DEBUG": "${PG_DEBUG:-1}",
+          "PG__HOST": "${PG_HOST:-${PROJECT_NAME:-d2e}-minerva-postgres-1}",
+          "PG__SSL": "${PG__SSL:-false}",
+          "PG__MAX_POOL": 10,
+          "PG__MIN_POOL": 0,
+          "PG__PORT": "${PG_PORT:-5432}",
+          "PG__IDLE_TIMEOUT_IN_MS": 1000,
+          "PG__DIALECT": "postgresql",
+          "LOCAL_DEBUG": "false",
+          "isHttpTestRun": "${isHttpTestRun}",
+          "HTTPTEST_DB_DIALECT": "${HTTPTEST_DB_DIALECT}",
+          "SQL_QUERY_TEMPLATES": "${SQL_QUERY_TEMPLATES:-}"
+        },
+        "white-rabbit": {
+          "PG_ADMIN_PASSWORD": "${PG_ADMIN_PASSWORD}",
+          "PG_ADMIN_USER": "${PG_ADMIN_USER:-alp_pg_admin_user}",
+          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}",
+          "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
+          "PG_SCHEMA": "white_rabbit"
+        },
+        "concept-mapping": {},
+        "perseus": {
+          "PG_ADMIN_PASSWORD": "${PG_ADMIN_PASSWORD}",
+          "PG_ADMIN_USER": "${PG_ADMIN_USER:-alp_pg_admin_user}",
+          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}",
+          "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
+          "PG_SCHEMA": "perseus"
+        },
+        "data-mapping": {
+          "OPENAI_API_KEY": "${OPENAI_API_KEY:-null}",
+          "AZURE_OPENAI_API_KEY": "${AZURE_OPENAI_API_KEY:-null}",
+          "AZURE_OPENAI_API_VERSION": "${AZURE_OPENAI_API_VERSION:-null}",
+          "AZURE_OPENAI_API_INSTANCE_NAME": "${AZURE_OPENAI_API_INSTANCE_NAME:-null}",
+          "AZURE_OPENAI_API_DEPLOYMENT_NAME": "${AZURE_OPENAI_API_DEPLOYMENT_NAME:-null}",
+          "AI_MODEL": "${AI_MODEL:-null}"
+        },
+        "etl": {
+          "PREFECT_API_URL": "${PREFECT_API_URL:-https://${PROJECT_NAME:-d2e}-dataflow-gen-1.${TLS__INTERNAL__DOMAIN:-d2e.local}:41120/d2e/api}",
+          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}",
+          "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
+          "PG_ADMIN_USER": "${PG_ADMIN_USER:-alp_pg_admin_user}",
+          "PG_ADMIN_PASSWORD": "${PG_ADMIN_PASSWORD}",
+          "IDP__ALP_DATA_CLIENT_ID": "${LOGTO__D2E_DATA__CLIENT_ID}",
+          "IDP__ALP_DATA__CLIENT_SECRET": "${LOGTO__D2E_DATA__CLIENT_SECRET}",
+          "DATAFLOW_TEMPLATE_REPO_URL": "${DATAFLOW_TEMPLATE_REPO_URL:-https://github.com/data2evidence/templates.git}",
+          "DATAFLOW_TEMPLATE_BRANCH": "${DATAFLOW_TEMPLATE_BRANCH:-main}",
+          "TREX__STRATEGUS_RESULTS_DB_NAME": "${TREX__STRATEGUS_RESULTS_DB_NAME:-strategus_results}",
+          "FHIR_STRUCTURE_MAP_TEMPLATE_REPO_URL": "${FHIR_STRUCTURE_MAP_TEMPLATE_REPO_URL:-https://github.com/data2evidence/templates.git}",
+          "FHIR_STRUCTURE_MAP_TEMPLATE_REPO_BRANCH": "${FHIR_STRUCTURE_MAP_TEMPLATE_REPO_BRANCH:-csafreen/fhir_structure_maps}"
+        }
+      },
+      "roles": {},
+      "scopes": [
+        {
+          "path": "^/backend/api/(.*)",
+          "scopes": [
+            "perseus.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/white-rabbit/api/(.*)",
+          "scopes": [
+            "whiteRabbit.read",
+            "whiteRabbit.post"
+          ],
+          "httpMethods": [
+            "GET",
+            "POST"
+          ]
+        },
+        {
+          "path": "^/concept-mapping",
+          "scopes": [
+            "conceptmapping.read",
+            "conceptmapping.post"
+          ],
+          "httpMethods": [
+            "GET",
+            "POST"
+          ]
+        },
+        {
+          "path": "^/etl-api/dataflow/(.*)",
+          "scopes": [
+            "dataflowmgmt.dataflow.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/etl-api/dataflow(.*)",
+          "scopes": [
+            "dataflowmgmt.dataflow.add"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "path": "^/etl-api/dataflow/node/file/list$",
+          "scopes": [
+            "portal.supabaseStorage.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/etl-api/dataflow/node/file$",
+          "scopes": [
+            "portal.supabaseStorage.write"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "path": "^/etl-api/dataflow/node/file$",
+          "scopes": [
+            "portal.supabaseStorage.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/etl-api/dataflow/node/file$",
+          "scopes": [
+            "portal.supabaseStorage.delete"
+          ],
+          "httpMethods": [
+            "DELETE"
+          ]
+        },
+        {
+          "path": "^/etl-api/dataflow/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+          "scopes": [
+            "dataflowmgmt.dataflow.delete"
+          ],
+          "httpMethods": [
+            "DELETE"
+          ]
+        },
+        {
+          "path": "^/etl-api/dataflow/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+          "scopes": [
+            "dataflowmgmt.dataflow.revision.delete"
+          ],
+          "httpMethods": [
+            "DELETE"
+          ]
+        },
+        {
+          "path": "^/etl-api/runs/[0-9a-fA-F-]{36}$",
+          "scopes": [
+            "dataflowmgmt.prefect.flowRun.add"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "path": "^/etl-api/runs/test$",
+          "scopes": ["dataflowmgmt.prefect.testRun.add"],
+          "httpMethods": ["POST"]
+        },
+        {
+          "path": "^/etl-api(.*)",
+          "scopes": [
+            "jobplugins"
+          ]
+        },
+        {
+          "path": "^/data-mapping",
+          "scopes": [
+            "datamapping.post"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        }
+      ]
+    }
+  }
+}
