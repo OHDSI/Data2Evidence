@@ -632,6 +632,8 @@ spec:
                   key: EXCLUDE_ANALYSIS_IDS
             - name: HANA_HINT
               value: USE_HEX_PLAN
+            - name: TREX_HANA_WRITABLE
+              value: "true"
             - name: GATEWAY__IDP_AUTH_TYPE
               value: logto
             - name: GATEWAY__IDP_SUBJECT_PROP
