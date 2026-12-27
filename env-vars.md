@@ -78,7 +78,7 @@ The `network-api` function (`plugins/functions/network-api`) is inactive until t
 
 ### Coordinated Trex updates
 
-Use a Trex build supporting the new settings before enabling them. In Compose
+Enforcement requires a Trex build supporting these settings. New installations set the required flag and version 1 during initialization. In Compose
 set the variables on the Trex service. Helm uses the same names in global.secrets.
 Restart the replicas at each step and check gateway health.
 

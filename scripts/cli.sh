@@ -310,7 +310,9 @@ EOF
             echo TREX_ROOT_KEY=$(openssl rand -base64 32) >> $DOTENV_FILE
             echo TREX__OIDC__WEBAPI_CLIENT_SECRET=$(random-password $DEFAULT_PASSWORD_LENGTH) >> $DOTENV_FILE
             echo AI_CONFIG_ENCRYPTION_KEY=$(openssl rand -base64 32) >> $DOTENV_FILE
+            echo FHIR__API_KEY_REQUIRED=true >> $DOTENV_FILE
             echo FHIR__API_KEY=$(random-password $DEFAULT_PASSWORD_LENGTH) >> $DOTENV_FILE
+            echo TREX_AUTHENTICATOR_VERSION=1 >> $DOTENV_FILE
             echo TREX_AUTHENTICATOR_PASSWORD=$(random-password $DEFAULT_PASSWORD_LENGTH) >> $DOTENV_FILE
             # A fresh installation has no Logto users to carry over.
             echo D2E_IDP=trex >> $DOTENV_FILE

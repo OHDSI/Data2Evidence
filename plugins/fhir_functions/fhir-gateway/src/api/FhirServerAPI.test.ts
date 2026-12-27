@@ -15,7 +15,7 @@ Deno.test("protected readiness and repeated search filters use gateway credentia
       assert.equal(config.maxRedirects, 0);
       urls.push(axios.getUri(config));
       if (!config.url?.endsWith("/health")) {
-        assert.equal(config.headers.get("X-FHIR-API-Key"), "current");
+        if (config.headers.get("X-FHIR-API-Key") !== "current") throw new Error("gateway rejected");
         assert.equal(config.headers.get("Authorization"), "Bearer user");
       }
       return { status: 200, data: [], statusText: "OK", config, headers: {} };
@@ -28,7 +28,7 @@ Deno.test("protected readiness and repeated search filters use gateway credentia
       { "x-FhIr-API-kEy": "client", "AUTHORIZATION": "client" });
     assert.deepEqual(new URL(urls[2]).searchParams.getAll("_lastUpdated[]"), ["ge2020-01-01", "lt2021-01-01"]);
     env.FHIR__API_KEY = "expired";
-    await assert.rejects(api.healthCheck(), /expired/);
+    await assert.rejects(api.healthCheck(), /gateway rejected/);
   } finally {
     axios.defaults.adapter = original;
     [services.fhirServer, env.FHIR__API_KEY] = saved;
