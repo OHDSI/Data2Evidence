@@ -1410,7 +1410,7 @@ jobs:
     # build-args -- the last of which is the one CI actually builds from, so a
     # bump that misses it changes nothing here. Not in docker-success's needs yet — promote it once it has
     # passed on three consecutive runs.
-    needs: [setup, build_images, build_trex_image, build_plugins, build_e2e_image]
+    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins, build_e2e_image]
     runs-on: ubuntu-24.04
     env:
       # Use the same non-default HTTPS port for the legacy seed, upgrade and browser.
@@ -1872,7 +1872,7 @@ jobs:
   # freshly-built run_tag images + ui-tgz. Runs on develop merges, manual dispatch, and
   # PRs that touch the e2e harness (changes_e2e) — never on unrelated PRs.
   test_e2e_idp:
-    needs: [setup, build_images, build_trex_image, build_plugins]
+    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins]
     if: |
       needs.setup.outputs.is_develop_push == 'true' ||
       github.event_name == 'workflow_dispatch' ||
