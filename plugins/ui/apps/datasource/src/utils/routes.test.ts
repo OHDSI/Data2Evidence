@@ -6,9 +6,9 @@ describe('routes', () => {
     expect(pluginSourceHash('a b')).toBe('#/plugins/datasources/a%20b')
   })
 
-  const webapi = { id: 'abc', canViewReports: true, canViewDataQuality: true, hasWebApiSource: true }
-  const noCdm = { id: 'abc', canViewReports: false, canViewDataQuality: true, hasWebApiSource: false }
-  const locked = { id: 'abc', canViewReports: false, canViewDataQuality: false, hasWebApiSource: true }
+  const webapi = { id: 'abc', canViewReports: true, canViewDataQuality: true, isNoCdm: false }
+  const noCdm = { id: 'abc', canViewReports: false, canViewDataQuality: true, isNoCdm: true }
+  const locked = { id: 'abc', canViewReports: false, canViewDataQuality: false, isNoCdm: false }
   const dq = 'plugin:data-quality:dashboard'
 
   it('keeps the open Atlas3 report only when reports are available', () => {
@@ -19,7 +19,7 @@ describe('routes', () => {
     expect(sourceTargetHash(locked, '#/datasources/old/dashboard')).toBe('#/plugins/datasources/abc')
   })
 
-  it('shows data quality on the plugin page for a source without a WebAPI source', () => {
+  it('shows data quality on the plugin page for a No CDM source', () => {
     expect(reportHash(noCdm, dq)).toBe(`#/plugins/datasources/abc/${dq}`)
     expect(reportHash(noCdm, 'person')).toBe('#/plugins/datasources/abc')
     expect(reportHash(webapi, dq)).toBe(`#/datasources/abc/${dq}`)

@@ -89,11 +89,11 @@ const sidebar = useSidebarGroups(props.hasPermission)
 
 const current = computed(() => opts.sources.value.find(s => s.id === props.sourceKey) ?? null)
 
-// Only data quality of a source without a WebAPI source is shown here; anything else falls back to Description.
+// Only No CDM data quality is shown here; anything else falls back to Description.
 const activeReport = computed(() => {
   const source = current.value
   const report = props.report
-  return report && isDataQualityItem(report) && source?.canViewDataQuality && !source.hasWebApiSource
+  return report && isDataQualityItem(report) && source?.canViewDataQuality && source.isNoCdm
     ? report
     : DESCRIPTION_REPORT
 })

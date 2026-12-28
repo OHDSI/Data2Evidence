@@ -56,14 +56,9 @@ it("shows the No CDM actions in the designed order and labels, upload first", ()
   expect(screen.getByText("ACTION_SELECTOR__DELETE_DATASET").dataset.danger).toBe("true");
 });
 
-it("puts the upload right after Run data quality for a CDM data source", () => {
+it("offers no upload on a CDM data source", () => {
   show({ id: "d1", type: "webapi" });
-  expect(values()).toEqual(["data-quality", "upload-data-quality", "metadata", "delete"]);
-});
-
-it("offers no upload on types Atlas doesn't list", () => {
-  show({ id: "d1", type: "study" });
-  expect(values()).not.toContain("upload-data-quality");
+  expect(values()).toEqual(["data-quality", "metadata", "delete"]);
 });
 
 it("hides the upload from users who aren't system admins", () => {

@@ -16,6 +16,7 @@ import {
 } from "../src/services/DqdUploadService.ts";
 
 const DATASET = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
+const NO_CDM_DATASET = { id: DATASET, schemaOption: "no_cdm" };
 const UPLOADER = { username: "alex", id: "sub-1" };
 // A real DQD row shape, trimmed.
 const ROW = {
@@ -98,7 +99,7 @@ Deno.test("content checks tell a corrupted file from one that isn't DQD output",
 });
 
 Deno.test("upload stores the file as a completed DQD run tagged with the dataset and uploader", async () => {
-  using _dataset = stub(PortalServerAPI.prototype, "getDataset", () => Promise.resolve({ id: DATASET }));
+  using _dataset = stub(PortalServerAPI.prototype, "getDataset", () => Promise.resolve(NO_CDM_DATASET));
   using store = stub(PrefectAPI.prototype, "createCompletedRunWithArtifact", () => Promise.resolve("run-1"));
   const service = new DqdUploadService(() => Promise.resolve({ status: "clean" }));
 
@@ -115,8 +116,8 @@ Deno.test("upload stores the file as a completed DQD run tagged with the dataset
   });
 });
 
-Deno.test("upload stores nothing for a blocked file, a scanner outage, a bad file or an unknown dataset", async () => {
-  let dataset: () => Promise<unknown> = () => Promise.resolve({ id: DATASET });
+Deno.test("upload stores nothing for a blocked file, a scanner outage, a bad file, a CDM data source or an unknown dataset", async () => {
+  let dataset: () => Promise<unknown> = () => Promise.resolve(NO_CDM_DATASET);
   using _dataset = stub(PortalServerAPI.prototype, "getDataset", () => dataset());
   using store = stub(PrefectAPI.prototype, "createCompletedRunWithArtifact", () => Promise.resolve("run-1"));
   const scanned = (status: "infected" | "unavailable") =>
@@ -128,6 +129,10 @@ Deno.test("upload stores nothing for a blocked file, a scanner outage, a bad fil
   assertEquals(await codeOf(() => scanned("unavailable").upload(DATASET, file(), UPLOADER, "t")), "scan-unavailable");
   const clean = new DqdUploadService(() => Promise.resolve({ status: "not-scanned" }));
   assertEquals(await codeOf(() => clean.upload(DATASET, file("{}"), UPLOADER, "t")), "invalid");
+  dataset = () => Promise.resolve({ id: DATASET, type: "webapi", schemaOption: "existing_cdm" });
+  assertEquals(await codeOf(() => clean.upload(DATASET, file(), UPLOADER, "t")), "not-no-cdm");
+  dataset = () => Promise.resolve(null);
+  assertEquals(await codeOf(() => clean.upload(DATASET, file(), UPLOADER, "t")), "dataset-not-found");
   dataset = () => Promise.reject(Object.assign(new Error("Not Found"), { response: { status: 404 } }));
   assertEquals(await codeOf(() => clean.upload(DATASET, file(), UPLOADER, "t")), "dataset-not-found");
   dataset = () => Promise.reject(Object.assign(new Error("Bad gateway"), { response: { status: 502 } }));
