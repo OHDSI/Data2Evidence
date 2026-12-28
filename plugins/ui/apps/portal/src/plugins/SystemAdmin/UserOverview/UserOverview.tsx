@@ -47,7 +47,7 @@ import EditTenantRoleDialog from "./EditTenantRoleDialog/EditTenantRoleDialog";
 import AddUserDialog from "./AddUserDialog/AddUserDialog";
 import { ChangeUserPasswordDialog } from "./ChangeUserPasswordDialog/ChangeUserPasswordDialog";
 import { MoreActionButton } from "./MoreActionButton";
-import { ConfirmActionDialog } from "./ConfirmActionDialog";
+import { ConfirmActionDialog } from "../../../components/ConfirmActionDialog/ConfirmActionDialog";
 import { withNames } from "../../../utils/withNames";
 import { DataSourcePermissionDialog } from "./DataSourcePermissionDialog/DataSourcePermissionDialog";
 import env from "../../../env";
