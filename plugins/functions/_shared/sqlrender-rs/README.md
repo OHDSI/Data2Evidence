@@ -1,6 +1,6 @@
 # SQLRender backends for D2E
 
-The shared HANA translator reads `SQL_TRANSLATOR`. The default `legacy` mode
+The shared HANA translator reads `SQL_TRANSLATOR`. The default mode is `sqlrender-rs`. The `legacy` mode
 uses the regex translator without initializing either Rust backend. In `shadow`
 and `sqlrender-rs` modes, `SQLRENDER_BACKEND` selects the implementation at worker startup.
 
@@ -34,10 +34,8 @@ SQLRENDER_BACKEND=native deno test --allow-ffi --preload "$preload" $(node -p "r
 
 ## Vendored WASM fallback
 
-`shadow` is safe to enable. `sqlrender-rs` is not yet safe to enable globally: `SQL_TRANSLATOR`
-is in the shared function env, and catalog/config queries (`%s` placeholders, HANA system views)
-fail until they move out of translation, as do statements with constructs
-sqlrender-rs does not map yet.
+`legacy` (the regex translator) and `shadow` (legacy's result, with sqlrender-rs's compared and
+logged) stay selectable for one release.
 
 - Source: https://github.com/p-hoffmann/sqlrender-rs, branch `main`, commit
   `7b85c9f7a8738159cd9a86a30769d8fb41a7094d`

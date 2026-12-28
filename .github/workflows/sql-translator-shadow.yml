@@ -1,13 +1,14 @@
 name: SQL translator shadow run
 
 # Runs the DuckDB/PostgreSQL HTTP tests four times, with SQL_TRANSLATOR set to
-# legacy, shadow, sqlrender-rs (every function) and sqlrender-rs for
-# analytics-svc only (sqlrender-rs-analytics), and compares the runs:
+# legacy, shadow, sqlrender-rs (the default, every function) and sqlrender-rs
+# for analytics-svc only (sqlrender-rs-analytics), and compares the runs:
 # - shadow must be invisible: the WebAssembly translator loads, shadow events
 #   are logged, and every test that passes under legacy passes under shadow.
-#   The report job fails otherwise. Text differences never fail it.
-# - sqlrender-rs is informational: tests whose outcome or responses differ
-#   from legacy are listed with the construct sqlrender-rs could not translate.
+# - sqlrender-rs must pass every test that passes under legacy, which stays
+#   selectable for one release and keeps its leg here.
+#   The report job fails otherwise. Text and response differences never fail
+#   it; they are listed with the construct sqlrender-rs could not translate.
 # Also runs the HANA HTTP tests, which take no translation.
 #
 # The functions come from this checkout (docker-compose-local.yml mounts
@@ -22,6 +23,8 @@ on:
       - "plugins/functions/_shared/alp-base-utils/src/**"
       - "plugins/functions/_shared/alp-config-utils/src/**"
       - "plugins/functions/_shared/sqlrender-rs/**"
+      - "plugins/functions/package.json"
+      - "docker-compose.yml"
       - "plugins/functions/analytics-svc/src/main.ts"
       - "plugins/functions/analytics-svc/src/api/controllers/**"
       - "plugins/functions/analytics-svc/src/dao/**"

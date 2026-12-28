@@ -145,7 +145,7 @@ function getDistinctValuesFromData(
         jsonWalk
     );
 
-    const searchQueryWhereCondition = ` ${aliasedExpr} LIKE_REGEXPR '${escapeStringLiteral(searchQuery)}' FLAG 'i'`;
+    const searchQueryWhereCondition = ` ${aliasedExpr} LIKE_REGEXPR '${escapeStringLiteral(escapeRegex(searchQuery))}' FLAG 'i'`;
     let whereConditions = "";
     if (aliasedDefAttrFilter) {
         if (aliasedDefInterFilter) {
@@ -390,7 +390,7 @@ const AND_SEPARATOR = " AND ";
  *
  * Examples of patterns removed:
  * - AND (@REF.CONCEPT_NAME) LIKE_REGEXPR '__EMPTY_SEARCH__' FLAG 'i'
- * - AND JARO_SIMILARITY(lower(R.CONCEPT_NAME), lower('__EMPTY_SEARCH__')) >= 0.65
+ * - AND lower(R.CONCEPT_NAME) LIKE lower('%__EMPTY_SEARCH__%') ESCAPE '!'
  * - WHERE CONTAINS (RCD.cohort_definition_name, '%__EMPTY_SEARCH__%', FUZZY (0.5))
  */
 function removeEmptySearchCondition(sql: string): string {
@@ -471,9 +471,7 @@ function getDistinctValuesFromReference(
 
     let placeholderAliasMap = <PholderTableMapType>{
         "@REF": "R",
-        "@SEARCH_QUERY": searchQuery
-            ? escapeStringLiteral(searchQuery)
-            : EMPTY_SEARCH_PLACEHOLDER,
+        ...getSearchPlaceholders(searchQuery),
         "@RESULT_COHORT_DEF": "RCD",
         "@CDM_COHORT_DEF": "CCD"
     };
@@ -493,7 +491,7 @@ function getDistinctValuesFromReference(
     const aliasedRefFilter = attrRefExpression
         ? ` WHERE ${replacePlaceholderWithCustomString(
               placeholderAliasMap,
-              referenceFilter
+              markSearchOperators(referenceFilter)
           )} `
         : "";
     const refTextSelect = useRefText
@@ -519,6 +517,36 @@ function getDistinctValuesFromReference(
 
 function escapeStringLiteral(value: string): string {
     return String(value).replace(/'/g, "''");
+}
+
+function escapeRegex(value: string): string {
+    return String(value).replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+}
+
+function escapeLike(value: string): string {
+    return String(value).replace(/[!%_]/g, "!$&");
+}
+
+function getSearchPlaceholders(searchQuery: string) {
+    const literal = (escape: (value: string) => string) =>
+        searchQuery
+            ? escapeStringLiteral(escape(searchQuery))
+            : EMPTY_SEARCH_PLACEHOLDER;
+    return {
+        "@SEARCH_QUERY": literal(String),
+        "@SEARCH_QUERY_REGEX": literal(escapeRegex),
+        "@SEARCH_QUERY_LIKE": literal(escapeLike),
+    };
+}
+
+/**
+ * The search text is matched literally, so its escaping depends on the operator
+ * that the configured filter uses around @SEARCH_QUERY.
+ */
+function markSearchOperators(referenceFilter: string): string {
+    return referenceFilter
+        .replace(/(\bLIKE_REGEXPR\s+')@SEARCH_QUERY'/gi, "$1@SEARCH_QUERY_REGEX'")
+        .replace(/'%@SEARCH_QUERY%'(?=\s*\)?\s+ESCAPE\s+'!')/gi, "'%@SEARCH_QUERY_LIKE%'");
 }
 
 function getDescriptionExpression(baseEntity: string, placeholderTableMap: PholderTableMapType) {

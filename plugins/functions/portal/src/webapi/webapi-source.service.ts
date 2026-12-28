@@ -43,10 +43,6 @@ type RefreshCacheResult = { success: boolean; databaseCode: string; flowRunId?: 
 export class WebApiSourceService {
   private readonly logger = createLogger(this.constructor.name)
 
-  // dataset id -> most recent cache flow run. In-memory only: a portal restart
-  // loses it, and getCacheStatus then reports "no active job" rather than lying
-  // about a build it cannot see. Callers re-trigger, which is idempotent.
-  private readonly cacheFlowRuns = new Map<string, string>()
   // dataset id -> a refreshCache start that has not settled yet.
   private readonly cacheFlowStarts = new Map<string, Promise<RefreshCacheResult>>()
 
@@ -184,35 +180,22 @@ export class WebApiSourceService {
 
   private async startCacheFlowRun(datasetId: string, authToken?: string): Promise<RefreshCacheResult> {
     const databaseCode = sanitizeIdForCacheId(datasetId)
-    const activeRunId = await this.activeCacheFlowRun(datasetId, authToken)
-    if (activeRunId) {
-      this.logger.info(`Cache flow run ${activeRunId} for ${datasetId} is still in flight; not starting another`)
-      return { success: true, databaseCode, flowRunId: activeRunId }
+    const latest = await this.jobPluginsApi.getLatestCacheFlowRun(datasetId, authToken)
+    // An unreadable state may belong to a run that is still writing.
+    if (latest?.state === 'RUNNING' || latest?.state === 'UNKNOWN') {
+      if (!latest.flowRunId) {
+        return { success: false, databaseCode, error: 'Could not check for a running cache build' }
+      }
+      this.logger.info(`Cache flow run ${latest.flowRunId} for ${datasetId} is ${latest.state}; not starting another`)
+      return { success: true, databaseCode, flowRunId: latest.flowRunId }
     }
     try {
-      const { flowRunId } = await this.jobPluginsApi.createCacheFlowRun(datasetId, authToken)
-      this.cacheFlowRuns.set(datasetId, flowRunId)
+      const { flowRunId } = await this.jobPluginsApi.createCacheFlowRun(
+        datasetId, authToken, latest?.flowRunId ?? null
+      )
       return { success: true, databaseCode, flowRunId }
     } catch (error) {
       return { success: false, databaseCode, error: (error as Error).message }
-    }
-  }
-
-  // Only a run known to be over frees the dataset for a new one. A state that
-  // cannot be read may belong to a run that is still writing, so it is kept.
-  private async activeCacheFlowRun(datasetId: string, authToken?: string): Promise<string | undefined> {
-    const flowRunId = this.cacheFlowRuns.get(datasetId)
-    if (!flowRunId) return undefined
-    try {
-      const { state, pruned } = await this.jobPluginsApi.getFlowRunState(flowRunId, authToken)
-      if (state === 'COMPLETED' || state === 'FAILED' || pruned) return undefined
-      if (state === 'UNKNOWN') {
-        this.logger.warn(`Cache flow run ${flowRunId} state unreadable; treating it as still in flight`)
-      }
-      return flowRunId
-    } catch (error) {
-      this.logger.warn(`Cache flow run ${flowRunId} state unreadable; treating it as still in flight: ${error}`)
-      return flowRunId
     }
   }
 
@@ -255,41 +238,43 @@ export class WebApiSourceService {
   // Snapshot the cache build state for a dataset. Callers poll this and decide when
   // it is safe to query the cache catalog.
   //
-  // trexsql reports whether the cache file exists and is attached; the flow run this
-  // portal started (in-memory, so lost on restart) only adds whether a build is in
-  // flight or failed. If trexsql cannot be asked, a completed run stands in for it.
+  // A live attachment is required, but a copy can attach before it finishes.
+  // Check Prefect for any writer, including builds started by other workers.
+  // An attached cache with no known run (e.g. pruned history) is ready.
   // The file checked is the one refreshCache builds, not the row's cache_id, which
   // can differ (see JobPluginsApi.createCacheFlowRun).
   async getCacheStatus(datasetId: string, authToken?: string): Promise<{
     ready: boolean
+    cacheStatusAvailable: boolean
     cacheExists: boolean
     cacheAttached: boolean
     lastModified: number | null
     activeJobStatus?: string | null
     lastJobError?: string | null
   }> {
-    const flowRunId = this.cacheFlowRuns.get(datasetId)
-    const run = flowRunId ? await this.jobPluginsApi.getFlowRunState(flowRunId, authToken) : null
-    const state = run && !run.pruned ? run.state : null
-    const runCompleted = state === 'COMPLETED'
-
     let file: { cacheExists: boolean; cacheAttached: boolean; lastModified?: number | null } | null = null
     try {
       file = await this.webApiSourceApi.getCacheFileStatus(datasetId, sanitizeIdForCacheId(datasetId), authToken)
-    } catch (error) {
-      this.logger.warn(`trexsql cache status unreadable for ${datasetId}: ${error}`)
+    } catch {
+      this.logger.warn(`trexsql cache status unreadable for ${datasetId}`)
     }
 
-    const cacheExists = file ? !!file.cacheExists : runCompleted
-    const cacheAttached = file ? !!file.cacheAttached : runCompleted
+    // Read after the file: a file seen here always has its run visible in Prefect.
+    const run = await this.jobPluginsApi.getLatestCacheFlowRun(datasetId, authToken)
+    const state = run?.state ?? null
+    const runCompleted = state === 'COMPLETED'
+
+    const cacheExists = file?.cacheExists === true
+    const cacheAttached = file?.cacheAttached === true
     const fileModified = file?.cacheExists ? file.lastModified ?? null : null
     return {
+      cacheStatusAvailable: typeof file?.cacheExists === 'boolean' && typeof file?.cacheAttached === 'boolean',
       ready: cacheExists && cacheAttached && (state === null || runCompleted),
       cacheExists,
       cacheAttached,
-      lastModified: fileModified ?? (runCompleted ? run!.endTime : null),
+      lastModified: fileModified ?? (cacheExists && runCompleted ? run!.endTime : null),
       activeJobStatus: state,
-      lastJobError: state === 'FAILED' ? `Cache flow run ${flowRunId} failed` : null,
+      lastJobError: state === 'FAILED' ? `Cache flow run ${run!.flowRunId} failed` : null,
     }
   }
 

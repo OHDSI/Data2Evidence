@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "d2e-flow-client"
+version = "0.1.0"
+requires-python = ">=3.12"
+description = "D2E flow utilities for locked worker environments"
+license = "Apache-2.0"
+
+# The consumer's Pixi lock supplies the scientific and database dependencies.
+# Retain the current imports so existing flows need no source changes.
+[tool.setuptools]
+packages = ["_shared_flow_utils", "_shared_flow_utils.api", "_shared_flow_utils.dao", "_shared_flow_utils.logger"]
+
+[tool.setuptools.package-data]
+_shared_flow_utils = ["sql_scripts/*/*.sql"]

@@ -14,6 +14,7 @@ interface FlowRunParams {
   parameters: object;
   schedule?: string | null;
   tags?: string[];
+  idempotencyKey?: string;
 }
 
 export const datasetIdTag = (datasetId: string) => `dataset_id:${datasetId}`;
@@ -194,6 +195,29 @@ export class PrefectAPI {
     }
   }
 
+  async getLatestFlowRunByTag(tag: string, excludeStates: FLOW_RUN_STATE_TYPES[] = []) {
+    const errorMessage = "Error while getting latest flow run by tag";
+    try {
+      const options = this.createOptions("POST", {
+        sort: "START_TIME_DESC",
+        limit: 1,
+        flow_runs: {
+          tags: { all_: [tag] },
+          ...(excludeStates.length ? { state: { type: { not_any_: excludeStates } } } : {}),
+        },
+      });
+      const response = await fetch(`${this.baseURL}/flow_runs/filter`, options);
+      if (!response.ok) {
+        throw new Error(`${errorMessage}: ${response.statusText}`);
+      }
+      const result = await response.json();
+      return result[0] ?? null;
+    } catch (error) {
+      console.error(`${errorMessage}: ${error}`);
+      throw error;
+    }
+  }
+
   async getFlowRunsArtifacts(ids: string[]) {
     const errorMessage = `Error while getting prefect artifacts by flow run ids: ${ids}`;
     try {
@@ -230,6 +254,7 @@ export class PrefectAPI {
     parameters: object,
     schedule = null,
     tags: string[] = [],
+    idempotencyKey?: string,
   ) {
     console.log(`Executing flow run ${name}...`);
     const message = `Flow run '${name}' has started from trex function`;
@@ -241,6 +266,7 @@ export class PrefectAPI {
       parameters,
       schedule,
       tags,
+      idempotencyKey,
     });
   }
 
@@ -252,6 +278,7 @@ export class PrefectAPI {
     parameters,
     schedule = null,
     tags = [],
+    idempotencyKey,
   }: FlowRunParams) {
     const errorMessage = "Error while executing flow run";
     const candidate = typeof deploymentName !== "string";
@@ -275,6 +302,7 @@ export class PrefectAPI {
       // Prefect adds the deployment's tags to these.
       ...(tags.length > 0 ? { tags } : {}),
       infrastructure_document_id: infrastructureDocId,
+      ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
       empirical_policy: {
         retries: 0,
         retry_delay: 0,

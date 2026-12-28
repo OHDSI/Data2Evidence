@@ -16,3 +16,6 @@ FROM --platform=linux/arm64 ghcr.io/data2evidence/logto-with-logto-schema@sha256
 # TARGETARCH (amd64 | arm64) is set by buildx per leg; only the selected stage
 # is pulled and built.
 FROM base-${TARGETARCH}
+
+# Use the grants from this checkout even when the upstream base predates them.
+COPY --chmod=0644 to-replace/core/d2e-grants.mjs to-replace/core/grant-retry.mjs /etc/logto/packages/core/

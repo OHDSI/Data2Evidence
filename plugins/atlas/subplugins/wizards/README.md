@@ -13,11 +13,10 @@ The Wizards app provides template-based cohort creation with a 4-step guided wor
 
 ## Tech Stack
 
-- React 18
+- Vue 3 with Pinia (state) and Vuetify / `@d2e/ui` components
 - TypeScript
-- Single-SPA (micro-frontend framework)
-- Vite (build tool)
-- React Hook Form (form management)
+- Single-SPA via `single-spa-vue` (micro-frontend framework)
+- Vite (build tool), Vitest (tests)
 
 ## Development
 
@@ -77,10 +76,13 @@ The app is registered as an Atlas3 plugin in `plugins/atlas/plugins.standalone.j
 ```
 wizards/
 ├── src/
-│   ├── lifecycles.tsx      # Single-SPA entry point
-│   ├── App.tsx             # Root component
-│   ├── context/            # React Context for state
+│   ├── lifecycles.ts       # Single-SPA entry point
+│   ├── main.ts             # Standalone development entry (index.html)
+│   ├── App.vue             # Root component
+│   ├── stores/             # Pinia stores (wizard state, portal props)
+│   ├── composables/        # Form state and dashboard flow
 │   ├── components/         # UI components
+│   ├── __tests__/          # Shared test helpers, and the refactor snapshots (see refactor-snapshots/README.md)
 │   ├── config/             # Wizard definitions
 │   ├── types/              # TypeScript types
 │   └── utils/              # Helper functions
@@ -92,8 +94,8 @@ wizards/
 ## Architecture
 
 - **Single-SPA Integration**: Exports bootstrap, mount, unmount and update lifecycle functions; update keeps the mount props (see `src/utils/parcelLifecycles.ts`)
-- **State Management**: React Context API
-- **Form Handling**: React Hook Form
+- **State Management**: Pinia (`src/stores/`)
+- **Form Handling**: `useWizardForm` (`src/composables/useWizardForm.ts`)
 - **Authentication**: Handled by the Atlas3 host, which passes `getToken` in the mount props
 - **Authorization**: lists only the datasets where the user has the STUDY_RESEARCHER role (src/api/atlasSourceApi.ts)
 

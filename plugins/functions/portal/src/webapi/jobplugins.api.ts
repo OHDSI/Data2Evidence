@@ -5,9 +5,11 @@ import { sanitizeIdForCacheId } from '../dataset/entity/dataset.entity.ts'
 
 export type CacheFlowState = 'RUNNING' | 'COMPLETED' | 'FAILED' | 'UNKNOWN'
 
-const TERMINAL_FAILURE = new Set(['FAILED', 'CRASHED', 'CANCELLED', 'CANCELLING', 'TIMEDOUT'])
+export type CacheFlowRun = { flowRunId: string | null; state: CacheFlowState; endTime: number | null }
+
+const TERMINAL_FAILURE = new Set(['FAILED', 'CRASHED', 'CANCELLED', 'TIMEDOUT'])
 const IN_FLIGHT = new Set([
-  'PENDING', 'SCHEDULED', 'RUNNING', 'RETRYING', 'PAUSED', 'LATE', 'RESUMING', 'AWAITINGRETRY',
+  'PENDING', 'SCHEDULED', 'RUNNING', 'CANCELLING', 'RETRYING', 'PAUSED', 'LATE', 'RESUMING', 'AWAITINGRETRY',
 ])
 
 // Prefect exposes a run's state twice with different casing: state.type is
@@ -58,12 +60,13 @@ export class JobPluginsApi {
   async createCacheFlowRun(
     datasetId: string,
     authToken?: string,
+    previousFlowRunId: string | null = null,
   ): Promise<{ flowRunId: string }> {
     const url = `${this.baseUrl}/cachedb/create-file`
     const res = await fetch(url, {
       method: 'POST',
       headers: this.headers(authToken),
-      body: JSON.stringify({ datasetId, cacheId: sanitizeIdForCacheId(datasetId) }),
+      body: JSON.stringify({ datasetId, cacheId: sanitizeIdForCacheId(datasetId), previousFlowRunId }),
     })
     if (!res.ok) {
       throw new Error(`Failed to start cache flow for ${datasetId}: ${res.status} ${await res.text()}`)
@@ -78,33 +81,28 @@ export class JobPluginsApi {
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`)
   }
 
-  async getFlowRunState(
-    flowRunId: string,
-    authToken?: string,
-  ): Promise<{ state: CacheFlowState; endTime: number | null; pruned?: boolean }> {
-    const url = `${this.baseUrl}/cachedb/results/${flowRunId}`
-    const res = await fetch(url, { method: 'GET', headers: this.headers(authToken) })
-    if (!res.ok) {
-      this.logger.warn(`Flow run ${flowRunId} state unreadable: ${res.status}`)
-      return { state: 'UNKNOWN', endTime: null }
-    }
-    // jobplugins' getFlowRunResults returns Prefect's result[0], which is undefined when
-    // the run has been pruned from Prefect's history — express then sends a 200 with an
-    // EMPTY body, and res.json() throws a SyntaxError on it. Read as text first so an
-    // empty/unparseable body degrades to UNKNOWN instead of throwing. An empty body
-    // is flagged as pruned: unlike a failed read, that run is known to be gone.
-    const text = await res.text()
-    if (!text) {
-      this.logger.warn(`Flow run ${flowRunId} state unreadable: empty response body`)
-      return { state: 'UNKNOWN', endTime: null, pruned: true }
-    }
-    let flowRun: unknown
+  // Prefer an in-flight writer, including one still cancelling. Otherwise use
+  // the latest run or null if none exist. A failed lookup is UNKNOWN.
+  async getLatestCacheFlowRun(datasetId: string, authToken?: string): Promise<CacheFlowRun | null> {
+    const unknown: CacheFlowRun = { flowRunId: null, state: 'UNKNOWN', endTime: null }
     try {
-      flowRun = JSON.parse(text)
-    } catch {
-      this.logger.warn(`Flow run ${flowRunId} state unreadable: invalid JSON response`)
-      return { state: 'UNKNOWN', endTime: null }
+      const url = `${this.baseUrl}/cachedb/latest/${sanitizeIdForCacheId(datasetId)}`
+      const res = await fetch(url, { method: 'GET', headers: this.headers(authToken) })
+      if (!res.ok) {
+        await res.body?.cancel()
+        this.logger.warn(`Latest cache flow run for ${datasetId} unreadable: ${res.status}`)
+        return unknown
+      }
+      const { flowRun } = await res.json()
+      if (flowRun === null) return null
+      return {
+        flowRunId: flowRun.id,
+        state: normalizeFlowState(flowRun),
+        endTime: parseEndTime(flowRun),
+      }
+    } catch (error) {
+      this.logger.warn(`Latest cache flow run for ${datasetId} unreadable: ${error}`)
+      return unknown
     }
-    return { state: normalizeFlowState(flowRun), endTime: parseEndTime(flowRun) }
   }
 }
