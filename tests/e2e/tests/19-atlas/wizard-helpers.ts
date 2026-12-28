@@ -1,8 +1,7 @@
-import * as fs from 'fs'
-import * as path from 'path'
 import { expect, acceptAtlasLicense, getBearerToken } from '../fixtures'
 import type { Browser, Locator, Page, Route } from '@playwright/test'
 import { MINUTE_1 } from '../const'
+import { target } from '../target'
 
 /**
  * Shared setup for the Atlas wizard tests (plugins/atlas/subplugins/wizards, Analysis -> Wizard).
@@ -21,14 +20,48 @@ import { MINUTE_1 } from '../const'
 
 export const WIZARD_URL = '/atlas/#/analysis/x/wizards/wizards'
 
-const WIZARDS_CONFIG = JSON.parse(fs.readFileSync(path.join(__dirname, 'wizards-config.json'), 'utf8'))
+export const ON_HANA = target.name === 'hana'
+
+export const COMMON_WIZARD_IDS = [
+  'calculate-incidence',
+  'calculate-prevalence',
+  'calculate-mortality',
+  'cross-sectional-demographics'
+]
+const WIZARD_IDS = [
+  ...COMMON_WIZARD_IDS,
+  'table1',
+  ...(ON_HANA ? ['loss-to-follow-up', '30-day-readmission', 'length-of-stay'] : [])
+]
+export const WIZARD_NAMES = [
+  'Calculate Incidence',
+  'Calculate Prevalence',
+  'Calculate Mortality',
+  'Cross sectional Demographics',
+  ...(ON_HANA ? ['Loss to Follow-up (LTFU)', '30-day readmission rate', 'Length of stay (LOS)'] : [])
+]
+
+export const REQUIRED_ONLY_ON_HANA = [
+  'Gender',
+  'Ethnicity',
+  'Race',
+  'Systolic Blood Pressure',
+  'Diastolic Blood Pressure',
+  'Pulse Rate',
+  'Respiratory Rate'
+]
+export const fieldLabel = (name: string) => (ON_HANA && REQUIRED_ONLY_ON_HANA.includes(name) ? `${name} *` : name)
+
 const PA_CONFIG_SERVICE = '/d2e/pa-config-svc/services/config.xsjs'
 
-async function loadWizardsIntoDemoDataset(page: Page): Promise<() => Promise<void>> {
-  const token = await getBearerToken(page)
-  if (!token) throw new Error('Cannot load the wizards: bearer token is missing')
-  const headers = { authorization: `Bearer ${token}` }
+export async function keepDemoDatasetConfig(page: Page): Promise<() => Promise<void>> {
+  const authorization = async () => {
+    const token = await getBearerToken(page)
+    if (!token) throw new Error('Cannot keep the Demo dataset configuration: bearer token is missing')
+    return { authorization: `Bearer ${token}` }
+  }
 
+  const headers = await authorization()
   const datasets = await page.request.get('/d2e/system-portal/dataset/list?role=researcher', { headers })
   expect(datasets.ok(), `dataset list returned ${datasets.status()}`).toBe(true)
   const demo = ((await datasets.json()) as { studyDetail?: { name?: string }; paConfigId?: string }[]).find(
@@ -43,15 +76,15 @@ async function loadWizardsIntoDemoDataset(page: Page): Promise<() => Promise<voi
   expect(current.ok(), `getAdminConfig returned ${current.status()}`).toBe(true)
   const { config, meta } = await current.json()
 
-  const activate = async (nextConfig: unknown) => {
+  return async () => {
     const response = await page.request.post(PA_CONFIG_SERVICE, {
-      headers,
+      headers: await authorization(),
       data: {
         action: 'activate',
         configId: meta.configId,
         configName: meta.configName,
         dependentConfig: meta.dependentConfig,
-        config: nextConfig
+        config
       }
     })
     const body = await response.json().catch(() => null)
@@ -60,9 +93,6 @@ async function loadWizardsIntoDemoDataset(page: Page): Promise<() => Promise<voi
       `activate returned ${response.status()} ${JSON.stringify(body)}`
     ).toBeTruthy()
   }
-
-  await activate({ ...config, wizardsConfig: WIZARDS_CONFIG })
-  return () => activate(config)
 }
 
 export const DASHBOARD_CODES_URL = '**/system-portal/dataset/dashboard-codes**'
@@ -72,30 +102,17 @@ export const fakeDashboardCodes = (names: string[]) => (route: Route) =>
 
 export type WizardSession = { page: Page; close: () => Promise<void> }
 
-export async function openWizardSession(browser: Browser): Promise<WizardSession> {
+export async function openWizardSession(browser: Browser, wizardIds = WIZARD_IDS): Promise<WizardSession> {
   const context = await browser.newContext({ ignoreHTTPSErrors: true })
-  await context.route(
-    DASHBOARD_CODES_URL,
-    fakeDashboardCodes(WIZARDS_CONFIG.wizards.map((wizard: { id: string }) => wizard.id))
-  )
+  await context.route(DASHBOARD_CODES_URL, fakeDashboardCodes(wizardIds))
   const page = await context.newPage()
   await page.goto('/d2e/portal')
   await page.locator('input[name="identifier"]').fill('admin')
   await page.locator('input[name="password"]').fill('Updatepassword12345')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByText('Demo dataset').first()).toBeVisible({ timeout: MINUTE_1 })
-  const restoreConfig = await loadWizardsIntoDemoDataset(page)
   await acceptAtlasLicense(page)
-  return {
-    page,
-    close: async () => {
-      try {
-        await restoreConfig()
-      } finally {
-        await context.close()
-      }
-    }
-  }
+  return { page, close: () => context.close() }
 }
 
 export async function loadWizardPage(page: Page) {

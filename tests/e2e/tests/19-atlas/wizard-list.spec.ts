@@ -5,6 +5,7 @@ import {
   loadWizardPage,
   openWizardList,
   openWizardSession,
+  WIZARD_NAMES,
   type WizardSession
 } from './wizard-helpers'
 
@@ -55,16 +56,11 @@ test('shows the intro text, search, view toggle and data source', async () => {
   await expect(dataSourcePicker()).toHaveValue('Demo dataset')
 })
 
-test('lists the four wizards for this surface, and not Table 1', async () => {
+test('lists the wizards for this surface, and not Table 1', async () => {
   const { page } = session
   const cards = page.getByRole('button', { name: /^Select .* wizard$/ })
-  await expect(cards).toHaveCount(4)
-  for (const name of [
-    'Calculate Incidence',
-    'Calculate Prevalence',
-    'Calculate Mortality',
-    'Cross sectional Demographics'
-  ]) {
+  await expect(cards).toHaveCount(WIZARD_NAMES.length)
+  for (const name of WIZARD_NAMES) {
     await expect(page.getByRole('button', { name: `Select ${name} wizard` })).toBeVisible()
   }
   await expect(page.getByRole('button', { name: 'Select Table 1 wizard' })).toHaveCount(0)
@@ -105,7 +101,7 @@ test.describe('wizards without a dashboard in the data source', () => {
     await expect(page.getByText('No wizards available')).toHaveCount(0)
     fail = false
     await page.getByRole('button', { name: 'Retry' }).click()
-    await expect(cards()).toHaveCount(4)
+    await expect(cards()).toHaveCount(WIZARD_NAMES.length)
   })
 })
 
@@ -135,7 +131,7 @@ test('list view and grid view show the same wizards', async () => {
   const view = page.getByRole('group', { name: 'Wizard view' })
   await view.getByRole('button', { name: 'List view' }).click()
   await expect(view.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('button', { name: /^Select .* wizard$/ })).toHaveCount(4)
+  await expect(page.getByRole('button', { name: /^Select .* wizard$/ })).toHaveCount(WIZARD_NAMES.length)
   await expect(page.getByRole('button', { name: 'Select Calculate Mortality wizard' })).toContainText(
     'Calculate Mortality'
   )
@@ -189,7 +185,7 @@ test.describe('loading and failures (faked server answers)', () => {
     )
     fail = false
     await page.getByRole('button', { name: 'Retry' }).click()
-    await expect(page.getByRole('button', { name: /^Select .* wizard$/ })).toHaveCount(4)
+    await expect(page.getByRole('button', { name: /^Select .* wizard$/ })).toHaveCount(WIZARD_NAMES.length)
   })
 
   test('says when the data sources cannot be loaded, and still lists the wizards', async () => {
@@ -198,7 +194,7 @@ test.describe('loading and failures (faked server answers)', () => {
     await loadWizardPage(page)
     await expect(page.getByText('Unable to load data sources')).toBeVisible()
     await expectNoSources()
-    await expect(page.getByRole('button', { name: /^Select .* wizard$/ })).toHaveCount(4)
+    await expect(page.getByRole('button', { name: /^Select .* wizard$/ })).toHaveCount(WIZARD_NAMES.length)
   })
 
   test('says when there are no data sources', async () => {
@@ -259,7 +255,7 @@ test.describe('choosing a data source (a second source is faked)', () => {
       await page.getByRole('option', { name: 'Demo dataset' }).click()
       await expect(dataSourcePicker()).toHaveValue('Demo dataset')
       expect(await page.evaluate(() => localStorage.getItem('selectedVocabulary'))).toBe(demoKey)
-      await expect(page.getByRole('button', { name: /^Select .* wizard$/ })).toHaveCount(4)
+      await expect(page.getByRole('button', { name: /^Select .* wizard$/ })).toHaveCount(WIZARD_NAMES.length)
     } finally {
       await page.evaluate(key => key && localStorage.setItem('selectedVocabulary', key), demoKey)
     }

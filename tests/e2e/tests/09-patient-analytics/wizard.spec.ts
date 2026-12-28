@@ -8,6 +8,7 @@ import {
 } from '../fixtures'
 import type { Page } from '@playwright/test'
 import { MINUTE_1, MINUTE_2, MINUTE_5 } from '../const'
+import { keepDemoDatasetConfig } from '../19-atlas/wizard-helpers'
 
 // Shinylive runs Python in WebAssembly, which only boots in a secure context.
 // The self-signed local/CI cert isn't treated as secure by default, so mark the
@@ -141,6 +142,14 @@ async function ensureAdminDatasetPermission(page: Page) {
   )
 }
 
+let restoreDemoDatasetConfig: (() => Promise<void>) | undefined
+
+test.afterEach(async () => {
+  const restore = restoreDemoDatasetConfig
+  restoreDemoDatasetConfig = undefined
+  await restore?.()
+})
+
 test(TEST_NAME, async ({ page }) => {
   // Provisioning a dataset + a cold first Shiny build + Shinylive render is slow.
   test.setTimeout(20 * 60 * 1000)
@@ -236,6 +245,7 @@ test(TEST_NAME, async ({ page }) => {
     await page.locator('input[name="password"]').fill('Updatepassword12345')
     await page.getByRole('button', { name: 'Sign in' }).click()
     await openAdminPortalFromAtlas(page)
+    restoreDemoDatasetConfig = await keepDemoDatasetConfig(page)
     await page.getByRole('link', { name: 'Setup' }).click()
 
     await page

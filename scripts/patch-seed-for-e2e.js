@@ -60,5 +60,25 @@ content = content.replaceAll(
                         "initial": true,`
 );
 
+const WIZARDS_DIR = path.join(__dirname, "../plugins/atlas/subplugins/wizards");
+const WIZARDS_FILES = {
+  paConfigDuckdb: "wizards-config.json",
+  paConfig: "wizards-config-hana-lean.json",
+};
+
+for (const [configName, wizardsFile] of Object.entries(WIZARDS_FILES)) {
+  const wizardsConfig = JSON.parse(fs.readFileSync(path.join(WIZARDS_DIR, wizardsFile), "utf8"));
+  const configStart = new RegExp(`^const ${configName} = \\{\\n(?:    "wizardsConfig": .*\\n)?`, "gm");
+  const matches = content.match(configStart) ?? [];
+  if (matches.length !== 1) {
+    console.error(`Error: expected one "const ${configName} = {" in ${SEED_FILE}, found ${matches.length}`);
+    process.exit(1);
+  }
+  content = content.replace(
+    configStart,
+    () => `const ${configName} = {\n    "wizardsConfig": ${JSON.stringify(wizardsConfig)},\n`
+  );
+}
+
 fs.writeFileSync(SEED_FILE, content, "utf8");
-console.log("Patched seed file: replaced Age with monthOfBirth in categories arrays, set monthOfBirth initial to true");
+console.log("Patched seed file: replaced Age with monthOfBirth in categories arrays, set monthOfBirth initial to true, added the wizards");

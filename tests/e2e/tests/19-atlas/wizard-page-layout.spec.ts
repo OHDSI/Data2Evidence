@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures'
 import type { Page, Route } from '@playwright/test'
-import { openWizardList, openWizardSession, type WizardSession } from './wizard-helpers'
+import { COMMON_WIZARD_IDS, ON_HANA, openWizardList, openWizardSession, type WizardSession } from './wizard-helpers'
 
 /**
  * data2evidence/project#156: the Wizard as its own Atlas menu page, as the Helm chart's Atlas config
@@ -55,7 +55,7 @@ async function openForm(page: Page) {
 }
 
 test.beforeAll(async ({ browser }) => {
-  session = await openWizardSession(browser)
+  session = await openWizardSession(browser, COMMON_WIZARD_IDS)
   await session.page.setViewportSize(VIEWPORT)
 })
 
@@ -80,6 +80,7 @@ test.describe('as its own Atlas page (Helm chart config)', () => {
   })
 
   test('the form sits in a white card with page margins', async () => {
+    test.skip(ON_HANA, 'The screenshot is of the Postgres form; the HANA form has more required fields')
     const { page } = session
     await openOwnPageList(page)
     await openForm(page)
