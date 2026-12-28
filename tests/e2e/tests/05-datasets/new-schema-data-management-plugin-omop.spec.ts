@@ -32,6 +32,7 @@ test(TEST_NAME, async ({ page, target }) => {
   await page.getByRole('option', { name: 'omop5-4 [data_management_plugin]' }).click()
   await page.getByRole('combobox', { name: 'Data exploration configuration' }).click()
   await page.getByRole('option', { name: target.paConfigName, exact: true }).click()
+  await page.getByRole('textbox', { name: 'Data source code' }).click()
   await page.getByRole('textbox', { name: 'Data source code' }).fill(randomString)
   await page.getByRole('dialog', { name: 'Add data source' }).getByRole('button', { name: 'Add data source' }).click()
   // Close the "Dataset Created" notification dialog

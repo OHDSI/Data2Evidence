@@ -206,42 +206,6 @@ async function postCreate(body: Record<string, unknown>) {
   }
 }
 
-Deno.test("create accepts a metadata-only No CDM dataset", async () => {
-  const { captured, createCalls, createInput } = await postCreate({
-    schemaOption: "no_cdm",
-    tenantId: "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
-    detail: { name: "External results" },
-    visibilityStatus: "HIDDEN",
-    dashboards: [],
-    attributes: [],
-    tags: [],
-  });
-
-  assertEquals(captured.statusCode, 200);
-  assertEquals(createCalls, 1);
-  assertEquals(createInput, {
-    id: (createInput as { id: string }).id,
-    type: undefined,
-    tokenDatasetCode: "TOKEN_1",
-    schemaOption: "no_cdm",
-    dialect: null,
-    databaseCode: null,
-    schemaName: null,
-    vocabSchemaName: null,
-    resultsSchemaName: null,
-    dataModel: null,
-    plugin: null,
-    tenantId: "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
-    paConfigId: null,
-    visibilityStatus: "HIDDEN",
-    detail: { name: "External results" },
-    dashboards: [],
-    attributes: [],
-    tags: [],
-    fhirDatasetId: undefined,
-  });
-});
-
 async function postCreateCdm(body: Record<string, unknown>) {
   const hasDatasetStub = stub(PortalAPI.prototype, "hasDataset", () => Promise.resolve(false));
   const createStub = stub(PortalAPI.prototype, "createDataset", () => Promise.resolve({ id: "new-id" }));
@@ -299,6 +263,42 @@ Deno.test("create omits load_csvs when loadCsvs is not a boolean", async () => {
 
   assertEquals(captured.statusCode, 200);
   assertEquals("load_csvs" in flowOptions!, false);
+});
+
+Deno.test("create accepts a metadata-only No CDM dataset", async () => {
+  const { captured, createCalls, createInput } = await postCreate({
+    schemaOption: "no_cdm",
+    tenantId: "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+    detail: { name: "External results" },
+    visibilityStatus: "HIDDEN",
+    dashboards: [],
+    attributes: [],
+    tags: [],
+  });
+
+  assertEquals(captured.statusCode, 200);
+  assertEquals(createCalls, 1);
+  assertEquals(createInput, {
+    id: (createInput as { id: string }).id,
+    type: undefined,
+    tokenDatasetCode: "TOKEN_1",
+    schemaOption: "no_cdm",
+    dialect: null,
+    databaseCode: null,
+    schemaName: null,
+    vocabSchemaName: null,
+    resultsSchemaName: null,
+    dataModel: null,
+    plugin: null,
+    tenantId: "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+    paConfigId: null,
+    visibilityStatus: "HIDDEN",
+    detail: { name: "External results" },
+    dashboards: [],
+    attributes: [],
+    tags: [],
+    fhirDatasetId: undefined,
+  });
 });
 
 Deno.test("create rejects a request for a cache dataset", async () => {
