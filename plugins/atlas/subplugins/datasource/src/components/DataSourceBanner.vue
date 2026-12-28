@@ -19,9 +19,12 @@
       <h1 class="ds-banner__title">
         {{ title }}
       </h1>
-      <p class="ds-banner__desc">
-        {{ description }}
-      </p>
+      <!-- The description is Markdown written by an admin; raw HTML in it is not rendered. -->
+      <div
+        class="ds-banner__desc"
+        data-testid="ds-banner-desc"
+        v-html="descriptionHtml"
+      />
     </div>
   </div>
 </template>
@@ -32,11 +35,15 @@ const settledLogos = new Set<string>()
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import MarkdownIt from 'markdown-it'
 
 const props = defineProps<{ title?: string; description?: string; logoUrl?: string }>()
 
 const logoSettled = ref(!props.logoUrl || settledLogos.has(props.logoUrl))
 watch(() => props.logoUrl, url => { logoSettled.value = !url || settledLogos.has(url) })
+
+const md = new MarkdownIt({ html: false })
+const descriptionHtml = computed(() => md.render(props.description ?? ''))
 
 const ready = computed(() => !!props.title && logoSettled.value)
 
@@ -93,6 +100,32 @@ function onLogoDone(): void {
   font-size: 18px;
   line-height: 1.5;
   color: var(--ds-text, #595757);
+}
+/* v-html content isn't matched by scoped styles, so these need :deep(). */
+.ds-banner__desc :deep(p) {
+  margin: 0 0 0.5em;
+}
+.ds-banner__desc :deep(> :last-child) {
+  margin-bottom: 0;
+}
+.ds-banner__desc :deep(a) {
+  color: var(--ds-primary, #000080);
+  text-decoration: underline;
+}
+.ds-banner__desc :deep(ul),
+.ds-banner__desc :deep(ol) {
+  display: block;
+  padding-left: 1.5em;
+  margin: 0 0 0.5em;
+}
+.ds-banner__desc :deep(ul) {
+  list-style: disc;
+}
+.ds-banner__desc :deep(ol) {
+  list-style: decimal;
+}
+.ds-banner__desc :deep(li) {
+  display: list-item;
 }
 @media (max-width: 1100px) {
   .ds-banner { min-height: 176px; padding: 32px 40px; gap: 28px; }

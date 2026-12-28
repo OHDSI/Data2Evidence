@@ -302,7 +302,10 @@ export class DemoService {
         this.logger.info(
           `Cache reports ready for dataset ${dataset.id}: ${JSON.stringify(lastStatus)}`
         );
-        await this.waitForCacheToSettle(portalAPI, dataset.id);
+        // Without a known run the file is the only sign that a copy has finished.
+        if (lastStatus.activeJobStatus !== "COMPLETED") {
+          await this.waitForCacheToSettle(portalAPI, dataset.id);
+        }
         return lastStatus;
       }
       if (
