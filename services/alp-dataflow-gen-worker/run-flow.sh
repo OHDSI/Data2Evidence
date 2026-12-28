@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Per-flow-run launcher for the D2E process worker. The worker execs this
-# directly as the flow run's command (argv[0]); it must end in `exec` so
-# Prefect signals reach the engine.
+# Per-flow-run launcher for the D2E process worker. The worker runs this
+# directly as the flow run's command (argv[0]). It ends by exec-ing
+# run-in-group.sh, which starts the flow and, when Prefect cancels the run,
+# stops every process the flow started (#3870).
 #
 # Usage: run-flow.sh <plugin-short-name> [environment]
 #   e.g. "run-flow.sh loyalty-score-flow", "run-flow.sh data-transformation-flow ner"
@@ -156,10 +157,10 @@ if [ -n "$run_src" ]; then
     | (cd "$run_dir" && tar -xf -) \
     || run_fail "applying run overlay $run_src failed"
   echo "run-flow: RUN OVERLAY runs/$run_id applied to a private copy of $plugin_dir at $run_dir" >&2
-  # The flow still runs via exec below, so its pid, signals and exit status are
-  # exactly those of a normal run (the worker kills this pid on cancellation,
-  # escalating to SIGKILL). A detached watcher removes the copy once that pid
-  # is gone, which also covers SIGKILL.
+  # The flow is started below exactly as in a normal run, so its signals and
+  # exit status are those of a normal run (the worker kills this script's pid on
+  # cancellation, escalating to SIGKILL). A detached watcher removes the copy
+  # once this script's pid is gone, which also covers SIGKILL.
   launcher_pid=$$
   (
     trap '' HUP INT TERM
@@ -181,6 +182,6 @@ env_name="${env_override:-default}"
 cd "$plugin_dir"
 # The dual-source studies image must support rollback to D2E Discovery too.
 if [[ "$name" == cohort-discovery-flow && "$env_name" == default && -x /app/sibyl/run-studies.sh ]]; then
-  exec /app/sibyl/run-studies.sh "$name" prefect flow-run execute
+  exec /app/run-in-group.sh /app/sibyl/run-studies.sh "$name" prefect flow-run execute
 fi
-exec pixi run $pixi_mode -e "$env_name" --manifest-path "$manifest" prefect flow-run execute
+exec /app/run-in-group.sh pixi run $pixi_mode -e "$env_name" --manifest-path "$manifest" prefect flow-run execute

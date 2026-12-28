@@ -37,12 +37,10 @@ export class CachedbService {
       flowName,
       parameters,
       null,
-      {
-        tags: [cacheTag(cacheId)],
-        ...(previousFlowRunId !== undefined
-          ? { idempotencyKey: `${cacheTag(cacheId)}:${previousFlowRunId ?? "first"}` }
-          : {}),
-      }
+      [cacheTag(cacheId)],
+      previousFlowRunId !== undefined
+        ? `${cacheTag(cacheId)}:${previousFlowRunId ?? "first"}`
+        : undefined
     );
     return { flowRunId };
   }

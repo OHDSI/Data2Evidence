@@ -339,7 +339,7 @@ describe("render smoke", () => {
   it("toggles a switch via onChange", () => {
     let value = false;
     mount(<Switch label="Enabled" checked={value} onChange={(v) => (value = v)} />);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Enabled" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Enabled" }));
     expect(value).toBe(true);
   });
 

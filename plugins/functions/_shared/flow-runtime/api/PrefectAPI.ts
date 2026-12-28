@@ -13,14 +13,11 @@ interface FlowRunParams {
   flowName: string;
   parameters: object;
   schedule?: string | null;
-  options?: FlowRunOptions;
-}
-
-interface FlowRunOptions {
   tags?: string[];
-  // Prefect returns the existing run when a flow already has one with this key.
   idempotencyKey?: string;
 }
+
+export const datasetIdTag = (datasetId: string) => `dataset_id:${datasetId}`;
 
 export class PrefectAPI {
   private readonly baseURL: string;
@@ -142,35 +139,56 @@ export class PrefectAPI {
     }
   }
 
+  /** A dataset's runs, newest first: tagged + old-name runs, kept by `options.datasetId`. */
   async getFlowRunsByDataset(
-    databaseCode: string,
-    dataset: string,
-    tags: string[] = [],
-    prefix: string,
+    datasetId: string,
+    typeTags: string[],
+    legacyFlowRunName: string,
   ) {
-    const errorMessage = "Error while getting flow runs by dataset";
-    try {
-      const url = `${this.baseURL}/flow_runs/filter`;
+    const [tagged, legacy] = await Promise.all([
+      this.filterFlowRuns(
+        { tags: { operator: "and_", all_: [...typeTags, datasetIdTag(datasetId)] } },
+        "Error while getting flow runs by dataset id",
+      ),
+      this.filterFlowRuns(
+        {
+          name: { any_: [legacyFlowRunName] },
+          tags: { operator: "and_", all_: typeTags },
+        },
+        "Error while getting flow runs by dataset",
+      ),
+    ]);
 
+    const byId = new Map<string, any>();
+    for (const run of [...tagged, ...legacy]) {
+      if (String(run.parameters?.options?.datasetId) === String(datasetId)) {
+        byId.set(run.id, run);
+      }
+    }
+    // Matches Prefect's START_TIME_DESC.
+    const startOf = (run: any) =>
+      Date.parse(run.start_time ?? run.expected_start_time ?? "") || 0;
+    return [...byId.values()].sort((a, b) => startOf(b) - startOf(a));
+  }
+
+  private async filterFlowRuns(filter: object, errorMessage: string) {
+    try {
       const data = {
         sort: "START_TIME_DESC",
         flow_runs: {
           operator: "and_",
-          name: { any_: [`${prefix}_${databaseCode}.${dataset}`] },
-          tags: { operator: "and_", all_: tags },
+          ...filter,
           state: { type: { not_any_: ["CANCELLED", "CANCELLING"] } },
         },
       };
-
-      const options = this.createOptions("POST", data);
-      const response = await fetch(url, options);
-
+      const response = await fetch(
+        `${this.baseURL}/flow_runs/filter`,
+        this.createOptions("POST", data),
+      );
       if (!response.ok) {
         throw new Error(`${errorMessage}: ${response.statusText}`);
       }
-
-      const result = await response.json();
-      return result;
+      return (await response.json()) as any[];
     } catch (error) {
       console.error(`${errorMessage}: ${error}`);
       throw error;
@@ -235,7 +253,8 @@ export class PrefectAPI {
     flowName: string,
     parameters: object,
     schedule = null,
-    options: FlowRunOptions = {},
+    tags: string[] = [],
+    idempotencyKey?: string,
   ) {
     console.log(`Executing flow run ${name}...`);
     const message = `Flow run '${name}' has started from trex function`;
@@ -246,7 +265,8 @@ export class PrefectAPI {
       flowName,
       parameters,
       schedule,
-      options,
+      tags,
+      idempotencyKey,
     });
   }
 
@@ -257,7 +277,8 @@ export class PrefectAPI {
     flowName,
     parameters,
     schedule = null,
-    options: { tags, idempotencyKey } = {},
+    tags = [],
+    idempotencyKey,
   }: FlowRunParams) {
     const errorMessage = "Error while executing flow run";
     const candidate = typeof deploymentName !== "string";
@@ -278,8 +299,9 @@ export class PrefectAPI {
       },
       name,
       parameters,
+      // Prefect adds the deployment's tags to these.
+      ...(tags.length > 0 ? { tags } : {}),
       infrastructure_document_id: infrastructureDocId,
-      ...(tags ? { tags } : {}),
       ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
       empirical_policy: {
         retries: 0,

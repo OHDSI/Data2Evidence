@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import standardConfig from "../../../wizards-config.json";
+import hanaConfig from "../../../wizards-config-hana.json";
 import hanaLeanConfig from "../../../wizards-config-hana-lean.json";
 
 interface TemplateField {
@@ -31,6 +32,7 @@ function getNumericPolicies(config: TemplateConfig): Map<string, boolean | undef
 describe("Wizard config templates", () => {
   it.each([
     ["standard", standardConfig],
+    ["HANA", hanaConfig],
     ["HANA Lean", hanaLeanConfig],
   ])("marks every current %s numeric field as non-negative", (_name, config) => {
     const policies = [...getNumericPolicies(config).values()];
@@ -41,6 +43,7 @@ describe("Wizard config templates", () => {
 
   it.each([
     ["standard", standardConfig],
+    ["HANA", hanaConfig],
     ["HANA Lean", hanaLeanConfig],
   ])("spells out the respiratory rate label in every %s wizard", (_name, config) => {
     const labels = (config as TemplateConfig).wizards
@@ -54,9 +57,11 @@ describe("Wizard config templates", () => {
 
   it("keeps equivalent fields aligned across templates", () => {
     const standardPolicies = getNumericPolicies(standardConfig);
+    const hanaPolicies = getNumericPolicies(hanaConfig);
     const hanaLeanPolicies = getNumericPolicies(hanaLeanConfig);
 
     standardPolicies.forEach((allowNegative, fieldKey) => {
+      expect(hanaPolicies.get(fieldKey), fieldKey).toBe(allowNegative);
       expect(hanaLeanPolicies.get(fieldKey), fieldKey).toBe(allowNegative);
     });
   });
