@@ -1,9 +1,6 @@
 import React, { FC, useEffect, useRef, useState } from "react";
-import Divider from "@mui/material/Divider";
-import FormControl from "@mui/material/FormControl";
-import FormLabel from "@mui/material/FormLabel";
-import Grid from "@mui/material/Grid";
-import { Button, Dialog, TermsOfUseIcon } from "@portal/components";
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import { Button, Dialog } from "ui-react";
 import { api } from "../../../../axios/api";
 import { useFeedback, useTranslation } from "../../../../contexts";
 import { useResourceUploadConfig } from "../../../../hooks";
@@ -11,7 +8,7 @@ import { Study } from "../../../../types";
 import { getFileExtension, getFileSizeDisplay } from "../../../../utils";
 import { formatMaxFileSize } from "../../../../utils/resourceUpload";
 import { withNames } from "../../../../utils/withNames";
-// Same file field and actions as the resource upload dialog, as in the design.
+// Same file field as the resource upload dialog, as in the design.
 import "../DatasetResourcesDialog/DatasetResourceUploadConfirmDialog/DatasetResourceUploadConfirmDialog.scss";
 
 type ImportError =
@@ -91,58 +88,44 @@ const DataQualityImportDialog: FC<DataQualityImportDialogProps> = ({ dataset, fi
   return (
     <Dialog
       className="dataset-resource-upload-confirm-dialog"
+      size="s"
       title={getText(i18nKeys.DQD_IMPORT_DIALOG__TITLE)}
-      closable
       open
       onClose={onClose}
-      feedback={error ? { type: "error", message: messages[error] } : undefined}
-    >
-      <Divider />
-      <div className="dataset-resource-upload-confirm-dialog__content">
-        <FormControl variant="standard" fullWidth>
-          <FormLabel>{getText(i18nKeys.DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__FILE)}</FormLabel>
-          <Grid
-            container
-            data-testid="dqd-import-file"
-            className={`dataset-resource-upload-confirm-dialog__file${
-              error ? " dataset-resource-upload-confirm-dialog__file--error" : ""
-            }`}
-          >
-            <Grid item xs={7} style={{ overflowWrap: "anywhere" }}>
-              <TermsOfUseIcon style={{ marginRight: 10 }} />
-              {file.name}
-            </Grid>
-            <Grid item xs={3} justifyContent="flex-end">
-              {getFileSizeDisplay(file.size)}
-            </Grid>
-            <Grid item xs={2} justifyContent="flex-end">
-              {getFileExtension(file.name).toUpperCase()}
-            </Grid>
-          </Grid>
-        </FormControl>
-      </div>
-      <Divider />
-      {/* After an error the design offers only Dismiss. */}
-      <div className={`button-group-actions${error ? " button-group-actions--single" : ""}`}>
-        {error ? (
-          <Button text={getText(i18nKeys.DQD_IMPORT_DIALOG__DISMISS)} onClick={onClose} variant="outlined" block />
+      banner={error && { severity: "error", message: messages[error] }}
+      actions={
+        // After an error the design offers only Dismiss.
+        error ? (
+          <Button variant="secondary" block onClick={onClose}>
+            {getText(i18nKeys.DQD_IMPORT_DIALOG__DISMISS)}
+          </Button>
         ) : (
           <>
-            <Button
-              text={getText(i18nKeys.DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__CANCEL)}
-              onClick={onClose}
-              variant="outlined"
-              block
-            />
-            <Button
-              text={getText(loading ? i18nKeys.DQD_IMPORT_DIALOG__IMPORTING : i18nKeys.DQD_IMPORT_DIALOG__IMPORT)}
-              onClick={handleImport}
-              block
-              loading={loading}
-              disabled={loadingConfig}
-            />
+            <Button variant="secondary" onClick={onClose}>
+              {getText(i18nKeys.DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__CANCEL)}
+            </Button>
+            <Button variant="primary" loading={loading} disabled={loadingConfig} onClick={handleImport}>
+              {getText(loading ? i18nKeys.DQD_IMPORT_DIALOG__IMPORTING : i18nKeys.DQD_IMPORT_DIALOG__IMPORT)}
+            </Button>
           </>
-        )}
+        )
+      }
+    >
+      <div className="dataset-resource-upload-confirm-dialog__label">
+        {getText(i18nKeys.DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__FILE)}
+      </div>
+      <div
+        data-testid="dqd-import-file"
+        className={`dataset-resource-upload-confirm-dialog__file${
+          error ? " dataset-resource-upload-confirm-dialog__file--error" : ""
+        }`}
+      >
+        <DescriptionOutlinedIcon className="dataset-resource-upload-confirm-dialog__icon" fontSize="small" />
+        <span className="dataset-resource-upload-confirm-dialog__name">{file.name}</span>
+        <span className="dataset-resource-upload-confirm-dialog__meta">{getFileSizeDisplay(file.size)}</span>
+        <span className="dataset-resource-upload-confirm-dialog__meta">
+          {getFileExtension(file.name).toUpperCase()}
+        </span>
       </div>
     </Dialog>
   );
