@@ -3,6 +3,7 @@
 // is still running ordinary init functions.
 import knex from 'knex'
 import type { Knex } from 'knex'
+import { configureEntra } from '@alp/idp/entra.ts'
 import { resolveIdpMode } from '@alp/idp/mode.ts'
 import { HttpFederationAdmin } from '@alp/idp/migration/federation-admin.ts'
 import { runIdpMigration } from '@alp/idp/migration/run.ts'
@@ -16,6 +17,13 @@ const admin = new HttpFederationAdmin({
   rolesUrl: env.TREX_ROLES_ADMIN_URL,
   serviceRoleKey: env.SERVICE_ROLE_KEY
 })
+
+try {
+  await configureEntra(mode, { ...env.ENTRA, autoProvision: env.AUTO_PROVISION_USERS }, admin)
+} catch (error) {
+  // Keep native admin access and the independent Logto migration available.
+  console.error('[idp-migration] Entra configuration failed; check ENTRA__DIRECT_* and restart:', error)
+}
 
 // The subject usermgmt holds for the seed account, matched the way its seed
 // matches the row: by id, then by the email, then by the configured name. Opens

@@ -66,7 +66,8 @@ export const grantRolesByScopes = async (req: Request, res: Response, next: Next
 
     let username = email
     if (!user) {
-      if (env.IDP_FETCH_USER_INFO_TYPE === 'logto') {
+      const directEntra = idpProvider === 'entra'
+      if (!directEntra && env.IDP_FETCH_USER_INFO_TYPE === 'logto') {
         // Fetch user info as Logto's access_token does not contain username
         const logtoUser = await logtoApi.getUser(sub).catch(err => {
           if (err?.response?.status === 404) return null
@@ -80,6 +81,11 @@ export const grantRolesByScopes = async (req: Request, res: Response, next: Next
 
       logger.info(`User with idp_user_id "${sub}" not found, try finding by username "${username}"`)
       user = await userService.getUserByUsername(username)
+      // Only Trex can link an Entra identity. A matching username is not
+      // evidence that the new subject owns an existing D2E account.
+      if (directEntra && user && user.idpUserId !== sub) {
+        return res.status(409).send({ message: 'Entra identity requires an explicit account link' })
+      }
       userId = user?.id
 
       if (user == null) {
@@ -203,7 +209,7 @@ export const grantRolesByScopes = async (req: Request, res: Response, next: Next
 
         await grantOrRevokeResearcherRole(userId, tenantId, ROLES.STUDY_RESEARCHER, datasets, grantDatasetCodes, heldRoles)
 
-        if (env.IDP_RELYING_PARTY === 'azure') {
+        if (idpProvider === 'entra' || env.IDP_RELYING_PARTY === 'azure') {
           const isAnyResearcher = datasets.some(dataset => grantDatasetCodes.includes(dataset.token_dataset_code))
           await grantOrRevokeSystemRole(userId, ROLES.STUDY_WRITE_DQD_RESEARCHER, isAnyResearcher, heldRoles)
         }

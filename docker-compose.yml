@@ -335,8 +335,18 @@ services:
       # trex or logto-federated. Stamped into the env file by `d2e init` / `d2e start`;
       # logto-federated is applied with docker-compose-logto-federation.yml.
       D2E_IDP_MODE: ${D2E_IDP_MODE:-trex}
-      # D2E_IDP_AUDIENCES, D2E_IDP_RESOURCE and D2E_IDP_SCOPE are left unset on
-      # purpose. Under D2E_IDP=trex the engine derives all three from the issuer
+      # Direct Entra uses Trex federation without enabling the Logto services.
+      TREX_FEDERATION_ENABLED: "${ENTRA__DIRECT_TENANT_ID:+true}"
+      TREX_FEDERATION_REDIRECT_URI: "https://${CADDY__D2E__PUBLIC_FQDN:-${CADDY__ALP__PUBLIC_FQDN:-localhost}}${D2E__PUBLIC_PORT_SUFFIX-${CADDY_PORT:+:${CADDY_PORT}}}/trex/auth/v1/callback"
+      # Discovery also advertises the Microsoft Graph userinfo endpoint.
+      BETTER_AUTH_TRUSTED_ORIGINS: "${ENTRA__DIRECT_TENANT_ID:+https://login.microsoftonline.com,https://graph.microsoft.com}"
+      D2E_IDP_SCOPE: "openid profile email ${ENTRA__DIRECT_TENANT_ID:+idp_groups }offline_access"
+      ENTRA__DIRECT_TENANT_ID: "${ENTRA__DIRECT_TENANT_ID:-}"
+      ENTRA__DIRECT_CLIENT_ID: "${ENTRA__DIRECT_CLIENT_ID:-}"
+      ENTRA__DIRECT_CLIENT_SECRET: "${ENTRA__DIRECT_CLIENT_SECRET:-}"
+      ENTRA__DIRECT_GROUPS_CLAIM: "${ENTRA__DIRECT_GROUPS_CLAIM:-}"
+      # D2E_IDP_AUDIENCES and D2E_IDP_RESOURCE are left unset on
+      # purpose. Under D2E_IDP=trex the engine derives both from the issuer
       # and the client id, and each one REPLACES that derivation rather than
       # extending it. An audience list naming only the client id -- the value
       # that was right before the provider moved onto @better-auth/oauth-provider

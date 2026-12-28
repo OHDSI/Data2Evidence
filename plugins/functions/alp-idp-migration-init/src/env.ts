@@ -1,5 +1,11 @@
 export const env = {
   D2E_IDP_MODE: Deno.env.get('D2E_IDP_MODE'),
+  ENTRA: {
+    tenantId: Deno.env.get('ENTRA__DIRECT_TENANT_ID') || '',
+    clientId: Deno.env.get('ENTRA__DIRECT_CLIENT_ID') || '',
+    clientSecret: Deno.env.get('ENTRA__DIRECT_CLIENT_SECRET') || '',
+    groupsClaim: Deno.env.get('ENTRA__DIRECT_GROUPS_CLAIM') || 'groups',
+  },
   LOGTO_ISSUER: Deno.env.get('LOGTO__ISSUER') ?? '',
   LOGTO_UPSTREAM_CLIENT_ID: Deno.env.get('D2E__LOGTO_UPSTREAM__CLIENT_ID') ?? '',
   LOGTO_UPSTREAM_CLIENT_SECRET: Deno.env.get('D2E__LOGTO_UPSTREAM__CLIENT_SECRET') ?? '',
