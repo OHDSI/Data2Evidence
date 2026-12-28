@@ -8,10 +8,8 @@ import {
 } from "../types";
 import PortalServerAPI from "../api/PortalServerAPI";
 import { env } from "../env";
-import {
-    assertHasCdm,
-    keepsUploadedResultsInCache,
-} from "../../../_shared/no-cdm.ts";
+import { assertHasCdm } from "../../../_shared/no-cdm.ts";
+import { CDM_SCHEMA_OPTION } from "../../../portal/src/common/const.ts";
 import { noCdmResultsCache } from "../utils/dcResultsSchema";
 const log = Logger.CreateLogger("analytics-log");
 
@@ -195,10 +193,11 @@ export default async (req: IMRIRequest, res, next) => {
         };
     };
 
-    // Uploaded characterization results in the dataset's own cache. A No CDM dataset
-    // may read nothing else.
+    // A No CDM dataset may only read its uploaded characterization results.
     const useNoCdmResults = (studyMetadata: StudyDbMetadata): boolean => {
-        if (!keepsUploadedResultsInCache(studyMetadata)) return false;
+        if (studyMetadata?.schemaOption !== CDM_SCHEMA_OPTION.NO_CDM) {
+            return false;
+        }
         const cacheId = noCdmResultsCache(req, studyMetadata.id);
         if (!cacheId) return false;
         req.dbCredentials = {
