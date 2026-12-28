@@ -13,6 +13,7 @@ Atlas lists a wizard only when the data source has a dashboard of type **Cohort*
 ## Pre-built Config Examples
 
 - **`wizards-config.json`** - Standard OMOP configuration (default)
+- **`wizards-config-hana.json`** - HANA (`OMOP_HANA_DM`)
 - **`wizards-config-hana-lean.json`** - HANA Lean with corrected attribute paths
 
 ## When You Need to Customize
@@ -53,7 +54,7 @@ Search the JSON response for the interaction name to find available attribute na
 
 ## Customizing the Config File
 
-1. Download the appropriate template (`wizards-config.json` or `wizards-config-hana-lean.json`)
+1. Download the appropriate template (`wizards-config.json`, `wizards-config-hana.json` or `wizards-config-hana-lean.json`)
 2. Replace attribute paths using the names discovered in the previous step
 
 ## Numeric Fields and Negative Values

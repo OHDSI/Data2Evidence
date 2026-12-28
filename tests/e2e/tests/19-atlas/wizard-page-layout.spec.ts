@@ -74,13 +74,14 @@ test.describe('as its own Atlas page (Helm chart config)', () => {
   })
 
   test('the wizard list sits in a white card with page margins', async () => {
+    test.skip(ON_HANA, 'The screenshot shows the Postgres wizard descriptions')
     const { page } = session
     await openOwnPageList(page)
     await expect(page).toHaveScreenshot()
   })
 
   test('the form sits in a white card with page margins', async () => {
-    test.skip(ON_HANA, 'The screenshot is of the Postgres form; the HANA form has more required fields')
+    test.skip(ON_HANA, 'The screenshot is of the Postgres form, where Age Range is required')
     const { page } = session
     await openOwnPageList(page)
     await openForm(page)
@@ -110,6 +111,7 @@ test.describe('as its own Atlas page (Helm chart config)', () => {
 })
 
 test('inside Analysis, the wizard list looks as before', async () => {
+  test.skip(ON_HANA, 'The screenshot shows the Postgres wizard descriptions')
   const { page } = session
   await openWizardList(page)
   expect(page.url()).toContain(ANALYSIS_TAB_URL.replace('/atlas/', ''))

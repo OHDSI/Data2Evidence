@@ -1,9 +1,9 @@
 import { test, expect } from '../fixtures'
 import type { Locator } from '@playwright/test'
 import {
+  AGE_RANGE,
   chooseYear,
   dashboardDialog,
-  fieldLabel,
   loadWizardPage,
   generateButton,
   openWizard,
@@ -11,7 +11,6 @@ import {
   pickOption,
   yearPicker,
   ON_HANA,
-  REQUIRED_ONLY_ON_HANA,
   type WizardSession
 } from './wizard-helpers'
 
@@ -31,10 +30,8 @@ test.beforeEach(async () => {
 })
 
 // #131: labels inside the outlined field, without React's trailing colon ("Age Range *", not
-const field = (name: string) => form.getByRole('textbox', { name: fieldLabel(name), exact: true })
-const typeahead = (name: string) => form.getByRole('combobox', { name: fieldLabel(name), exact: true })
-const pickedCondition = ON_HANA ? /^Acute bronchitis$/ : /^Acute bronchitis \(\d+\)$/
-const bodyMeasurementHeading = ON_HANA ? 'Body measurement, required group' : 'Body measurement'
+const field = (name: string) => form.getByRole('textbox', { name, exact: true })
+const typeahead = (name: string) => form.getByRole('combobox', { name, exact: true })
 
 test.afterEach(async () => {
   await session.page.unrouteAll({ behavior: 'ignoreErrors' })
@@ -62,18 +59,18 @@ test.describe('layout', () => {
       - form "Calculate Incidence form":
         - region "1 Person":
           - heading "1 Person" [level=2]
-          - textbox "Age Range *"
-          - text: Age Range *
+          - textbox "${AGE_RANGE}"
+          - text: ${AGE_RANGE}
           - button "Age Range valid formats"
-          - combobox "${fieldLabel('Gender')}"
-          - text: ${fieldLabel('Gender')}
-          - combobox "${fieldLabel('Ethnicity')}"
-          - text: ${fieldLabel('Ethnicity')}
-          - combobox "${fieldLabel('Race')}"
-          - text: ${fieldLabel('Race')}
+          - combobox "Gender"
+          - text: Gender
+          - combobox "Ethnicity"
+          - text: Ethnicity
+          - combobox "Race"
+          - text: Race
         - region "2 Measurement":
           - heading "2 Measurement" [level=2]
-          - heading "${bodyMeasurementHeading}" [level=3]
+          - heading "Body measurement" [level=3]
           - button "Body measurement requirements"
           - textbox "Height"
           - text: Height
@@ -85,14 +82,14 @@ test.describe('layout', () => {
           - text: BMI
           - button "BMI valid formats"
           - heading "Vitals" [level=3]
-          - textbox "${fieldLabel('Systolic Blood Pressure')}"
-          - text: ${fieldLabel('Systolic Blood Pressure')}
-          - textbox "${fieldLabel('Diastolic Blood Pressure')}"
-          - text: ${fieldLabel('Diastolic Blood Pressure')}
-          - textbox "${fieldLabel('Pulse Rate')}"
-          - text: ${fieldLabel('Pulse Rate')}
-          - textbox "${fieldLabel('Respiratory Rate')}"
-          - text: ${fieldLabel('Respiratory Rate')}
+          - textbox "Systolic Blood Pressure"
+          - text: Systolic Blood Pressure
+          - textbox "Diastolic Blood Pressure"
+          - text: Diastolic Blood Pressure
+          - textbox "Pulse Rate"
+          - text: Pulse Rate
+          - textbox "Respiratory Rate"
+          - text: Respiratory Rate
         - region "3 Conditions":
           - heading "3 Conditions" [level=2]
           - text: Years *
@@ -112,7 +109,7 @@ test.describe('layout', () => {
   })
 
   test('marks required fields with an asterisk and leaves optional ones plain', async () => {
-    await expect(field('Age Range *')).toBeVisible()
+    await expect(field(AGE_RANGE)).toBeVisible()
     await expect(typeahead('Condition 1 *')).toBeVisible()
     await expect(form.getByText('Years *', { exact: true })).toBeVisible() // #131: no colon
     await expect(typeahead('Gender')).toBeVisible()
@@ -120,7 +117,7 @@ test.describe('layout', () => {
   })
 
   test('shows placeholders', async () => {
-    await expect(field('Age Range *')).toHaveAttribute('placeholder', 'e.g. >=60, [50-80]')
+    await expect(field(AGE_RANGE)).toHaveAttribute('placeholder', 'e.g. >=60, [50-80]')
     await expect(field('Height')).toHaveAttribute('placeholder', 'cm')
     await expect(field('BMI')).toHaveAttribute('placeholder', 'kg/m²')
     await expect(typeahead('Gender')).toHaveAttribute('placeholder', 'Search Gender')
@@ -147,55 +144,54 @@ test.describe('layout', () => {
   test('explains the Body measurement group limit', async () => {
     const { page } = session
     await page.getByRole('button', { name: 'Body measurement requirements' }).hover()
-    const limit = ON_HANA ? 'Enter 1 or 2 of Height, Weight, and BMI.' : 'Enter up to 2 of Height, Weight, and BMI.'
-    await expect(page.getByRole('tooltip', { name: limit })).toBeVisible()
+    await expect(page.getByRole('tooltip', { name: 'Enter up to 2 of Height, Weight, and BMI.' })).toBeVisible()
   })
 })
 
 test.describe('validation', () => {
   test('shows no errors before the first Generate', async () => {
-    await field('Age Range *').fill('abc')
-    await field('Age Range *').fill('')
+    await field(AGE_RANGE).fill('abc')
+    await field(AGE_RANGE).fill('')
     await expect(alerts()).toHaveCount(0)
   })
 
   test('an empty Generate shows every required error and focuses Age Range', async () => {
     const { page } = session
     await generateButton(page).click()
-    await expect(page.getByText('Age Range is required')).toBeVisible()
+    await expect(page.getByText('Age Range is required')).toHaveCount(ON_HANA ? 0 : 1)
     await expect(page.getByText('From year is required')).toBeVisible()
     await expect(page.getByText('Condition 1 is required')).toBeVisible()
-    for (const name of REQUIRED_ONLY_ON_HANA) {
-      await expect(page.getByText(`${name} is required`)).toHaveCount(ON_HANA ? 1 : 0)
-    }
-    await expect(field('Age Range *')).toBeFocused()
+    await expect(ON_HANA ? yearPicker(form, 'from') : field(AGE_RANGE)).toBeFocused()
     await expect(dashboardDialog(page)).toHaveCount(0)
   })
 
   test('after the first Generate, a field is checked again on every change', async () => {
     const { page } = session
+    const [required, value, error] = ON_HANA
+      ? ([typeahead('Condition 1 *'), 'Atrial fibrillation', 'Condition 1 is required'] as const)
+      : ([field(AGE_RANGE), '>=18', 'Age Range is required'] as const)
     await generateButton(page).click()
-    await field('Age Range *').fill('>=18')
-    await expect(page.getByText('Age Range is required')).toHaveCount(0)
-    await field('Age Range *').fill('')
-    await expect(page.getByText('Age Range is required')).toBeVisible()
+    await required.fill(value)
+    await expect(page.getByText(error)).toHaveCount(0)
+    await required.fill('')
+    await expect(page.getByText(error)).toBeVisible()
   })
 
   test('refuses a number in the wrong format', async () => {
     const { page } = session
-    await field('Age Range *').fill('abc')
+    await field(AGE_RANGE).fill('abc')
     await generateButton(page).click()
     await expect(page.getByText('Invalid expression. Examples: >=60, >50, [50-80], 60')).toBeVisible()
-    await field('Age Range *').fill('40-60')
+    await field(AGE_RANGE).fill('40-60')
     await expect(page.getByText('Invalid expression. Examples: >=60, >50, [50-80], 60')).toBeVisible()
   })
 
   test('refuses negative values', async () => {
     const { page } = session
-    await field('Age Range *').fill('-5')
+    await field(AGE_RANGE).fill('-5')
     await generateButton(page).click()
     await expect(page.getByText('Negative values are not allowed for Age Range')).toBeVisible()
-    await field('Age Range *').fill('[-5-10]')
+    await field(AGE_RANGE).fill('[-5-10]')
     await expect(page.getByText('Negative values are not allowed for Age Range')).toBeVisible()
   })
 
@@ -203,7 +199,7 @@ test.describe('validation', () => {
     const { page } = session
     await generateButton(page).click()
     for (const value of ['60', '=60', '>60', '<80', '>=60', '<=80', '[50-80]', ']50-80[']) {
-      await field('Age Range *').fill(value)
+      await field(AGE_RANGE).fill(value)
       await expect(page.getByText(/Age Range is required|Invalid expression|Negative values/)).toHaveCount(0)
     }
   })
@@ -313,10 +309,10 @@ test.describe('typeahead fields', () => {
     await expect(page.getByText('Please select a Gender from the dropdown')).toBeVisible()
   })
 
-  test('a picked condition fills the field and offers Exclude descendants', async () => {
+  test('a picked condition shows its code and offers Exclude descendants', async () => {
     const { page } = session
     await pickOption(page, typeahead('Condition 1 *'), 'bronch', /Acute bronchitis/)
-    await expect(typeahead('Condition 1 *')).toHaveValue(pickedCondition)
+    await expect(typeahead('Condition 1 *')).toHaveValue(/^Acute bronchitis \(\d+\)$/)
     await expect(form.getByRole('checkbox', { name: 'Exclude descendants' })).not.toBeChecked()
   })
 
@@ -334,19 +330,19 @@ test.describe('typeahead fields', () => {
 test.describe('keys and Back', () => {
   test('Enter in a field does not submit', async () => {
     const { page } = session
-    await field('Age Range *').fill('>=18')
-    await field('Age Range *').press('Enter')
+    await field(AGE_RANGE).fill('>=18')
+    await field(AGE_RANGE).press('Enter')
     await expect(page.getByText('Condition 1 is required')).toHaveCount(0)
     await expect(dashboardDialog(page)).toHaveCount(0)
   })
 
   test('Back returns to the wizard list and clears the form', async () => {
     const { page } = session
-    await field('Age Range *').fill('>=18')
+    await field(AGE_RANGE).fill('>=18')
     await form.getByRole('button', { name: 'Back', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Select Calculate Incidence wizard' })).toBeVisible()
     await page.getByRole('button', { name: 'Select Calculate Incidence wizard' }).click()
-    await expect(field('Age Range *')).toHaveValue('')
+    await expect(field(AGE_RANGE)).toHaveValue('')
   })
 
   test('Back to wizard selection returns to the wizard list', async () => {
@@ -364,11 +360,10 @@ test.describe('structure after an empty Generate and when filled', () => {
       - form "Calculate Incidence form":
         - region "1 Person":
           - heading "1 Person" [level=2]
-          - textbox "Age Range *"
-          - text: Age Range *
+          - textbox "${AGE_RANGE}"
+          - text: ${AGE_RANGE}
           - button "Age Range valid formats"
-          - alert: Age Range is required
-          - combobox "${fieldLabel('Gender')}"
+${ON_HANA ? '' : '          - alert: Age Range is required\n'}          - combobox "Gender"
         - region "2 Measurement"
         - region "3 Conditions":
           - heading "3 Conditions" [level=2]
@@ -388,7 +383,7 @@ test.describe('structure after an empty Generate and when filled', () => {
 
   test('when filled, shows the values, the group limit and Exclude descendants', async () => {
     const { page } = session
-    await field('Age Range *').fill('>=18')
+    await field(AGE_RANGE).fill('>=18')
     await typeahead('Gender').click()
     await page.getByRole('option', { name: 'FEMALE', exact: true }).click()
     await field('Height').fill('>150')
@@ -401,15 +396,15 @@ test.describe('structure after an empty Generate and when filled', () => {
       - form "Calculate Incidence form":
         - region "1 Person":
           - heading "1 Person" [level=2]
-          - textbox "Age Range *": ">=18"
-          - text: Age Range *
+          - textbox "${AGE_RANGE}": ">=18"
+          - text: ${AGE_RANGE}
           - button "Age Range valid formats"
-          - combobox "${fieldLabel('Gender')}": FEMALE
-          - text: ${fieldLabel('Gender')}
-          - combobox "${fieldLabel('Ethnicity')}"
+          - combobox "Gender": FEMALE
+          - text: Gender
+          - combobox "Ethnicity"
         - region "2 Measurement":
           - heading "2 Measurement" [level=2]
-          - heading "${bodyMeasurementHeading}" [level=3]
+          - heading "Body measurement" [level=3]
           - button "Body measurement requirements"
           - textbox "Height": ">150"
           - text: Height
@@ -428,7 +423,7 @@ test.describe('structure after an empty Generate and when filled', () => {
           - text: "-"
           - combobox:
             - combobox "To year": "2020"
-          - combobox "Condition 1 *": ${pickedCondition}
+          - combobox "Condition 1 *": /^Acute bronchitis \\(\\d+\\)$/
           - text: Condition 1 *
           - checkbox "Exclude descendants" [checked=false]
           - text: Exclude descendants
@@ -449,7 +444,7 @@ test.describe('server answers', () => {
     const url = new URL((await search).url())
     expect(url.searchParams.get('attributePath')).toBe(
       ON_HANA
-        ? 'patient.interactions.conditionoccurrence.attributes.conditionconceptname'
+        ? 'patient.interactions.conditionoccurrence.attributes.condition_source_concept_code'
         : 'patient.interactions.conditionoccurrence.attributes.wizard_condition_concept_search'
     )
     expect(url.searchParams.get('attributeType')).toBe('text')

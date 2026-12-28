@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import defaultConfig from "../../../wizards-config.json";
+import hanaConfig from "../../../wizards-config-hana.json";
 import hanaLeanConfig from "../../../wizards-config-hana-lean.json";
 import { buildWizardSubmitPayload, generateFormSubmitDeepLink } from "../../utils/deepLinks";
 import type { FieldDefinition, WizardConfig } from "../../types/wizard";
@@ -33,6 +34,7 @@ function answerAll(fields: FieldDefinition[]) {
 
 const configFiles = {
   "wizards-config.json": defaultConfig,
+  "wizards-config-hana.json": hanaConfig,
   "wizards-config-hana-lean.json": hanaLeanConfig,
 } as const;
 

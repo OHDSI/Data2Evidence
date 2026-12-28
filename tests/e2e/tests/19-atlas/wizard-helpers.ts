@@ -41,16 +41,7 @@ export const WIZARD_NAMES = [
   ...(ON_HANA ? ['Loss to Follow-up (LTFU)', '30-day readmission rate', 'Length of stay (LOS)'] : [])
 ]
 
-export const REQUIRED_ONLY_ON_HANA = [
-  'Gender',
-  'Ethnicity',
-  'Race',
-  'Systolic Blood Pressure',
-  'Diastolic Blood Pressure',
-  'Pulse Rate',
-  'Respiratory Rate'
-]
-export const fieldLabel = (name: string) => (ON_HANA && REQUIRED_ONLY_ON_HANA.includes(name) ? `${name} *` : name)
+export const AGE_RANGE = ON_HANA ? 'Age Range' : 'Age Range *'
 
 const PA_CONFIG_SERVICE = '/d2e/pa-config-svc/services/config.xsjs'
 
@@ -170,7 +161,7 @@ export function dashboardDialog(page: Page): Locator {
 
 export async function fillValidIncidenceForm(page: Page, form: Locator) {
   // #131: labels without the colon; Condition 1 is a dropdown field (combobox).
-  await form.getByRole('textbox', { name: 'Age Range *' }).fill('>=18')
+  await form.getByRole('textbox', { name: AGE_RANGE }).fill('>=18')
   await chooseYear(form, 'from', '2000')
   await chooseYear(form, 'to', '2020')
   await pickOption(page, form.getByRole('combobox', { name: 'Condition 1 *' }), 'bronch', /Acute bronchitis/)

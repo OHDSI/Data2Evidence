@@ -3,6 +3,7 @@ import {
   DASHBOARD_CODES_URL,
   fakeDashboardCodes,
   loadWizardPage,
+  ON_HANA,
   openWizardList,
   openWizardSession,
   WIZARD_NAMES,
@@ -114,7 +115,7 @@ test('search matches the name', async () => {
 
 test('search matches the description', async () => {
   const { page } = session
-  await page.getByRole('searchbox', { name: 'Search wizards' }).fill('hypertension')
+  await page.getByRole('searchbox', { name: 'Search wizards' }).fill(ON_HANA ? 'hypotheses' : 'hypertension')
   await expect(page.getByRole('button', { name: /^Select .* wizard$/ })).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Select Cross sectional Demographics wizard' })).toBeVisible()
 })

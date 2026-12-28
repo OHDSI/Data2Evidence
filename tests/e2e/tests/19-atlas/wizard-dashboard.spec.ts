@@ -1,6 +1,7 @@
 import { test, expect } from '../fixtures'
 import type { Locator } from '@playwright/test'
 import {
+  AGE_RANGE,
   dashboardDialog,
   fillValidIncidenceForm,
   generateButton,
@@ -54,7 +55,7 @@ test('the × button closes the popup and keeps the form values', async () => {
   await page.getByRole('button', { name: 'Close dashboard' }).click()
   await expect(dashboardDialog(page)).toHaveCount(0)
   // #131: labels without the colon; Condition 1 is a dropdown field (combobox).
-  await expect(form.getByRole('textbox', { name: 'Age Range *' })).toHaveValue('>=18')
+  await expect(form.getByRole('textbox', { name: AGE_RANGE })).toHaveValue('>=18')
   await expect(form.getByRole('combobox', { name: 'Condition 1 *' })).toHaveValue(/Acute bronchitis/)
   await expect(generateButton(page)).toBeEnabled()
 })

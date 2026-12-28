@@ -29,7 +29,7 @@ HANA skips the specs listed under `excluded` in `tests/hana-selection.json`, eac
 A new spec runs on HANA too; if it cannot, add it there.
 
 `scripts/patch-seed-for-e2e.js` seeds the wizards the `19-atlas/wizard-*` specs use: `wizards-config.json`
-on Postgres and `wizards-config-hana-lean.json` on HANA (both in `plugins/atlas/subplugins/wizards`). A stack
+on Postgres and `wizards-config-hana.json` on HANA (both in `plugins/atlas/subplugins/wizards`). A stack
 started without that patch has no wizards.
 
 ## IDP auth-provider harness (`tests/02-users/idp/`)

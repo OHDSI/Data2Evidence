@@ -63,7 +63,7 @@ content = content.replaceAll(
 const WIZARDS_DIR = path.join(__dirname, "../plugins/atlas/subplugins/wizards");
 const WIZARDS_FILES = {
   paConfigDuckdb: "wizards-config.json",
-  paConfig: "wizards-config-hana-lean.json",
+  paConfig: "wizards-config-hana.json",
 };
 
 for (const [configName, wizardsFile] of Object.entries(WIZARDS_FILES)) {
