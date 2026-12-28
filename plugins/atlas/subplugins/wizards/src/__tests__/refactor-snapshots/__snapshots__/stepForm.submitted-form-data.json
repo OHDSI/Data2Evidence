@@ -1,0 +1,30 @@
+{
+  "formData": {
+    "age": ">=60",
+    "bmi": "",
+    "condition1": "Diabetes",
+    "condition1_excludeDescendants": false,
+    "condition2": "",
+    "condition2_excludeDescendants": false,
+    "condition3": "",
+    "condition3_excludeDescendants": false,
+    "condition4": "",
+    "condition4_excludeDescendants": false,
+    "condition5": "",
+    "condition5_excludeDescendants": false,
+    "diastolicBp": "",
+    "ethnicity": "",
+    "gender": "",
+    "height": "180",
+    "pulseRate": "",
+    "race": "",
+    "respRate": "",
+    "systolicBp": "",
+    "weight": "80",
+    "year_from": "2010",
+    "year_to": "2020"
+  },
+  "displayValues": {
+    "condition1": "Diabetes"
+  }
+}
