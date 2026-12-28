@@ -73,7 +73,6 @@ describe("Feature flags page", () => {
       "Data exploration",
       "Admin-only sharing",
       "Cohort definitions",
-      "Analysis",
       "Wizard",
       "Dashboard",
       "Studies",
@@ -200,65 +199,62 @@ describe("Feature flags page: main and sub-features", () => {
 
     expect(subFeatureNames("conceptSets")).toEqual(["Concept record counts"]);
     expect(subFeatureNames("dataExploration")).toEqual(["Admin-only sharing"]);
-    expect(subFeatureNames("strategus")).toEqual(["Wizard", "Dashboard"]);
-    // Flags without sub-features have no chevron.
+    // Flags without sub-features have no chevron, and are not sub-features themselves.
     expect(screen.queryByRole("button", { name: "Sub-features of Studies" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sub-features of Wizard" })).toBeNull();
+    expect(screen.getByTestId("feature-row-wizards").closest("li")).not.toHaveClass("feature__item--sub");
   });
 
   it("collapses and expands the sub-features with the chevron, starting expanded", async () => {
     render(<Feature />);
-    expect(expandButton("Analysis")).toHaveAttribute("aria-expanded", "true");
-    expect(toggle("Wizard")).toBeInTheDocument();
-
-    await userEvent.click(expandButton("Analysis"));
-    expect(expandButton("Analysis")).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("switch", { name: "Wizard" })).toBeNull();
-    expect(screen.queryByRole("switch", { name: "Dashboard" })).toBeNull();
-    // Other main features stay expanded.
+    expect(expandButton("Data exploration")).toHaveAttribute("aria-expanded", "true");
     expect(toggle("Admin-only sharing")).toBeInTheDocument();
 
-    await userEvent.click(expandButton("Analysis"));
-    expect(expandButton("Analysis")).toHaveAttribute("aria-expanded", "true");
-    expect(toggle("Wizard")).toBeInTheDocument();
+    await userEvent.click(expandButton("Data exploration"));
+    expect(expandButton("Data exploration")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("switch", { name: "Admin-only sharing" })).toBeNull();
+    // Other main features stay expanded.
+    expect(toggle("Concept record counts")).toBeInTheDocument();
+
+    await userEvent.click(expandButton("Data exploration"));
+    expect(expandButton("Data exploration")).toHaveAttribute("aria-expanded", "true");
+    expect(toggle("Admin-only sharing")).toBeInTheDocument();
   });
 
   it("turns all sub-features off when their main feature is turned off", async () => {
     setFeatures.mockResolvedValue([]);
     render(<Feature />);
 
-    await userEvent.click(toggle("Analysis"));
+    await userEvent.click(toggle("Data exploration"));
 
-    expect(toggle("Analysis")).not.toBeChecked();
-    expect(toggle("Wizard")).not.toBeChecked();
-    expect(toggle("Dashboard")).not.toBeChecked();
+    expect(toggle("Data exploration")).not.toBeChecked();
+    expect(toggle("Admin-only sharing")).not.toBeChecked();
     // Unrelated flags are left alone.
-    expect(toggle("Admin-only sharing")).toBeChecked();
+    expect(toggle("Concept record counts")).toBeChecked();
+    expect(toggle("Wizard")).toBeChecked();
 
     await userEvent.click(saveButton());
     await waitFor(() => expect(setFeatures).toHaveBeenCalledTimes(1));
     expect(setFeatures.mock.calls[0][0]).toEqual(
       expect.arrayContaining([
-        { feature: "strategus", isEnabled: false },
-        { feature: "wizards", isEnabled: false },
-        { feature: "shinyLive", isEnabled: false },
+        { feature: "dataExploration", isEnabled: false },
+        { feature: "adminOnlySharing", isEnabled: false },
       ])
     );
-    expect(setFeatures.mock.calls[0][0]).toHaveLength(3);
+    expect(setFeatures.mock.calls[0][0]).toHaveLength(2);
   });
 
-  it("turns all sub-features on when their main feature is turned on, and they can then be turned off one by one", async () => {
-    mockFeatures = flagsOffFor("strategus", "wizards", "shinyLive");
+  it("turns all sub-features on when their main feature is turned on, and they can then be turned off on their own", async () => {
+    mockFeatures = flagsOffFor("dataExploration", "adminOnlySharing");
     render(<Feature />);
 
-    await userEvent.click(toggle("Analysis"));
-    expect(toggle("Analysis")).toBeChecked();
-    expect(toggle("Wizard")).toBeChecked();
-    expect(toggle("Dashboard")).toBeChecked();
+    await userEvent.click(toggle("Data exploration"));
+    expect(toggle("Data exploration")).toBeChecked();
+    expect(toggle("Admin-only sharing")).toBeChecked();
 
-    await userEvent.click(toggle("Dashboard"));
-    expect(toggle("Dashboard")).not.toBeChecked();
-    expect(toggle("Wizard")).toBeChecked();
-    expect(toggle("Analysis")).toBeChecked();
+    await userEvent.click(toggle("Admin-only sharing"));
+    expect(toggle("Admin-only sharing")).not.toBeChecked();
+    expect(toggle("Data exploration")).toBeChecked();
   });
 
   it("expands a collapsed main feature when it is turned on, showing its sub-features turned on", async () => {
@@ -283,15 +279,13 @@ describe("Feature flags page: main and sub-features", () => {
   });
 
   it("turns the main feature on when a sub-feature is turned on while it is off", async () => {
-    mockFeatures = flagsOffFor("strategus", "wizards", "shinyLive");
+    mockFeatures = flagsOffFor("dataExploration", "adminOnlySharing");
     render(<Feature />);
 
-    await userEvent.click(toggle("Wizard"));
+    await userEvent.click(toggle("Admin-only sharing"));
 
-    expect(toggle("Wizard")).toBeChecked();
-    expect(toggle("Analysis")).toBeChecked();
-    // Only the main feature follows; the other sub-feature stays off.
-    expect(toggle("Dashboard")).not.toBeChecked();
+    expect(toggle("Admin-only sharing")).toBeChecked();
+    expect(toggle("Data exploration")).toBeChecked();
   });
 
   it("leaves the main feature on when a sub-feature is turned off", async () => {
@@ -314,27 +308,27 @@ describe("Feature flags page: main and sub-features", () => {
 
   it("puts back the sub-features a main feature changed on Discard", async () => {
     render(<Feature />);
-    await userEvent.click(toggle("Analysis"));
+    await userEvent.click(toggle("Data exploration"));
 
     await userEvent.click(discardButton());
 
-    expect(toggle("Analysis")).toBeChecked();
-    expect(toggle("Wizard")).toBeChecked();
-    expect(toggle("Dashboard")).toBeChecked();
+    expect(toggle("Data exploration")).toBeChecked();
+    expect(toggle("Admin-only sharing")).toBeChecked();
     expect(saveButton()).toBeDisabled();
   });
 
   it("shows sub-features as plain rows when the backend does not return their main feature", async () => {
-    mockFeatures = allFlags(true).filter((f) => f.feature !== "strategus");
+    mockFeatures = flagsOffFor("adminOnlySharing").filter((f) => f.feature !== "dataExploration");
     render(<Feature />);
 
-    expect(screen.queryByRole("switch", { name: "Analysis" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Sub-features of Analysis" })).toBeNull();
-    expect(screen.getByTestId("feature-row-wizards").closest("li")).not.toHaveClass("feature__item--sub");
+    expect(screen.queryByRole("switch", { name: "Data exploration" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sub-features of Data exploration" })).toBeNull();
+    expect(screen.getByTestId("feature-row-adminOnlySharing").closest("li")).not.toHaveClass("feature__item--sub");
 
-    // Without a main feature, turning one off affects nothing else.
-    await userEvent.click(toggle("Wizard"));
-    expect(toggle("Dashboard")).toBeChecked();
+    // Without a main feature, turning one on changes nothing else.
+    await userEvent.click(toggle("Admin-only sharing"));
+    expect(toggle("Admin-only sharing")).toBeChecked();
+    expect(screen.queryByRole("switch", { name: "Data exploration" })).toBeNull();
   });
 });
 

@@ -1,6 +1,6 @@
 {
   "name": "@ohdsi/d2e",
-  "version": "0.19.0",
+  "version": "1.0.0-alpha.4",
   "description": "Data2Evidence Installer",
   "license": "Apache-2.0",
   "homepage": "https://d2e.sg",
@@ -60,9 +60,9 @@
     "cross-env": "^7.0.3",
     "dotenv": "^16.4.7",
     "node-fetch": "^3.3.2",
-    "node-forge": "^1.4.0",
+    "node-forge": "^1.4.4",
     "typescript": "^5.0.0",
-    "undici": "^6.25.0",
+    "undici": "^6.29.1",
     "uuid": "^14.0.0",
     "zx": "^8.8.5"
   }

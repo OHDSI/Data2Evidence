@@ -186,7 +186,8 @@ export interface IDatasetResponseDto {
 }
 
 export interface IDatasetSearchDto {
-  tokenDatasetCode: string;
+  tokenDatasetCode?: string;
+  databaseCode?: string;
 }
 
 export type IPublicDatasetQueryDto = IDatasetSearchFilterDto;
@@ -315,16 +316,6 @@ export interface IConfigUpdateDto {
   value: string;
 }
 
-interface StudyMetadata {
-  strategus_json: string;
-  description?: string;
-  email?: string;
-}
-
-export interface StudiesData {
-  [studyId: string]: StudyMetadata;
-}
-
 export interface GitSubmodule {
   name: string;
   path: string;
@@ -337,10 +328,6 @@ export interface PartialGitSubmodule {
   path?: string;
   url?: string;
   branch?: string;
-}
-
-export interface IGitStudiesQueryDto {
-  studyId: string;
 }
 
 export type DashboardTemplateData = {

@@ -68,6 +68,12 @@ export class FeatureService {
       name: 'Data exploration',
       nameI18nKey: 'FEATURE__DATA_EXPLORATION',
       defaultEnabled: true
+    },
+    {
+      featureFlag: 'wizards',
+      name: 'Wizard',
+      nameI18nKey: 'FEATURE__WIZARDS',
+      defaultEnabled: false
     }
   ]
 

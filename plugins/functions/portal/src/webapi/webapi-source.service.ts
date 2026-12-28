@@ -33,7 +33,8 @@ const WEBAPI_SUPPORTED_DIALECTS = new Set([
 // trexsql's Quack endpoint inside the same container as WebAPI and the portal.
 const TREXSQL_CONNECTION_STRING = 'jdbc:trexdb://127.0.0.1:9494?disable_ssl=true'
 
-// trex attaches a HANA database read-only as `<databaseCode>__srcdb` (TYPE hana).
+// trex attaches a HANA database as `<databaseCode>__srcdb` (TYPE hana); WebAPI writes cohort and
+// results tables there, so trex must run with TREX_HANA_WRITABLE=true.
 const HANA_SOURCE_CATALOG_SUFFIX = '__srcdb'
 
 type RefreshCacheResult = { success: boolean; databaseCode: string; flowRunId?: string; error?: string }
@@ -241,11 +242,11 @@ export class WebApiSourceService {
   // Snapshot the cache build state for a dataset. Callers poll this and decide when
   // it is safe to query the cache catalog.
   //
-  // bao reported cacheExists/cacheAttached by stat-ing the file; the flow reports
-  // neither, so both are derived from the run reaching COMPLETED. lastModified comes
-  // from the flow run's end_time, and is only ever populated once the run has
-  // COMPLETED (getFlowRunState returns endTime for other terminal/in-flight states
-  // too when Prefect has one, but we deliberately only surface it on success).
+  // trexsql reports whether the cache file exists and is attached; the flow run this
+  // portal started (in-memory, so lost on restart) only adds whether a build is in
+  // flight or failed. If trexsql cannot be asked, a completed run stands in for it.
+  // The file checked is the one refreshCache builds, not the row's cache_id, which
+  // can differ (see JobPluginsApi.createCacheFlowRun).
   async getCacheStatus(datasetId: string, authToken?: string): Promise<{
     ready: boolean
     cacheExists: boolean
@@ -255,23 +256,25 @@ export class WebApiSourceService {
     lastJobError?: string | null
   }> {
     const flowRunId = this.cacheFlowRuns.get(datasetId)
-    if (!flowRunId) {
-      return {
-        ready: false,
-        cacheExists: false,
-        cacheAttached: false,
-        lastModified: null,
-        activeJobStatus: null,
-        lastJobError: null,
-      }
+    const run = flowRunId ? await this.jobPluginsApi.getFlowRunState(flowRunId, authToken) : null
+    const state = run && !run.pruned ? run.state : null
+    const runCompleted = state === 'COMPLETED'
+
+    let file: { cacheExists: boolean; cacheAttached: boolean; lastModified?: number | null } | null = null
+    try {
+      file = await this.webApiSourceApi.getCacheFileStatus(datasetId, sanitizeIdForCacheId(datasetId), authToken)
+    } catch (error) {
+      this.logger.warn(`trexsql cache status unreadable for ${datasetId}: ${error}`)
     }
-    const { state, endTime } = await this.jobPluginsApi.getFlowRunState(flowRunId, authToken)
-    const ready = state === 'COMPLETED'
+
+    const cacheExists = file ? !!file.cacheExists : runCompleted
+    const cacheAttached = file ? !!file.cacheAttached : runCompleted
+    const fileModified = file?.cacheExists ? file.lastModified ?? null : null
     return {
-      ready,
-      cacheExists: ready,
-      cacheAttached: ready,
-      lastModified: ready ? endTime : null,
+      ready: cacheExists && cacheAttached && (state === null || runCompleted),
+      cacheExists,
+      cacheAttached,
+      lastModified: fileModified ?? (runCompleted ? run!.endTime : null),
       activeJobStatus: state,
       lastJobError: state === 'FAILED' ? `Cache flow run ${flowRunId} failed` : null,
     }
@@ -359,8 +362,8 @@ export class WebApiSourceService {
   }
 
   // The trexsql catalog WebAPI reads the dataset through, or null for a direct JDBC
-  // source. HANA has no DuckDB cache: trex attaches the HANA database itself,
-  // read-only, as `<databaseCode>__srcdb`. Otherwise a cacheId equal to the
+  // source. HANA has no DuckDB cache: trex attaches the HANA database itself
+  // as `<databaseCode>__srcdb`. Otherwise a cacheId equal to the
   // databaseCode (a dataset transformed from a source row) names the live source
   // connection, not a cache, so it keeps the direct JDBC source.
   private trexsqlCatalog(dataset: Dataset): string | null {

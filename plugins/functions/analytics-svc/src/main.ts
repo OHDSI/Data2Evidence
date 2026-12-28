@@ -9,7 +9,6 @@ import {
     User,
     utils,
     Connection,
-    translateHanaToDuckdb,
 } from "@alp/alp-base-utils";
 import * as pathx from "https://deno.land/std@0.188.0/path/mod.ts";
 
@@ -22,6 +21,7 @@ import * as xsenv from "@sap/xsenv";
 import { Settings } from "./qe/settings/Settings";
 //import * as swagger from "@alp/swagger-node-runner";
 import MRIEndpointErrorHandler from "./utils/MRIEndpointErrorHandler";
+import { createTrexParseSql } from "./utils/trexParseSql.ts";
 import { controllers } from "./api/controllers/index.ts";
 import noCacheMiddleware from "./middleware/NoCache";
 import timerMiddleware from "./middleware/Timer";
@@ -679,26 +679,7 @@ const getTrexDbConnection = ({
         }
         const trex_direct_connection_alias = `${trex_publication}${direct_connection_suffix}`;
 
-        const parseSql = (
-            temp: string,
-            schemaName: string,
-            vocabSchemaName: string,
-            resultsSchemaName: string,
-            parameters: any
-        ): string => {
-            // $$$$SCHEMA$$$$ is the replacement, but will appear in the string as $$SCHEMA$$
-            temp = temp.replace(
-                /\$\$SCHEMA_DIRECT_CONN\$\$./g,
-                `${trex_direct_connection_alias}.$$$$SCHEMA$$$$.`
-            );
-            return translateHanaToDuckdb(
-                temp,
-                schemaName,
-                vocabSchemaName,
-                resultsSchemaName,
-                parameters
-            );
-        };
+        const parseSql = createTrexParseSql(trex_direct_connection_alias);
         // `code` (databaseCode) is the credential lookup key — used by
         // `getFirstPublication` above. `cacheId` is the DuckDB ATTACH alias
         // queries should target.

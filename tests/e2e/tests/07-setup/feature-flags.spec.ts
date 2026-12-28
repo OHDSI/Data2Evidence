@@ -25,6 +25,7 @@ test(TEST_NAME, async ({ page }) => {
   }
   // Flags that were removed.
   await expect(page.getByRole('switch', { name: 'Notebooks', exact: true })).toHaveCount(0)
+  await expect(page.getByText('Notebooks', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('switch', { name: 'AI assistant', exact: true })).toHaveCount(0)
 
   const saveButton = page.getByRole('button', { name: 'Save changes' })

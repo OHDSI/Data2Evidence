@@ -79,15 +79,8 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         ],
       },
       { feature: "cohort", nameKey: "FEATURE__COHORT", descriptionKey: "FEATURE__COHORT_DESCRIPTION" },
-      {
-        feature: "strategus",
-        nameKey: "FEATURE__STRATEGUS",
-        descriptionKey: "FEATURE__STRATEGUS_DESCRIPTION",
-        subFeatures: [
-          { feature: "wizards", nameKey: "FEATURE__WIZARDS", descriptionKey: "FEATURE__WIZARDS_DESCRIPTION" },
-          { feature: "shinyLive", nameKey: "FEATURE__DASHBOARD", descriptionKey: "FEATURE__DASHBOARD_DESCRIPTION" },
-        ],
-      },
+      { feature: "wizards", nameKey: "FEATURE__WIZARDS", descriptionKey: "FEATURE__WIZARDS_DESCRIPTION" },
+      { feature: "shinyLive", nameKey: "FEATURE__DASHBOARD", descriptionKey: "FEATURE__DASHBOARD_DESCRIPTION" },
       { feature: "sibyl", nameKey: "FEATURE__SIBYL", descriptionKey: "FEATURE__SIBYL_DESCRIPTION" },
     ],
   },

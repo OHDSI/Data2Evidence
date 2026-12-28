@@ -47,4 +47,4 @@ Set once for the worker (same for every run, regardless of dataset):
 
 ## Tests
 
-See `cohort_discovery_plugin/tests/README.md`.
+See [Sibyl discovery tests](https://github.com/OHDSI/Sibyl/tree/main/execution/cohort_discovery/cohort_discovery_plugin/tests).

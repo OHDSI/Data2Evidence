@@ -165,6 +165,65 @@ async function postCreate(body: Record<string, unknown>) {
   }
 }
 
+async function postCreateCdm(body: Record<string, unknown>) {
+  const hasDatasetStub = stub(PortalAPI.prototype, "hasDataset", () => Promise.resolve(false));
+  const createStub = stub(PortalAPI.prototype, "createDataset", () => Promise.resolve({ id: "new-id" }));
+  const getDatasetStub = stub(PortalAPI.prototype, "getDataset", () =>
+    Promise.resolve({ cacheId: "cache-1" } as never));
+  const flowRunStub = stub(JobPluginsAPI.prototype, "createDatamodelFlowRun", () =>
+    Promise.resolve("flow-run-1" as never));
+  try {
+    const req = createMockRequest({
+      body: {
+        tokenStudyCode: "TOKEN_1",
+        schemaOption: "create_cdm",
+        schemaName: "CDM_TOKEN1_1",
+        type: "hana__omop",
+        dialect: "hana",
+        databaseCode: "demo_database_hana",
+        dataModel: "omop5-3",
+        plugin: "hana_load_plugin",
+        resultsSchemaValue: "cdmtoken1",
+        ...body,
+      },
+      headers: AUTH,
+    });
+    const { res, captured } = createMockResponse();
+    await handlerFor("post", CREATE_PATH)(req, res);
+    const flowOptions = (flowRunStub.calls[0]?.args[0] as {
+      options: { options: Record<string, unknown> };
+    })?.options.options;
+    return { captured, flowOptions };
+  } finally {
+    hasDatasetStub.restore();
+    createStub.restore();
+    getDatasetStub.restore();
+    flowRunStub.restore();
+  }
+}
+
+Deno.test("create passes loadCsvs to the datamodel flow as load_csvs", async () => {
+  const { captured, flowOptions } = await postCreateCdm({ loadCsvs: true });
+
+  assertEquals(captured.statusCode, 200);
+  assertEquals(flowOptions?.load_csvs, true);
+});
+
+Deno.test("create omits load_csvs when loadCsvs is not sent", async () => {
+  const { captured, flowOptions } = await postCreateCdm({});
+
+  assertEquals(captured.statusCode, 200);
+  assertEquals(flowOptions !== undefined, true);
+  assertEquals("load_csvs" in flowOptions!, false);
+});
+
+Deno.test("create omits load_csvs when loadCsvs is not a boolean", async () => {
+  const { captured, flowOptions } = await postCreateCdm({ loadCsvs: "true" });
+
+  assertEquals(captured.statusCode, 200);
+  assertEquals("load_csvs" in flowOptions!, false);
+});
+
 Deno.test("create rejects a request for a cache dataset", async () => {
   const { captured, createCalls } = await postCreate({
     type: "source",

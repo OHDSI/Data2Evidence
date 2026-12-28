@@ -222,6 +222,24 @@ describe("ResourceController download and delete: file names", () => {
   });
 });
 
+describe("ResourceController.getResources: datasetId", () => {
+  for (const datasetId of ["", "notauuid", "ds-1"]) {
+    it(`refuses ${JSON.stringify(datasetId)} with a 400`, async () => {
+      const { controller } = makeController();
+      const error = await assertRejects(() => controller.getResources(datasetId), HttpException);
+      assertEquals(error.status, 400);
+    });
+  }
+
+  it("lists the resources of a valid datasetId", async () => {
+    const { controller } = makeController({ status: "clean" }, ["a.txt"]);
+    const datasetId = "0b8c3c9e-5d2a-4f7e-9a1b-2c3d4e5f6a7b";
+    const result = await controller.getResources(datasetId);
+    assertEquals(result.id, datasetId);
+    assertEquals(result.resources.map((r) => r.name), ["a.txt"]);
+  });
+});
+
 describe("ResourceService.checkUpload memory use", () => {
   const LIMIT = 25 * 1024 * 1024; // the default RESOURCE_UPLOAD_MAX_FILE_SIZE_MB
 

@@ -1,4 +1,4 @@
-FROM prefecthq/prefect:3.6.10-python3.12
+FROM prefecthq/prefect:3.9.9-python3.12
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends nginx curl \
