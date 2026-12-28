@@ -46,10 +46,11 @@ Deno.test("callers that saw the same previous run share an idempotency key", asy
 
 Deno.test("the latest run is looked up by tag", async () => {
   const { calls, result } = await withPrefect(
-    () => Response.json([{ id: "run-9" }]),
+    () => Response.json([{ id: "run-9", state: { type: "RUNNING" } }]),
     (service) => service.getLatestFlowRun("_ds", "token"),
   );
   assertEquals(result.id, "run-9");
+  assertEquals(calls.length, 1);
   assertEquals(calls[0].body, {
     sort: "START_TIME_DESC",
     limit: 1,
@@ -61,4 +62,48 @@ Deno.test("no run is null and a failed lookup is an error", async () => {
   const lookup = (service: CachedbService) => service.getLatestFlowRun("_ds", "token");
   assertEquals((await withPrefect(() => Response.json([]), lookup)).result, null);
   await assertRejects(() => withPrefect(() => new Response("", { status: 500 }), lookup));
+});
+
+Deno.test("an older active cache build takes precedence over a newer completed build", async () => {
+  const completed = { id: "new", state: { name: "Completed" } };
+  const running = { id: "old", state: { type: "RUNNING" } };
+  const responses = [[completed], [running]];
+  const { calls, result } = await withPrefect(
+    () => Response.json(responses.shift()),
+    (service) => service.getLatestFlowRun("_ds", "token"),
+  );
+  assertEquals(result, running);
+  assertEquals(calls[1].body, {
+    sort: "START_TIME_DESC",
+    limit: 1,
+    flow_runs: {
+      tags: { all_: ["cache:_ds"] },
+      state: { type: { not_any_: ["COMPLETED", "FAILED", "CRASHED", "CANCELLED"] } },
+    },
+  });
+});
+
+Deno.test("only return the latest terminal build after ruling out active builds", async () => {
+  for (const type of ["COMPLETED", "FAILED", "CRASHED", "CANCELLED"]) {
+    const latest = { id: "new", state: { type } };
+    const responses = [[latest], []];
+    const { calls, result } = await withPrefect(
+      () => Response.json(responses.shift()),
+      (service) => service.getLatestFlowRun("_ds", "token"),
+    );
+    assertEquals(calls.length, 2);
+    assertEquals(result, latest);
+  }
+});
+
+Deno.test("a failed active-run check cannot fall back to a completed build", async () => {
+  let first = true;
+  await assertRejects(() => withPrefect(
+    () => {
+      if (!first) return new Response("", { status: 503 });
+      first = false;
+      return Response.json([{ id: "new", state: { type: "COMPLETED" } }]);
+    },
+    (service) => service.getLatestFlowRun("_ds", "token"),
+  ));
 });

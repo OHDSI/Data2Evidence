@@ -7,9 +7,9 @@ export type CacheFlowState = 'RUNNING' | 'COMPLETED' | 'FAILED' | 'UNKNOWN'
 
 export type CacheFlowRun = { flowRunId: string | null; state: CacheFlowState; endTime: number | null }
 
-const TERMINAL_FAILURE = new Set(['FAILED', 'CRASHED', 'CANCELLED', 'CANCELLING', 'TIMEDOUT'])
+const TERMINAL_FAILURE = new Set(['FAILED', 'CRASHED', 'CANCELLED', 'TIMEDOUT'])
 const IN_FLIGHT = new Set([
-  'PENDING', 'SCHEDULED', 'RUNNING', 'RETRYING', 'PAUSED', 'LATE', 'RESUMING', 'AWAITINGRETRY',
+  'PENDING', 'SCHEDULED', 'RUNNING', 'CANCELLING', 'RETRYING', 'PAUSED', 'LATE', 'RESUMING', 'AWAITINGRETRY',
 ])
 
 // Prefect exposes a run's state twice with different casing: state.type is
@@ -74,8 +74,8 @@ export class JobPluginsApi {
     return await res.json()
   }
 
-  // The newest run writing this dataset's cache, whichever worker or caller started
-  // it; null when Prefect knows of none. A failed lookup is UNKNOWN, never null.
+  // Prefer an in-flight writer, including one still cancelling. Otherwise use
+  // the latest run or null if none exist. A failed lookup is UNKNOWN.
   async getLatestCacheFlowRun(datasetId: string, authToken?: string): Promise<CacheFlowRun | null> {
     const unknown: CacheFlowRun = { flowRunId: null, state: 'UNKNOWN', endTime: null }
     try {

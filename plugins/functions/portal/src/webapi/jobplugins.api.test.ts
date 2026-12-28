@@ -24,7 +24,7 @@ describe('normalizeFlowState', () => {
   })
 
   it('maps in-flight states onto RUNNING', () => {
-    for (const s of ['PENDING', 'SCHEDULED', 'RUNNING', 'RETRYING', 'PAUSED', 'LATE']) {
+    for (const s of ['PENDING', 'SCHEDULED', 'RUNNING', 'CANCELLING', 'RETRYING', 'PAUSED', 'LATE']) {
       assertEquals(normalizeFlowState({ state: { type: s } }), 'RUNNING')
     }
   })

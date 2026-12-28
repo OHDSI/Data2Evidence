@@ -177,13 +177,16 @@ export class PrefectAPI {
     }
   }
 
-  async getLatestFlowRunByTag(tag: string) {
+  async getLatestFlowRunByTag(tag: string, excludeStates: FLOW_RUN_STATE_TYPES[] = []) {
     const errorMessage = "Error while getting latest flow run by tag";
     try {
       const options = this.createOptions("POST", {
         sort: "START_TIME_DESC",
         limit: 1,
-        flow_runs: { tags: { all_: [tag] } },
+        flow_runs: {
+          tags: { all_: [tag] },
+          ...(excludeStates.length ? { state: { type: { not_any_: excludeStates } } } : {}),
+        },
       });
       const response = await fetch(`${this.baseURL}/flow_runs/filter`, options);
       if (!response.ok) {

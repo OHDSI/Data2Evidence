@@ -11,6 +11,13 @@ import {
 
 const cacheTag = (cacheId: string) => `cache:${cacheId}`;
 
+const terminalStates = [
+  FLOW_RUN_STATE_TYPES.COMPLETED,
+  FLOW_RUN_STATE_TYPES.FAILED,
+  FLOW_RUN_STATE_TYPES.CRASHED,
+  FLOW_RUN_STATE_TYPES.CANCELLED,
+];
+
 export class CachedbService {
   public async createCachedbFileFlowRun(
     createCachedbFileFlowRunDto: ICreateCachedbFileFlowRunDto,
@@ -41,7 +48,16 @@ export class CachedbService {
   }
 
   public async getLatestFlowRun(cacheId: string, token: string) {
-    return await new PrefectAPI(token).getLatestFlowRunByTag(cacheTag(cacheId));
+    const prefect = new PrefectAPI(token);
+    const tag = cacheTag(cacheId);
+    const latest = await prefect.getLatestFlowRunByTag(tag);
+    if (!latest) return null;
+    const state = latest.state?.type ?? latest.state_type ?? latest.state?.name;
+    if (!terminalStates.includes(state?.toUpperCase())) return latest;
+
+    // Manual builds can overlap. Filter in Prefect so an older writer cannot
+    // disappear behind a page of newer completed runs.
+    return (await prefect.getLatestFlowRunByTag(tag, terminalStates)) ?? latest;
   }
 
   public async getFlowRunResults(flowRunId: string, token: string) {
