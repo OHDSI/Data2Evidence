@@ -1,0 +1,8 @@
+{
+  "excluded": {
+    "05-datasets/new-schema-omop-cdm-plugin-omop54.spec.ts": "Creates a CDM schema with omop_cdm_plugin, which creates CDM tables on Postgres only, on the Postgres database option.",
+    "18-flows/data/export-import-nodestest.spec.ts": "The Nodes Test template's db_writer writes to demo_database (demo_cdm_results.nodetest), which is not registered on the HANA stack.",
+    "09-patient-analytics/wizard.spec.ts": "Creates its own dataset on the Postgres demo database (demo_cdm) and uses OMOP_DM attribute keys and Postgres SQL; it does not use the demo dataset.",
+    "05-datasets/new-schema-data-management-plugin-omop.spec.ts": "data_management_plugin fails on HANA: it grants TENANT_READ_ROLE to the read user, which is the same SYSTEM user on the HANA demo database (HANA error: grantor and grantee are identical)."
+  }
+}

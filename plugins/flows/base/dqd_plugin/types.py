@@ -45,17 +45,18 @@ class DqdParams(DqdOptionsType):
     @computed_field
     def outputFile(self) -> str:
         return f"{self.schemaName}.json" if self.schemaName else "output.json"
-    
-    @computed_field
-    def cohortDatabaseSchemaR(self) -> str:
-        # Returns the assigned value if set, otherwise falls back to materializedCohortDatabaseSchema, cohortDatabaseSchema, or schemaName
-        return (
-            self.materializedCohortDatabaseSchema
-            or self.cohortDatabaseSchema
-            or self.resultsSchemaName
-        )
 
-    def to_json_dict(self) -> dict:
+    def resolve_cohort_schema(self, cdm_database_schema: str, *, is_hana: bool) -> str:
+        override = self.materializedCohortDatabaseSchema or self.cohortDatabaseSchema
+        if override:
+            return override
+        # Full CDM checks read COHORT and COHORT_DEFINITION alongside PERSON.
+        # The separate results schema can be empty for an existing CDM.
+        if self.use_trex_connection and not is_hana and not self.cohortDefinitionId:
+            return cdm_database_schema
+        return self.resultsSchemaName
+
+    def to_json_dict(self, *, cohort_schema: str) -> dict:
         """
         Serialize only the required fields for DQD R script input.
         """
@@ -69,6 +70,6 @@ class DqdParams(DqdOptionsType):
             "cohortDefinitionId": self.cohortDefinitionId,
             "outputFolder": self.outputFolder,
             "checkNames": self.checkNames,
-            "cohortDatabaseSchema": self.cohortDatabaseSchemaR,
+            "cohortDatabaseSchema": cohort_schema,
             "cohortTableName": self.cohortTableName,
         }

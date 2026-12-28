@@ -4,7 +4,7 @@ import type { Ref } from 'vue';
  * Context Atlas3 passes to a plugin mounted as a *parcel* on a mount surface
  * (for us: `datasource-sidebar`). Delivered NESTED under `props.hostContext` —
  * both at mount (`mountPluginParcel(id, el, { hostContext })`) and on change
- * (`parcel.update({ hostContext })`). See @ohdsi/atlas3
+ * (`parcel.update({ hostContext })`). See atlas3
  * src/plugins/components/PluginParcelOutlet.vue.
  */
 export interface PluginHostContext {
