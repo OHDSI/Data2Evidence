@@ -1286,6 +1286,13 @@ spec:
                 secretKeyRef:
                   name: "{{ .Release.Name }}-{{ .Chart.Name }}"
                   key: STORAGE__JDBC__URL
+            {{- range $key := list "FHIR__API_KEY" "FHIR__API_KEY_REQUIRED" "FHIR__API_KEY_NEXT" "FHIR__API_KEY_CUTOVER" "FHIR__GATEWAY_KEY" "TREX_AUTHENTICATOR_PASSWORD" "TREX_AUTHENTICATOR_VERSION" }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef:
+                  name: "{{ $.Release.Name }}-{{ $.Chart.Name }}"
+                  key: {{ $key }}
+            {{- end }}
             - name: TREX_ROOT_KEY
               valueFrom:
                 secretKeyRef:

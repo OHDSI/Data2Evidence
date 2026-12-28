@@ -439,6 +439,51 @@ Deno.test("runBootstrapStatements retries a concurrent catalog update and contin
   assertEquals(slept, [100, 200]);
 });
 
+Deno.test("bootstrap retries only the deadlocked public GRANT", async () => {
+  const cfg = { ...CFG, manageConfig: { databases: { "+alp": { schemas: { "+public": {} } } } } };
+  const statements = buildBootstrapStatements(cfg);
+  const grant = statements.findIndex((sql) =>
+    sql.includes('ON ALL TABLES IN SCHEMA "public" TO "alp_pg_write_user"')
+  );
+  if (grant < 0) throw new Error("missing public writer grant");
+  const seen: string[] = [];
+  const delays: number[] = [];
+  await runBootstrapStatements(
+    (sql) => {
+      seen.push(sql);
+      if (seen.length === grant + 1) {
+        return Promise.reject(Object.assign(new Error("deadlock detected"), { code: "40P01" }));
+      }
+      return Promise.resolve();
+    },
+    cfg,
+    { sleep: (ms) => { delays.push(ms); return Promise.resolve(); } },
+  );
+  assertEquals(delays, [100]);
+  statements.splice(grant, 0, statements[grant]);
+  assertEquals(seen, statements);
+});
+
+Deno.test("persistent deadlocks remain fatal and preserve the SQLSTATE", async () => {
+  let calls = 0;
+  let failure: unknown;
+  try {
+    await runBootstrapStatements(
+      (sql) => {
+        if (sql.startsWith("SELECT current_user")) return Promise.resolve();
+        calls++;
+        return Promise.reject(Object.assign(new Error("deadlock detected"), { code: "40P01" }));
+      },
+      CFG,
+      { attempts: 2, backoffMs: 0 },
+    );
+  } catch (err) {
+    failure = err;
+  }
+  assertEquals(calls, 2);
+  assertEquals((failure as Error & { code: string }).code, "40P01");
+});
+
 Deno.test("runBootstrapStatements gives up after the bounded attempts", async () => {
   let calls = 0;
   let threw: unknown = null;

@@ -34,6 +34,13 @@
   .MuiSwitch-switchBase.Mui-checked.Mui-disabled {
     color: var(--d2e-color-white);
   }
+
+  // Keyboard focus: navy ring around the knob, visible whether on or off
+  // (MUI's focus halo takes the knob's colour, so it is white and invisible when off).
+  .MuiSwitch-switchBase.Mui-focusVisible .MuiSwitch-thumb {
+    outline: 2px solid var(--d2e-color-primary);
+    outline-offset: 2px;
+  }
 }
 
 // Large size: scale the medium switch up to the Figma L footprint.

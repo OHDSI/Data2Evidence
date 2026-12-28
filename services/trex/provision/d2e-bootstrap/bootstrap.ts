@@ -391,10 +391,10 @@ export function buildBootstrapStatements(cfg: BootstrapConfig): string[] {
 // are ordered by accident; on a restart those privileges already exist, the
 // poll passes immediately and the two run concurrently.
 //
-// Every statement built above is idempotent, so replaying the loser is safe,
-// and retry is the only remedy Postgres offers. Deliberately scoped to exactly
-// this error: any other failure still aborts on the first attempt, because a
-// half-provisioned database must never reach trex's server.listen.
+// A concurrent migration (e.g. Prefect renaming a public table) can also
+// deadlock with a schema-wide GRANT. Compose orders startup, but independent
+// restarts can still overlap. Each idempotent statement runs in its own
+// transaction via pool.query, so retry only the aborted statement.
 const CONCURRENT_UPDATE_ATTEMPTS = 5;
 const CONCURRENT_UPDATE_BACKOFF_MS = 100;
 
@@ -475,8 +475,8 @@ export interface RunBootstrapOptions {
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Execute the built statements in order. Rejects on the first failure — the
- *  caller treats a bootstrap failure as fatal — except for a concurrent
- *  catalog update, which is retried a bounded number of times first. */
+ *  caller treats a bootstrap failure as fatal — except for a deadlock or
+ *  concurrent catalog update, which is retried a bounded number of times first. */
 export async function runBootstrapStatements(
   exec: (sql: string) => Promise<unknown>,
   cfg: BootstrapConfig,
@@ -492,13 +492,14 @@ export async function runBootstrapStatements(
         await exec(sql);
         break;
       } catch (err) {
-        if (attempt >= attempts || !isConcurrentCatalogUpdate(err)) {
+        const deadlock = (err as { code?: unknown } | null)?.code === "40P01";
+        if (attempt >= attempts || (!deadlock && !isConcurrentCatalogUpdate(err))) {
           throw await describeFailure(exec, err, sql, i, statements.length);
         }
         // Logged, not swallowed: a bootstrap that quietly races another writer
         // on every restart is worth seeing in the boot log.
         console.warn(
-          `[d2e-bootstrap] concurrent catalog update on attempt ${attempt}/${attempts}, retrying: ${
+          `[d2e-bootstrap] ${deadlock ? "deadlock" : "concurrent catalog update"} on attempt ${attempt}/${attempts}, retrying: ${
             redactStatement(sql)
           }`,
         );

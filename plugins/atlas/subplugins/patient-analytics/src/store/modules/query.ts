@@ -47,7 +47,9 @@ const normalizeConstraintDateForDisplay = (value: unknown, constraintType: strin
   }
 
   if (constraintType === 'time') {
-    return DateUtils.toStartOfDay(parsedDate)
+    // Values ending in Z hold the calendar day in UTC, all others are already local.
+    const isUtcDay = typeof value === 'string' && value.endsWith('Z')
+    return DateUtils.toStartOfDay(isUtcDay ? DateUtils.toLocalDate(parsedDate) : parsedDate)
   }
 
   const localDate = DateUtils.toLocalDate(parsedDate)
@@ -1044,7 +1046,7 @@ const actions = {
         }
       })
   },
-  fireQuery({ commit, dispatch, getters, rootGetters }, { params, url, cancelToken }) {
+  fireQuery({ commit, dispatch, getters, rootGetters }, { params, url, cancelToken, keepChartState = false }) {
     const hasReleaseDate = !!rootGetters.getSelectedDatasetVersion?.releaseDate
 
     // Compress all keys except datasetId and ruleOrder
@@ -1067,6 +1069,9 @@ const actions = {
         if (response.data.noDataReason) {
           response.data.noDataReason = getters.getText(response.data.noDataReason)
         }
+        if (keepChartState) {
+          return response.data
+        }
         commit(types.SET_CHART_SELECTION, { selection: [] })
         if (rootGetters.getActiveChart === 'list') {
           response.data.sql = response.data.data.map(listItem => listItem.sql).join(';\n')
@@ -1075,6 +1080,9 @@ const actions = {
         return response.data
       })
       .catch(error => {
+        if (keepChartState) {
+          throw error
+        }
         commit(types.SET_CHART_SELECTION, { selection: [] })
         commit(types.RESPONSE_SET, {
           response: {
@@ -1128,8 +1136,7 @@ const actions = {
           rootGetters.getMriFrontendConfig.getAttributeByPath(oData.id).getType() === 'num' &&
           typeof oData.value === 'string'
         ) {
-          // get expressions operator
-          const sOperator = '>='
+          const toNumber = (text: string) => parseFloat(text.replace(',', '.'))
           const matchIntervals = oData.value.match(/[-]?[0-9]+([,.][0-9]+)?/g) || []
           // for matching intervals
           if (matchIntervals.length === 2) {
@@ -1137,12 +1144,12 @@ const actions = {
             // remove whitespaces and add the interval notation
             const andContainer = []
             const filterVal1 = {
-              op: '>',
-              value: parseInt(matchIntervals[0]),
+              op: '>=',
+              value: toNumber(matchIntervals[0]),
             }
             const filterVal2 = {
               op: '<',
-              value: parseInt(matchIntervals[1]),
+              value: toNumber(matchIntervals[1]),
             }
 
             andContainer.push(filterVal1)
@@ -1159,7 +1166,7 @@ const actions = {
             const andContainer = []
             const filterVal1 = {
               op: '=',
-              value: parseInt(matchIntervals[0]),
+              value: toNumber(matchIntervals[0]),
             }
             collectedConstraints[oData.id].filterValues.push(filterVal1)
           }
@@ -1211,6 +1218,7 @@ const actions = {
               constraintId: oData.id,
               fromDateValue: new Date(fromDate),
               toDateValue: new Date(toDate),
+              isUTC: false,
             }
           }
         }
