@@ -406,8 +406,15 @@ describe('WebApiSourceService.deleteSourceForDataset', () => {
 
 describe('WebApiSourceService.getCacheStatus via flow run', () => {
   function svcWith(state: string, endTime: number | null = null) {
+    const prefect = fakePrefect(state, endTime)
+    const api = {
+      getCacheFileStatus: () => Promise.resolve({
+        cacheExists: prefect.runs.length > 0 && state === 'COMPLETED',
+        cacheAttached: prefect.runs.length > 0 && state === 'COMPLETED',
+      }),
+    }
     // deno-lint-ignore no-explicit-any
-    return new WebApiSourceService({} as any, fakePrefect(state, endTime) as any)
+    return new WebApiSourceService(api as any, prefect as any)
   }
 
   it('reports ready once the flow run completes', async () => {
@@ -519,16 +526,29 @@ describe('WebApiSourceService.getCacheStatus via trexsql', () => {
     assertEquals(status.activeJobStatus, 'UNKNOWN')
   })
 
-  it('falls back to the flow run when trexsql cannot be asked', async () => {
-    const { svc } = svcWith(new Error('502'), 'COMPLETED')
-    const warnings: unknown[] = []
-    // deno-lint-ignore no-explicit-any
-    ;(svc as any).logger = { warn: (msg: unknown) => warnings.push(msg) }
+  for (const code of [401, 403, 502]) {
+    it(`keeps completed runs unready on a ${code} status error`, async () => {
+      const { svc, calls } = svcWith(new Error(String(code)), 'COMPLETED')
+      const warnings: unknown[] = []
+      // deno-lint-ignore no-explicit-any
+      ;(svc as any).logger = { warn: (msg: unknown) => warnings.push(msg) }
+      await svc.refreshCache('a-b', 'cdm', 'tok')
+      const status = await svc.getCacheStatus('a-b', 'tok')
+      assertEquals(status.ready, false)
+      assertEquals(status.cacheAttached, false)
+      assertEquals(status.cacheStatusAvailable, false)
+      assertEquals(status.activeJobStatus, 'COMPLETED')
+      assertEquals(calls[0][2], 'tok')
+      assertEquals(warnings.length, 1)
+    })
+  }
+
+  it('distinguishes a detached file after restart from an unavailable check', async () => {
+    const { svc } = svcWith({ cacheExists: true, cacheAttached: false }, 'COMPLETED')
     await svc.refreshCache('a-b', 'cdm', 'tok')
     const status = await svc.getCacheStatus('a-b', 'tok')
-    assertEquals(status.ready, true)
-    assertEquals(status.cacheAttached, true)
-    assertEquals(warnings.length, 1)
+    assertEquals(status.cacheStatusAvailable, true)
+    assertEquals(status.ready, false)
   })
 })
 

@@ -225,14 +225,14 @@ export class WebApiSourceService {
   // Snapshot the cache build state for a dataset. Callers poll this and decide when
   // it is safe to query the cache catalog.
   //
-  // trexsql reports whether the cache file exists and is attached, which is already
-  // true early in a copy; Prefect's latest run for the cache tells whether that copy
-  // has finished. Without any run (history pruned) an attached file counts as ready.
-  // If trexsql cannot be asked, a completed run stands in for it.
+  // A live attachment is required, but a copy can attach before it finishes.
+  // Check Prefect for any writer, including builds started by other workers.
+  // An attached cache with no known run (e.g. pruned history) is ready.
   // The file checked is the one refreshCache builds, not the row's cache_id, which
   // can differ (see JobPluginsApi.createCacheFlowRun).
   async getCacheStatus(datasetId: string, authToken?: string): Promise<{
     ready: boolean
+    cacheStatusAvailable: boolean
     cacheExists: boolean
     cacheAttached: boolean
     lastModified: number | null
@@ -242,8 +242,8 @@ export class WebApiSourceService {
     let file: { cacheExists: boolean; cacheAttached: boolean; lastModified?: number | null } | null = null
     try {
       file = await this.webApiSourceApi.getCacheFileStatus(datasetId, sanitizeIdForCacheId(datasetId), authToken)
-    } catch (error) {
-      this.logger.warn(`trexsql cache status unreadable for ${datasetId}: ${error}`)
+    } catch {
+      this.logger.warn(`trexsql cache status unreadable for ${datasetId}`)
     }
 
     // Read after the file: a file seen here always has its run visible in Prefect.
@@ -251,14 +251,15 @@ export class WebApiSourceService {
     const state = run?.state ?? null
     const runCompleted = state === 'COMPLETED'
 
-    const cacheExists = file ? !!file.cacheExists : runCompleted
-    const cacheAttached = file ? !!file.cacheAttached : runCompleted
+    const cacheExists = file?.cacheExists === true
+    const cacheAttached = file?.cacheAttached === true
     const fileModified = file?.cacheExists ? file.lastModified ?? null : null
     return {
+      cacheStatusAvailable: typeof file?.cacheExists === 'boolean' && typeof file?.cacheAttached === 'boolean',
       ready: cacheExists && cacheAttached && (state === null || runCompleted),
       cacheExists,
       cacheAttached,
-      lastModified: fileModified ?? (runCompleted ? run!.endTime : null),
+      lastModified: fileModified ?? (cacheExists && runCompleted ? run!.endTime : null),
       activeJobStatus: state,
       lastJobError: state === 'FAILED' ? `Cache flow run ${run!.flowRunId} failed` : null,
     }

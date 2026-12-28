@@ -8,7 +8,7 @@ import {
 } from "./catalogQueries.ts";
 
 const norm = (sql: string) => sql.replace(/\s+/g, " ").trim();
-const placeholders = (sql: string) => sql.match(/\$\d+/g) ?? [];
+const placeholders = (sql: string) => sql.match(/\?/g) ?? [];
 const HANA_CATALOG_VIEWS = /\b(TABLE_COLUMNS|VIEW_COLUMNS)\b|from (tables|views) where/i;
 
 Deno.test("columnNamesQuery on HANA reads TABLE_COLUMNS and VIEW_COLUMNS with 4 parameters", () => {
@@ -24,7 +24,7 @@ Deno.test("columnNamesQuery on DuckDB reads information_schema and duckdb_column
   const q = columnNamesQuery("duckdb", "DB", "S", "T");
   assertEquals(
     norm(q.sql),
-    'SELECT COLUMN_NAME AS "COLUMN_NAME" from information_schema.columns where table_catalog = $1::text AND table_schema = $2::text AND TABLE_NAME = $3::text UNION SELECT column_name as "COLUMN_NAME" from duckdb_columns() WHERE database_name = $4::text and schema_name = $5::text and table_name = $6::text ORDER BY "column_name"',
+    'SELECT COLUMN_NAME AS "COLUMN_NAME" from information_schema.columns where table_catalog = CAST(? AS VARCHAR) AND table_schema = CAST(? AS VARCHAR) AND TABLE_NAME = CAST(? AS VARCHAR) UNION SELECT column_name as "COLUMN_NAME" from duckdb_columns() WHERE database_name = CAST(? AS VARCHAR) and schema_name = CAST(? AS VARCHAR) and table_name = CAST(? AS VARCHAR) ORDER BY "column_name"',
   );
   assertEquals(q.parameters.map((p) => p.value), ["DB", "S", "T", "DB", "S", "T"]);
   assertEquals(placeholders(q.sql).length, q.parameters.length);
@@ -63,11 +63,11 @@ Deno.test("relationCountQuery on DuckDB carries its own catalog arguments and no
   const q = relationCountQuery("duckdb", "DB", "S", "T");
   assertEquals(
     norm(q.sql),
-    "select count(*) AS tableCount from information_schema.tables where table_catalog=$1 and table_schema=$2 and table_name=$3 UNION select count(*) AS tableCount from duckdb_views where database_name=$4 and schema_name=$5 and view_name=$6",
+    "select count(*) AS tableCount from information_schema.tables where table_catalog=? and table_schema=? and table_name=? UNION select count(*) AS tableCount from duckdb_views where database_name=? and schema_name=? and view_name=?",
   );
   assertEquals(q.parameters.map((p) => p.value), ["DB", "S", "T", "DB", "S", "T"]);
   // The 6 parameters and the 6 placeholders are produced together.
-  assertEquals(placeholders(q.sql), ["$1", "$2", "$3", "$4", "$5", "$6"]);
+  assertEquals(placeholders(q.sql).length, 6);
   assertEquals(q.countColumn, "tableCount");
   assert(!HANA_CATALOG_VIEWS.test(q.sql));
 });
@@ -89,7 +89,7 @@ Deno.test("columnDataTypeSubquery on DuckDB", () => {
   const sql = columnDataTypeSubquery("duckdb", "CODE", "VAL");
   assertEquals(
     norm(sql),
-    `Select format_type(atttypid, atttypmod) as "dataType" from pg_attribute WHERE attrelid = (SELECT oid FROM pg_class WHERE relname = 'CODE') and attname = 'VAL' UNION Select data_type as "dataType" from information_schema.columns where table_schema='CODE' and column_name = 'VAL'`,
+    `Select data_type as "dataType" from information_schema.columns where table_name = 'CODE' and column_name = 'VAL' UNION Select data_type as "dataType" from information_schema.columns where table_schema='CODE' and column_name = 'VAL'`,
   );
   assert(!HANA_CATALOG_VIEWS.test(sql));
 });
@@ -102,9 +102,9 @@ Deno.test("patientViewColumnsSelect on HANA and DuckDB", () => {
   const duck = patientViewColumnsSelect("duckdb", "PAT");
   assertEquals(
     norm(duck),
-    `select distinct attname as "BASIC_TYPE", 'PATIENT' AS origin, format_type(atttypid, atttypmod) as "DATATYPE" FROM pg_attribute where attrelid= (SELECT oid FROM pg_class WHERE relname = 'PAT')`,
+    `select distinct column_name as "BASIC_TYPE", 'PATIENT' AS origin, data_type as "DATATYPE" FROM information_schema.columns where table_name = 'PAT'`,
   );
-  assertStringIncludes(duck, "pg_attribute");
+  assertStringIncludes(duck, "information_schema.columns");
   assert(!HANA_CATALOG_VIEWS.test(duck));
 });
 
