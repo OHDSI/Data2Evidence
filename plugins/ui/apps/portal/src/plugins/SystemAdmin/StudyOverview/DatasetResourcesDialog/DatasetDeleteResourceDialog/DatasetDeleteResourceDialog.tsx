@@ -1,10 +1,20 @@
-import React, { FC, useCallback, useState } from "react";
-import { CloseDialogType, DatasetResource, Feedback } from "../../../../../types";
-import Divider from "@mui/material/Divider";
-import { Button, Dialog } from "@portal/components";
+import React, { FC, useCallback } from "react";
+import { CloseDialogType, DatasetResource } from "../../../../../types";
 import { api } from "../../../../../axios/api";
-import "./DatasetDeleteResourceDialog.scss";
-import { useTranslation } from "../../../../../contexts";
+import { useFeedback, useTranslation } from "../../../../../contexts";
+import { ConfirmActionDialog } from "../../../../../components/ConfirmActionDialog/ConfirmActionDialog";
+
+// True only when the list loads and the file isn't in it. If the list can't be
+// loaded either, we can't tell, so the delete is treated as failed.
+const isNoLongerListed = async (datasetId: string, fileName: string): Promise<boolean> => {
+  try {
+    const response = await api.systemPortal.getResources(datasetId);
+    const resources: DatasetResource[] | undefined = response?.resources;
+    return Array.isArray(resources) && !resources.some((r) => r.name === fileName);
+  } catch {
+    return false;
+  }
+};
 
 interface DatasetDeleteResourceDialogProps {
   datasetId: string;
@@ -15,72 +25,46 @@ interface DatasetDeleteResourceDialogProps {
 
 const DatasetDeleteResourceDialog: FC<DatasetDeleteResourceDialogProps> = ({ datasetId, resource, open, onClose }) => {
   const { getText, i18nKeys } = useTranslation();
-  const [feedback, setFeedback] = useState<Feedback>({});
-  const [loading, setLoading] = useState(false);
+  const { setFeedback } = useFeedback();
 
-  const handleClose = useCallback(
-    (type: CloseDialogType, filename?: string) => {
-      setFeedback({});
-      typeof onClose === "function" && onClose(type, filename);
-    },
-    [onClose, setFeedback]
-  );
-
-  const handleDelete = useCallback(async () => {
-    if (!resource || !resource.name) return;
-
-    setLoading(true);
+  // Never rethrows: the confirm dialog has no catch, and a failure keeps it
+  // open for a retry. The backend's message is technical and English only, so
+  // it goes to the console and the user sees the fixed text.
+  const handleConfirm = useCallback(async () => {
     try {
       await api.systemPortal.deleteResource(datasetId, resource.name);
-      handleClose("success", resource.name);
-    } catch (error: any) {
-      console.error(error);
-
-      if (error.data?.message) {
-        setFeedback({ type: "error", message: error.data.message });
-      } else {
-        setFeedback({
-          type: "error",
-          message: getText(i18nKeys.DATASET_DELETE_RESOURCE_DIALOG__ERROR),
-          description: getText(i18nKeys.DATASET_DELETE_RESOURCE_DIALOG__ERROR_DESCRIPTION),
-        });
+    } catch (error) {
+      console.error("Error when trying to delete resource", error);
+      // The file can be deleted even though the response failed (timeout, dropped
+      // connection, 502). If it's no longer listed, the delete worked.
+      if (await isNoLongerListed(datasetId, resource.name)) {
+        typeof onClose === "function" && onClose("success", resource.name);
+        return;
       }
-    } finally {
-      setLoading(false);
+      setFeedback({
+        variant: "alert",
+        type: "error",
+        title: getText(i18nKeys.DATASET_DELETE_RESOURCE_DIALOG__ERROR_TITLE),
+        message: getText(i18nKeys.DATASET_DELETE_RESOURCE_DIALOG__ERROR),
+        autoClose: 5000,
+      });
+      return;
     }
-  }, [datasetId, resource, handleClose, getText]);
+    typeof onClose === "function" && onClose("success", resource.name);
+  }, [datasetId, resource, onClose, setFeedback, getText, i18nKeys]);
 
   return (
-    <Dialog
-      className="dataset-delete-resource-dialog"
-      title={getText(i18nKeys.DATASET_DELETE_RESOURCE_DIALOG__DELETE_FILE)}
-      closable
+    <ConfirmActionDialog
       open={open}
-      onClose={() => handleClose("cancelled")}
-      feedback={feedback}
+      danger
+      title={getText(i18nKeys.DATASET_DELETE_RESOURCE_DIALOG__TITLE)}
+      confirmLabel={getText(i18nKeys.DATASET_DELETE_RESOURCE_DIALOG__YES)}
+      cancelLabel={getText(i18nKeys.DATASET_DELETE_RESOURCE_DIALOG__CANCEL)}
+      onConfirm={handleConfirm}
+      onClose={() => typeof onClose === "function" && onClose("cancelled")}
     >
-      <Divider />
-      <div className="dataset-delete-resource-dialog__content">
-        <div>{getText(i18nKeys.DATASET_DELETE_RESOURCE_DIALOG__CONFIRM)}:</div>
-        <strong>&quot;{resource.name}&quot;</strong>
-      </div>
-      <Divider />
-      <div className="button-group-actions">
-        <Button
-          text={getText(i18nKeys.CREATE_RELEASE_DIALOG__CANCEL)}
-          onClick={() => handleClose("cancelled")}
-          variant="outlined"
-          block
-          disabled={loading}
-        />
-        <Button
-          text={getText(i18nKeys.DATASET_DELETE_RESOURCE_DIALOG__DELETE)}
-          onClick={handleDelete}
-          block
-          loading={loading}
-        />
-      </div>
-    </Dialog>
+      {getText(i18nKeys.DATASET_DELETE_RESOURCE_DIALOG__CONFIRM, [resource.name])}
+    </ConfirmActionDialog>
   );
 };
 

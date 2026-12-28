@@ -27,6 +27,15 @@ export const formatMaxFileSize = (maxFileSizeBytes: number): string => {
   return `${Number.isInteger(mb) ? mb : Number(mb.toFixed(1))} MB`;
 };
 
+// Turns the size text the resource list sends ("174 B", "21.9 MB", base 1024)
+// back into bytes, so the Size column sorts by size rather than as text.
+// Unreadable text counts as 0.
+const SIZE_UNITS: Record<string, number> = { B: 1, KB: 1024, MB: 1024 ** 2, GB: 1024 ** 3 };
+export const parseResourceSize = (size: string): number => {
+  const match = /^\s*([\d.]+)\s*(B|KB|MB|GB)\s*$/i.exec(size ?? "");
+  return match ? parseFloat(match[1]) * SIZE_UNITS[match[2].toUpperCase()] : 0;
+};
+
 export type ResourceFileError = "type" | "name" | "empty" | "corrupted" | "size";
 
 // A file name may only use English letters, digits, spaces, "-", "_", "." and

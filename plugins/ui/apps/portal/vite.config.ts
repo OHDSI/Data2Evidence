@@ -1,4 +1,4 @@
-import { cpSync, createReadStream, existsSync } from "node:fs";
+import { cpSync, createReadStream, existsSync, readFileSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig, loadEnv } from "vite";
@@ -8,6 +8,11 @@ const D4L_ESM_DIR = fileURLToPath(
   new URL("../../node_modules/@d4l/web-components-library/dist/esm", import.meta.url)
 );
 const ASSETS_PREFIX = "/d2e/portal/assets/";
+// The root package.json is outside plugins/ui, so it is missing in the UI builder container.
+const ROOT_PACKAGE_JSON = fileURLToPath(new URL("../../../../package.json", import.meta.url));
+const D2E_VERSION: string =
+  process.env.D2E_VERSION ??
+  (existsSync(ROOT_PACKAGE_JSON) ? JSON.parse(readFileSync(ROOT_PACKAGE_JSON, "utf8")).version : "");
 
 // @d4l/web-components-library is a Stencil lib: its components lazy-load exact-
 // named .entry.js chunks at runtime. The loader resolves them relative to the
@@ -93,6 +98,7 @@ export default defineConfig(({ mode }) => {
     define: {
       "process.env": JSON.stringify(processEnv),
       global: "globalThis",
+      __D2E_VERSION__: JSON.stringify(D2E_VERSION ? `v${D2E_VERSION}` : ""),
     },
     server: {
       port: 3000,

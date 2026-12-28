@@ -428,8 +428,8 @@ export const getVocabularies = async (
       return {
         VOCABULARY_ID: vocabulary.vocabulary_id,
         VOCABULARY_NAME: vocabulary.vocabulary_name,
-        VOCABULARY_REFERENCE: vocabulary.vocabulary_reference,
-        VOCABULARY_VERSION: vocabulary.vocabulary_version,
+        VOCABULARY_REFERENCE: vocabulary.vocabulary_reference ?? null,
+        VOCABULARY_VERSION: vocabulary.vocabulary_version ?? null,
         VOCABULARY_CONCEPT_ID: vocabulary.vocabulary_concept_id,
       };
     }

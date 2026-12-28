@@ -5,7 +5,7 @@ const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
 test.describe.configure({ retries: 3 }) // Re-try up to 3 times for flaky tests
 
-test(TEST_NAME, async ({ page, context }) => {
+test(TEST_NAME, async ({ page, context, target }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   test.setTimeout(600000) // 10 minutes — DQD job + 5 min `Completed` wait + login overhead
   // Jobs: Execute Job - Create DQD job with name dqd_demo
@@ -63,7 +63,7 @@ test(TEST_NAME, async ({ page, context }) => {
     .click()
   await page
     .locator('div:nth-child(5) > .p-label__body > .schema-form-property__fields > .p-base-input > .p-textarea__control')
-    .fill('demo_database')
+    .fill(target.databaseCode)
   // Fill up Cacheid field
   const cleaned_dataset_id = dataset_id.replace(/-/g, '_')
   const cache_id = /^[0-9]/.test(cleaned_dataset_id) ? `_${cleaned_dataset_id}` : cleaned_dataset_id

@@ -18,6 +18,25 @@ export class Literal extends AstElement {
         return dayjs(value, date_formats, true).isValid();
     };
 
+    private _comparedAttributeType(): string | undefined {
+        const operands = this.parent?.node?.operand;
+        if (!Array.isArray(operands)) {
+            return undefined;
+        }
+        for (const operand of operands) {
+            if (
+                operand !== this &&
+                typeof operand?.getConfigProperty === "function"
+            ) {
+                const type = operand.getConfigProperty("type");
+                if (type) {
+                    return type;
+                }
+            }
+        }
+        return undefined;
+    }
+
     getSQLNoCase() {
         if (typeof this.node.value === "string") {
             return QueryObject.format("%s", this.node.value);
@@ -37,6 +56,14 @@ export class Literal extends AstElement {
             ) {
                 return QueryObject.format("%UNSAFE", this.node.value);
             } else if (this._isValidDateString(this.node.value)) {
+                // DATE or TIMESTAMP comes from the compared attribute's type, not from the value:
+                // "2025-05-20" against a datetime attribute still means a timestamp.
+                if (this._comparedAttributeType() === "datetime") {
+                    return QueryObject.generateParameterQueryObject(
+                        this.node.value,
+                        "datetime"
+                    );
+                }
                 return QueryObject.format("%t", this.node.value);
             } else {
                 let value = this.node.value

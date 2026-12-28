@@ -22,6 +22,11 @@ const isBasicDataFiltercard = (filtercard) =>
 const isBasicDataAxis = (axis) =>
     axis.attributeId.split(".attributes.")[0] === BASIC_DATA_CONFIG_PATH;
 
+const isXAxis = (axis) => {
+    const id = axis.categoryId ?? axis.axis;
+    return typeof id === "string" && (id.startsWith("x") || id === "stack");
+};
+
 const TOTAL_PATIENT_COUNT_BOOKMARK_STR = JSON.stringify({
     filter: {
         configMetadata: {
@@ -664,7 +669,10 @@ export class InclusionReportEndpoint extends BaseQueryEngineEndpoint {
      */
     private getBasicDataAxisCard(mriquery, axes: any[]) {
         const hasBasicDataXAxis = axes.some(
-            (axis) => axis.categoryId.startsWith("x") && isBasicDataAxis(axis)
+            (axis) =>
+                isXAxis(axis) &&
+                typeof axis.attributeId === "string" &&
+                isBasicDataAxis(axis)
         );
         if (!hasBasicDataXAxis) {
             return null;

@@ -1,4 +1,10 @@
-import { formatFileTypeList, formatMaxFileSize, toAcceptAttribute, validateResourceFile } from "../resourceUpload";
+import {
+  formatFileTypeList,
+  formatMaxFileSize,
+  parseResourceSize,
+  toAcceptAttribute,
+  validateResourceFile,
+} from "../resourceUpload";
 
 const MB = 1024 * 1024;
 const ALL_TYPES = ["pdf", "csv", "json", "xlsx", "docx", "sql", "md", "txt"];
@@ -112,5 +118,25 @@ describe("validateResourceFile", () => {
     expect(check("Ärzte.exe")).toBe("type");
     expect(check("a#b.txt", 0, new Uint8Array())).toBe("name");
     expect(check("a#b.pdf", 26 * MB, enc.encode("not a pdf"))).toBe("name");
+  });
+});
+
+describe("parseResourceSize", () => {
+  it("turns the resource list's size text back into bytes (base 1024)", () => {
+    expect(parseResourceSize("0 B")).toBe(0);
+    expect(parseResourceSize("174 B")).toBe(174);
+    expect(parseResourceSize("12 KB")).toBe(12 * 1024);
+    expect(parseResourceSize("21.9 MB")).toBeCloseTo(21.9 * MB);
+    expect(parseResourceSize("1.5 GB")).toBe(1.5 * 1024 * MB);
+  });
+
+  it("orders sizes across units", () => {
+    expect(parseResourceSize("900 KB")).toBeLessThan(parseResourceSize("1 MB"));
+    expect(parseResourceSize("1023 B")).toBeLessThan(parseResourceSize("1 KB"));
+  });
+
+  it("counts unreadable text as 0", () => {
+    expect(parseResourceSize("")).toBe(0);
+    expect(parseResourceSize("big")).toBe(0);
   });
 });
