@@ -44,7 +44,7 @@ describe('FeatureService wizards flag', () => {
     const features = await buildService([]).getFeatures()
     const found = features.filter(f => f.feature === 'wizards')
     assertEquals(found, [
-      { feature: 'wizards', name: 'Wizards', nameI18nKey: 'FEATURE__WIZARDS', isEnabled: false }
+      { feature: 'wizards', name: 'Wizard', nameI18nKey: 'FEATURE__WIZARDS', isEnabled: false }
     ])
   })
 

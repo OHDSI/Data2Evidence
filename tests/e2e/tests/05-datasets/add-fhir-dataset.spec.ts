@@ -32,17 +32,14 @@ test(TEST_NAME, async ({ page }) => {
     .getByTestId('button')
     .click()
 
-  const fhirServerCheckbox = await page.getByText('Fhir server')
-  await fhirServerCheckbox.scrollIntoViewIfNeeded()
-  if (!(await fhirServerCheckbox.isChecked())) {
-    await fhirServerCheckbox.click()
+  // Turn on "FHIR data source creation" if it is off. Save is only enabled when something changed.
+  const fhirServerToggle = page.getByRole('switch', { name: 'FHIR data source creation' })
+  if (!(await fhirServerToggle.isChecked())) {
+    await fhirServerToggle.click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByTestId('snackbar-message')).toContainText('Changes saved')
   }
-  await expect(fhirServerCheckbox).toBeChecked()
-  const saveFeatureFlagButton = page
-    .locator('div.alp-button__container[data-testid="button-container"]')
-    .getByRole('button', { name: 'Save', exact: true })
-  await saveFeatureFlagButton.scrollIntoViewIfNeeded()
-  await saveFeatureFlagButton.click()
+  await expect(fhirServerToggle).toBeChecked()
 
   // Cleanup if the datasets already exist
   await page.getByRole('link', { name: 'Data sources' }).click()

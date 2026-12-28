@@ -320,7 +320,7 @@ export async function openAtlasDataExploration(page: Page, datasetName = 'Demo d
 // Dataset cache rows render their own "Update" buttons (data-testid cache-update-<id>) on the same pages.
 export function conceptSetUpdateButton(page: Page): Locator {
   return page
-    .getByRole('button', { name: 'Update' })
+    .getByRole('button', { name: 'Update', exact: true })
     .and(page.locator(':not([data-testid^="cache-update-"])'))
 }
 
