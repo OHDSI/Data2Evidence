@@ -4,7 +4,7 @@ import { deleteExploration, deleteExplorationCard, explorationCard } from '../ex
 const TEST_NAME = 'patient-analytics-extended-query-logic'
 const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
-test.describe.configure({ retries: process.env.E2E_SINGLE_PASS === '1' ? 0 : 3 }) // TEMP (PR 3920): REVERT before merge // Re-try up to 3 times for flaky tests
+test.describe.configure({ retries: 3 }) // Re-try up to 3 times for flaky tests
 
 const FILTER_NAME = 'Extended Logic Filter'
 
@@ -77,11 +77,11 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('button', { name: 'AND ' }).first().click()
   // This one does the actual change to AND
   await clickAndWaitForChart(page, page.getByRole('button', { name: 'AND ' }).first())
-  await expect.soft(page).toHaveScreenshot()
+  await expect(page).toHaveScreenshot()
 
   // Click OR to change into AND
   await clickAndWaitForChart(page, page.getByRole('button', { name: 'OR ' }).first())
-  await expect.soft(page).toHaveScreenshot()
+  await expect(page).toHaveScreenshot()
 
   // Click AND to change into OR
   await clickAndWaitForChart(page, page.getByRole('button', { name: 'AND ' }).first())
@@ -97,7 +97,7 @@ test(TEST_NAME, async ({ page }) => {
   // Add condition start date to x1
   await page.getByText('Condition Occurrence B').nth(1).hover()
   await clickAndWaitForChart(page, page.locator('#pane-right').getByText('Condition Start Date'))
-  await expect.soft(page).toHaveScreenshot()
+  await expect(page).toHaveScreenshot()
 
   // Click and Drag and press drilldown
   await page.mouse.move(800, 200)
@@ -121,7 +121,7 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByText('Condition Occurrence B').locator('..').locator('..').locator('.bs-dropdown').click()
   await page.getByRole('menuitem', { name: 'Remove Filter Card' }).click()
   await expect(page.locator('.loading-animation-component')).not.toBeVisible()
-  // await expect.soft(page).toHaveScreenshot()
+  // await expect(page).toHaveScreenshot()
 
   // Reload saved filter
   await page.locator('#pane-left').getByRole('link', { name: 'Data exploration' }).click()
@@ -137,7 +137,7 @@ test(TEST_NAME, async ({ page }) => {
     .click({ timeout: 3000 })
     .catch(() => {})
   await expect(page.locator('.loading-animation-component')).not.toBeVisible()
-  // await expect.soft(page).toHaveScreenshot()
+  // await expect(page).toHaveScreenshot()
 
   // Delete saved filter
   await page.locator('#pane-left').getByRole('link', { name: 'Data exploration' }).click()

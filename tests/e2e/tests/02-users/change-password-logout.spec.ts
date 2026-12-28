@@ -63,7 +63,7 @@ test(TEST_NAME, async ({ page }) => {
     await restoreOriginalPassword(page)
     passwordChanged = false
     await signOut(page)
-    await expect.soft(page).toHaveScreenshot({ maxDiffPixelRatio: 0.05 })
+    await expect(page).toHaveScreenshot({ maxDiffPixelRatio: 0.05 })
   } finally {
     if (passwordChanged) {
       // Restore so one failure here does not fail every later admin sign-in.

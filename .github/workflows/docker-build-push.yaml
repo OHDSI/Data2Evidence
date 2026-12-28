@@ -3,7 +3,6 @@ name: d2e Docker Build
 permissions:
   contents: read
   packages: write
-  actions: read  # TEMP (PR 3920): e2e fast loop, REVERT before merge: download ui-tgz from reused run
 
 on:
   pull_request:
@@ -106,7 +105,6 @@ jobs:
           BASE_REF="${{ github.base_ref }}"
           FALLBACK_TAG="${BASE_REF:-develop}"
           FALLBACK_TAG="${FALLBACK_TAG//\//-}"
-          RUN_TAG="pr-3920-315e870"  # TEMP (PR 3920): e2e fast loop, REVERT before merge: reuse images from run 52236779889
           {
             echo "run_tag=${RUN_TAG}"
             echo "canonical_tag=${CANONICAL_TAG}"
@@ -200,12 +198,12 @@ jobs:
 
   build_images:
     needs: [setup]
-    if: false  # TEMP (PR 3920): e2e fast loop, REVERT before merge
-    #  needs.setup.outputs.is_publish_push == 'true' ||
-    #  contains(github.base_ref, 'release/') ||
-    #  github.event_name == 'workflow_dispatch' ||
-    #  github.event_name == 'merge_group' ||
-    #  (github.event_name == 'pull_request' && (needs.setup.outputs.changes_src == 'true' || needs.setup.outputs.changes_plugins == 'true' || needs.setup.outputs.changes_e2e == 'true'))
+    if: |
+      needs.setup.outputs.is_publish_push == 'true' ||
+      contains(github.base_ref, 'release/') ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'merge_group' ||
+      (github.event_name == 'pull_request' && (needs.setup.outputs.changes_src == 'true' || needs.setup.outputs.changes_plugins == 'true' || needs.setup.outputs.changes_e2e == 'true'))
     runs-on: ${{ needs.setup.outputs.random_runner }}
     env:
       RUN_TAG: ${{ needs.setup.outputs.run_tag }}
@@ -445,12 +443,12 @@ jobs:
   # from an existing image so the tag set stays complete.
   merge_worker_image:
     needs: [setup, build_images]
-    if: false  # TEMP (PR 3920): e2e fast loop, REVERT before merge
-    #  needs.setup.outputs.is_publish_push == 'true' ||
-    #  contains(github.base_ref, 'release/') ||
-    #  github.event_name == 'workflow_dispatch' ||
-    #  github.event_name == 'merge_group' ||
-    #  (github.event_name == 'pull_request' && (needs.setup.outputs.changes_src == 'true' || needs.setup.outputs.changes_plugins == 'true' || needs.setup.outputs.changes_e2e == 'true'))
+    if: |
+      needs.setup.outputs.is_publish_push == 'true' ||
+      contains(github.base_ref, 'release/') ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'merge_group' ||
+      (github.event_name == 'pull_request' && (needs.setup.outputs.changes_src == 'true' || needs.setup.outputs.changes_plugins == 'true' || needs.setup.outputs.changes_e2e == 'true'))
     runs-on: ubuntu-latest
     env:
       RUN_TAG: ${{ needs.setup.outputs.run_tag }}
@@ -526,12 +524,12 @@ jobs:
 
   build_plugins:
     needs: [setup]
-    if: false  # TEMP (PR 3920): e2e fast loop, REVERT before merge
-    #  needs.setup.outputs.is_publish_push == 'true' ||
-    #  contains(github.base_ref, 'release/') ||
-    #  github.event_name == 'workflow_dispatch' ||
-    #  github.event_name == 'merge_group' ||
-    #  (github.event_name == 'pull_request' && (needs.setup.outputs.changes_plugins == 'true' || needs.setup.outputs.changes_e2e == 'true'))
+    if: |
+      needs.setup.outputs.is_publish_push == 'true' ||
+      contains(github.base_ref, 'release/') ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'merge_group' ||
+      (github.event_name == 'pull_request' && (needs.setup.outputs.changes_plugins == 'true' || needs.setup.outputs.changes_e2e == 'true'))
     strategy:
       fail-fast: false
       matrix:
@@ -759,12 +757,12 @@ jobs:
 
   build_trex_image:
     needs: [setup, build_plugins]
-    if: false  # TEMP (PR 3920): e2e fast loop, REVERT before merge
-    #  needs.setup.outputs.is_publish_push == 'true' ||
-    #  contains(github.base_ref, 'release/') ||
-    #  github.event_name == 'workflow_dispatch' ||
-    #  github.event_name == 'merge_group' ||
-    #  (github.event_name == 'pull_request' && (needs.setup.outputs.changes_src == 'true' || needs.setup.outputs.changes_plugins == 'true' || needs.setup.outputs.changes_e2e == 'true'))
+    if: |
+      needs.setup.outputs.is_publish_push == 'true' ||
+      contains(github.base_ref, 'release/') ||
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'merge_group' ||
+      (github.event_name == 'pull_request' && (needs.setup.outputs.changes_src == 'true' || needs.setup.outputs.changes_plugins == 'true' || needs.setup.outputs.changes_e2e == 'true'))
     runs-on: ${{ needs.setup.outputs.random_runner }}
     env:
       RUN_TAG: ${{ needs.setup.outputs.run_tag }}
@@ -885,28 +883,21 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
       - uses: docker/setup-buildx-action@v3
         id: builder
-
-      # TEMP (PR 3920): e2e fast loop, REVERT before merge: overlay current tests on the reused e2e image
-      - name: Write E2E test overlay Dockerfile
-        run: |
-          cat > ./tests/e2e/Dockerfile.overlay <<EOF
-          FROM ${{ env.REG_URL }}/d2e-e2e:${{ env.RUN_TAG }}
-          RUN rm -rf tests mock
-          COPY playwright.config.ts ./
-          COPY tests ./tests
-          COPY mock ./mock
-          EOF
 
       - name: Build and Push e2e image
         uses: docker/build-push-action@v6
         with:
           builder: ${{ steps.builder.outputs.name }}
           context: ./tests/e2e
-          file: ./tests/e2e/Dockerfile.overlay  # TEMP (PR 3920): e2e fast loop, REVERT before merge
-          platforms: linux/amd64  # TEMP (PR 3920): e2e fast loop, REVERT before merge
-          pull: true
+          file: ./tests/e2e/Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ env.REG_URL }}/d2e-e2e:${{ env.RUN_TAG }}
           provenance: false
@@ -1121,7 +1112,6 @@ jobs:
 
   test_demosetup_dev:
     needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins, build_e2e_image]
-    if: false  # TEMP (PR 3920): e2e fast loop, REVERT before merge: only HANA is failing
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -1420,7 +1410,6 @@ jobs:
     # bump that misses it changes nothing here. Not in docker-success's needs yet — promote it once it has
     # passed on three consecutive runs.
     needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins, build_e2e_image]
-    if: false  # TEMP (PR 3920): e2e fast loop, REVERT before merge: only HANA is failing
     runs-on: ubuntu-24.04
     env:
       # Use the same non-default HTTPS port for the legacy seed, upgrade and browser.
@@ -1619,12 +1608,12 @@ jobs:
         run: ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v develop logs
 
   test_demosetup_hana:
-    needs: [setup, build_e2e_image]  # TEMP (PR 3920): e2e fast loop, REVERT before merge
+    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins, build_e2e_image]
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        attempt: [1]  # TEMP (PR 3920): e2e fast loop, REVERT before merge: one exhaustive pass
+        attempt: [1, 2]
     env:
       # Match the demo and HTTP tests without binding host port 443.
       PORT: "41100"
@@ -1673,8 +1662,6 @@ jobs:
         with:
           name: ui-tgz
           path: ./plugins/ui
-          run-id: 52236779889  # TEMP (PR 3920): e2e fast loop, REVERT before merge
-          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract UI package
         run: |
@@ -1837,7 +1824,6 @@ jobs:
             -v "$(pwd)/ctrf:/work/ctrf" \
             -e D2E_BASE_URL="https://localhost:${PORT}" \
             -e E2E_DB_DIALECT=hana \
-            -e E2E_SINGLE_PASS=1 \
             -e SKIP_IDP_SPECS=1 \
             -e CI=true \
             -e GITHUB_ACTIONS=true \
