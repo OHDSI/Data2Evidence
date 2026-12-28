@@ -95,11 +95,6 @@ it("lists every file and offers Cancel / Import", () => {
   expect(screen.queryByTestId("info")).toBeNull();
 });
 
-it("warns that it replaces the last run only when the data source has a CDM", () => {
-  show([file()], { id: "ds-2", type: "webapi", schemaOption: "existing_cdm" });
-  expect(screen.getByTestId("info").textContent).toBe("DC_IMPORT_DIALOG__REPLACES_RUN");
-});
-
 it("reports success only after the results are loaded", async () => {
   mockState
     .mockResolvedValueOnce({ state: { type: "RUNNING" } })

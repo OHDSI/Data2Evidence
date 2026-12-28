@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import ClassVar, Optional
 from pydantic import BaseModel
 
 
@@ -41,22 +41,19 @@ class DCUploadType(BaseModel):
 
 
 class DCUploadOptionsType(BaseModel):
-    """Load uploaded Achilles results instead of running Achilles."""
+    """Load uploaded Achilles results of a No CDM dataset into its cache."""
 
     # None only rebuilds what depends on the vocabulary, after that has moved.
     upload: Optional[DCUploadType]
     datasetId: str
     resultsSchema: str
-    # With trex, "<catalog>.<schema>": it can be another dataset's cache.
+    # "<catalog>.<schema>" of another dataset, as this one has no vocabulary.
     vocabSchemaName: str
     # Used in this order when that one can't be read.
     fallbackVocabSchemas: list[str] = []
-    # Empty for a dataset without a CDM, which only has a cache.
-    databaseCode: str = ""
-    isNoCdm: bool = False
-    cacheId: Optional[str] = None
-    useSourceConnection: bool = False
+    cacheId: str
     webapiSourceKey: str
+    use_trex_connection: ClassVar[bool] = True
 
 
 class AchillesParams(DCOptionsType):

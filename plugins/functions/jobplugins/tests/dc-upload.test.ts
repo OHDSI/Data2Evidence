@@ -26,10 +26,7 @@ const files = (names = Object.keys(CSVS)) =>
   names.map((name) => ({ originalname: "a file.csv", mimetype: "text/csv", buffer: new TextEncoder().encode(CSVS[name]) }));
 
 const NO_CDM = { id: DATASET, schemaOption: "no_cdm" };
-const WITH_CDM = {
-  id: DATASET, schemaOption: "existing_cdm", type: "webapi", dialect: "postgres", databaseCode: "pg", cacheId: "_c",
-  vocabSchemaName: "vocab", resultsSchemaName: "Cdm_Results",
-};
+const WITH_CDM = { id: DATASET, schemaOption: "existing_cdm", type: "webapi" };
 
 // deno-lint-ignore no-explicit-any
 type Any = any;
@@ -43,7 +40,6 @@ function fakes(over: Record<string, (...args: Any[]) => Any> = {}) {
     uploadFile: () => ({}),
     deleteFile: () => ({}),
     getFlowRunsByDataset: () => [{ state_type: "COMPLETED" }],
-    getVariableValue: () => undefined,
     createFlowRun: () => "run-1",
     createInputAuthToken: () => ({}),
   };
@@ -78,8 +74,8 @@ test("a No CDM upload is stored under safe names and loaded into its own cache",
   const [name, , , { options }, , tags] = f.named("createFlowRun")[0];
   assertEquals([name, tags], [`DC_upload_${DATASET}`, [`dataset_id:${DATASET}`]]);
   assertEquals(options, {
-    datasetId: DATASET, cacheId: "_ds", resultsSchema: "dc_results", vocabSchemaName: "_v.cdm", fallbackVocabSchemas: ["_w.cdm"], databaseCode: "",
-    isNoCdm: true, useSourceConnection: false, webapiSourceKey: DATASET, uploadedBy: "alex",
+    datasetId: DATASET, cacheId: "_ds", resultsSchema: "dc_results", vocabSchemaName: "_v.cdm", fallbackVocabSchemas: ["_w.cdm"],
+    webapiSourceKey: DATASET, uploadedBy: "alex",
     fileNames: ["a file.csv", "a file.csv", "a file.csv"],
     upload: {
       nodeId: stored[0][0],
@@ -89,24 +85,6 @@ test("a No CDM upload is stored under safe names and loaded into its own cache",
   });
   assertEquals(f.named("createInputAuthToken"), [["run-1"]]);
   assertEquals(f.named("deleteFile"), []);
-});
-
-test("with a CDM the results go where a normal run writes", async () => {
-  using f = fakes({ getDataset: () => WITH_CDM });
-  await service().upload(DATASET, files(), "alex", "t");
-  const { upload: _u, fileNames: _f, ...options } = f.named("createFlowRun")[0][3].options;
-  assertEquals(options, {
-    datasetId: DATASET, databaseCode: "pg", cacheId: "_c", resultsSchema: "Cdm_Results", vocabSchemaName: "vocab",
-    useSourceConnection: true, webapiSourceKey: DATASET, uploadedBy: "alex",
-  });
-  assertEquals(f.named("prepareNoCdmResults"), []);
-});
-
-test("on the cache the vocabulary is in the CDM schema", async () => {
-  using f = fakes({ getDataset: () => ({ ...WITH_CDM, dialect: "databricks", schemaName: "cdm" }) });
-  await service().upload(DATASET, files(), "alex", "t");
-  const { useSourceConnection, vocabSchemaName } = f.named("createFlowRun")[0][3].options;
-  assertEquals([useSourceConnection, vocabSchemaName], [false, "_c.cdm"]);
 });
 
 test("an upload counts as the latest run only once it has completed", async () => {
@@ -148,7 +126,8 @@ test("nothing is stored or prepared when the upload is refused", async () => {
     ["scan-unavailable", () => service("unavailable").upload(DATASET, files(), "a", "t"), {}],
     ["missing", () => service().upload(DATASET, files(["results"]), "a", "t"), {}],
     ["dataset-not-found", () => service().upload(DATASET, files(), "a", "t"), { getDataset: () => Promise.reject(httpError(404)) }],
-    ["unsupported", () => service().upload(DATASET, files(), "a", "t"), { getDataset: () => ({ ...WITH_CDM, type: "hana__omop" }) }],
+    ["unsupported", () => service().upload(DATASET, files(), "a", "t"), { getDataset: () => WITH_CDM }],
+    ["unsupported", () => service().upload(DATASET, files(), "a", "t"), { getDataset: () => ({ ...WITH_CDM, type: "hana__non_omop" }) }],
     ["busy", () => service().upload(DATASET, files(), "a", "t"), { getFlowRunsByDataset: () => [{ state_type: "RUNNING" }] }],
   ];
   for (const [code, run, over] of refused) {

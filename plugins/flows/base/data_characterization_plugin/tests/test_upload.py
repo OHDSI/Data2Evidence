@@ -9,7 +9,6 @@ from contextlib import contextmanager
 import duckdb
 import jwt
 import pytest
-import sqlalchemy as sa
 
 from data_characterization_plugin.types import (
     AchillesTableLocation,
@@ -24,9 +23,7 @@ from data_characterization_plugin.upload import (
     downloaded_files,
     find_entry,
     find_vocabulary,
-    insert_rows,
     load_achilles_tables,
-    swap_statements,
     wait_for_earlier_loads,
 )
 from data_characterization_plugin.utils import tables_to_drop
@@ -95,39 +92,14 @@ class DuckDao:
         self.con.execute("COMMIT")
 
 
-class EngineDao:
-    """SqlAlchemyDao's calls on SQLite."""
-
-    dialect = "postgres"
-
-    def __init__(self):
-        self.engine = sa.create_engine("sqlite://", poolclass=sa.pool.StaticPool)
-
-    def query(self, sql):
-        with self.engine.connect() as connection:
-            return [tuple(row) for row in connection.execute(sa.text(sql))]
-
-    def check_table_exists(self, schema, table):
-        return sa.inspect(self.engine).has_table(table, schema)
-
-    def create_table(self, schema, table, columns):
-        metadata = sa.MetaData(schema=schema)
-        sa.Table(table, metadata, *[sa.Column(n, t) for n, t in columns.items()])
-        metadata.create_all(self.engine)
-
-    def drop_table(self, schema, table):
-        with self.engine.begin() as connection:
-            connection.execute(sa.text(f"DROP TABLE {schema}.{table}"))
-
-
 def write_files(folder, results=RESULTS):
     for table, text in zip(ACHILLES_TABLES, (results, DIST, ANALYSIS)):
         (folder / f"{table}.csv").write_text(text, encoding="utf-8")
 
 
-@pytest.fixture(params=[DuckDao, EngineDao])
-def dao(request):
-    return request.param()
+@pytest.fixture
+def dao():
+    return DuckDao()
 
 
 def tables_in(dao):
@@ -185,13 +157,6 @@ def test_unsafe_schema_is_refused(tmp_path):
         load_achilles_tables(DuckDao(), "a; DROP SCHEMA b", str(tmp_path), TABLES, logger)
 
 
-def test_hana_renames_with_its_own_syntax():
-    assert swap_statements("R", {"achilles_results"}, "hana")[:2] == [
-        "DROP TABLE R.achilles_results",
-        "RENAME TABLE R.achilles_results_upload TO achilles_results",
-    ]
-
-
 def test_stored_files_are_deleted_even_when_the_load_fails(tmp_path):
     class Storage:
         deleted = []
@@ -214,7 +179,8 @@ def test_flow_options_tell_an_upload_from_a_run():
     options = TypeAdapter(DCOptionsType | DCUploadOptionsType)
     upload = {
         "upload": {"nodeId": "n", "files": ["a.zip"], "tables": {"achilles_results": {"file": "a.zip"}}},
-        "datasetId": "d", "resultsSchema": "r", "vocabSchemaName": "c.v", "webapiSourceKey": "d",
+        "datasetId": "d", "resultsSchema": "r", "vocabSchemaName": "c.v", "cacheId": "_d",
+        "webapiSourceKey": "d",
     }
     run = {
         "schemaName": "cdm", "databaseCode": "db", "cdmVersionNumber": "5.4",
@@ -228,27 +194,12 @@ def test_the_first_readable_vocabulary_is_used(dao):
     with pytest.raises(ValueError, match="No readable vocabulary in gone, main"):
         find_vocabulary(dao, ["gone", SCHEMA], logger)
     for table in ("concept", "concept_ancestor"):
-        dao.create_table(SCHEMA, table, column_types("achilles_analysis", dao.dialect))
+        dao.create_table(SCHEMA, table, column_types("achilles_analysis"))
     with pytest.raises(ValueError):  # still being built
         find_vocabulary(dao, [SCHEMA], logger)
     for table in ("concept", "concept_ancestor"):
-        insert_rows(dao, SCHEMA, table, ["analysis_id"], [(1,)])
+        dao.batch_insert_values(SCHEMA, table, ["analysis_id"], [(1,)])
     assert find_vocabulary(dao, ["gone", SCHEMA], logger) == SCHEMA
-
-
-def test_bigquery_gets_its_own_types_and_a_load_job():
-    from sqlalchemy_bigquery import BigQueryDialect
-
-    for table in ACHILLES_TABLES:
-        columns = [sa.Column(n, t) for n, t in column_types(table, "bigquery").items()]
-        ddl = str(sa.schema.CreateTable(sa.Table(table, sa.MetaData(), *columns)).compile(dialect=BigQueryDialect()))
-        assert "DOUBLE" not in ddl
-    dao = MagicMock(dialect="bigquery")
-    client = dao.engine.raw_connection().driver_connection._client
-    client.get_table.return_value.schema = []
-    insert_rows(dao, "s", "t", ["a", "b"], [(1, None), (2, "x")])
-    assert client.load_table_from_json.call_args.args == ([{"a": 1, "b": None}, {"a": 2, "b": "x"}], "s.t")
-    client.load_table_from_json.return_value.result.assert_called_once()
 
 
 def test_finds_zip_entries_named_without_the_utf8_flag(tmp_path):

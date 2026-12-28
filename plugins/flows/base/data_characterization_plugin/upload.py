@@ -8,7 +8,6 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
-import sqlalchemy as sa
 from jwt import decode
 from prefect.client.orchestration import get_client
 from prefect.client.schemas.filters import (
@@ -20,10 +19,9 @@ from prefect.client.schemas.filters import (
 from prefect.client.schemas.objects import StateType
 
 from .types import AchillesTableLocation
-from .utils import is_safe_schema_name, run_sql_statements
+from .utils import is_safe_schema_name
 
 from _shared_flow_utils.api.PrefectAPI import GetAuthTokens
-from _shared_flow_utils.types import SupportedDatabaseDialects
 
 STRATA = [f"stratum_{n}" for n in range(1, 6)]
 INTEGERS = ["analysis_id", "count_value", "is_default"]
@@ -96,19 +94,10 @@ def save_used_vocabulary(flow_run_id: str, vocab_schema: str):
     )
 
 
-def column_types(table: str, dialect: str) -> dict:
-    """The table's columns, as DuckDB types for trex and SQLAlchemy types for a source database."""
-    integer, bigint, decimal, string = (
-        ("INTEGER", "BIGINT", "DOUBLE", "VARCHAR")
-        if dialect == SupportedDatabaseDialects.TREX
-        else (sa.Integer(), sa.BigInteger(), sa.Double(), sa.String(1000))
-    )
-    if dialect == SupportedDatabaseDialects.BIGQUERY:
-        # Its FLOAT64; sa.Double() becomes DOUBLE, which BigQuery doesn't have.
-        decimal = sa.Float()
-    types = {"analysis_id": integer, "is_default": integer, "count_value": bigint}
-    types.update(dict.fromkeys(DECIMALS, decimal))
-    return {column: types.get(column, string) for column in ACHILLES_TABLES[table]}
+def column_types(table: str) -> dict:
+    types = {"analysis_id": "INTEGER", "is_default": "INTEGER", "count_value": "BIGINT"}
+    types.update(dict.fromkeys(DECIMALS, "DOUBLE"))
+    return {column: types.get(column, "VARCHAR") for column in ACHILLES_TABLES[table]}
 
 
 def to_integer(value: str) -> int:
@@ -165,36 +154,6 @@ def find_entry(archive: zipfile.ZipFile, name: str) -> zipfile.ZipInfo:
     raise ValueError(f"The zip has no file {name}")
 
 
-def insert_rows(dbdao, schema: str, table: str, columns: list[str], rows: list[tuple]):
-    if dbdao.dialect == SupportedDatabaseDialects.TREX:
-        dbdao.batch_insert_values(schema, table, columns, rows)
-        return
-    if dbdao.dialect == SupportedDatabaseDialects.BIGQUERY:
-        # An INSERT would run one query job per row.
-        load_bigquery_rows(dbdao.engine, f"{schema}.{table}", columns, rows)
-        return
-    target = sa.table(table, *[sa.column(c) for c in columns], schema=schema)
-    with dbdao.engine.begin() as connection:
-        connection.execute(sa.insert(target), [dict(zip(columns, row)) for row in rows])
-
-
-def load_bigquery_rows(engine, table: str, columns: list[str], rows: list[tuple]):
-    from google.cloud import bigquery
-
-    connection = engine.raw_connection()
-    try:
-        client = connection.driver_connection._client
-        client.load_table_from_json(
-            [dict(zip(columns, row)) for row in rows],
-            table,
-            job_config=bigquery.LoadJobConfig(
-                schema=client.get_table(table).schema, write_disposition="WRITE_APPEND"
-            ),
-        ).result()
-    finally:
-        connection.close()
-
-
 def find_vocabulary(dbdao, vocab_schemas: list[str], logger) -> str:
     """The first schema whose vocabulary can be read; a cache build may not have finished."""
     for schema in vocab_schemas:
@@ -209,25 +168,16 @@ def find_vocabulary(dbdao, vocab_schemas: list[str], logger) -> str:
 
 def has_rows(dbdao, schema: str, table: str) -> bool:
     # Reading it, because trex lists HANA's tables in upper case.
-    sql = f"SELECT 1 FROM {schema}.{table} LIMIT 1"
-    if dbdao.dialect == SupportedDatabaseDialects.TREX:
-        return bool(dbdao.execute_sql(sql, fetch=True))
-    with dbdao.engine.connect() as connection:
-        return connection.execute(sa.text(sql)).first() is not None
+    return bool(dbdao.execute_sql(f"SELECT 1 FROM {schema}.{table} LIMIT 1", fetch=True))
 
 
-def swap_statements(schema: str, existing: set[str], dialect: str) -> list[str]:
+def swap_statements(schema: str, existing: set[str]) -> list[str]:
     """Replace each Achilles table by its loaded staging table."""
     statements = []
     for table in ACHILLES_TABLES:
-        staging = f"{table}{STAGING_SUFFIX}"
         if table in existing:
             statements.append(f"DROP TABLE {schema}.{table}")
-        statements.append(
-            f"RENAME TABLE {schema}.{staging} TO {table}"
-            if dialect == SupportedDatabaseDialects.HANA
-            else f"ALTER TABLE {schema}.{staging} RENAME TO {table}"
-        )
+        statements.append(f"ALTER TABLE {schema}.{table}{STAGING_SUFFIX} RENAME TO {table}")
     return statements
 
 
@@ -247,27 +197,22 @@ def load_achilles_tables(
     """
     if not is_safe_schema_name(schema):
         raise ValueError(f"Unsafe schema name: {schema}")
-    is_trex = dbdao.dialect == SupportedDatabaseDialects.TREX
     drop_staging_tables(dbdao, schema)
     try:
         for table, columns in ACHILLES_TABLES.items():
             staging = f"{table}{STAGING_SUFFIX}"
-            dbdao.create_table(schema, staging, column_types(table, dbdao.dialect))
+            dbdao.create_table(schema, staging, column_types(table))
             count = 0
             with open_table(folder, tables[table]) as source:
                 for rows in read_chunks(source, table):
-                    insert_rows(dbdao, schema, staging, columns, rows)
+                    dbdao.batch_insert_values(schema, staging, columns, rows)
                     count += len(rows)
             logger.info(f"Loaded {count} rows for {schema}.{table}")
         check_token_lasts()
         existing = {t for t in ACHILLES_TABLES if dbdao.check_table_exists(schema, t)}
-        statements = swap_statements(schema, existing, dbdao.dialect)
-        if is_trex:
-            with dbdao._get_connection(autocommit=False) as connection:
-                for statement in statements:
-                    dbdao.execute_sql(statement, con=connection)
-        else:
-            run_sql_statements(dbdao.engine, ";".join(statements))
+        with dbdao._get_connection(autocommit=False) as connection:
+            for statement in swap_statements(schema, existing):
+                dbdao.execute_sql(statement, con=connection)
     except Exception:
         drop_staging_tables(dbdao, schema)
         raise

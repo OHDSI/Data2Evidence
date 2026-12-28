@@ -216,12 +216,8 @@ def data_characterization_plugin(options: DCOptionsType | DCUploadOptionsType):
 
 def load_uploaded_results(options: DCUploadOptionsType, flow_run_id: str, logger):
     preload_auth_tokens(flow_run_id)
-    use_trex_connection = not options.useSourceConnection
-    dbdao = (
-        TrexDao(database_code=options.databaseCode, cache_id=options.cacheId)
-        if use_trex_connection
-        else DBDao(dialect=None, database_code=options.databaseCode, cache_id=options.datasetId)
-    )
+    # A dataset without a CDM has no database, only its cache.
+    dbdao = TrexDao(database_code="", cache_id=options.cacheId)
     schema = options.resultsSchema
     vocab_schemas = [options.vocabSchemaName, *options.fallbackVocabSchemas]
 
@@ -242,20 +238,17 @@ def load_uploaded_results(options: DCUploadOptionsType, flow_run_id: str, logger
         vocab_schema = find_vocabulary(dbdao, vocab_schemas, logger)
         save_used_vocabulary(flow_run_id, vocab_schema)
 
-    # The schema also holds WebAPI's cohorts, so it is never dropped.
+    # Not owned, so that a failure here doesn't drop the uploaded tables.
     create_results_schema(
         schema,
         vocab_schema,
         dbdao,
         logger,
-        use_trex_connection=use_trex_connection,
+        use_trex_connection=True,
         owns_results_schema=False,
     )
     execute_concept_record_count(schema, vocab_schema, dbdao, logger)
-    if options.useSourceConnection:
-        invalidate_trex_source_cache(options, dbdao.dialect, logger)
-    if options.isNoCdm:
-        PortalServerAPI().register_no_cdm_results(options.datasetId, vocab_schema)
+    PortalServerAPI().register_no_cdm_results(options.datasetId, vocab_schema)
     clear_webapi_results_cache(options, flow_run_id, logger)
 
 
@@ -279,7 +272,7 @@ def clear_webapi_results_cache(options: DCOptionsType | DCUploadOptionsType, flo
     cleared from Atlas (Configuration -> Data sources -> Refresh cache).
     """
     source_key = webapi_cache_source_key(
-        not options.useSourceConnection, options.datasetId, options.webapiSourceKey
+        options.use_trex_connection, options.datasetId, options.webapiSourceKey
     )
     if source_key is None:
         return
@@ -296,9 +289,7 @@ def clear_webapi_results_cache(options: DCOptionsType | DCUploadOptionsType, flo
         )
 
 
-def invalidate_trex_source_cache(
-    options: DCOptionsType | DCUploadOptionsType, dialect: str, logger
-):
+def invalidate_trex_source_cache(options: DCOptionsType, dialect: str, logger):
     """
     A source-connection run rewrites the achilles tables straight on the source
     database. trex reads them back through its DuckDB ATTACH of that source, which

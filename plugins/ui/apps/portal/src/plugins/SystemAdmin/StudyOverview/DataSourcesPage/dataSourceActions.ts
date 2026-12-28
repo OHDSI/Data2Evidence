@@ -26,7 +26,5 @@ export const getAllowedDataSourceActions = (dataset: Study): ActionValue[] => {
   return [
     ...actions,
     ...(UPLOAD_TYPES.includes(dataset.type ?? "") ? (["upload-data-quality"] as const) : []),
-    // Atlas shows data characterization only for this type.
-    ...(dataset.type === "webapi" ? (["upload-data-characterization"] as const) : []),
   ];
 };

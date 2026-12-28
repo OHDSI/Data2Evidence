@@ -1105,7 +1105,6 @@ export const i18nDefault = {
     STUDY_OVERVIEW__NO_CDM_VIEW_RESOURCES: "View resources",
     DC_IMPORT_DIALOG__TITLE: "Import data characterization",
     DC_IMPORT_DIALOG__SUCCESS: "Data characterization results imported successfully for {0}",
-    DC_IMPORT_DIALOG__REPLACES_RUN: "This replaces the results of the last data characterization run.",
     DC_IMPORT_DIALOG__LOADING:
       "The files were uploaded and are being loaded. You can close this window, loading continues in the background.",
     DC_IMPORT_DIALOG__ERROR_TYPE:

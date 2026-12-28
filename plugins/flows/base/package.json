@@ -587,11 +587,6 @@
                     ],
                     "title": "Upload"
                   },
-                  "isNoCdm": {
-                    "default": false,
-                    "title": "Isnocdm",
-                    "type": "boolean"
-                  },
                   "datasetId": {
                     "title": "Datasetid",
                     "type": "string"
@@ -612,27 +607,9 @@
                     "title": "Fallbackvocabschemas",
                     "type": "array"
                   },
-                  "databaseCode": {
-                    "default": "",
-                    "title": "Databasecode",
-                    "type": "string"
-                  },
                   "cacheId": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "title": "Cacheid"
-                  },
-                  "useSourceConnection": {
-                    "default": false,
-                    "title": "Usesourceconnection",
-                    "type": "boolean"
+                    "title": "Cacheid",
+                    "type": "string"
                   },
                   "webapiSourceKey": {
                     "title": "Webapisourcekey",
@@ -644,6 +621,7 @@
                   "datasetId",
                   "resultsSchema",
                   "vocabSchemaName",
+                  "cacheId",
                   "webapiSourceKey"
                 ],
                 "title": "DCUploadOptionsType",
