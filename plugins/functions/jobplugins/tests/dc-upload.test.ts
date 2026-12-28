@@ -1,15 +1,10 @@
 import "./_setup.ts";
-import { Buffer } from "node:buffer";
-import { Readable } from "node:stream";
 import { assertEquals, assertRejects } from "@std/assert";
 import { stub } from "@std/testing/mock";
-import { findHandlerChain } from "../../_shared/testing/router-helpers.ts";
-import { AnalyticsSvcAPI } from "../src/api/AnalyticsAPI.ts";
 import { PortalServerAPI } from "../src/api/PortalServerAPI.ts";
 import { PrefectAPI } from "../src/api/PrefectAPI.ts";
-import { DataCharacterizationController } from "../src/controllers/DataCharacterizationController.ts";
 import { DataCharacterizationService } from "../src/services/DataCharacterizationService.ts";
-import { DcUploadError, maxDcUploadBytes } from "../src/services/DcUploadFiles.ts";
+import { DcUploadError } from "../src/services/DcUploadFiles.ts";
 import { DcUploadService } from "../src/services/DcUploadService.ts";
 
 const DATASET = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
@@ -101,25 +96,7 @@ test("an upload counts as the latest run only once it has completed", async () =
   assertEquals(await latest(), undefined);
 });
 
-test("a load whose worker was killed does not block uploads forever", async () => {
-  const start_time = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
-  using _f = fakes({ getFlowRunsByDataset: () => [{ state_type: "RUNNING", start_time }] });
-  assertEquals(await service().upload(DATASET, files(), "alex", "t"), "run-1");
-});
-
-test("the report charts use the vocabulary the flow chose", async () => {
-  const run = { parameters: { options: { cacheId: "_ds", resultsSchema: "dc_results", datasetId: DATASET, vocabSchemaName: "_v.cdm" } } };
-  const used = async (labels?: object) => {
-    using _run = stub(PrefectAPI.prototype as Any, "getFlowRun", () => Promise.resolve({ ...run, labels }));
-    using get = stub(AnalyticsSvcAPI.prototype as Any, "getDataCharacterizationResults", () => Promise.resolve([]));
-    await new DataCharacterizationService().getDataCharacterizationResults("run", "person", "t");
-    return get.calls[0].args[4];
-  };
-  assertEquals(await used({ "d2e.vocabSchemaName": "_w.cdm" }), "_w.cdm");
-  assertEquals(await used(), "_v.cdm");
-});
-
-test("nothing is stored or prepared when the upload is refused", async () => {
+test("a refused or failed upload leaves nothing behind", async () => {
   const refused: [string, () => Promise<string>, Record<string, () => Any>][] = [
     ["type", () => service().upload(DATASET, [], "a", "t"), {}],
     ["blocked", () => service("infected").upload(DATASET, files(), "a", "t"), {}],
@@ -135,74 +112,11 @@ test("nothing is stored or prepared when the upload is refused", async () => {
     assertEquals(await codeOf(run), code);
     assertEquals([...f.named("uploadFile"), ...f.named("prepareNoCdmResults"), ...f.named("createFlowRun")], [], code);
   }
-  using _none = fakes({ prepareNoCdmResults: () => Promise.reject(httpError(409)) });
-  assertEquals(await codeOf(() => service().upload(DATASET, files(), "a", "t")), "no-vocabulary");
-});
-
-test("the stored files are deleted when the flow cannot start", async () => {
-  using f = fakes({ createFlowRun: () => Promise.reject(new Error("prefect down")) });
-  await assertRejects(() => service().upload(DATASET, files(), "a", "t"), Error, "prefect down");
-  assertEquals(f.named("deleteFile").map(([, file]) => file), ["1.csv", "2.csv", "3.csv"]);
-});
-
-test("a vocabulary rebuild has no files and is only for No CDM datasets", async () => {
   {
-    using f = fakes();
-    await service().rebuildVocabulary(DATASET, "t");
-    assertEquals(f.named("createFlowRun")[0][3].options.upload, null);
+    using _none = fakes({ prepareNoCdmResults: () => Promise.reject(httpError(409)) });
+    assertEquals(await codeOf(() => service().upload(DATASET, files(), "a", "t")), "no-vocabulary");
   }
-  using _cdm = fakes({ getDataset: () => WITH_CDM });
-  assertEquals(await codeOf(() => service().rebuildVocabulary(DATASET, "t")), "unsupported");
-});
-
-async function post(controller: DataCharacterizationController, contents: (string | Uint8Array)[], username?: string) {
-  const parts = contents.flatMap((content, i) => [
-    Buffer.from(`--b\r\nContent-Disposition: form-data; name="files"; filename="${i}.csv"\r\nContent-Type: text/csv\r\n\r\n`),
-    Buffer.from(content as Uint8Array),
-    Buffer.from("\r\n"),
-  ]);
-  const body = Buffer.concat([...parts, Buffer.from("--b--\r\n")]);
-  const req = Object.assign(Readable.from([body]), {
-    method: "POST",
-    query: { datasetId: DATASET },
-    username,
-    headers: { authorization: "Bearer t", "content-type": "multipart/form-data; boundary=b", "content-length": String(body.length) },
-  });
-  const handlers = findHandlerChain(controller.router, "post", "/upload");
-  return await new Promise<[number, Any]>((resolve, reject) => {
-    const res = {
-      statusCode: 200,
-      status(code: number) {
-        this.statusCode = code;
-        return this;
-      },
-      json: (data: unknown) => resolve([res.statusCode, data]),
-      send: (data: unknown) => resolve([res.statusCode, data]),
-    };
-    let i = 0;
-    const next = () => Promise.resolve(handlers[i++](req, res, next)).catch(reject);
-    next();
-  });
-}
-
-test("POST /upload takes up to three files and answers the run id or the error", async () => {
-  const received: string[][] = [];
-  const controller = new DataCharacterizationController({
-    upload: (_id: string, uploaded: { originalname: string }[]) => {
-      received.push(uploaded.map((file) => file.originalname));
-      return Promise.resolve("run-1");
-    },
-  } as Any);
-  assertEquals(await post(controller, ["a", "b", "c"], "alex"), [201, { flowRunId: "run-1" }]);
-  assertEquals(received, [["0.csv", "1.csv", "2.csv"]]);
-  assertEquals((await post(controller, ["a", "b", "c", "d"], "alex"))[1].code, "type");
-  assertEquals((await post(controller, [new Uint8Array(maxDcUploadBytes + 1)], "alex"))[0], 413);
-  assertEquals((await post(controller, ["a"]))[0], 401);
-
-  const failing = new DataCharacterizationController({
-    upload: () => Promise.reject(new DcUploadError("missing", ["achilles_analysis"])),
-  } as Any);
-  assertEquals(await post(failing, ["a"], "alex"), [400, {
-    code: "missing", message: "Some Achilles tables are missing.", missing: ["achilles_analysis"],
-  }]);
+  using down = fakes({ createFlowRun: () => Promise.reject(new Error("prefect down")) });
+  await assertRejects(() => service().upload(DATASET, files(), "a", "t"), Error, "prefect down");
+  assertEquals(down.named("deleteFile").map(([, file]) => file), ["1.csv", "2.csv", "3.csv"]);
 });

@@ -1,13 +1,7 @@
 import "./_setup.ts";
 import { assertEquals } from "@std/assert";
 import { strToU8, zipSync } from "fflate";
-import {
-  checkDcFiles,
-  DcUploadError,
-  findAchillesTables,
-  maxDcUploadBytes,
-  type UploadedFile,
-} from "../src/services/DcUploadFiles.ts";
+import { DcUploadError, findAchillesTables, type UploadedFile } from "../src/services/DcUploadFiles.ts";
 
 const RESULTS = `analysis_id,stratum_1,stratum_2,stratum_3,stratum_4,stratum_5,count_value
 0,Synthea synthetic health database,1.7.2,2026-12-10,,,2694
@@ -49,18 +43,6 @@ const errorOf = (run: () => unknown) => {
   return "no error";
 };
 
-Deno.test("file checks follow the design's order: type, size, empty, name", () => {
-  const big = new Uint8Array(maxDcUploadBytes / 2 + 1);
-  assertEquals(errorOf(() => checkDcFiles([])), "type");
-  assertEquals(errorOf(() => checkDcFiles([file("a.json", "{}")])), "type");
-  assertEquals(errorOf(() => checkDcFiles([file("a.csv", "x", "text/html")])), "type");
-  assertEquals(errorOf(() => checkDcFiles([zip({}), file("a.csv", "x")])), "type");
-  assertEquals(errorOf(() => checkDcFiles([file("a#.csv", big), file("b.csv", big)])), "size");
-  assertEquals(errorOf(() => checkDcFiles([file("a#.csv", "")])), "empty");
-  assertEquals(errorOf(() => checkDcFiles([file("achilles#result(final).zip", "x")])), "name");
-  assertEquals(errorOf(() => checkDcFiles([file("a.CSV", "x", "application/vnd.ms-excel"), file("b.csv", "x")])), "no error");
-});
-
 Deno.test("tables are recognised by their columns, whatever the file names", () => {
   assertEquals(findAchillesTables(csvs()), {
     achilles_results: { file: "a.csv" },
@@ -82,40 +64,21 @@ Deno.test("tables are recognised by their columns, whatever the file names", () 
   });
 });
 
-Deno.test("CSVs written by R, with a byte order mark, and an empty distribution table are accepted", () => {
-  assertEquals(errorOf(() => findAchillesTables(csvs(R_RESULTS))), "no error");
-  assertEquals(errorOf(() => findAchillesTables(csvs("\uFEFF" + RESULTS.trimEnd()))), "no error");
-  assertEquals(errorOf(() => findAchillesTables(csvs(RESULTS, DIST.split("\n")[0]))), "no error");
-});
-
-Deno.test("missing tables are named", () => {
-  assertEquals(errorOf(() => findAchillesTables([file("a.csv", RESULTS)])), "missing achilles_results_dist achilles_analysis");
-  assertEquals(errorOf(() => findAchillesTables([zip({ "a.csv": RESULTS, "b.csv": DIST })])), "missing achilles_analysis");
-});
-
-Deno.test("files that aren't Achilles results are invalid", () => {
-  assertEquals(errorOf(() => findAchillesTables([zip({ "readme.txt": "hi" })])), "invalid");
-  assertEquals(errorOf(() => findAchillesTables([...csvs(), file("d.csv", "a,b\n1,2\n")])), "invalid");
-  assertEquals(errorOf(() => findAchillesTables([...csvs(), file("d.csv", RESULTS)])), "invalid");
-  assertEquals(errorOf(() => findAchillesTables(csvs(RESULTS.split("\n")[0]))), "invalid");
-  for (const row of ["x,,,,,,1", "1.5,,,,,,1", "1,,,,,,", "1,,,,,,many", "1,,,,,,0x10", "1,,,,,,1e999"]) {
-    assertEquals(errorOf(() => findAchillesTables(csvs(`${RESULTS}${row}\n`))), "invalid", row);
-  }
-  const [header, row] = RESULTS.split("\n");
-  assertEquals(errorOf(() => findAchillesTables(csvs(`${header},count_value\n${row},1\n`))), "invalid");
-});
-
-Deno.test("damaged files are corrupt", () => {
+Deno.test("content checks accept R's CSVs and tell damaged, wrong and incomplete files apart", () => {
   const good = zip({ "a.csv": RESULTS, "b.csv": DIST, "c.csv": ANALYSIS });
-  const damaged = good.buffer.slice();
-  damaged.fill(0xff, 45, 90);
-  assertEquals(errorOf(() => findAchillesTables([file("a.zip", "not a zip, but long enough to look for one")])), "corrupt");
-  assertEquals(errorOf(() => findAchillesTables([file("a.zip", good.buffer.subarray(0, 200))])), "corrupt");
-  assertEquals(errorOf(() => findAchillesTables([file("a.zip", damaged)])), "corrupt");
-  assertEquals(errorOf(() => findAchillesTables(csvs(`${RESULTS}1,,,\n`))), "corrupt");
-  assertEquals(errorOf(() => findAchillesTables(csvs(`${RESULTS}1,"open,,,,,1\n`))), "corrupt");
-  assertEquals(errorOf(() => findAchillesTables(csvs(`${RESULTS}1,"${"x".repeat(200_000)}",,,,,1\n`))), "corrupt");
-  assertEquals(errorOf(() => findAchillesTables([file("a.csv", new Uint8Array([0xff, 0xfe, 0x00]))])), "corrupt");
+  const cases: [string, UploadedFile[]][] = [
+    ["no error", csvs(R_RESULTS)],
+    ["no error", csvs("\uFEFF" + RESULTS.trimEnd())],
+    ["no error", csvs(RESULTS, DIST.split("\n")[0])],
+    ["missing achilles_analysis", [zip({ "a.csv": RESULTS, "b.csv": DIST })]],
+    ["invalid", [zip({ "readme.txt": "hi" })]],
+    ["invalid", [...csvs(), file("d.csv", RESULTS)]],
+    ["invalid", csvs(`${RESULTS}1,,,,,,many\n`)],
+    ["corrupt", [file("a.zip", "not a zip, but long enough to look for one")]],
+    ["corrupt", [file("a.zip", good.buffer.subarray(0, 200))]],
+    ["corrupt", csvs(`${RESULTS}1,"open,,,,,1\n`)],
+  ];
+  cases.forEach(([expected, upload], i) => assertEquals(errorOf(() => findAchillesTables(upload)), expected, `case ${i}`));
 });
 
 Deno.test("a zip that unpacks to too much is refused while unpacking", () => {

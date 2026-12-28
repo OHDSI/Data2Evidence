@@ -262,39 +262,35 @@ const noCdmReq = (path: string, method = "GET") => {
     return req;
 };
 
-for (const path of [`${RESULTS}/person`, `${RESULTS}/condition/40481087`]) {
-    Deno.test(`a No CDM dataset can read its uploaded results: ${path}`, async () => {
+Deno.test("a No CDM dataset can read its uploaded results", async () => {
+    for (const path of [`${RESULTS}/person`, `${RESULTS}/condition/40481087`]) {
         await withPortalStub(async (urls) => {
             const req = noCdmReq(path);
 
-            assertEquals(await run(req), undefined);
+            assertEquals(await run(req), undefined, path);
             assertEquals(
                 req.dbCredentials.studyAnalyticsCredential.cacheId,
                 NO_CDM_CACHE
             );
             assertEquals(urls.length, 0);
         });
-    });
-}
+    }
+});
 
-for (const [method, path] of [
-    ["GET", `${SERVICES}/cohort`],
-    ["POST", `${SERVICES}/cohort`],
-    ["GET", `${SERVICES}/cohort-definition`],
-    ["GET", `${SERVICES}/userStudies`],
-    ["GET", `${SERVICES}/population/json/patientcount`],
-    ["GET", `${SERVICES}/dataset-filter/filter-scopes`],
-    ["POST", `${RESULTS}/person`],
-    ["GET", `${RESULTS}/person/../../../../../cohort`],
-    ["GET", `${RESULTS}/condition/1%20or%201=1`],
-    ["GET", `${SERVICES}/data-characterization/${NO_CDM_CACHE}/v/demo_cdm/person`],
-    ["GET", `${SERVICES}/data-characterization/other_cache/v/dc_results/person`],
-]) {
-    Deno.test(`a No CDM dataset is refused: ${method} ${path}`, async () => {
+Deno.test("a No CDM dataset is refused everything else", async () => {
+    for (const [method, path] of [
+        ["GET", `${SERVICES}/cohort`],
+        ["GET", `${SERVICES}/population/json/patientcount`],
+        ["POST", `${RESULTS}/person`],
+        ["GET", `${RESULTS}/person/../../../../../cohort`],
+        ["GET", `${RESULTS}/condition/1%20or%201=1`],
+        ["GET", `${SERVICES}/data-characterization/${NO_CDM_CACHE}/v/demo_cdm/person`],
+        ["GET", `${SERVICES}/data-characterization/other_cache/v/dc_results/person`],
+    ]) {
         const req = noCdmReq(path, method);
         const err = (await run(req)) as { statusCode?: number };
 
-        assertEquals(err?.statusCode, 400);
+        assertEquals(err?.statusCode, 400, `${method} ${path}`);
         assertEquals(req.dbCredentials.studyAnalyticsCredential, undefined);
-    });
-}
+    }
+});

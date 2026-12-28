@@ -63,12 +63,6 @@ describe('toCardVM', () => {
     expect(systemPortal.isOverviewDataset(noCdm)).toBe(true)
     expect(toCardVM(noCdm, 'approved')).toMatchObject({ access: 'approved', canViewReports: false })
   })
-
-  it('offers reports for No CDM datasets once WebAPI has their uploaded results', () => {
-    const noCdm = { ...base, type: null, dataModel: null, schemaOption: 'no_cdm' }
-    expect(toCardVM(noCdm, 'approved', true, new Set(['a'])).canViewReports).toBe(true)
-    expect(toCardVM(noCdm, 'pending', true, new Set(['a'])).canViewReports).toBe(false)
-  })
 })
 
 it('does not infer No CDM from a missing type or an unrelated source type', () => {
@@ -108,13 +102,12 @@ describe('fetchResearcherSources', () => {
   const noCdm = { ...base, id: 'n', type: null, schemaOption: 'no_cdm' }
   const reports = async () => (await fetchResearcherSources('tok', 'idp')).filter(s => s.canViewReports).map(s => s.id)
 
-  it('asks WebAPI for reports only when there is a No CDM dataset', async () => {
+  it('offers reports for a No CDM dataset only once WebAPI has its uploaded results', async () => {
     const keys = vi.spyOn(systemPortal, 'getReportSourceKeys').mockResolvedValue(new Set(['n']))
-    const list = vi.spyOn(systemPortal, 'getDatasetList').mockResolvedValue([base])
-    expect(await reports()).toEqual(['a'])
-    expect(keys).not.toHaveBeenCalled()
-    list.mockResolvedValue([base, noCdm])
+    vi.spyOn(systemPortal, 'getDatasetList').mockResolvedValue([base, noCdm])
     expect(await reports()).toEqual(['a', 'n'])
+    keys.mockResolvedValue(new Set())
+    expect(await reports()).toEqual(['a'])
   })
 
   it('still lists the data sources when WebAPI does not answer', async () => {

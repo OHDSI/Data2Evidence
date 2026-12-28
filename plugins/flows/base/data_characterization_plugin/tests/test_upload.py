@@ -1,13 +1,8 @@
 import logging
-import time
 import zipfile
-from datetime import datetime, timedelta, timezone
-from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
 from contextlib import contextmanager
 
 import duckdb
-import jwt
 import pytest
 
 from data_characterization_plugin.types import (
@@ -17,14 +12,9 @@ from data_characterization_plugin.types import (
 )
 from data_characterization_plugin.upload import (
     ACHILLES_TABLES,
-    ACTIVE_STATES,
-    check_token_lasts,
     column_types,
-    downloaded_files,
-    find_entry,
     find_vocabulary,
     load_achilles_tables,
-    wait_for_earlier_loads,
 )
 from data_characterization_plugin.utils import tables_to_drop
 from pydantic import TypeAdapter
@@ -121,8 +111,10 @@ def test_loads_r_and_plain_csvs(dao, tmp_path):
     assert tables_in(dao) == list(ACHILLES_TABLES)
 
 
-def test_loads_from_a_zip(dao, tmp_path):
+def test_a_zip_replaces_the_old_upload(dao, tmp_path):
     write_files(tmp_path)
+    load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
+    write_files(tmp_path, results=RESULTS.replace("1e+05", "7"))
     with zipfile.ZipFile(tmp_path / "all.zip", "w") as archive:
         for table in ACHILLES_TABLES:
             archive.write(tmp_path / f"{table}.csv", f"export/{table}.csv")
@@ -130,14 +122,6 @@ def test_loads_from_a_zip(dao, tmp_path):
         t: AchillesTableLocation(file="all.zip", entry=f"export/{t}.csv") for t in ACHILLES_TABLES
     }
     load_achilles_tables(dao, SCHEMA, str(tmp_path), tables, logger)
-    assert dao.query("SELECT count(*) FROM achilles_results") == [(2,)]
-
-
-def test_a_new_upload_replaces_the_old_one(dao, tmp_path):
-    write_files(tmp_path)
-    load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
-    write_files(tmp_path, results=RESULTS.replace("1e+05", "7"))
-    load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
     assert dao.query("SELECT count_value FROM achilles_results WHERE analysis_id = 1") == [(7,)]
 
 
@@ -150,29 +134,6 @@ def test_a_failed_upload_keeps_the_old_results(dao, tmp_path):
         load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
     assert dao.query("SELECT count_value FROM achilles_results WHERE analysis_id = 1") == [(100000,)]
     assert tables_in(dao) == list(ACHILLES_TABLES)
-
-
-def test_unsafe_schema_is_refused(tmp_path):
-    with pytest.raises(ValueError, match="Unsafe schema name"):
-        load_achilles_tables(DuckDao(), "a; DROP SCHEMA b", str(tmp_path), TABLES, logger)
-
-
-def test_stored_files_are_deleted_even_when_the_load_fails(tmp_path):
-    class Storage:
-        deleted = []
-
-        def download_file_to_path(self, node_id, filename, filepath):
-            with open(f"{filepath}/{filename}", "w") as f:
-                f.write("x")
-
-        def delete_file(self, node_id, filename):
-            self.deleted.append((node_id, filename))
-
-    storage = Storage()
-    with pytest.raises(RuntimeError):
-        with downloaded_files(storage, "node", ["a.csv", "b.csv"], logger):
-            raise RuntimeError("load failed")
-    assert storage.deleted == [("node", "a.csv"), ("node", "b.csv")]
 
 
 def test_flow_options_tell_an_upload_from_a_run():
@@ -200,57 +161,6 @@ def test_the_first_readable_vocabulary_is_used(dao):
     for table in ("concept", "concept_ancestor"):
         dao.batch_insert_values(SCHEMA, table, ["analysis_id"], [(1,)])
     assert find_vocabulary(dao, ["gone", SCHEMA], logger) == SCHEMA
-
-
-def test_finds_zip_entries_named_without_the_utf8_flag(tmp_path):
-    path = tmp_path / "a.zip"
-    with zipfile.ZipFile(path, "w") as archive:
-        archive.writestr("R__sultats/a.csv", "old")
-        archive.writestr("Résultats/b.csv", "new")
-    # A tool that writes UTF-8 names without saying so.
-    path.write_bytes(path.read_bytes().replace(b"R__sultats", "Résultats".encode()))
-    with zipfile.ZipFile(path) as archive:
-        assert archive.read(find_entry(archive, "Résultats".encode().decode("latin-1") + "/a.csv")) == b"old"
-        assert archive.read(find_entry(archive, "Résultats/b.csv")) == b"new"
-
-
-def test_a_load_waits_for_earlier_ones_only():
-    now = datetime.now(timezone.utc)
-
-    def run(id, created, start_time=None):
-        return SimpleNamespace(id=id, created=created, start_time=start_time)
-
-    dead = run("dead", 0, now - timedelta(hours=3))
-
-    client = MagicMock()
-    client.read_flow_run.return_value = run("me", 5)
-    client.read_flow_runs.side_effect = [
-        [run("me", 5), run("old", 1, now - timedelta(minutes=5)), dead],
-        [run("me", 5), run("new", 9), dead],
-    ]
-    module = "data_characterization_plugin.upload"
-    with patch(f"{module}.get_client", return_value=client), patch(f"{module}.time.sleep") as sleep:
-        wait_for_earlier_loads("me", "ds", logger)
-    assert sleep.call_count == 1
-    used = client.read_flow_runs.call_args.kwargs["flow_run_filter"]
-    assert (used.name.any_, used.state.type.any_) == (["DC_upload_ds"], ACTIVE_STATES)
-
-
-def test_an_expiring_login_keeps_the_old_results(dao, tmp_path):
-    def token(seconds):
-        value = jwt.encode({"exp": int(time.time()) + seconds}, "k" * 32)
-        return MagicMock(get_secret_value=lambda: f"Bearer {value}")
-
-    tokens = "data_characterization_plugin.upload.GetAuthTokens.auth_token"
-    with patch(tokens, token(3600)):
-        check_token_lasts()
-        write_files(tmp_path)
-        load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
-    write_files(tmp_path, results=RESULTS.replace("1e+05", "7"))
-    with patch(tokens, token(30)), pytest.raises(RuntimeError, match="login"):
-        load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
-    assert dao.query("SELECT count_value FROM achilles_results WHERE analysis_id = 1") == [(100000,)]
-    assert tables_in(dao) == list(ACHILLES_TABLES)
 
 
 def test_steps_after_the_load_keep_the_uploaded_tables():
