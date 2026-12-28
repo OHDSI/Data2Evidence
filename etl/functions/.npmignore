@@ -1,0 +1,5 @@
+# Keep staged _shared sources and built eszips in the deployed plugin.
+node_modules/
+package.org.json
+*.tgz
+.env

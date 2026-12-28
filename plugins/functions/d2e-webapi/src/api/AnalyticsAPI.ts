@@ -1,3 +1,4 @@
+import { correlationHeaders } from "../helpers/requestContext.ts";
 import { env } from "../env.ts";
 import { CohortCacheShapeError } from "../errors/CohortCacheErrors.ts";
 import {
@@ -264,6 +265,7 @@ export class AnalyticsSvcAPI {
     const options = {
       headers: {
         Authorization: this.token,
+        ...correlationHeaders(),
       },
       timeout: 20000,
     };

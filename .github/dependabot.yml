@@ -11,17 +11,41 @@ updates:
     directories:
       - "/"
       - "/docs/website"
-      - "/services/trex"
+      - "/etl/functions"
+      - "/plugins/atlas"
+      - "/plugins/atlas/libs/d2e-ui"
+      - "/plugins/atlas/libs/d2e-ui/explorer"
+      - "/plugins/atlas/subplugins/*"
+      - "/plugins/chat_functions"
+      - "/plugins/fhir_functions"
+      - "/plugins/functions"
+      - "/plugins/notebook_git"
+      - "/plugins/sibyl_functions"
+      - "/services/alp-logto/connector-alp-azuread"
+      - "/services/alp-logto/connector-alp-entra-external-id"
+      - "/services/alp-logto/post-init/src"
+      - "/tests/e2e"
       - "/services/alp-logto/connector-physionet-oidc"
       - "/tests/backend_integration_tests/pg"
       - "/tests/backend_integration_tests/hana"
       - "/tests/regression"
-      - "/plugins/ui"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
     groups:
       npm-minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "bun"
+    directories:
+      - "/plugins/ui"
+      - "/etl/ui"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      bun-minor-and-patch:
         patterns:
           - "*"
         update-types:

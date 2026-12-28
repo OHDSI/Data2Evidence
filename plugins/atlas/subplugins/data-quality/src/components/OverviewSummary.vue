@@ -10,7 +10,7 @@
  * explanations are the ones written into Figma node 1773:370246, verbatim.
  */
 import { computed } from 'vue';
-import { AtlasIcon } from '@ohdsi/atlas-ui';
+import { AtlasIcon } from 'atlas3-ui';
 import DqTooltip from './DqTooltip.vue';
 import type { OverviewResults } from '../api/dqd';
 import { formatNumber, formatPercent } from '../utils/format';

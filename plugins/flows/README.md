@@ -2,6 +2,13 @@
 
 [![Docker Build](https://github.com/data2evidence/d2e-flows/actions/workflows/docker-build-push.yaml/badge.svg)](https://github.com/data2evidence/d2e-flows/actions/workflows/docker-build-push.yaml) &nbsp;&nbsp; [![build plugin](https://github.com/data2evidence/d2e-flows/actions/workflows/plugin-ci.yml/badge.svg)](https://github.com/data2evidence/d2e-flows/actions/workflows/plugin-ci.yml)
 
+HADES and cohort discovery are TREX compatibility manifests. Their source
+and tests live in [Sibyl](https://github.com/OHDSI/Sibyl/tree/main/execution).
+Use Python 3.12+ and npm pack from either directory. The prepack hook verifies
+the [worker pins](../../services/alp-dataflow-gen-worker/sibyl/pins.json),
+schemas and runtime inputs before staging source. Change the upstream release
+and update pins and runtime inputs together. Deploy a matching worker image.
+
 ## Local Development Setup for Python
 
 ### Managing plugin dependencies with UV
@@ -10,7 +17,7 @@
     pip install uv==0.8.4
     ```
 
-2. Navigate to the plugin group folder e.g. base, hades etc.
+2. Navigate to the plugin group folder e.g. base.
     ```
     cd base
     ```

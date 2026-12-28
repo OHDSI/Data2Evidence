@@ -29,7 +29,7 @@
  * match but the `--dq-*` tokens would not resolve.
  */
 import { computed } from 'vue';
-import { AtlasTooltip } from '@ohdsi/atlas-ui';
+import { AtlasTooltip } from 'atlas3-ui';
 
 const props = withDefaults(
   defineProps<{

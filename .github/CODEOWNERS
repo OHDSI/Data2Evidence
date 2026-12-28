@@ -10,22 +10,18 @@
 /plugins/functions/bookmark-svc                              @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/functions/cdw-svc                                   @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/functions/code-suggestion                           @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
-/plugins/functions/concept-mapping                           @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/d2e-webapi                                @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/functions/dataset                                   @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/demo                                      @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/files-manager                             @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/jobplugins                                @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/strategus-analysis                        @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
-/plugins/functions/perseus                                   @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/jobplugins-init                           @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/supabase-storage-init                     @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
-/plugins/functions/white-rabbit-init                         @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/portal-init                               @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/alp-usermgmt-init                         @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/alp-idp-migration-init                    @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/strategus-analysis-init                   @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
-/plugins/functions/perseus-init                              @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/files-manager-init                        @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/functions/mri-pa-config                             @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/functions/mri-pg-config                             @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
@@ -34,8 +30,10 @@
 /plugins/functions/query-gen-svc                             @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/functions/terminology-svc                           @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/functions/alp-dataflow-gen-init                     @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
+/etl/                                                        @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
+/etl/flows/                                                  @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/flows                                               @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
-/plugins/flows/hades/strategus_plugin                              @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
+/plugins/flows/hades/                                              @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /scripts                                             @brandantck @mwaiyee @SantanM @p-hoffmann
 /services/alp-dataflow-gen                           @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /services/alp-dataflow-gen-worker                    @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
@@ -47,15 +45,17 @@
 /services/trex                                       @p-hoffmann
 /tests                                               @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/ui                                                  @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
+/plugins/atlas/libs/d2e-ui                                   @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/ui/alp-libs                                         @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/ui/apps/mri-pa-ui                                   @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
-/plugins/ui/apps/vue-mri-ui-lib                              @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
+/plugins/atlas/subplugins/patient-analytics                  @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
+/plugins/atlas/subplugins/datasource                         @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /plugins/ui/apps/portal/src/components/Charts                @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/ui/apps/portal/src/plugins/mri                      @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/ui/apps/portal/src/plugins/Researcher/ConceptSets   @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/ui/apps/portal/src/plugins/Researcher/Terminology   @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /plugins/ui/apps/concept-sets                                @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
-/plugins/ui/apps/wizards                                              @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
+/plugins/atlas/subplugins/wizards                                     @brandantck @khairul-syazwan @alicia-koh @csafreen @mlaxwongd4l @p-hoffmann
 /tests/e2e/tests/02-users                                     @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /tests/e2e/tests/03-researcher                                @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
 /tests/e2e/tests/04-attribute                                 @SantanM @suwarnoong @ishiuanlee @jonathanang-d4l @Zhimin-arya @p-hoffmann
