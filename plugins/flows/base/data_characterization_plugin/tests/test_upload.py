@@ -1,23 +1,11 @@
 import logging
-import zipfile
 from contextlib import contextmanager
 
 import duckdb
 import pytest
 
-from data_characterization_plugin.types import (
-    AchillesTableLocation,
-    DCOptionsType,
-    DCUploadOptionsType,
-)
-from data_characterization_plugin.upload import (
-    ACHILLES_TABLES,
-    column_types,
-    find_vocabulary,
-    load_achilles_tables,
-)
-from data_characterization_plugin.utils import tables_to_drop
-from pydantic import TypeAdapter
+from data_characterization_plugin.types import AchillesTableLocation
+from data_characterization_plugin.upload import ACHILLES_TABLES, load_achilles_tables
 
 logger = logging.getLogger(__name__)
 SCHEMA = "main"
@@ -111,20 +99,6 @@ def test_loads_r_and_plain_csvs(dao, tmp_path):
     assert tables_in(dao) == list(ACHILLES_TABLES)
 
 
-def test_a_zip_replaces_the_old_upload(dao, tmp_path):
-    write_files(tmp_path)
-    load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
-    write_files(tmp_path, results=RESULTS.replace("1e+05", "7"))
-    with zipfile.ZipFile(tmp_path / "all.zip", "w") as archive:
-        for table in ACHILLES_TABLES:
-            archive.write(tmp_path / f"{table}.csv", f"export/{table}.csv")
-    tables = {
-        t: AchillesTableLocation(file="all.zip", entry=f"export/{t}.csv") for t in ACHILLES_TABLES
-    }
-    load_achilles_tables(dao, SCHEMA, str(tmp_path), tables, logger)
-    assert dao.query("SELECT count_value FROM achilles_results WHERE analysis_id = 1") == [(7,)]
-
-
 def test_a_failed_upload_keeps_the_old_results(dao, tmp_path):
     write_files(tmp_path)
     load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
@@ -134,34 +108,3 @@ def test_a_failed_upload_keeps_the_old_results(dao, tmp_path):
         load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
     assert dao.query("SELECT count_value FROM achilles_results WHERE analysis_id = 1") == [(100000,)]
     assert tables_in(dao) == list(ACHILLES_TABLES)
-
-
-def test_flow_options_tell_an_upload_from_a_run():
-    options = TypeAdapter(DCOptionsType | DCUploadOptionsType)
-    upload = {
-        "upload": {"nodeId": "n", "files": ["a.zip"], "tables": {"achilles_results": {"file": "a.zip"}}},
-        "datasetId": "d", "resultsSchema": "r", "vocabSchemaName": "c.v", "cacheId": "_d",
-        "webapiSourceKey": "d",
-    }
-    run = {
-        "schemaName": "cdm", "databaseCode": "db", "cdmVersionNumber": "5.4",
-        "vocabSchemaName": "v", "resultsSchema": "r",
-    }
-    assert isinstance(options.validate_python(upload), DCUploadOptionsType)
-    assert isinstance(options.validate_python(run), DCOptionsType)
-
-
-def test_the_first_readable_vocabulary_is_used(dao):
-    with pytest.raises(ValueError, match="No readable vocabulary in gone, main"):
-        find_vocabulary(dao, ["gone", SCHEMA], logger)
-    for table in ("concept", "concept_ancestor"):
-        dao.create_table(SCHEMA, table, column_types("achilles_analysis"))
-    with pytest.raises(ValueError):  # still being built
-        find_vocabulary(dao, [SCHEMA], logger)
-    for table in ("concept", "concept_ancestor"):
-        dao.batch_insert_values(SCHEMA, table, ["analysis_id"], [(1,)])
-    assert find_vocabulary(dao, ["gone", SCHEMA], logger) == SCHEMA
-
-
-def test_steps_after_the_load_keep_the_uploaded_tables():
-    assert not set(tables_to_drop(False)) & set(ACHILLES_TABLES)

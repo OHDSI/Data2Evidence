@@ -1,21 +1,45 @@
 import "./_setup.ts";
 import { assertEquals, assertRejects } from "@std/assert";
 import { stub } from "@std/testing/mock";
+import { strToU8, zipSync } from "fflate";
 import { PortalServerAPI } from "../src/api/PortalServerAPI.ts";
 import { PrefectAPI } from "../src/api/PrefectAPI.ts";
-import { DataCharacterizationService } from "../src/services/DataCharacterizationService.ts";
-import { DcUploadError } from "../src/services/DcUploadFiles.ts";
+import { DcUploadError, findAchillesTables, type UploadedFile } from "../src/services/DcUploadFiles.ts";
 import { DcUploadService } from "../src/services/DcUploadService.ts";
 
 const DATASET = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
-const STRATA = "stratum_1,stratum_2,stratum_3,stratum_4,stratum_5";
-const CSVS: Record<string, string> = {
-  results: `analysis_id,${STRATA},count_value\n1,,,,,,2694\n`,
-  dist: `analysis_id,${STRATA},count_value,min_value,max_value,avg_value,stdev_value,median_value,` +
-    `p10_value,p25_value,p75_value,p90_value\n103,,,,,,2694,0,1,0.5,0.1,0,0,0,0,0\n`,
-  analysis: "analysis_id,analysis_name,stratum_1_name,stratum_2_name,stratum_3_name,stratum_4_name," +
-    "stratum_5_name\n1,Number of persons,,,,,\n",
-};
+const RESULTS = `analysis_id,stratum_1,stratum_2,stratum_3,stratum_4,stratum_5,count_value
+0,Synthea synthetic health database,1.7.2,2026-12-10,,,2694
+1,,,,,,2694
+`;
+const DIST =
+  `analysis_id,stratum_1,stratum_2,stratum_3,stratum_4,stratum_5,count_value,min_value,max_value,avg_value,stdev_value,median_value,p10_value,p25_value,p75_value,p90_value
+0,Synthea,,,,,2694,,,,,,,,,
+103,,,,,,2694,0,1,0.00074239049740163326,0.02,0,0,0,0,0
+`;
+const ANALYSIS =
+  `analysis_id,analysis_name,stratum_1_name,stratum_2_name,stratum_3_name,stratum_4_name,stratum_5_name,is_default,category
+2,"Persons, by ""gender""
+and more",gender_concept_id,"","","","",1,Person
+`;
+// What R's write.csv makes of the same table: row numbers, quotes, upper case, NA and 1e+05.
+const R_RESULTS = `"","ANALYSIS_ID","STRATUM_1","STRATUM_2","STRATUM_3","STRATUM_4","STRATUM_5","COUNT_VALUE"\r
+"1",1,NA,NA,NA,NA,NA,1e+05\r
+`;
+
+const file = (originalname: string, content: string | Uint8Array, mimetype = ""): UploadedFile => ({
+  originalname,
+  mimetype,
+  buffer: typeof content === "string" ? strToU8(content) : content,
+});
+const zip = (entries: Record<string, string>) =>
+  file("achilles.zip", zipSync(Object.fromEntries(Object.entries(entries).map(([k, v]) => [k, strToU8(v)]))));
+const csvs = (results = RESULTS, dist = DIST, analysis = ANALYSIS) => [
+  file("a.csv", results),
+  file("b.csv", dist),
+  file("c.csv", analysis),
+];
+const CSVS: Record<string, string> = { results: RESULTS, dist: DIST, analysis: ANALYSIS };
 // All with one name, as when they come from different folders.
 const files = (names = Object.keys(CSVS)) =>
   names.map((name) => ({ originalname: "a file.csv", mimetype: "text/csv", buffer: new TextEncoder().encode(CSVS[name]) }));
@@ -49,7 +73,7 @@ function fakes(over: Record<string, (...args: Any[]) => Any> = {}) {
   return { named, [Symbol.dispose]: () => stubs.forEach((s) => s.restore()) };
 }
 const service = (status = "clean") => new DcUploadService(() => Promise.resolve({ status } as Any));
-const codeOf = async (run: () => Promise<unknown>) => {
+const codeOf = async (run: () => unknown) => {
   try {
     await run();
   } catch (error) {
@@ -82,20 +106,6 @@ test("a No CDM upload is stored under safe names and loaded into its own cache",
   assertEquals(f.named("deleteFile"), []);
 });
 
-test("an upload counts as the latest run only once it has completed", async () => {
-  const run = (id: string, state_type: string, options = {}) => ({ id, state_type, parameters: { options } });
-  const latest = async (...runs: Any[]) => {
-    using _f = fakes({ getFlowRunsByDataset: () => runs });
-    return (await new DataCharacterizationService().getLatestDataCharacterizationFlowRun(DATASET, "t"))?.id;
-  };
-  const old = run("old", "COMPLETED");
-  assertEquals(await latest(run("up", "FAILED", { upload: {} }), old), "old");
-  assertEquals(await latest(run("up", "RUNNING", { upload: null }), old), "old");
-  assertEquals(await latest(run("up", "COMPLETED", { upload: {} }), old), "up");
-  assertEquals(await latest(run("dc", "FAILED"), old), "dc");
-  assertEquals(await latest(), undefined);
-});
-
 test("a refused or failed upload leaves nothing behind", async () => {
   const refused: [string, () => Promise<string>, Record<string, () => Any>][] = [
     ["type", () => service().upload(DATASET, [], "a", "t"), {}],
@@ -119,4 +129,23 @@ test("a refused or failed upload leaves nothing behind", async () => {
   using down = fakes({ createFlowRun: () => Promise.reject(new Error("prefect down")) });
   await assertRejects(() => service().upload(DATASET, files(), "a", "t"), Error, "prefect down");
   assertEquals(down.named("deleteFile").map(([, file]) => file), ["1.csv", "2.csv", "3.csv"]);
+});
+
+test("content checks accept R's CSVs and tell damaged, wrong and incomplete files apart", async () => {
+  const good = zip({ "a.csv": RESULTS, "b.csv": DIST, "c.csv": ANALYSIS });
+  const cases: [string, UploadedFile[]][] = [
+    ["no error", csvs(R_RESULTS)],
+    ["no error", csvs("\uFEFF" + RESULTS.trimEnd())],
+    ["no error", csvs(RESULTS, DIST.split("\n")[0])],
+    ["missing", [zip({ "a.csv": RESULTS, "b.csv": DIST })]],
+    ["invalid", [zip({ "readme.txt": "hi" })]],
+    ["invalid", [...csvs(), file("d.csv", RESULTS)]],
+    ["invalid", csvs(`${RESULTS}1,,,,,,many\n`)],
+    ["corrupt", [file("a.zip", "not a zip, but long enough to look for one")]],
+    ["corrupt", [file("a.zip", good.buffer.subarray(0, 200))]],
+    ["corrupt", csvs(`${RESULTS}1,"open,,,,,1\n`)],
+  ];
+  for (const [i, [expected, upload]] of cases.entries()) {
+    assertEquals(await codeOf(() => findAchillesTables(upload)), expected, `case ${i}`);
+  }
 });

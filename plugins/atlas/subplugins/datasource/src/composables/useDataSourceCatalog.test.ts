@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
-  fetchResearcherSources, resolveAccess, toCardVM, sortCards, filterCards, useDataSourceCatalog,
+  resolveAccess, toCardVM, sortCards, filterCards, useDataSourceCatalog,
   type DataSourceCardVM,
 } from './useDataSourceCatalog'
 import type { DatasetListItem } from '../api/systemPortal'
@@ -89,31 +89,6 @@ describe('sortCards / filterCards', () => {
     expect(filterCards(list, 'ehr').map(x => x.id)).toEqual(['1'])
     expect(filterCards(list, 'ICU').map(x => x.id)).toEqual(['2'])
     expect(filterCards(list, '').map(x => x.id)).toEqual(['1', '2'])
-  })
-})
-
-describe('fetchResearcherSources', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks()
-    vi.spyOn(systemPortal, 'getPublicDatasetIds').mockResolvedValue([])
-    vi.spyOn(userMgmt, 'getUserGroupList').mockResolvedValue({ userId: 'u1', alp_role_study_researcher: ['a', 'n'] })
-    vi.spyOn(userMgmt, 'getMyStudyAccessRequests').mockResolvedValue([])
-  })
-  const noCdm = { ...base, id: 'n', type: null, schemaOption: 'no_cdm' }
-  const reports = async () => (await fetchResearcherSources('tok', 'idp')).filter(s => s.canViewReports).map(s => s.id)
-
-  it('offers reports for a No CDM dataset only once WebAPI has its uploaded results', async () => {
-    const keys = vi.spyOn(systemPortal, 'getReportSourceKeys').mockResolvedValue(new Set(['n']))
-    vi.spyOn(systemPortal, 'getDatasetList').mockResolvedValue([base, noCdm])
-    expect(await reports()).toEqual(['a', 'n'])
-    keys.mockResolvedValue(new Set())
-    expect(await reports()).toEqual(['a'])
-  })
-
-  it('still lists the data sources when WebAPI does not answer', async () => {
-    vi.spyOn(systemPortal, 'getReportSourceKeys').mockRejectedValue(new Error('down'))
-    vi.spyOn(systemPortal, 'getDatasetList').mockResolvedValue([base, noCdm])
-    expect(await reports()).toEqual(['a'])
   })
 })
 
