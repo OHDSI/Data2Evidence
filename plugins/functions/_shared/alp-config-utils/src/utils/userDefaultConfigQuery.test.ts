@@ -14,7 +14,7 @@ Deno.test("upsertUserDefaultConfigQuery on DuckDB and PostgreSQL uses ON CONFLIC
   for (const dialect of ["duckdb", "postgresql", undefined]) {
     assertEquals(
       norm(upsertUserDefaultConfigQuery(dialect)),
-      'INSERT INTO "ConfigDbModels_UserDefaultConfig" ("User", "ConfigType", "ConfigId", "ConfigVersion") VALUES (%s,%s,%s,%s) on conflict ("User", "ConfigType") do update set "User" = $1, "ConfigType" = $2, "ConfigId" = $3, "ConfigVersion" = $4',
+      'INSERT INTO "ConfigDbModels_UserDefaultConfig" ("User", "ConfigType", "ConfigId", "ConfigVersion") VALUES (%s,%s,%s,%s) ON CONFLICT ("User", "ConfigType") DO UPDATE SET "ConfigId" = EXCLUDED."ConfigId", "ConfigVersion" = EXCLUDED."ConfigVersion"',
     );
   }
 });
