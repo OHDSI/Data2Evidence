@@ -3,6 +3,7 @@
 | key                                             | type           | comment                                                                             |
 | ----------------------------------------------- | -------------- | ----------------------------------------------------------------------------------- |
 | `CADDY__D2E__PUBLIC_FQDN`                       | string         | Public FQDN                                                                         |
+| `CADDY__HSTS`                                   | string         | Strict-Transport-Security value Caddy sends, e.g. `max-age=31536000`. Unset by default, which leaves upstream values unchanged. |
 | `CADDY_HTTP_PORT`                               | number         | Host port for plain HTTP. Defaults to 41180. Set to 0 for a Docker-assigned port in CI. |
 | `D2E_CPU_LIMIT`                                 | string         | Dynamically Calculated Limit                                                        |
 | `D2E_FUNCTION_WATCH` | boolean or JSON map | Local function hot reload. Set `true` for all functions or `{"demo":true}` for selected directories. Defaults to `false`. |
