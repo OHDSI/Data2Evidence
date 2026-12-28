@@ -171,7 +171,7 @@ describe('TEST SUITE TO DEFINE THE BEHAVIOR OF THE AGGREGATION QUERY ENDPOINT --
 
       requestBuilder.submit(aliceHanaRequest, PATH, defaultBarChartParameters, function (err, response, body) {
         specUtils.checkAnalyticsResult(body, {
-          'patient.attributes.yearOfBirth': ['NoValue', '1.94e+3', '1.95e+3'],
+          'patient.attributes.yearOfBirth': ['NoValue', 1940, 1950],
           'patient.attributes.pcount': [1, 1, 2]
         })
         done()
