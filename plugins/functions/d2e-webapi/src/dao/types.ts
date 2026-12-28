@@ -47,8 +47,8 @@ export interface IDomain {
 export interface IVocabulary {
   vocabulary_id: string;
   vocabulary_name: string;
-  vocabulary_reference: string;
-  vocabulary_version: string;
+  vocabulary_reference: string | null;
+  vocabulary_version: string | null;
   vocabulary_concept_id: number;
 }
 

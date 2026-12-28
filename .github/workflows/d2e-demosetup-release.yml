@@ -34,8 +34,6 @@ jobs:
           docker-images: true
           swap-storage: true
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
       
       - name: Install d2e CLI
         if: success() || failure()
@@ -162,7 +160,6 @@ jobs:
             init: ${{ steps.init.outcome }}\n
             pull: ${{ steps.pull.outcome }}\n
             start: ${{ steps.start.outcome }}\n
-            patchdemodb: ${{ steps.patchdemodb.outcome }}\n
             setupdemo: ${{ steps.setupdemo.outcome }}\n
             checkflow: ${{ steps.checkflow.outcome }}\n
             stop: ${{ steps.stop.outcome }}"

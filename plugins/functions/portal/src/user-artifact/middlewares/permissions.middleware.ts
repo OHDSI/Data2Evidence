@@ -9,7 +9,7 @@ export class PermissionsMiddleware implements DanetMiddleware {
     // [ServiceName.DATAFLOW]: '777',
     // [ServiceName.DATAFLOW_REVISION]: '777',
     // [ServiceName.DATAFLOW_RUN]: '777',
-    [ServiceName.ANALYSIS_FLOW]: '777',
+    [ServiceName.ANALYSIS_FLOW]: '444',
     // [ServiceName.ANALYSIS_FLOW_REVISION]: '777',
     // [ServiceName.ANALYSIS_FLOW_RUN]: '777',
     [ServiceName.NOTEBOOKS]: '777',

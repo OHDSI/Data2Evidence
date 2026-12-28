@@ -6,7 +6,7 @@ import { FeedbackToast } from "../shared/FeedbackToast/FeedbackToast";
 import { useFeatures } from "../../hooks";
 import { IPluginItem, Plugins } from "../../types";
 import { loadPlugins, sortPluginsByType, getPluginChildPathPattern } from "../../utils";
-import { SystemAdminSingleSpaPluginRenderer } from "../../plugins/core/SystemAdminSingleSpaPluginRenderer";
+import { PortalSingleSpaPluginRenderer } from "../../plugins/core/PortalSingleSpaPluginRenderer";
 import { SystemAdminPluginRenderer } from "../../plugins/core/SystemAdminPluginRenderer";
 import { initializeImportMap } from "../../singleSpa";
 import { useSystemFeatures } from "../../hooks/useSystemFeatures";
@@ -22,6 +22,8 @@ const ROUTES = {
 };
 
 const plugins = loadPlugins();
+// A cached manifest may still contain the old embedded ETL editor.
+plugins.systemadmin = plugins.systemadmin.filter(plugin => plugin.route !== "etl");
 const releaseVersion = env.REACT_APP_ALP_RELEASE_VERSION;
 const gitCommit = env.GIT_COMMIT;
 const CURRENT_SYSTEM = env.REACT_APP_CURRENT_SYSTEM;
@@ -143,7 +145,7 @@ const SystemAdmin: FC = () => {
               }}
             >
               <ErrorBoundary name={item.name}>
-                <SystemAdminSingleSpaPluginRenderer
+                <PortalSingleSpaPluginRenderer
                   path={item.pluginPath}
                   route={item.route}
                   type={item.type}

@@ -261,7 +261,20 @@ into the Trex container so you can test without publishing anything.
 **Function.** `plugins/functions` is mounted into the Trex container
 (`/usr/src/plugins/d2ef` and `/usr/src/bundled-plugins/d2e-functions`). Edit
 `plugins/functions/demo/` and `plugins/functions/package.json`, then restart the
-`trex` container; no image rebuild is needed.
+`trex` container. No image rebuild is needed.
+
+To reload a function on the next request after a source edit, add this line
+to `.env.local` and recreate the local `trex` container once.
+
+```dotenv
+D2E_FUNCTION_WATCH='{"demo":true,"jobplugins":true}'
+```
+
+Use directory names under `plugins/functions`, even when the HTTP route has a
+different name. Set `D2E_FUNCTION_WATCH=true` for all D2E functions or omit it
+to keep watching off. Watched functions also reload after changes to `_shared`
+or their import map. A reload resets in-memory state. Changes to route
+registrations still require a restart.
 
 **Flow.**
 - Unit test the flow code first with `pytest`. Existing tests sit next to each
@@ -277,6 +290,13 @@ into the Trex container so you can test without publishing anything.
   existing provisioned environment; dependency changes still need provisioning.
   Repeat staging and copying after code edits. After copying, clean the staging
   files with `bash ../build/stage_package.sh clean` from `plugins/flows/base`.
+  This global overlay is copied onto the worker's plugin dir before every run
+  of that plugin. To test code for one run only, put the files under
+  `/usr/src/flows-dev/runs/<id>/<plugin>/` instead and create the flow run with
+  `job_variables: {"env": {"D2E_FLOWS_RUN_OVERLAY": "runs/<id>"}}`; that run
+  then executes from a private copy with the files applied, and the shared
+  plugin dir is left unchanged (see `run-flow.sh`). The devx `run-flow.mjs
+  --serve-from` helper does this.
 - To load changes to `plugins/flows/base/package.json`, add the bind mount
   `./plugins/flows/base/package.json:/usr/src/bundled-plugins/d2e-flows/package.json`
   to the `trex` service in `docker-compose-local.yml`, then recreate `trex`.

@@ -1,0 +1,13 @@
+{
+  "version": "0.1.0-beta.2",
+  "packages": {
+    "sibyl-hades-flow": {
+      "sha256": "a8b29796bb39bcc54d071163f063342dd8656ba40776deffa13e0f0a6bf7e55f",
+      "flows": ["strategus_plugin", "cohort_generator_plugin"]
+    },
+    "sibyl-cohort-discovery-flow": {
+      "sha256": "e6e9d3fc2ec3fd0242bd8b6df66b204b17a9fb4cb23d6d89f2691bc43d32d199",
+      "flows": ["cohort_discovery_plugin"]
+    }
+  }
+}

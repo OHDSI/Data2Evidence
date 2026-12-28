@@ -4,7 +4,8 @@ import {
   expect,
   openAdminPortalFromAtlas,
   openAtlasDataExploration,
-  openAtlasPortalFromAdmin
+  openAtlasPortalFromAdmin,
+  selectDataModelConfig
 } from '../fixtures'
 
 const TEST_NAME = 'patient-analytics-cohort-entry-and-exit'
@@ -19,8 +20,7 @@ async function openPaConfigAppTab(page: Page) {
     .filter({ hasText: /^Data exploration configurationConfigure data explorationConfigure$/ })
     .getByTestId('button')
     .click()
-  await page.locator('[id="__xmlview0--dataModelConfigurationsCombo-arrow"]').click()
-  await page.getByRole('option', { name: 'OMOP_DM' }).click()
+  await selectDataModelConfig(page)
   await page.locator('[id="__filter1-tab"]').click()
   await page.waitForTimeout(1000) // Wait is required for pa config to populate the buttons with selected data model
 }
@@ -30,6 +30,9 @@ async function openPaConfigAppTab(page: Page) {
 async function setCohortEntryExit(page: Page, enabled: boolean) {
   await openPaConfigAppTab(page)
   const checkbox = page.getByRole('checkbox', { name: 'Enable Cohort Entry & Exit :' })
+  // UI5 renders an unchecked switch before binding the saved configuration.
+  // On cleanup wait for the value we enabled, or Save can persist true again.
+  if (!enabled) await expect(checkbox).toBeChecked()
   await expect(async () => {
     if ((await checkbox.isChecked()) !== enabled) {
       await checkbox.click()
@@ -37,7 +40,19 @@ async function setCohortEntryExit(page: Page, enabled: boolean) {
     }
     await expect(checkbox).toBeChecked({ checked: enabled, timeout: 2000 })
   }).toPass({ timeout: 30000 })
-  await page.getByRole('button', { name: 'Save' }).click()
+  const [response] = await Promise.all([
+    page.waitForResponse(response => {
+      const request = response.request()
+      return (
+        new URL(response.url()).pathname.endsWith('/pa-config-svc/services/config.xsjs') &&
+        request.method() === 'POST' &&
+        request.postDataJSON()?.action === 'activate'
+      )
+    }),
+    page.getByRole('button', { name: 'Save' }).click()
+  ])
+  expect(response.request().postDataJSON().config.panelOptions.cohortEntryExit).toBe(enabled)
+  expect((await response.json()).activated).toBe(true)
   await expect(page.getByText('Configuration saved.')).toBeVisible()
 }
 

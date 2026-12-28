@@ -172,7 +172,7 @@ test(TEST_NAME, async ({ browser }) => {
   await page.waitForSelector('text=2,226 / 2,694', { state: 'visible' })
   // Step 10 - Reset filters
   await page.getByRole('button', { name: '↺' }).click()
-  await page.getByRole('button', { name: 'Reset' }).click()
+  await page.getByTestId('pa-reset-dialog-confirm-btn').click()
   await expect(page.getByText('Condition Occurrence A')).not.toBeVisible()
 
   // Step 12 - Basic data filter for gender
@@ -232,5 +232,5 @@ test(TEST_NAME, async ({ browser }) => {
 
   // Reset filters
   await page.getByRole('button', { name: '↺' }).click()
-  await page.getByRole('button', { name: 'Reset' }).click()
+  await page.getByTestId('pa-reset-dialog-confirm-btn').click()
 })

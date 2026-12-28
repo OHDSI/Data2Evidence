@@ -177,6 +177,8 @@ services:
       DATASOURCE_USERNAME: postgres
       DATASOURCE_PASSWORD: ${PG_SUPER_PASSWORD}
       DATASOURCE_OHDSI_SCHEMA: webapi
+      # WebAPI's Hikari pool defaults to 10, which concurrent users and batch jobs exhaust.
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: ${WEBAPI_DB_POOL_SIZE:-30}
       JASYPT_ENCRYPTOR_ENABLED: ${JASYPT_ENCRYPTOR_ENABLED:-false}
       JASYPT_ENCRYPTOR_PASSWORD: ${JASYPT_ENCRYPTOR_PASSWORD:-}
       JASYPT_ENCRYPTOR_ALGORITHM: ${JASYPT_ENCRYPTOR_ALGORITHM:-PBEWITHSHA256AND256BITAES-CBC-BC}
@@ -354,6 +356,9 @@ services:
       # is per address rather than per user, so everyone behind one gateway -
       # or a whole test run - shares the count.
       TREX_AUTH_RATE_LIMIT_MAX: ${TREX__AUTH_RATE_LIMIT_MAX:-2000}
+      # Unset keeps the previous limits. Recommended: 30 and 12 (idle >= 20).
+      SESSION_IDLE_TIMEOUT_MINUTES: ${TREX__SESSION_IDLE_TIMEOUT_MINUTES:-}
+      SESSION_MAX_LIFETIME_HOURS: ${TREX__SESSION_MAX_LIFETIME_HOURS:-}
       # The public origin: `iss` must name where the discovery document is
       # served. Server-side OIDC calls (d2e-compat's JWKS fetch and /oauth/token
       # proxy, trex-token) must not go through it: where the FQDN is `localhost`
@@ -520,6 +525,8 @@ services:
       GATEWAY__WO_PROTOCOL_FQDN: ${CADDY__D2E__PUBLIC_FQDN:-${CADDY__ALP__PUBLIC_FQDN:-localhost}}${PORT:+:${PORT:-443}}
       HANA__DRIVER_CLASS_PATH: ${HANA__DRIVER_CLASS_PATH:-/app/inst/drivers/ngdbc-latest.jar}
       HANA_HINT: ${HANA_HINT:-USE_HEX_PLAN}
+      # WebAPI writes cohort, results and temp tables into the attached HANA catalog.
+      TREX_HANA_WRITABLE: ${TREX_HANA_WRITABLE:-true}
       CADDY__D2E__PUBLIC_FQDN: ${CADDY__D2E__PUBLIC_FQDN:-${CADDY__ALP__PUBLIC_FQDN:-localhost}}${PORT:+:${PORT:-443}}
       IDP__ALP_DATA_CLIENT_ID: ${LOGTO__D2E_DATA__CLIENT_ID:-${LOGTO__ALP_DATA__CLIENT_ID}}
       IDP__ALP_SVC_CLIENT_ID: ${LOGTO__D2E_SVC__CLIENT_ID:-${LOGTO__ALP_SVC__CLIENT_ID}}
@@ -557,6 +564,8 @@ services:
       PLUGINS_INFORMATION_URL: ${PLUGINS_INFORMATION_URL:-https://feeds.dev.azure.com/data2evidence/d2e/_apis/packaging/Feeds/d2e/packages?api-version=7.1&includeDescription=true}
       PROJECT_NAME: ${PROJECT_NAME:-d2e}
       DATAFLOW_TEMPLATE_REPO_URL: ${DATAFLOW_TEMPLATE_REPO_URL:-https://github.com/data2evidence/templates.git}
+      SIBYL_STUDIES_WORKER_IMAGE: ${SIBYL_STUDIES_WORKER_IMAGE:-}
+      SIBYL_STRATEGUS_ROUTE: ${SIBYL_STRATEGUS_ROUTE:-canonical}
       DATAFLOW_TEMPLATE_BRANCH: ${DATAFLOW_TEMPLATE_BRANCH:-main}
       NOTEBOOK_TEMPLATE_REPO_URL: ${NOTEBOOK_TEMPLATE_REPO_URL:-https://github.com/data2evidence/templates.git}
       NOTEBOOK_TEMPLATE_REPO_BRANCH: ${NOTEBOOK_TEMPLATE_REPO_BRANCH:-main}
@@ -573,6 +582,8 @@ services:
       isHttpTestRun: ${isHttpTestRun:-false}
       isTestEnv: ${isTestEnv:-false}
       HTTPTEST_DB_DIALECT: ${HTTPTEST_DB_DIALECT:-duckdb}
+      SQL_TRANSLATOR: ${SQL_TRANSLATOR:-legacy}
+      SQLRENDER_BACKEND: ${SQLRENDER_BACKEND:-auto}
       local: ${local}
       TESTSCHEMA: ${TESTSCHEMA}
       REFRESH_TOKEN__ENDPOINT: ${REFRESH_TOKEN__ENDPOINT}
@@ -928,7 +939,7 @@ services:
       "
     ports:
       - ${CADDY_PORT:-${PORT:-443}}:443
-      - 41180:41180  # plain-http route (no TLS) so service workers work locally
+      - "${CADDY_HTTP_PORT:-41180}:41180"  # plain-http route (no TLS) so service workers work locally
       # - 3002:3002 # Enable if need to access admin console
       # - 8080:8080 # Enable if need to access admin console
     restart: ${DOCKER__RESTART_POLICY:-unless-stopped}
@@ -1026,6 +1037,9 @@ services:
         update-ca-certificates;
         printf '\n%s\n' "$$TLS__INTERNAL__CA_CRT" >> "$$(python -c 'import certifi; print(certifi.where())')";
         prefect work-pool create '${PREFECT_POOL:-process-pool}' --type ${WORKPOOL_TYPE:-process};
+        if [ "$$D2E_WORKER_QUEUE" = studies ] && [ "$$SIBYL_REGISTER_ALL" = true ]; then
+          python3 /app/sibyl/deployment.py --register-all --pool '${PREFECT_POOL:-process-pool}' || exit 1;
+        fi;
         prefect worker start --pool '${PREFECT_POOL:-process-pool}' --type ${WORKPOOL_TYPE:-process}
         --work-queue "$$D2E_WORKER_QUEUE"
         --name "prefect-${WORKPOOL_TYPE:-process}-worker-$$D2E_WORKER_QUEUE" --with-healthcheck
@@ -1108,13 +1122,14 @@ services:
     profiles: [studies]
     container_name: &c83s ${PROJECT_NAME:-d2e}-dataflow-gen-worker-studies
     hostname: ${PROJECT_NAME:-d2e}-dataflow-gen-worker-studies.${TLS__INTERNAL__DOMAIN:-d2e.local}
-    image: ${DOCKER_IMAGE_PREFIX:-ghcr.io/ohdsi/}d2e-dataflow-gen-worker-studies:${DOCKER_TAG_NAME:-develop}
+    image: ${SIBYL_STUDIES_WORKER_IMAGE:-${DOCKER_IMAGE_PREFIX:-ghcr.io/ohdsi/}d2e-dataflow-gen-worker-studies:${DOCKER_TAG_NAME:-develop}}
     logging:
       options:
         tag: *c83s
     environment:
       <<: *x-dataflow-worker-env
       D2E_WORKER_QUEUE: studies
+      SIBYL_REGISTER_ALL: ${SIBYL_REGISTER_ALL:-false}
 
   alp-dataflow-gen-worker-etl:
     <<: *x-dataflow-worker

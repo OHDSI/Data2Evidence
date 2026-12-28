@@ -27,7 +27,7 @@ Declared in `pyproject.toml`. Requires **Python 3.12.\***.
 | `huggingface-hub` | 0.36.2 | Downloads the model files on first run |
 | `numpy` | — | Mean pooling and normalisation |
 | `pandas` | 2.2.2 | In-memory batch handling |
-| `prefect[docker,shell]` | 3.6.10 | Flow orchestration |
+| `prefect[docker,shell]` | 3.9.9 | Flow orchestration |
 | `psycopg2-binary` | 2.9.9 | Trex DAO SQL parameterisation |
 | `pydantic` | 2.10.6 | Flow parameter validation |
 | `sqlalchemy` | 2.0.38 | DBDao internals |
