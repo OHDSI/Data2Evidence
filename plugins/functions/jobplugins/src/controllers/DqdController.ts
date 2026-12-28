@@ -25,7 +25,7 @@ export class DqdController {
 
   private registerRoutes() {
     // POST /data-quality/upload?datasetId=${datasetId}, multipart field "file".
-    // System admins only: the gateway's ^/jobplugins(.*) rule needs the jobplugins scope.
+    // Same permission as running data quality: the gateway needs jobplugins.dqd.execute.
     const receiveFile = multer({
       storage: multer.memoryStorage(),
       limits: { fileSize: maxDqdUploadBytes, files: 1 },

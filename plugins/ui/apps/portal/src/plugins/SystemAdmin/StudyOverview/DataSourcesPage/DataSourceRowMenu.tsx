@@ -62,10 +62,7 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
   );
 
   const items: MenuItem[] = useMemo(() => {
-    // Uploads are for system admins only, as the upload route is.
-    const allowed = getAllowedDataSourceActions(dataset).filter(
-      (action) => action !== "upload-data-quality" || user.isSystemAdmin
-    );
+    const allowed = getAllowedDataSourceActions(dataset);
     const toItem = (action: { value: ActionValue; label: string }): MenuItem => ({
       label: action.label,
       value: action.value,
@@ -92,7 +89,7 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
       return [...operations, { value: "__divider", label: "", divider: true }, ...manage];
     }
     return [...operations, ...manage];
-  }, [operationActions, manageActions, dataset, user.isSystemAdmin, getText, i18nKeys]);
+  }, [operationActions, manageActions, dataset, getText, i18nKeys]);
 
   const handleSelect = (value: string) => {
     switch (value) {

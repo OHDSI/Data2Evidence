@@ -976,6 +976,15 @@
           ]
         },
         {
+          "path": "^/jobplugins/dqd/data-quality/upload",
+          "scopes": [
+            "jobplugins.dqd.execute"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
           "path": "^/jobplugins/researcher/dqd/flow-run(.*)",
           "scopes": [
             "jobplugins.dqd.researcher.execute"
