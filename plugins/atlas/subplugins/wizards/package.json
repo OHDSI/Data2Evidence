@@ -24,7 +24,7 @@
     "pinia": "^2.3.0",
     "single-spa": "^6.0.3",
     "single-spa-vue": "^3.0.1",
-    "vue": "3.5.22",
+    "vue": "3.5.48",
     "vue-echarts": "^8.4.0",
     "vuetify": "3.12.0"
   },
