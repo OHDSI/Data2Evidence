@@ -5,7 +5,6 @@ export interface ReportTarget {
   id: string
   canViewReports: boolean
   canViewDataQuality: boolean
-  isNoCdm: boolean
 }
 
 export function isDataQualityItem(report: string): boolean {
@@ -26,17 +25,11 @@ export function pluginSourceHash(sourceKey: string, report?: string | null): str
   return report && report !== DESCRIPTION_REPORT ? `${base}/${report}` : base
 }
 
-export function isAtlasSourceHash(hash: string): boolean {
-  return hash.startsWith('#/datasources/')
-}
-
 // Atlas3's report route only knows WebAPI sources, so No CDM data quality is shown
 // on this plugin's own page.
 export function reportHash(source: ReportTarget, report: string | null): string {
   if (!report || report === DESCRIPTION_REPORT) return pluginSourceHash(source.id)
-  if (isDataQualityItem(report) && source.canViewDataQuality) {
-    return source.isNoCdm ? pluginSourceHash(source.id, report) : atlasSourceHash(source.id, report)
-  }
+  if (isDataQualityItem(report) && source.canViewDataQuality) return pluginSourceHash(source.id, report)
   return source.canViewReports ? atlasSourceHash(source.id, report) : pluginSourceHash(source.id)
 }
 

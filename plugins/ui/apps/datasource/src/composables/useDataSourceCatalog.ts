@@ -18,7 +18,6 @@ export interface DataSourceCardVM {
   access: AccessState
   canViewReports: boolean
   canViewDataQuality: boolean
-  isNoCdm: boolean
 }
 
 export interface BannerConfig {
@@ -74,9 +73,8 @@ export function toCardVM(d: DatasetListItem, access: AccessState, isPublic?: boo
     isPublic: isPublic ?? d.visibilityStatus === 'PUBLIC',
     access,
     canViewReports: access === 'approved' && !isNoCdmDataset(d),
-    // Data quality needs no CDM: results can be uploaded for any dataset.
-    canViewDataQuality: access === 'approved',
-    isNoCdm: isNoCdmDataset(d),
+    // No CDM has no reports, only uploaded data quality results.
+    canViewDataQuality: access === 'approved' && isNoCdmDataset(d),
   }
 }
 

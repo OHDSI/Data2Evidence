@@ -77,7 +77,7 @@ export function mountPicker(el: Element, opts: PickerOptions): PickerHandle {
         onSelect: (source: DataSourceCardVM) => {
           window.location.hash = sourceTargetHash(source, window.location.hash)
         },
-        onUnavailable: (source: DataSourceCardVM) => window.location.replace(sourceTargetHash(source, window.location.hash)),
+        onUnavailable: (source: DataSourceCardVM) => window.location.replace(pluginSourceHash(source.id)),
         onFallback: opts.onFallback,
       }),
   })

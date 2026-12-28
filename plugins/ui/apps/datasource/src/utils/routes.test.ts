@@ -6,9 +6,9 @@ describe('routes', () => {
     expect(pluginSourceHash('a b')).toBe('#/plugins/datasources/a%20b')
   })
 
-  const webapi = { id: 'abc', canViewReports: true, canViewDataQuality: true, isNoCdm: false }
-  const noCdm = { id: 'abc', canViewReports: false, canViewDataQuality: true, isNoCdm: true }
-  const locked = { id: 'abc', canViewReports: false, canViewDataQuality: false, isNoCdm: false }
+  const webapi = { id: 'abc', canViewReports: true, canViewDataQuality: false }
+  const noCdm = { id: 'abc', canViewReports: false, canViewDataQuality: true }
+  const locked = { id: 'abc', canViewReports: false, canViewDataQuality: false }
   const dq = 'plugin:data-quality:dashboard'
 
   it('keeps the open Atlas3 report only when reports are available', () => {

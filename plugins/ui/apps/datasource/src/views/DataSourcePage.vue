@@ -74,7 +74,7 @@ import DataQualityParcel from '../components/DataQualityParcel.vue'
 import { useDataSourceOptions } from '../composables/useDataSourceOptions'
 import type { DataSourceCardVM } from '../composables/useDataSourceCatalog'
 import { useSidebarGroups } from '../composables/useSidebarGroups'
-import { DESCRIPTION_REPORT, dataQualityItemId, isDataQualityItem, reportHash, sourceTargetHash } from '../utils/routes'
+import { DESCRIPTION_REPORT, dataQualityItemId, isDataQualityItem, pluginSourceHash, reportHash } from '../utils/routes'
 import { visibleSidebar } from '../utils/sidebar'
 
 const props = defineProps<{
@@ -93,7 +93,7 @@ const current = computed(() => opts.sources.value.find(s => s.id === props.sourc
 const activeReport = computed(() => {
   const source = current.value
   const report = props.report
-  return report && isDataQualityItem(report) && source?.canViewDataQuality && source.isNoCdm
+  return report && isDataQualityItem(report) && source?.canViewDataQuality
     ? report
     : DESCRIPTION_REPORT
 })
@@ -112,7 +112,7 @@ function openReport(id: string): void {
 }
 
 function onSelect(source: DataSourceCardVM): void {
-  window.location.hash = sourceTargetHash(source, window.location.hash)
+  window.location.hash = pluginSourceHash(source.id)
 }
 </script>
 

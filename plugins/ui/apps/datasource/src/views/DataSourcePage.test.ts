@@ -23,7 +23,7 @@ vi.mock('../composables/useSidebarGroups', () => ({
 
 const source = (over: Partial<DataSourceCardVM>): DataSourceCardVM => ({
   id: 'ds', name: 'DS', description: '', subjectCount: '', publishedDate: '', sourceType: '', version: '',
-  isPublic: false, access: 'approved', canViewReports: false, canViewDataQuality: true, isNoCdm: true, ...over,
+  isPublic: false, access: 'approved', canViewReports: false, canViewDataQuality: true, ...over,
 })
 
 const DQ = 'plugin:data-quality:dashboard'
@@ -49,7 +49,7 @@ describe('DataSourcePage', () => {
   })
 
   it('falls back to Description for a CDM source or without data quality access', async () => {
-    for (const over of [{ isNoCdm: false, canViewReports: true }, { canViewDataQuality: false, access: 'no-access' as const }]) {
+    for (const over of [{ canViewDataQuality: false, canViewReports: true }, { canViewDataQuality: false, access: 'no-access' as const }]) {
       sources.value = [source(over)]
       const wrapper = await mountPage(DQ)
       expect(wrapper.findComponent({ name: 'DataQualityParcel' }).exists()).toBe(false)

@@ -52,7 +52,7 @@ describe('toCardVM', () => {
     expect(vm.isPublic).toBe(true)
     expect(vm.access).toBe('approved')
     expect(vm.canViewReports).toBe(true)
-    expect(vm.canViewDataQuality).toBe(true)
+    expect(vm.canViewDataQuality).toBe(false)
   })
 
   it.each(['pending', 'no-access', 'restricted'] as const)('hides reports for %s access', access => {
