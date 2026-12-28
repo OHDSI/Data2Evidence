@@ -4,7 +4,7 @@ import { createBrowserHistory, History, To } from "@remix-run/router";
 import { UnsavedChangesDialog } from "../UnsavedChangesDialog/UnsavedChangesDialog";
 
 /**
- * Synchronous contract exposed by vue-mri-ui-lib (and any future microfrontend)
+ * Synchronous contract exposed by Patient Analytics (and any future microfrontend)
  * so the portal shell can ask "is anybody dirty?" before leaving a plugin.
  */
 interface D2EUnsavedChangesRegistry {

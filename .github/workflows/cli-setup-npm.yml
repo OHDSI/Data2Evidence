@@ -145,7 +145,7 @@ jobs:
           registry-url: "https://npm.pkg.github.com"
           scope: "@ohdsi"
       - name: Use Node.js (prod)
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v4
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'npm'
         with:
           node-version: '18'

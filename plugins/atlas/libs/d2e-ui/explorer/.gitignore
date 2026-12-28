@@ -1,0 +1,3 @@
+# The repository .gitignore ignores each package-lock.json. This sub-project
+# uses npm, so keep its lockfile in git.
+!package-lock.json

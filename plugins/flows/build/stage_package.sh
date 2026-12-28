@@ -36,5 +36,6 @@ for p in $plugins; do
   cp -a "$p" "flows/$p"
 done
 
-cp -a ../_shared_flow_utils _shared_flow_utils
-cp ../__init__.py __init__.py
+shared_root=$(cd "$(dirname "$0")/.." && pwd)
+cp -a "$shared_root/_shared_flow_utils" _shared_flow_utils
+cp "$shared_root/__init__.py" __init__.py

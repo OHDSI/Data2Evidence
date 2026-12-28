@@ -1,0 +1,21 @@
+@mixin page-shell {
+  height: 100%;
+  padding: var(--d2e-spacing-m);
+  background: var(--atlas-color-surface-variant, var(--d2e-color-neutral-xtra-lightest));
+  font-family: var(--d2e-font-family);
+
+  &__card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    background: var(--d2e-color-white);
+    border-radius: var(--d2e-radius-lg);
+    box-shadow: var(--d2e-elevation-page);
+  }
+
+  &__header {
+    padding: var(--d2e-spacing-m);
+    flex-shrink: 0;
+  }
+}
