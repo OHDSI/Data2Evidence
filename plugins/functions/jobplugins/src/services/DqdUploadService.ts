@@ -1,8 +1,8 @@
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
 import { datasetIdTag, PrefectAPI } from "../api/PrefectAPI.ts";
 import { PrefectFlowName, PrefectTagNames } from "../const.ts";
-import { scanUpload, type ScanResult } from "../../../_shared/uploadScan.ts";
-import { getMaxUploadBytes } from "../../../_shared/uploadSize.ts";
+import { scanUpload, type ScanResult } from "../../../_shared/upload/scan.ts";
+import { getMaxUploadBytes } from "../../../_shared/upload/size.ts";
 
 export const DQD_UPLOAD_TAG = "dqd_upload";
 const NO_CDM_SCHEMA_OPTION = "no_cdm";

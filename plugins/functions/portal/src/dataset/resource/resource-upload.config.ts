@@ -1,7 +1,7 @@
 import { env } from "../../env.ts";
-import { parseMaxFileSizeBytes } from "../../../../_shared/uploadSize.ts";
+import { parseMaxFileSizeBytes } from "../../../../_shared/upload/size.ts";
 
-export { DEFAULT_MAX_FILE_SIZE_MB } from "../../../../_shared/uploadSize.ts";
+export { DEFAULT_MAX_FILE_SIZE_MB } from "../../../../_shared/upload/size.ts";
 
 // Every format the backend knows how to validate. Config can narrow this list,
 // but never widen it, so an executable or script type can't be switched on by
