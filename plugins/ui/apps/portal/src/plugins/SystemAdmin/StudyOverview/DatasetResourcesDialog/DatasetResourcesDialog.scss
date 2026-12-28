@@ -1,37 +1,26 @@
 .dataset-resources-dialog {
   &__content {
     min-height: 250px;
-    padding: 1.5em;
-    overflow: auto;
   }
 
+  // Search on the left, Add file on the right, as in the design.
   &__content-header {
-    padding-bottom: 1em;
+    padding-bottom: 16px;
     display: flex;
-    justify-content: flex-end;
-
-    button {
-      width: 120px;
-    }
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
   }
 
-  &__content-table {
-    .MuiTable-root {
-      border: 1px solid #dad7d7;
-    }
-    .MuiTableRow-root {
-      border: 1px solid #dad7d7;
-    }
+  &__search {
+    width: 320px;
   }
 
-  .button-group-actions {
+  // Pulled left by the button's inner padding, so the Download icon lines up
+  // with the "Action" header (measured: icon sat 12px right of the header).
+  &__actions {
     display: flex;
-    justify-content: center;
-    margin: 24px 0;
-
-    .alp-button__container {
-      margin: 0 0 0 8px;
-      width: 247px;
-    }
+    gap: 8px;
+    margin-left: -12px;
   }
 }
