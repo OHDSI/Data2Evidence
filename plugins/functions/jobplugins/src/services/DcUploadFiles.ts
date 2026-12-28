@@ -1,5 +1,5 @@
 import { Unzip, UnzipInflate } from "fflate";
-import { getMaxUploadBytes } from "../../../_shared/uploadSize.ts";
+import { getMaxUploadBytes } from "../../../_shared/upload/size.ts";
 import { ACHILLES_TABLES, AchillesCsvChecker, type AchillesTable, CsvError } from "../utils/achillesCsv.ts";
 
 export const maxDcUploadBytes = getMaxUploadBytes();

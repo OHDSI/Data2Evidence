@@ -1063,6 +1063,35 @@ paths:
           description: Error
           schema:
             $ref: "#/definitions/Error"
+    post:
+      description: Returns dataset filter
+      operationId: getFilterScopes
+      produces:
+        - application/json
+      consumes:
+        - application/json
+      parameters:
+        - in: body
+          name: filterScopes
+          required: true
+          schema:
+            type: object
+            required:
+              - datasetsWithSchema
+            properties:
+              datasetsWithSchema:
+                type: array
+                items:
+                  type: object
+      responses:
+        "200":
+          description: success
+          schema:
+            $ref: "#/definitions/AnalyticsResponse"
+        default:
+          description: Error
+          schema:
+            $ref: "#/definitions/Error"
   /dataset-filter/database-schema-filter:
     x-swagger-router-controller: datasetFilter
     get:
@@ -1079,6 +1108,38 @@ paths:
           in: query
           type: string
           required: true
+      responses:
+        "200":
+          description: success
+          schema:
+            $ref: "#/definitions/AnalyticsResponse"
+        default: 
+          description: Error
+          schema:
+            $ref: "#/definitions/Error"
+    post:
+      description: Returns database schema filter results
+      operationId: getDatabaseSchemaFilterResults
+      produces:
+        - application/json
+      consumes:
+        - application/json
+      parameters:
+        - in: body
+          name: databaseSchemaFilter
+          required: true
+          schema:
+            type: object
+            required:
+              - datasetsWithSchema
+              - filterParams
+            properties:
+              datasetsWithSchema:
+                type: array
+                items:
+                  type: object
+              filterParams:
+                type: object
       responses:
         "200":
           description: success

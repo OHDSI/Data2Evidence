@@ -38,12 +38,7 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
   const operationActions = useMemo(
     (): { value: ActionValue; label: string }[] => [
       { value: "data-quality", label: getText(i18nKeys.ACTION_SELECTOR__RUN_DATA_QUALITY) },
-      { value: "upload-data-quality", label: getText(i18nKeys.ACTION_SELECTOR__UPLOAD_DATA_QUALITY) },
       { value: "data-characterization", label: getText(i18nKeys.ACTION_SELECTOR__RUN_DATA_CHARACTERIZATION) },
-      {
-        value: "upload-data-characterization",
-        label: getText(i18nKeys.ACTION_SELECTOR__UPLOAD_DATA_CHARACTERIZATION),
-      },
       { value: "version", label: getText(i18nKeys.ACTION_SELECTOR__CREATE_DATA_MART) },
       { value: "update", label: getText(i18nKeys.ACTION_SELECTOR__UPDATE_SCHEMA) },
       { value: "release", label: getText(i18nKeys.ACTION_SELECTOR__CREATE_RELEASE) },
@@ -68,38 +63,45 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
     [getText, i18nKeys]
   );
 
+  // The No CDM design has its own order and labels.
+  const isNoCdm = isNoCdmDataSource(dataset);
+  const noCdmItems: MenuItem[] = useMemo(() => {
+    const labels: Partial<Record<ActionValue, string>> = {
+      "upload-data-quality": getText(i18nKeys.ACTION_SELECTOR__UPLOAD_DATA_QUALITY),
+      "upload-data-characterization": getText(i18nKeys.ACTION_SELECTOR__UPLOAD_DATA_CHARACTERIZATION),
+      metadata: getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_UPDATE_DATA_SOURCE),
+      info: getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_VIEW_SOURCE_INFO),
+      permissions: getText(i18nKeys.ACTION_SELECTOR__PERMISSIONS),
+      resources: getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_VIEW_RESOURCES),
+      "manage-dashboard": getText(i18nKeys.ACTION_SELECTOR__MANAGE_DASHBOARD),
+      delete: getText(i18nKeys.ACTION_SELECTOR__DELETE_DATASET),
+    };
+    return NO_CDM_ACTIONS.map((value) => ({
+      label: labels[value] ?? value,
+      value,
+      disabled: isDisabled(value),
+      danger: value === "delete",
+    }));
+  }, [dataset, isUserAdmin, getText, i18nKeys]);
+
   const items: MenuItem[] = useMemo(() => {
-    // Uploads are for system admins only, as the upload route is.
-    const allowed = getAllowedDataSourceActions(dataset).filter(
-      (action) => !action.startsWith("upload-") || user.isSystemAdmin
-    );
-    const toItem = (action: { value: ActionValue; label: string }): MenuItem => ({
-      label: action.label,
-      value: action.value,
-      disabled: isDisabled(action.value),
-      danger: action.value === "delete",
-    });
+    const allowed = getAllowedDataSourceActions(dataset);
     const toItems = (group: { value: ActionValue; label: string }[]): MenuItem[] =>
-      group.filter((action) => allowed.includes(action.value)).map(toItem);
-    if (isNoCdmDataSource(dataset)) {
-      // The No CDM design has its own order and labels.
-      const noCdmLabels: Partial<Record<ActionValue, string>> = {
-        metadata: getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_UPDATE_DATA_SOURCE),
-        info: getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_VIEW_SOURCE_INFO),
-        resources: getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_VIEW_RESOURCES),
-      };
-      return NO_CDM_ACTIONS.filter((value) => allowed.includes(value)).flatMap((value) => {
-        const action = [...operationActions, ...manageActions].find((a) => a.value === value);
-        return action ? [toItem({ value, label: noCdmLabels[value] ?? action.label })] : [];
-      });
-    }
+      group
+        .filter((action) => allowed.includes(action.value))
+        .map((action) => ({
+          label: action.label,
+          value: action.value,
+          disabled: isDisabled(action.value),
+          danger: action.value === "delete",
+        }));
     const operations = toItems(operationActions);
     const manage = toItems(manageActions);
     if (operations.length && manage.length) {
       return [...operations, { value: "__divider", label: "", divider: true }, ...manage];
     }
     return [...operations, ...manage];
-  }, [operationActions, manageActions, dataset, user.isSystemAdmin, getText, i18nKeys]);
+  }, [operationActions, manageActions, dataset]);
 
   const handleSelect = (value: string) => {
     switch (value) {
@@ -147,32 +149,36 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
   return (
     <>
       {/* The design opens the device's file browser, limited to JSON, straight from the menu. */}
-      <input
-        ref={filePicker}
-        type="file"
-        accept=".json,application/json"
-        hidden
-        data-testid="dqd-import-file-picker"
-        onChange={(event) => {
-          setQualityFile(event.target.files?.[0]);
-          event.target.value = "";
-        }}
-      />
+      {isNoCdm && (
+        <input
+          ref={filePicker}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          data-testid="dqd-import-file-picker"
+          onChange={(event) => {
+            setQualityFile(event.target.files?.[0]);
+            event.target.value = "";
+          }}
+        />
+      )}
       {qualityFile && (
         <DataQualityImportDialog dataset={dataset} file={qualityFile} onClose={() => setQualityFile(undefined)} />
       )}
-      <input
-        ref={characterizationPicker}
-        type="file"
-        accept=".zip,.csv"
-        multiple
-        hidden
-        data-testid="dc-import-file-picker"
-        onChange={(event) => {
-          setCharacterizationFiles(Array.from(event.target.files ?? []));
-          event.target.value = "";
-        }}
-      />
+      {isNoCdm && (
+        <input
+          ref={characterizationPicker}
+          type="file"
+          accept=".zip,.csv"
+          multiple
+          hidden
+          data-testid="dc-import-file-picker"
+          onChange={(event) => {
+            setCharacterizationFiles(Array.from(event.target.files ?? []));
+            event.target.value = "";
+          }}
+        />
+      )}
       {characterizationFiles.length > 0 && (
         <DataCharacterizationImportDialog
           dataset={dataset}
@@ -181,7 +187,7 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
         />
       )}
       <Menu
-        items={items}
+        items={isNoCdm ? noCdmItems : items}
         width={260}
         onSelect={handleSelect}
         activator={({ open }) => (

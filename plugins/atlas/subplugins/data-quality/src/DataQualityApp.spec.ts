@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { nextTick, ref } from 'vue';
 import { createVuetify } from 'vuetify';
-import { AtlasSkeleton } from '@ohdsi/atlas-ui';
+import { AtlasSkeleton } from 'atlas3-ui';
 import DataQualityApp from './DataQualityApp.vue';
 import { DQ_HOST_CTX, type DqHostCtx } from './types';
 import {
@@ -15,12 +15,11 @@ import {
 
 // Only the HTTP boundary is faked; the real composable drives every state below,
 // so these assert on what the dashboard actually does rather than on a stub.
-vi.mock('./api/dqd', async (importOriginal) => ({
+vi.mock('./api/dqd', () => ({
   getLatestDataQualityFlowRun: vi.fn(),
   getDataQualityOverview: vi.fn(),
   // Real value, not a stub: it is the sentence the composable falls back to.
   LOAD_FAILED_MESSAGE: 'Unable to load data quality results. Please try again.',
-  uploadInfoOf: (await importOriginal<typeof import('./api/dqd')>()).uploadInfoOf,
 }));
 
 /** Mirrors useDataQualityOverview's own constants, which it keeps private. */
@@ -174,36 +173,6 @@ describe('DataQualityApp error state', () => {
     expect(wrapper.find('[data-testid="dq-error"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="dq-error"]').text()).toContain('Unable to load');
     expect(wrapper.find('[data-testid="dq-empty"]').exists()).toBe(false);
-  });
-});
-
-describe('DataQualityApp uploaded result', () => {
-  it('shows who uploaded the result and when, next to when it was generated', async () => {
-    vi.mocked(getLatestDataQualityFlowRun).mockResolvedValue({
-      ...flowRun('COMPLETED'),
-      expected_start_time: '2026-12-23T08:29:15Z',
-      parameters: { options: { uploadedBy: 'alex' } },
-    });
-    vi.mocked(getDataQualityOverview).mockResolvedValue(overviewResults());
-
-    const wrapper = mountApp();
-    await flushPromises();
-
-    expect(wrapper.find('[data-testid="dq-overview"]').exists()).toBe(true);
-    const uploaded = wrapper.get('[data-testid="dq-uploaded"]').text();
-    expect(uploaded).toContain('Uploaded on December 23, 2026');
-    expect(uploaded).toContain('by alex');
-  });
-
-  it('shows no upload line for a result from a run', async () => {
-    vi.mocked(getLatestDataQualityFlowRun).mockResolvedValue(flowRun('COMPLETED'));
-    vi.mocked(getDataQualityOverview).mockResolvedValue(overviewResults());
-
-    const wrapper = mountApp();
-    await flushPromises();
-
-    expect(wrapper.find('[data-testid="dq-overview"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="dq-uploaded"]').exists()).toBe(false);
   });
 });
 

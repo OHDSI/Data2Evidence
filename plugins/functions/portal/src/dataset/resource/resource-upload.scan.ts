@@ -5,10 +5,10 @@ import {
   type ScannerConfig,
   type ScanResult,
   scanUpload,
-} from "../../../../_shared/uploadScan.ts";
+} from "../../../../_shared/upload/scan.ts";
 
-export { parseScanReply, scanFile } from "../../../../_shared/uploadScan.ts";
-export type { Connect, ScannerConfig, ScannerConnection, ScanResult } from "../../../../_shared/uploadScan.ts";
+export { parseScanReply, scanFile } from "../../../../_shared/upload/scan.ts";
+export type { Connect, ScannerConfig, ScannerConnection, ScanResult } from "../../../../_shared/upload/scan.ts";
 
 // Shown when a scan blocks or can't scan an upload. English only, like other
 // portal API errors; the Add file dialog shows its own translated messages.

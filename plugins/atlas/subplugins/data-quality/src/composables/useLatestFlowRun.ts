@@ -2,10 +2,9 @@ import { computed, onUnmounted, ref, shallowRef, watch, type Ref } from 'vue';
 import {
   LOAD_FAILED_MESSAGE,
   getLatestDataQualityFlowRun,
-  uploadInfoOf,
   type FlowRunStateType,
-  type UploadInfo,
 } from '../api/dqd';
+import { uploadInfoOf, type UploadInfo } from '../utils/format';
 
 /**
  * Resolves the latest data-quality flow run for the selected data source (or one

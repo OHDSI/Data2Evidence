@@ -12,7 +12,7 @@
  * instead of firing an unauthenticated request and reporting the 401.
  *
  * The prefix is root-absolute on purpose: Atlas serves the shell from /atlas/,
- * so a relative base would resolve underneath it. vue-mri-ui-lib's dqd store
+ * so a relative base would resolve underneath it. Patient Analytics' dqd store
  * module reaches the same service through the same root prefix.
  */
 import { parseCheckResults } from '../checks/parse';
@@ -47,18 +47,6 @@ export interface FlowRun {
   /** Prefect's creation time; for an uploaded result, the upload time. */
   expected_start_time?: string | null;
   parameters?: { options?: { uploadedBy?: string } };
-}
-
-/** Who uploaded a result and when; undefined for a result from a real run. */
-export interface UploadInfo {
-  uploadedBy: string;
-  uploadedAt?: string;
-}
-
-export function uploadInfoOf(run: FlowRun | null | undefined): UploadInfo | undefined {
-  const uploadedBy = run?.parameters?.options?.uploadedBy;
-  if (typeof uploadedBy !== 'string' || !uploadedBy) return undefined;
-  return { uploadedBy, uploadedAt: run?.expected_start_time ?? undefined };
 }
 
 export interface OverviewCategoryRow {
@@ -121,7 +109,7 @@ async function getJson<T>(
   });
 
   // 404 means "nothing recorded for this dataset yet", not a failure — the same
-  // reading vue-mri-ui-lib's dqd store applies to the flow-run endpoint.
+  // reading Patient Analytics' dqd store applies to the flow-run endpoint.
   if (response.status === 404) return null;
   if (!response.ok) {
     throw new Error(`${response.status} ${response.statusText || 'request failed'}`);

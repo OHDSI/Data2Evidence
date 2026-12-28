@@ -22,36 +22,35 @@ jest.mock("../../../../../axios/api", () => ({
   },
 }));
 
-jest.mock(
-  "@portal/components",
-  () => {
-    const MockReact = require("react");
-    return {
-      Button: (props: any) =>
-        MockReact.createElement(
-          "button",
-          { onClick: props.onClick, disabled: props.disabled || props.loading, "data-loading": !!props.loading },
-          props.text
-        ),
-      Dialog: (props: any) =>
-        props.open
-          ? MockReact.createElement(
-              "div",
-              null,
-              props.feedback?.message &&
-                MockReact.createElement(
-                  "div",
-                  { "data-testid": "feedback", "data-type": props.feedback.type },
-                  props.feedback.message
-                ),
-              props.children
-            )
-          : null,
-      TermsOfUseIcon: () => null,
-    };
-  },
-  { virtual: true }
-);
+// Simple stand-ins for the design-system dialog and button: the banner is
+// rendered as a "feedback" element so the tests can read it.
+jest.mock("ui-react", () => {
+  const MockReact = require("react");
+  return {
+    Button: (props: any) =>
+      MockReact.createElement(
+        "button",
+        { onClick: props.onClick, disabled: props.disabled || props.loading, "data-loading": !!props.loading },
+        props.children
+      ),
+    Dialog: (props: any) =>
+      props.open
+        ? MockReact.createElement(
+            "div",
+            null,
+            props.banner &&
+              MockReact.createElement(
+                "div",
+                { "data-testid": "feedback", "data-type": props.banner.severity },
+                props.banner.title,
+                props.banner.message
+              ),
+            props.children,
+            props.actions
+          )
+        : null,
+  };
+});
 
 const CONFIG = {
   maxFileSizeBytes: 25 * 1024 * 1024,

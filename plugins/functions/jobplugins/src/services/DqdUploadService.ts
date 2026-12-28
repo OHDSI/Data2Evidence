@@ -1,10 +1,11 @@
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
 import { datasetIdTag, PrefectAPI } from "../api/PrefectAPI.ts";
 import { PrefectFlowName, PrefectTagNames } from "../const.ts";
-import { scanUpload, type ScanResult } from "../../../_shared/uploadScan.ts";
-import { getMaxUploadBytes } from "../../../_shared/uploadSize.ts";
+import { scanUpload, type ScanResult } from "../../../_shared/upload/scan.ts";
+import { getMaxUploadBytes } from "../../../_shared/upload/size.ts";
 
 export const DQD_UPLOAD_TAG = "dqd_upload";
+const NO_CDM_SCHEMA_OPTION = "no_cdm";
 
 export const maxDqdUploadBytes = getMaxUploadBytes();
 
@@ -26,6 +27,7 @@ export const DQD_UPLOAD_ERRORS = {
   "scan-unavailable":
     "We couldn't check this file for security threats right now, so it can't be uploaded. Please try again later.",
   "dataset-not-found": "This data source doesn't exist.",
+  "not-no-cdm": "Data quality results can only be uploaded for a No CDM data source.",
 } as const;
 
 export type DqdUploadErrorCode = keyof typeof DQD_UPLOAD_ERRORS;
@@ -126,7 +128,7 @@ export class DqdUploadService {
   /** Stores an uploaded DQD result as a completed run, so it is read like one. Returns the run id. */
   async upload(datasetId: string, file: UploadedFile | undefined, uploader: Uploader, token: string) {
     checkDqdFile(file);
-    await this.assertDatasetExists(datasetId, token);
+    await this.assertNoCdmDataset(datasetId, token);
 
     const scan = await this.scan(file!.buffer);
     const error = scanError(scan);
@@ -155,15 +157,18 @@ export class DqdUploadService {
     });
   }
 
-  private async assertDatasetExists(datasetId: string, token: string) {
+  // Uploads are for No CDM only: CDM data sources run data quality themselves.
+  private async assertNoCdmDataset(datasetId: string, token: string) {
+    let dataset;
     try {
-      const dataset = await new PortalServerAPI(token).getDataset(datasetId);
-      if (!dataset) throw new DqdUploadError("dataset-not-found");
+      dataset = await new PortalServerAPI(token).getDataset(datasetId);
     } catch (error) {
       // deno-lint-ignore no-explicit-any
       const status = (error as any)?.response?.status ?? (error as any)?.status;
-      if (error instanceof DqdUploadError || status === 404) throw new DqdUploadError("dataset-not-found");
+      if (status === 404) throw new DqdUploadError("dataset-not-found");
       throw error;
     }
+    if (!dataset) throw new DqdUploadError("dataset-not-found");
+    if (dataset.schemaOption !== NO_CDM_SCHEMA_OPTION) throw new DqdUploadError("not-no-cdm");
   }
 }

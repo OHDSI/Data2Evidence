@@ -2,7 +2,7 @@ import { D2E_MEMORY_LIMIT, D2E_SWAP_LIMIT, INSTALL_SQLALCHEMY, CUSTOM_WORK_POOL_
 
 // Base job template for the pixi process worker (WORKPOOL_TYPE=process).
 // job_configuration mirrors ProcessWorker.get_default_base_job_template() on
-// prefect 3.6.10 exactly (command/env/labels/name/stream_output/working_dir).
+// prefect 3.9.9 exactly (command/env/labels/name/stream_output/working_dir).
 // The variables schema additionally accepts-and-ignores the four docker-worker
 // variables trex core always sends (core/server/plugin/flow.ts:208-213) and
 // `plugin_artifact`, which run-flow.sh reads back from the deployment record —

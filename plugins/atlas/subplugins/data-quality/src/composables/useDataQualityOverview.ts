@@ -3,8 +3,8 @@ import {
   getDataQualityOverview,
   type FlowRunStateType,
   type OverviewResults,
-  type UploadInfo,
 } from '../api/dqd';
+import type { UploadInfo } from '../utils/format';
 import { useLatestFlowRun } from './useLatestFlowRun';
 
 export type { DataQualityStatus } from './useLatestFlowRun';

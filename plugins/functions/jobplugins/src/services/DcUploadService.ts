@@ -1,7 +1,7 @@
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
 import { datasetIdTag, PrefectAPI } from "../api/PrefectAPI.ts";
 import { PrefectDeploymentName, PrefectFlowName, PrefectTagNames } from "../const.ts";
-import { scanUpload, type ScanResult } from "../../../_shared/uploadScan.ts";
+import { scanUpload, type ScanResult } from "../../../_shared/upload/scan.ts";
 import {
   checkDcFiles,
   type DcTables,

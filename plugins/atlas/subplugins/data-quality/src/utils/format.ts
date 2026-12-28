@@ -1,4 +1,4 @@
-import type { OverviewTiming } from '../api/dqd';
+import type { FlowRun, OverviewTiming } from '../api/dqd';
 
 /**
  * Display helpers shared by the dashboard. formatNumber and the "-" -> "N/A"
@@ -63,4 +63,16 @@ export function formatDuration(timing: OverviewTiming | undefined): string {
     .filter(([n]) => n)
     .map(([n, unit]) => `${n}${unit}`);
   return parts.join(' ') || '0s';
+}
+
+/** Who uploaded a result and when; undefined for a result from a real run. */
+export interface UploadInfo {
+  uploadedBy: string;
+  uploadedAt?: string;
+}
+
+export function uploadInfoOf(run: FlowRun | null | undefined): UploadInfo | undefined {
+  const uploadedBy = run?.parameters?.options?.uploadedBy;
+  if (typeof uploadedBy !== 'string' || !uploadedBy) return undefined;
+  return { uploadedBy, uploadedAt: run?.expected_start_time ?? undefined };
 }
