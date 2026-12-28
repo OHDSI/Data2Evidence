@@ -5,6 +5,7 @@ on:
     paths:
       - 'etl/**'
       - 'plugins/functions/**'
+      - 'plugins/fhir_functions/**'
       - 'plugins/atlas/d2e-login/**'
       - 'scripts/idp-mode-env.ts'
       - 'scripts/__tests__/idp-mode-env.test.mjs'
@@ -16,6 +17,7 @@ on:
     paths:
       - 'etl/**'
       - 'plugins/functions/**'
+      - 'plugins/fhir_functions/**'
       - 'plugins/atlas/d2e-login/**'
       - 'scripts/idp-mode-env.ts'
       - 'scripts/__tests__/idp-mode-env.test.mjs'
@@ -28,6 +30,16 @@ permissions:
   contents: read
 
 jobs:
+  fhir-gateway:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno test --no-check -A src/api/FhirServerAPI.test.ts
+        working-directory: plugins/fhir_functions/fhir-gateway
+
   etl:
     runs-on: ubuntu-latest
     steps:

@@ -1,6 +1,6 @@
 import axios, { AxiosRequestConfig } from "axios";
-import { services } from "../env";
-import { HTTPMethod, Headers } from "../types";
+import { env, services } from "../env";
+import { filterHeaders, HTTPMethod, Headers } from "../types";
 import {
   IFhirApiResponse,
   IFhirCreatedDataset,
@@ -24,9 +24,11 @@ export class FhirServerAPI {
 
   private getRequestConfig(): AxiosRequestConfig {
     return {
+      maxRedirects: 0,
       headers: {
         ...(this.token ? { Authorization: this.token } : {}),
         "Content-Type": "application/json",
+        ...(env.FHIR__API_KEY ? { "X-FHIR-API-Key": env.FHIR__API_KEY } : {}),
       },
     };
   }
@@ -55,9 +57,9 @@ export class FhirServerAPI {
   async healthCheck(): Promise<IFhirHealthCheckAPI> {
     const url = `${this.baseURL}/health`;
     this.logger.info(`Checking FHIR server health at ${url}`);
-    const result = await axios.get(url, {
-      headers: { "Content-Type": "application/json" },
-    });
+    const result = await axios.get(url, { maxRedirects: 0 });
+    // Health is public. Confirm the gateway can reach a protected route as well.
+    if (env.FHIR__API_KEY) await this.getFhirDatasets();
     return result.data;
   }
 
@@ -153,7 +155,7 @@ export class FhirServerAPI {
       if (queryParams && Object.keys(queryParams).length > 0) {
         options.params = queryParams;
       }
-      options.headers = { ...(options.headers || {}), ...(fhirHeaders || {}) };
+      options.headers = { ...filterHeaders(fhirHeaders, false, httpMethod), ...options.headers };
       let response;
       if (httpMethod === HTTPMethod.GET) {
         response = await axios.get(url, options);
@@ -183,9 +185,7 @@ export class FhirServerAPI {
       };
     } catch (error: any) {
       if (error.response) {
-        this.logger.error(
-          `[${error.response.status}] ${statusLogMsg}: ${JSON.stringify(error.response.data)}`,
-        );
+        this.logger.error(`[${error.response.status}] ${statusLogMsg}`);
         throw error;
       } else {
         this.logger.error(`[500] ${statusLogMsg}: ${error.message}`);
