@@ -156,7 +156,10 @@ RUN set -eu; \
         -o /usr/local/bin/pixi && chmod +x /usr/local/bin/pixi
 COPY services/alp-dataflow-gen-worker/provision-envs.sh /app/provision-envs.sh
 COPY services/alp-dataflow-gen-worker/slim-envs.sh /app/slim-envs.sh
-RUN chmod 755 /app/provision-envs.sh /app/slim-envs.sh
+# Every launcher (run-flow.sh, sibyl/run-flow.sh) starts the flow through this,
+# so cancelling a run stops all of its processes (#3870).
+COPY services/alp-dataflow-gen-worker/run-in-group.sh /app/run-in-group.sh
+RUN chmod 755 /app/provision-envs.sh /app/slim-envs.sh /app/run-in-group.sh
 # The worker's own Prefect environment (also pixi-managed, lockfile-pinned).
 COPY services/alp-dataflow-gen-worker/pyproject.toml services/alp-dataflow-gen-worker/pixi.lock /opt/worker/
 RUN --mount=type=cache,target=/opt/pixi/cache,sharing=locked \

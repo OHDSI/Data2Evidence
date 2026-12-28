@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # Per-flow-run launcher for the D2E process worker. The worker runs this
-# directly as the flow run's command (argv[0]). On cancel, Prefect signals
-# only this process, while the flow runs in child processes
-# (pixi run -> prefect flow-run execute -> python -m prefect.engine).
-# So the flow is started in its own process group, and SIGTERM/SIGINT are
-# passed on to the whole group, followed by SIGKILL after a short grace time.
+# directly as the flow run's command (argv[0]). It ends by exec-ing
+# run-in-group.sh, which starts the flow and, when Prefect cancels the run,
+# stops every process the flow started (#3870).
 #
 # Usage: run-flow.sh <plugin-short-name> [environment]
 #   e.g. "run-flow.sh loyalty-score-flow", "run-flow.sh data-transformation-flow ner"
@@ -184,43 +182,6 @@ env_name="${env_override:-default}"
 cd "$plugin_dir"
 # The dual-source studies image must support rollback to D2E Discovery too.
 if [[ "$name" == cohort-discovery-flow && "$env_name" == default && -x /app/sibyl/run-studies.sh ]]; then
-  exec /app/sibyl/run-studies.sh "$name" prefect flow-run execute
+  exec /app/run-in-group.sh /app/sibyl/run-studies.sh "$name" prefect flow-run execute
 fi
-
-# setsid makes the flow the leader of a new process group, so its pid is also
-# the group id. The engine and anything it starts (R included) stay in that group.
-setsid pixi run $pixi_mode -e "$env_name" --manifest-path "$manifest" prefect flow-run execute &
-flow_pid=$!
-
-# SIGTERM the whole group, then SIGKILL whatever is left after the grace time,
-# which stays below Prefect's own 30 s before it kills this script.
-# Prefect's flow engine turns SIGTERM into a Crashed state, so a cancelled run
-# shows Crashed for a few seconds before Prefect marks it Cancelled. Flows busy
-# in R code (Strategus, Data Characterization) only react once the R call
-# returns, so they usually need the SIGKILL.
-stopping=
-stop_flow() {
-  trap '' TERM INT
-  stopping=1
-  echo "run-flow: stopping flow process group $flow_pid" >&2
-  kill -TERM -- "-$flow_pid" 2>/dev/null
-  sleep 10
-  kill -KILL -- "-$flow_pid" 2>/dev/null
-}
-trap stop_flow TERM INT
-
-# A trapped signal interrupts wait, so wait again until the flow is reaped,
-# then exit with the flow's own exit code.
-while :; do
-  wait "$flow_pid"
-  rc=$?
-  kill -0 "$flow_pid" 2>/dev/null || break
-done
-# If the flow ended while stop_flow was running, the wait above only saw the
-# signal (143/130); bash still holds the flow's own status, so collect it.
-if [ -n "$stopping" ]; then
-  wait "$flow_pid" 2>/dev/null
-  s=$?
-  [ "$s" -ne 127 ] && rc=$s
-fi
-exit "$rc"
+exec /app/run-in-group.sh pixi run $pixi_mode -e "$env_name" --manifest-path "$manifest" prefect flow-run execute
