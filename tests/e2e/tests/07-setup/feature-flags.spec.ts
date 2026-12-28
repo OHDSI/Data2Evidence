@@ -23,10 +23,8 @@ test(TEST_NAME, async ({ page }) => {
   for (const group of ['Data sources', 'Researcher portal', 'AI-powered features']) {
     await expect(page.getByRole('heading', { name: group, level: 2 })).toBeVisible()
   }
-  // Flags that were removed.
-  await expect(page.getByRole('switch', { name: 'Notebooks', exact: true })).toHaveCount(0)
-  await expect(page.getByText('Notebooks', { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('switch', { name: 'AI assistant', exact: true })).toHaveCount(0)
+  // Concept record counts is on by default.
+  await expect(page.getByRole('switch', { name: 'Concept record counts', exact: true })).toBeChecked()
 
   const saveButton = page.getByRole('button', { name: 'Save changes' })
   const discardButton = page.getByRole('button', { name: 'Discard changes' })
