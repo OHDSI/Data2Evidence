@@ -142,7 +142,12 @@ export class LogtoAPI extends BaseIDPAPI {
 
     const options = await this.getRequestConfig('all', { resource: env.IDP_ALP_ADMIN_RESOURCE })
     const url = `${this.baseUrl}/api/users/${idpUserId}`
-    await del(url, options)
+    try {
+      await del(url, options)
+    } catch (err) {
+      // An account that is already gone is the state the caller asked for.
+      if (err?.response?.status !== 404) throw err
+    }
   }
 
   async activateUser(idpUserId: string, active: boolean) {

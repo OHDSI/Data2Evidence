@@ -7,6 +7,9 @@ import AddIcon from "@mui/icons-material/Add";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import ScheduleIcon from "@mui/icons-material/Schedule";
 import LockIcon from "@mui/icons-material/Lock";
+import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
+import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import PolicyOutlinedIcon from "@mui/icons-material/PolicyOutlined";
 import { Button } from "../components/Button";
 import { SplitButton } from "../components/SplitButton";
 import { IconButton } from "../components/IconButton";
@@ -22,6 +25,7 @@ import { Slider } from "../components/Slider";
 import { TextField } from "../components/TextField";
 import { Select } from "../components/Select";
 import { DateField } from "../components/DateField";
+import { MarkdownField } from "../components/MarkdownField";
 import { Tooltip } from "../components/Tooltip";
 import { Tabs, Tab } from "../components/Tab";
 import { Alert } from "../components/Alert";
@@ -30,6 +34,7 @@ import { Toolbar } from "../components/Toolbar";
 import { Dialog } from "../components/Dialog";
 import { PageHeader } from "../components/PageHeader";
 import { PageCard } from "../components/PageCard";
+import { SideMenu } from "../components/SideMenu";
 import { Navbar, NavItem, NavUser } from "../components/Navbar";
 import {
   Table,
@@ -128,6 +133,8 @@ export const Overview: Story = {
     const [splitOpen, setSplitOpen] = useState(false);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
+    const [sideItem, setSideItem] = useState("details");
+    const [markdown, setMarkdown] = useState("**Bold** and _italic_");
 
     return (
       <div
@@ -163,10 +170,15 @@ export const Overview: Story = {
 
           <div style={{ display: "flex", flexDirection: "column", gap: 40 }}>
             <Group title="Inputs">
-              <Tile name="Button">
+              <Tile name="Button" wide>
                 <Button variant="primary">Primary</Button>
                 <Button variant="secondary">Secondary</Button>
-                <Button variant="danger">Danger</Button>
+                <Button variant="ghost">Text</Button>
+                <Button variant="danger-solid">Delete</Button>
+                <Button variant="danger-outlined">Delete</Button>
+                <Button variant="danger">Delete</Button>
+                <Button variant="positive-outlined">Approve</Button>
+                <Button variant="positive">Approve</Button>
               </Tile>
 
               <Tile name="Split button">
@@ -209,6 +221,12 @@ export const Overview: Story = {
                 <TextField label="Name" />
                 <Select label="Source" items={SELECT_ITEMS} value={sel} onChange={(v) => setSel(v as string)} />
                 <DateField label="Date" />
+              </Tile>
+
+              <Tile name="Markdown field" wide>
+                <div style={{ width: "100%" }}>
+                  <MarkdownField label="Description" value={markdown} onChange={setMarkdown} />
+                </div>
               </Tile>
 
               <Tile name="Tabs">
@@ -354,6 +372,36 @@ export const Overview: Story = {
                   <PageCard>
                     <PageHeader overline="Admin" title="Users" />
                   </PageCard>
+                </div>
+              </Tile>
+
+              <Tile name="Side menu">
+                <div
+                  style={{
+                    border: "1px solid var(--d2e-color-neutral-lighter)",
+                    borderRadius: 16,
+                    overflow: "hidden",
+                    background: "var(--d2e-color-white)",
+                  }}
+                >
+                  <SideMenu
+                    title="My account"
+                    value={sideItem}
+                    onSelect={setSideItem}
+                    sections={[
+                      {
+                        label: "Account",
+                        items: [{ value: "details", label: "Account details", icon: <AccountCircleOutlinedIcon /> }],
+                      },
+                      {
+                        label: "Legal texts",
+                        items: [
+                          { value: "terms", label: "Terms of use", icon: <DescriptionOutlinedIcon /> },
+                          { value: "privacy", label: "Privacy policy", icon: <PolicyOutlinedIcon /> },
+                        ],
+                      },
+                    ]}
+                  />
                 </div>
               </Tile>
             </Group>

@@ -32,11 +32,10 @@ test('test', async ({ page }) => {
   }
   await openAtlasPortalFromAdmin(page)
   await openAtlasAccount(page)
-  await expect(page.getByRole('tab', { name: 'Terms of use' })).toBeVisible()
-  await page.getByRole('tab', { name: 'Privacy policy' }).click()
-  await expect(page.getByRole('tab', { name: 'Privacy policy' })).toBeVisible()
-  await page.getByRole('tab', { name: 'Imprint' }).click()
-  await expect(page.getByRole('tab', { name: 'Imprint' })).toBeVisible()
-  await page.getByRole('button', { name: 'Switch to Admin portal' }).click()
+  for (const section of ['Terms of use', 'Privacy policy', 'Imprint']) {
+    await page.getByRole('button', { name: section }).click()
+    await expect(page.getByRole('heading', { name: section })).toBeVisible()
+  }
+  await openAdminPortalFromAtlas(page)
   await expect(page.getByRole('columnheader', { name: 'User name' })).toBeVisible()
 })

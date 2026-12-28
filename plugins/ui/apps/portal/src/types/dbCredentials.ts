@@ -3,6 +3,7 @@ export enum DB_DIALECTS {
   HANA = "hana",
   BIG_QUERY = "bigquery",
   SNOWFLAKE = "snowflake",
+  DATABRICKS = "databricks",
 }
 export type DbDialect = `${DB_DIALECTS}`;
 export const DB_DIALECTS_KEY_VALUE = [
@@ -21,6 +22,10 @@ export const DB_DIALECTS_KEY_VALUE = [
   {
     key: DB_DIALECTS.SNOWFLAKE,
     value: "Snowflake (experimental)",
+  },
+  {
+    key: DB_DIALECTS.DATABRICKS,
+    value: "Databricks (experimental)",
   },
 ];
 

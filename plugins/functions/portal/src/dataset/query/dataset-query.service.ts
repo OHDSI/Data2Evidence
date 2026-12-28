@@ -1,5 +1,6 @@
 import { HttpException, Injectable, SCOPE } from "@danet/core";
 import { Brackets } from "npm:typeorm";
+import { DATASET_SYSTEM_ADMIN_ROLE } from "../../common/const.ts";
 import { RequestContextService } from "../../common/request-context.service.ts";
 import { createLogger } from "../../logger.ts";
 import { TenantService } from "../../tenant/tenant.service.ts";
@@ -20,6 +21,9 @@ import {
   DatasetReleaseRepository,
   DatasetRepository,
 } from "../repository/index.ts";
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const SWAP_TO = {
   STUDY: ["dataset", "study"],
@@ -46,9 +50,21 @@ export class DatasetQueryService {
   }
 
   async hasDataset(searchParams: IDatasetSearchDto) {
-    return await this.datasetRepo.findOne({
-      where: searchParams,
-    });
+    const where: Partial<Pick<Dataset, "tokenDatasetCode" | "databaseCode">> =
+      {};
+    if (searchParams?.tokenDatasetCode) {
+      where.tokenDatasetCode = searchParams.tokenDatasetCode;
+    }
+    if (searchParams?.databaseCode) {
+      where.databaseCode = searchParams.databaseCode;
+    }
+    if (Object.keys(where).length === 0) {
+      throw new HttpException(
+        400,
+        "tokenDatasetCode or databaseCode is required",
+      );
+    }
+    return await this.datasetRepo.findOne({ where });
   }
 
   async getDataset({
@@ -69,10 +85,7 @@ export class DatasetQueryService {
     }
     // Lookup supports UUID id, sanitized cache_id (analytics-svc passes this on
     // the CDM-version path), or tokenDatasetCode.
-    const isUuid =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        lookupValue,
-      );
+    const isUuid = UUID_PATTERN.test(lookupValue);
     const isCacheId =
       /^_?[0-9a-f]{8}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{12}$/i.test(
         lookupValue,
@@ -225,6 +238,19 @@ export class DatasetQueryService {
     );
   }
 
+  async getAccessibleDatasets() {
+    const datasets = (await this.getDatasets({
+      role: DATASET_SYSTEM_ADMIN_ROLE,
+    })) as (IDataset & { visibilityStatus: string })[];
+    const grantedIds = new Set<string>(
+      (await this.userMgmtService.getResearcherDatasetIds(this.userId)) ?? [],
+    );
+    return datasets.filter(
+      (dataset) =>
+        dataset.visibilityStatus === "PUBLIC" || grantedIds.has(dataset.id),
+    );
+  }
+
   private getDatasetBaseColumns() {
     return [
       "dataset.id",
@@ -276,6 +302,9 @@ export class DatasetQueryService {
   }
 
   async getDatasetReleases(datasetId: string) {
+    if (!datasetId || !UUID_PATTERN.test(datasetId)) {
+      throw new HttpException(400, "datasetId must be a valid UUID");
+    }
     const releases = await this.releaseRepo
       .createQueryBuilder("dataset_release")
       .where("dataset_release.datasetId = :datasetId", { datasetId })
@@ -292,11 +321,19 @@ export class DatasetQueryService {
     });
   }
 
-  async getDatasetReleaseById(id: number) {
+  async getDatasetReleaseById(id: number | string) {
+    const releaseId = Number(id);
+    // dataset_release.id is a Postgres integer (serial)
+    if (!/^\d+$/.test(String(id)) || releaseId > 2147483647) {
+      throw new HttpException(400, "Release id must be an integer");
+    }
     const release = await this.releaseRepo
       .createQueryBuilder("dataset_release")
-      .where("dataset_release.id = :id", { id })
+      .where("dataset_release.id = :id", { id: releaseId })
       .getOne();
+    if (!release) {
+      throw new HttpException(404, `Release ${releaseId} not found`);
+    }
 
     return {
       id: release.id,

@@ -501,4 +501,5 @@ export enum ANALYTICS_DB_DIALECTS {
     POSTGRES = "postgresql",
     BIGQUERY = "bigquery",
     SNOWFLAKE = "snowflake",
+    DATABRICKS = "databricks",
 }

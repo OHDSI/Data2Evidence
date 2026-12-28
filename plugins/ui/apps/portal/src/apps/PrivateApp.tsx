@@ -2,7 +2,7 @@ import React, { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Loader } from "@portal/components";
 import SystemAdmin from "../containers/systemadmin/SystemAdmin";
-import Etl from "../containers/etl/Etl";
+import { EtlRedirect } from "./EtlRedirect";
 import NoAccess from "../containers/shared/NoAccess/NoAccess";
 import { NotFound } from "../containers/shared/NotFound/NotFound";
 import { NotFoundRedirect } from "../containers/shared/NotFound/NotFoundRedirect";
@@ -12,7 +12,7 @@ import { config } from "../config";
 import { usePostLoginRedirectUri, useTranslation, useUser } from "../contexts";
 import { ResultsDialogWithEventLister } from "../plugins/SystemAdmin/DQD/ResultsDialog/ResultsDialogWithEventListener";
 import { DisclaimerDialog } from "../containers/shared/Legal/DisclaimerDialog";
-import { AtlasAccount } from "../containers/shared/Account/AtlasAccount";
+import { AtlasAccountRedirect } from "../containers/shared/AtlasAccountRedirect/AtlasAccountRedirect";
 
 // Retired researcher routes render this notice (HTTP 200, SPA-level — never
 // the researcher UI or a blank page), with a way forward to Atlas.
@@ -95,13 +95,13 @@ export const PrivateApp: FC = () => {
             {user?.canAccessSystemAdminPortal && (
               <Route path={`${config.ROUTES.systemadmin}/*`} element={<SystemAdmin />} />
             )}
+            {user?.canAccessEtlPortal && <Route path="/systemadmin/etl/*" element={<EtlRedirect />} />}
             {/* Retired researcher routes: always render the unavailable page,
                 never the researcher UI, regardless of role. */}
             <Route path={`${config.ROUTES.researcher}/*`} element={<PortalUnavailable />} />
-            {user?.canAccessEtlPortal && <Route path={`${config.ROUTES.etl}/*`} element={<Etl />} />}
-            {/* Any signed-in user: Atlas links here from its user menu, and a
-                non-researcher can still be in Atlas if its role check fails. */}
-            <Route path={config.ROUTES.atlasAccount} element={<AtlasAccount />} />
+            {user?.canAccessEtlPortal && <Route path={`${config.ROUTES.etl}/*`} element={<EtlRedirect />} />}
+            {/* Old account link, kept so existing links reach the Atlas account page. */}
+            <Route path={config.ROUTES.atlasAccount} element={<AtlasAccountRedirect />} />
             <Route path={config.ROUTES.logout} element={<Logout />} />
             <Route path={config.ROUTES.noAccess} element={<NoAccess />} />
             <Route path={config.ROUTES.notFound} element={<NotFound />} />

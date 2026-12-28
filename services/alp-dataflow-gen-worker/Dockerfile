@@ -53,8 +53,6 @@ for extra in renv.lock renv.aarch64.lock setup_assets.sh setup_r.sh rprofile_jav
 done
 EOF
 RUN chmod +x /usr/local/bin/stage_group
-COPY plugins/flows/cohort_discovery /src/plugins/flows/cohort_discovery
-RUN stage_group cohort_discovery cohort-discovery-flow
 COPY plugins/flows/loyalty_score /src/plugins/flows/loyalty_score
 RUN stage_group loyalty_score loyalty-score-flow
 COPY plugins/flows/eq5d5l_index_calculation /src/plugins/flows/eq5d5l_index_calculation
@@ -65,9 +63,7 @@ COPY plugins/flows/search_embedding /src/plugins/flows/search_embedding
 RUN stage_group search_embedding search-embedding-flow
 COPY plugins/flows/base /src/plugins/flows/base
 RUN stage_group base d2e-flows
-COPY plugins/flows/hades /src/plugins/flows/hades
-RUN stage_group hades hades-flow
-COPY plugins/flows/data_transformation /src/plugins/flows/data_transformation
+COPY etl/flows/data_transformation /src/plugins/flows/data_transformation
 RUN stage_group data_transformation data-transformation-flow
 
 # Stage each plugin's manifests, lockfiles, and provisioning scripts.
@@ -109,12 +105,12 @@ COPY \
     /staged/hades-flow/baked/
 # data-transformation-flow
 COPY \
-    plugins/flows/data_transformation/pyproject.toml \
-    plugins/flows/data_transformation/pixi.lock \
-    plugins/flows/data_transformation/renv.lock \
-    plugins/flows/data_transformation/renv.aarch64.lock \
-    plugins/flows/data_transformation/setup_assets.sh \
-    plugins/flows/data_transformation/setup_r.sh \
+    etl/flows/data_transformation/pyproject.toml \
+    etl/flows/data_transformation/pixi.lock \
+    etl/flows/data_transformation/renv.lock \
+    etl/flows/data_transformation/renv.aarch64.lock \
+    etl/flows/data_transformation/setup_assets.sh \
+    etl/flows/data_transformation/setup_r.sh \
     /staged/data-transformation-flow/baked/
 # d2e-flows
 COPY \
@@ -170,7 +166,7 @@ WORKDIR /app
 ENTRYPOINT ["/usr/bin/tini", "--", "/entrypoint.sh"]
 
 # ---------------------------------------------------------------- worker-studies
-FROM worker-base AS worker-studies
+FROM worker-base AS studies-runtime
 COPY --from=dependency-staging /staged/hades-flow /var/lib/d2e-flows/hades-flow
 # Secret mount, not a build-arg: the token differs per CI run and an ARG would
 # poison this stage's cache key (registry cache would never hit).
@@ -190,8 +186,24 @@ COPY services/alp-dataflow-gen-worker/run-flow.sh /app/
 COPY services/alp-dataflow-gen-worker/entrypoint.sh /entrypoint.sh
 COPY plugins/flows/drivers /app/inst/drivers/
 RUN chmod 755 /app/run-flow.sh /entrypoint.sh
-COPY --from=staging /staged/hades-flow /var/lib/d2e-flows/hades-flow
-COPY --from=staging /staged/cohort-discovery-flow /var/lib/d2e-flows/cohort-discovery-flow
+
+# Independent of the caller's checkout and of the target CPU architecture.
+FROM --platform=$BUILDPLATFORM python:3.12-slim AS sibyl-release
+COPY services/alp-dataflow-gen-worker/sibyl/pins.json services/alp-dataflow-gen-worker/sibyl/artifacts.py services/alp-dataflow-gen-worker/sibyl/deployment.py /release/
+RUN python3 /release/artifacts.py
+
+# Both image names now use the same release for every studies deployment.
+FROM studies-runtime AS worker-studies-sibyl
+COPY --from=sibyl-release /release /app/sibyl
+COPY --chmod=755 services/alp-dataflow-gen-worker/sibyl/run-studies.sh /app/sibyl/
+# The R connector requires an explicit default for direct cohort generation.
+# Strategus selects its own dialect when it creates its execution settings.
+ENV trex_connection=false
+COPY --chmod=755 services/alp-dataflow-gen-worker/run-flow.sh /app/run-flow-legacy.sh
+COPY --chmod=755 services/alp-dataflow-gen-worker/sibyl/run-flow.sh /app/run-flow.sh
+RUN --network=none python3 /app/sibyl/deployment.py --smoke && touch /app/sibyl/canonical
+
+FROM worker-studies-sibyl AS worker-studies
 
 # -------------------------------------------------------------------- worker-etl
 FROM worker-base AS worker-etl

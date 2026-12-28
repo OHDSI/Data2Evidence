@@ -24,9 +24,11 @@ import {
 } from "../dto/cohortdefinition.ts";
 import { IWebAPICohortDefinition } from "../api/WebAPIAPI.ts";
 import { BookmarksSchema } from "../api/types.ts";
+import { IExplorationListResponseDto } from "../dto/explorations.ts";
 import { ICohortExpression } from "../types.ts";
 import { TrexDAO } from "../dao/trex.dao.ts";
 import { CohortCacheShapeError } from "../errors/CohortCacheErrors.ts";
+import { CohortDefinitionNameConflictError } from "../errors/CohortDefinitionErrors.ts";
 import { deriveBookmarkMaterializedCohortStatus } from "./bookmarkMaterializedCohortStatus.ts";
 
 const MATERIALIZED_COHORT_RETRY_ATTEMPTS = 5;
@@ -220,15 +222,25 @@ export const createCohortDefinition = async (
   cohortDefinitionDto: z.infer<typeof AtlasCohortDefinitionDto>,
 ) => {
   const webApiApi = new WebAPIAPI(token);
+  await assertCohortDefinitionNameIsFree(
+    webApiApi,
+    cohortDefinitionDto.name,
+  );
   const cohortDefinition =
     await webApiApi.createCohortDefinition(cohortDefinitionDto);
   return normalizeCohortDefinitionExpression(cohortDefinition);
 };
 
-export const getCohortDefinitionList = async (
+interface IExplorationListParts {
+  canMaterialize: boolean;
+  bookmarks: IBookmark[];
+  materializedCohorts: IMaterializedCohort[];
+}
+
+const _loadExplorationListParts = async (
   token: string,
   datasetId: string,
-): Promise<ICombinedCohortDefnitionListItem[]> => {
+): Promise<IExplorationListParts> => {
   const bookmarksApi = new BookmarksAPI(token);
   const analyticsSvcAPI = new AnalyticsSvcAPI(token);
   const materializedCohortFetchStartedAt = Date.now();
@@ -272,11 +284,15 @@ export const getCohortDefinitionList = async (
 
   // Return early if dataset cannot materialize cohorts
   if (!canMaterializeCohort) {
-    return parsedbookmarks.map((bookmark) => ({
-      ...bookmark,
-      cohortDefinitionId: undefined as number | undefined,
-      materializationStatus: BookmarkMaterializedCohortStatus.NOT_RUN,
-    }));
+    return {
+      canMaterialize: false,
+      bookmarks: parsedbookmarks.map((bookmark) => ({
+        ...bookmark,
+        cohortDefinitionId: undefined as number | undefined,
+        materializationStatus: BookmarkMaterializedCohortStatus.NOT_RUN,
+      })),
+      materializedCohorts: [],
+    };
   }
 
   const bookmarkIds = parsedbookmarks.map((bookmark) => bookmark.bmkId);
@@ -338,6 +354,7 @@ export const getCohortDefinitionList = async (
     );
   } else if (shouldRevalidateCohortCache) {
     _revalidateCohortCacheInBackground(
+      token,
       analyticsSvcAPI,
       datasetId,
       parsedbookmarks,
@@ -354,7 +371,43 @@ export const getCohortDefinitionList = async (
     formattedMaterializedCohorts,
   );
 
-  return [...bookmarksWithId, ...filteredMaterializedCohorts];
+  return {
+    canMaterialize: true,
+    bookmarks: bookmarksWithId,
+    materializedCohorts: filteredMaterializedCohorts,
+  };
+};
+
+export const getCohortDefinitionList = async (
+  token: string,
+  datasetId: string,
+): Promise<ICombinedCohortDefnitionListItem[]> => {
+  const { bookmarks, materializedCohorts } = await _loadExplorationListParts(
+    token,
+    datasetId,
+  );
+  return [...bookmarks, ...materializedCohorts];
+};
+
+export const getExplorationList = async (
+  token: string,
+  datasetId: string,
+): Promise<IExplorationListResponseDto> => {
+  const { canMaterialize, bookmarks, materializedCohorts } =
+    await _loadExplorationListParts(token, datasetId);
+  const cohortsById = new Map(
+    materializedCohorts.map((cohort) => [cohort.id, cohort]),
+  );
+  return {
+    canMaterialize,
+    explorations: bookmarks.map((bookmark) => ({
+      ...bookmark,
+      materializedCohort:
+        bookmark.cohortDefinitionId === undefined
+          ? null
+          : (cohortsById.get(bookmark.cohortDefinitionId) ?? null),
+    })),
+  };
 };
 
 export const getCohortDefinition = async (
@@ -375,6 +428,11 @@ export const updateCohortDefinition = async (
   cohortDefinitionDto: z.infer<typeof AtlasCohortDefinitionDto>,
 ) => {
   const webApiApi = new WebAPIAPI(token);
+  await assertCohortDefinitionNameIsFree(
+    webApiApi,
+    cohortDefinitionDto.name,
+    cohortDefinitionId,
+  );
   const cohortDefinition = await webApiApi.updateCohortDefinition({
     ...cohortDefinitionDto,
     id: cohortDefinitionId,
@@ -433,15 +491,41 @@ export const checkIfAtlasCohortDefinitionExists = async (
   cohortDefinitionName: string,
 ): Promise<number> => {
   const webApiApi = new WebAPIAPI(token);
-  const webApiCohortDefinitions = await webApiApi.getCohortDefinitionList();
+  const nameUsed = await isCohortDefinitionNameUsed(
+    webApiApi,
+    cohortDefinitionName,
+    cohortDefinitionId,
+  );
+  return nameUsed ? 1 : 0;
+};
 
-  const nameUsedInOtherDefinition = webApiCohortDefinitions.find(
+const isCohortDefinitionNameUsed = async (
+  webApiApi: WebAPIAPI,
+  cohortDefinitionName: string,
+  ignoredCohortDefinitionId?: number,
+): Promise<boolean> => {
+  const webApiCohortDefinitions = await webApiApi.getCohortDefinitionList();
+  return webApiCohortDefinitions.some(
     (cohortDefinition) =>
-      cohortDefinition.id !== cohortDefinitionId &&
+      cohortDefinition.id !== ignoredCohortDefinitionId &&
       cohortDefinition.name === cohortDefinitionName,
   );
-  const result = nameUsedInOtherDefinition ? 1 : 0;
-  return result;
+};
+
+const assertCohortDefinitionNameIsFree = async (
+  webApiApi: WebAPIAPI,
+  cohortDefinitionName: string,
+  ignoredCohortDefinitionId?: number,
+): Promise<void> => {
+  if (
+    await isCohortDefinitionNameUsed(
+      webApiApi,
+      cohortDefinitionName,
+      ignoredCohortDefinitionId,
+    )
+  ) {
+    throw new CohortDefinitionNameConflictError(cohortDefinitionName);
+  }
 };
 
 export const checkV2 = async (
@@ -644,6 +728,10 @@ const _writeCohortCacheEntries = (
   });
 };
 
+// Worker-local only. Never log these keys. Keep requests with different
+// credentials, datasets or bookmark revisions independent.
+const pendingRefreshes = new Set<string>();
+
 /**
  * Refreshes a dataset's cache entries after the response has been sent.
  *
@@ -656,6 +744,7 @@ const _writeCohortCacheEntries = (
  * for the next load to retry.
  */
 const _revalidateCohortCacheInBackground = (
+  token: string,
   analyticsSvcAPI: AnalyticsSvcAPI,
   datasetId: string,
   bookmarks: IBookmark[],
@@ -663,6 +752,14 @@ const _revalidateCohortCacheInBackground = (
   if (bookmarks.length === 0) {
     return;
   }
+
+  const key = JSON.stringify([
+    token,
+    datasetId,
+    bookmarks.map(({ bmkId, version }) => [bmkId, version]),
+  ]);
+  if (pendingRefreshes.has(key)) return;
+  pendingRefreshes.add(key);
 
   (async () => {
     const cohorts = await analyticsSvcAPI.getFilteredCohorts(datasetId, {
@@ -678,7 +775,7 @@ const _revalidateCohortCacheInBackground = (
         cohorts,
       ),
     );
-  })().catch((error) => {
+  })().finally(() => pendingRefreshes.delete(key)).catch((error) => {
     console.error("Cohort cache revalidation failed, entries stay stale:", {
       datasetId,
       bookmarkCount: bookmarks.length,

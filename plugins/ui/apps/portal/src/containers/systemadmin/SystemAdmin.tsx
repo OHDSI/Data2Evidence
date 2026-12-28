@@ -6,11 +6,11 @@ import { FeedbackToast } from "../shared/FeedbackToast/FeedbackToast";
 import { useFeatures } from "../../hooks";
 import { IPluginItem, Plugins } from "../../types";
 import { loadPlugins, sortPluginsByType, getPluginChildPathPattern } from "../../utils";
-import { SystemAdminSingleSpaPluginRenderer } from "../../plugins/core/SystemAdminSingleSpaPluginRenderer";
+import { PortalSingleSpaPluginRenderer } from "../../plugins/core/PortalSingleSpaPluginRenderer";
 import { SystemAdminPluginRenderer } from "../../plugins/core/SystemAdminPluginRenderer";
 import { initializeImportMap } from "../../singleSpa";
 import { useSystemFeatures } from "../../hooks/useSystemFeatures";
-import { Account } from "../shared/Account/Account";
+import { AtlasAccountRedirect } from "../shared/AtlasAccountRedirect/AtlasAccountRedirect";
 import { NotFoundRedirect } from "../shared/NotFound/NotFoundRedirect";
 import env from "../../env";
 import "./SystemAdmin.scss";
@@ -22,6 +22,8 @@ const ROUTES = {
 };
 
 const plugins = loadPlugins();
+// A cached manifest may still contain the old embedded ETL editor.
+plugins.systemadmin = plugins.systemadmin.filter(plugin => plugin.route !== "etl");
 const releaseVersion = env.REACT_APP_ALP_RELEASE_VERSION;
 const gitCommit = env.GIT_COMMIT;
 const CURRENT_SYSTEM = env.REACT_APP_CURRENT_SYSTEM;
@@ -143,7 +145,7 @@ const SystemAdmin: FC = () => {
               }}
             >
               <ErrorBoundary name={item.name}>
-                <SystemAdminSingleSpaPluginRenderer
+                <PortalSingleSpaPluginRenderer
                   path={item.pluginPath}
                   route={item.route}
                   type={item.type}
@@ -158,8 +160,8 @@ const SystemAdmin: FC = () => {
         })}
         <Routes>
           <Route path="/">
-            <Route index element={<Navigate to={defaultRoute} />} />
-            <Route path={ROUTES.account} element={<Account portalType="system_admin" />} />
+            <Route index element={<Navigate to={defaultRoute} replace />} />
+            <Route path={ROUTES.account} element={<AtlasAccountRedirect />} />
             {legacyPlugins.map((item: IPluginItem) => {
               // Log viewer (a vue app) uses path routing on jobs/* route. The app is mounted in the portal Jobs component.
               // Including "jobs/*" routes avoids a blank screen which is the default when a route cannot be found.

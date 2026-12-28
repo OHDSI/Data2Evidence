@@ -8,9 +8,15 @@
 // get_cdm_source with `Table with name cdm_source does not exist` before it
 // reaches the database. The Prefect variable below switches them back to trex
 // without a redeploy, for when that passthrough is fixed.
+// webapi Databricks datasets run on the cache (Achilles on the warehouse takes
+// tens of minutes), writing the registered resultsSchemaName in the cache
+// catalog. Move "databricks" to SOURCE_DIALECTS to run them on the source.
 // Any other dataset runs through trex unless the caller explicitly asks for the
 // source connection.
 const SOURCE_DIALECTS = new Set(["postgres", "bigquery"]);
+
+/** webapi dialects whose DC runs on the cache, writing the registered results schema. */
+const CACHE_DIALECTS = new Set(["databricks"]);
 
 /** Dialects that cannot be reached through the trex pgwire passthrough. */
 const DIRECT_ONLY_DIALECTS = new Set(["hana"]);
@@ -43,8 +49,9 @@ export function resolveDcTarget(
   // A dialect trex cannot reach still runs on the source -- unless the Prefect
   // switch has been set, which puts it back on the passthrough everywhere.
   const directOnly = DIRECT_ONLY_DIALECTS.has(dialect) && !directDialectsUseTrex;
+  const onCache = CACHE_DIALECTS.has(dialect);
   const gated = dataset.type === "webapi" &&
-    (SOURCE_DIALECTS.has(dialect) || directOnly);
+    (SOURCE_DIALECTS.has(dialect) || onCache || directOnly);
   if (!gated) {
     // Precedence: an explicit request from the caller wins; otherwise dialects
     // that trex cannot reach default to the source connection, unless the
@@ -66,7 +73,7 @@ export function resolveDcTarget(
     throw error;
   }
   // The DTO override is deliberately ignored for webapi datasets.
-  return { useSourceConnection: true, resultsSchema: dataset.resultsSchemaName };
+  return { useSourceConnection: !onCache, resultsSchema: dataset.resultsSchemaName };
 }
 
 /**

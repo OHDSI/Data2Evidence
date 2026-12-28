@@ -1,0 +1,112 @@
+.d2e-side-menu {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 240px;
+  height: 100%;
+  padding-bottom: var(--d2e-spacing-xs);
+  font-family: var(--d2e-font-family);
+
+  // Figma Nav Item: Medium 13, black; p 16 with a bottom rule.
+  &__title {
+    padding: var(--d2e-spacing-s);
+    border-bottom: 1px solid var(--d2e-color-neutral-lighter);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.23;
+    color: var(--d2e-color-neutral-black);
+  }
+
+  &__sections {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+  }
+
+  // Figma Nav Subheader: Bold 10 uppercase, 1.2px tracking; row h 40, px 24.
+  &__label {
+    display: flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 var(--d2e-spacing-m);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 2.2;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--d2e-color-neutral-black);
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__row {
+    display: flex;
+    height: 36px;
+    padding: 0 var(--d2e-spacing-s);
+  }
+
+  // Figma Nav Link: Medium 14 neutral; selected = Nav Link Selected (Bold 14
+  // navy) on primary-xtra-lightest, radius 8.
+  &__item {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--d2e-spacing-s);
+    min-width: 0;
+    margin: 0;
+    padding: 0 var(--d2e-spacing-xs);
+    border: 0;
+    border-radius: var(--d2e-radius-md);
+    background: transparent;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+    text-align: left;
+    color: var(--d2e-color-neutral);
+
+    &:hover {
+      background: rgba(0, 0, 128, 0.04);
+    }
+
+    &:focus-visible {
+      outline: 1px dashed var(--d2e-color-primary);
+      outline-offset: -2px;
+    }
+
+    &--selected,
+    &--selected:hover {
+      background: var(--d2e-color-primary-xtra-lightest);
+      font-weight: 700;
+      color: var(--d2e-color-primary);
+    }
+  }
+
+  &__icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+
+    .MuiSvgIcon-root {
+      font-size: 16px;
+    }
+  }
+
+  &__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__footer {
+    flex-shrink: 0;
+  }
+}

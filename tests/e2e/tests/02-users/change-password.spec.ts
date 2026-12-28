@@ -1,4 +1,12 @@
-import { test, expect, openAdminPortalFromAtlas, resetPortalSession } from '../fixtures'
+import {
+  test,
+  expect,
+  acceptAtlasLicense,
+  openAdminPortalFromAtlas,
+  openPortalUserMenu,
+  resetPortalSession,
+  signOut
+} from '../fixtures'
 
 const TEST_NAME = 'change-password'
 const SHOULD_SKIP = false
@@ -26,29 +34,20 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('button', { name: 'Change' }).click()
   await expect(page.getByTestId('alert-message')).toContainText('admin password has been updated successfully')
   await expect(page.getByTestId('dialog-title')).toBeHidden()
-  const accountLink = page.getByRole('link', { name: 'Account' })
-  await expect(accountLink).toBeVisible()
-  await accountLink.click()
-  await expect(page).toHaveURL(/\/d2e\/portal\/(?:atlas|systemadmin)\/account/)
+  await openPortalUserMenu(page)
+  await page.getByRole('menuitem', { name: 'My account' }).click()
+  await acceptAtlasLicense(page)
+  await expect(page).toHaveURL(/\/atlas\/#\/plugins\/account\/details/)
+  await expect(page.getByRole('heading', { name: 'Account details' })).toBeVisible()
 
   // Verify by signing in again after logout.
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
   await resetPortalSession(page)
   await page.locator('input[name="identifier"]').fill('admin')
   await page.locator('input[name="password"]').fill('Newpassword12345')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.waitForURL(/\/atlas\//)
-  const licenseDialog = page.getByRole('dialog', { name: 'License Agreement' })
-  const acceptDisclaimer = licenseDialog.getByRole('button', { name: 'Accept', exact: true })
-  try {
-    await acceptDisclaimer.waitFor({ state: 'visible', timeout: 10000 })
-    await acceptDisclaimer.click()
-    await licenseDialog.waitFor({ state: 'hidden' })
-  } catch {
-    // The license dialog is only shown on first use.
-  }
-  await page.getByRole('button', { name: /admin/i }).click()
-  await page.getByRole('button', { name: 'Switch to Admin portal' }).click()
+  await openAdminPortalFromAtlas(page)
   await page
     .getByRole('row', { name: 'admin Viewer Admin User Admin' })
     .getByRole('button', { name: 'Actions' })

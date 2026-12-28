@@ -20,6 +20,16 @@ jest.mock("../../../containers/auth", () => ({
   isAuthenticated: () => false,
 }));
 
+jest.mock("../../../containers/auth/oidc/oidc", () => ({
+  getOidcTokenPayload: () => Promise.resolve(undefined),
+}));
+
+jest.mock("../../../hooks", () => ({
+  ...jest.requireActual("../../../hooks"),
+  useEnabledFeatures: () => [[], false, undefined],
+  useMe: () => ["admin", false],
+}));
+
 // Mock the environment
 jest.mock("../../../env", () => ({
   REACT_APP_IDP_NAME_PROP: "name",

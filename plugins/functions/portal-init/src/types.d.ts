@@ -332,10 +332,6 @@ export interface PartialGitSubmodule {
   branch?: string;
 }
 
-export interface IGitStudiesQueryDto {
-  studyId: string;
-}
-
 export type DashboardTemplateData = {
   filename: string;
   content: string;

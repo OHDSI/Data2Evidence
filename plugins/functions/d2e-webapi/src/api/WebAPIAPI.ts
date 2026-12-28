@@ -1,5 +1,6 @@
 import { env } from "../env.ts";
 import { ICohortExpression } from "../types.ts";
+import { CohortDefinitionNotFoundError } from "../errors/CohortDefinitionErrors.ts";
 
 const DEFAULT_WEBAPI_URL = "http://localhost:33001/WebAPI";
 
@@ -59,6 +60,16 @@ export interface IWebAPICohortDefinitionPayload {
   expression: ICohortExpression | string;
   tags?: IWebAPICohortDefinitionTag[];
 }
+
+// WebAPI answers 404 for a cohort definition id it does not hold. Report it as
+// a missing cohort definition so the route returns 404 rather than a 500.
+const throwIfNotFound = (response: Response, cohortDefinitionId: number) => {
+  if (response.status === 404) {
+    void response.body?.cancel().catch(() => {});
+    throw new CohortDefinitionNotFoundError(cohortDefinitionId);
+  }
+};
+
 export class WebAPIAPI {
   private readonly baseURL: string;
   private readonly token: string;
@@ -108,6 +119,7 @@ export class WebAPIAPI {
     });
 
     if (!response.ok) {
+      throwIfNotFound(response, cohortDefinitionId);
       const errorText = await response.text();
       throw new Error(
         `Failed to get WebAPI cohort definition: ${response.status} ${errorText}`,
@@ -152,6 +164,7 @@ export class WebAPIAPI {
     });
 
     if (!response.ok) {
+      throwIfNotFound(response, cohortDefinitionId);
       const errorText = await response.text();
       throw new Error(
         `Failed to update WebAPI cohort definition: ${response.status} ${errorText}`,
@@ -169,6 +182,7 @@ export class WebAPIAPI {
     });
 
     if (!response.ok) {
+      throwIfNotFound(response, cohortDefinitionId);
       const errorText = await response.text();
       throw new Error(
         `Failed to delete WebAPI cohort definition: ${response.status} ${errorText}`,
@@ -189,6 +203,7 @@ export class WebAPIAPI {
     });
 
     if (!response.ok) {
+      throwIfNotFound(response, cohortDefinitionId);
       const errorText = await response.text();
       throw new Error(
         `Failed to copy WebAPI cohort definition: ${response.status} ${errorText}`,

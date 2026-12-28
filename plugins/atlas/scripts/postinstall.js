@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Postinstall for the Atlas3 plugin: copy the prebuilt @ohdsi/atlas3 dist into
+ * Postinstall for the Atlas3 plugin: copy the prebuilt atlas3 dist into
  * resources/atlas, overlay d2e runtime config (config-local.json, plugins.json),
  * and apply d2e branding. Served as-is at /atlas; no Atlas3 source changes.
  */
@@ -8,13 +8,14 @@
 import { cpSync, mkdirSync, rmSync, existsSync, copyFileSync, readFileSync, writeFileSync, readdirSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { BUILDS } from './builds.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const rootDir = join(__dirname, '..');
 
 const resourcesDir = join(rootDir, 'resources', 'atlas');
-const atlasDistDir = join(rootDir, 'node_modules', '@ohdsi', 'atlas3', 'dist');
+const atlasDistDir = join(rootDir, 'node_modules', 'atlas3', 'dist');
 
 console.log('[postinstall] Setting up Atlas3 plugin resources...');
 
@@ -47,8 +48,8 @@ if (existsSync(d2eLoginSrc)) {
 }
 
 if (!existsSync(atlasDistDir)) {
-  console.error('[postinstall] ERROR: @ohdsi/atlas3 dist not found at', atlasDistDir);
-  console.error('[postinstall] Did the GitHub Packages install succeed? Ensure GITHUB_TOKEN is set (see .npmrc).');
+  console.error('[postinstall] ERROR: atlas3 dist not found at', atlasDistDir);
+  console.error('[postinstall] Check that npm installed atlas3 from the public registry.');
   process.exit(1);
 }
 
@@ -57,10 +58,10 @@ rmSync(resourcesDir, { recursive: true, force: true });
 mkdirSync(resourcesDir, { recursive: true });
 
 // Copy the entire prebuilt Atlas3 dist (index.html, assets/, vendor/, config/, ...).
-console.log('[postinstall] Copying @ohdsi/atlas3 dist to resources/atlas...');
+console.log('[postinstall] Copying atlas3 dist to resources/atlas...');
 cpSync(atlasDistDir, resourcesDir, { recursive: true });
 
-// @ohdsi/atlas3 dist omits the single-spa + React UMD files its index.html loads
+// atlas3 dist omits the single-spa + React UMD files its index.html loads
 // to register the plugin runtime; supply them from node_modules.
 const vendorDir = join(resourcesDir, 'vendor');
 mkdirSync(vendorDir, { recursive: true });
@@ -136,15 +137,17 @@ if (existsSync(landingImageSrc)) {
 //  - landing-redirect.js: sends Atlas3's welcome route to Data Sources. First,
 //    because it publishes the landing route login-guard.js returns users to.
 //  - login-guard.js: silent-SSO guard; blocks the WebAPI HS256 fallback.
-//  - user-link.js: routes the navbar user menu to the d2e portal account page.
 //  - token-keeper.js: refreshes the Logto bearerToken before expiry.
 //  - stale-token-guard.js: reactively refreshes when usermgmt reports the token
 //    predates a role change (AUTHZ_STALE_TOKEN); must follow token-keeper.js,
 //    whose window.__atlasTokenKeeper.refresh it calls.
 //  - branding.js: keeps the browser tab title on the d2e portal's title.
+//  - idle-guard.js: applies the portal's idle timeout while the user is in Atlas3.
+//  - account-menu.js: replaces Atlas3's own Sign Out, which leaves the D2E
+//    session signed in, with the account plugin's "Sign out" in its position.
 // Injected in this order: each is appended before </head>, so the array order is
 // the execution order, and login-guard.js reads a global the first one sets.
-const headScripts = ['landing-redirect.js', 'login-guard.js', 'user-link.js', 'token-keeper.js', 'stale-token-guard.js', 'datasource-picker.js', 'branding.js'];
+const headScripts = ['landing-redirect.js', 'login-guard.js', 'token-keeper.js', 'host-request.js', 'stale-token-guard.js', 'datasource-picker.js', 'branding.js', 'idle-guard.js', 'account-menu.js'];
 let indexHtml = readFileSync(join(resourcesDir, 'index.html'), 'utf8');
 let indexChanged = false;
 
@@ -182,32 +185,33 @@ if (existsSync(loginSrc)) {
 
 // Table-driven plugin loader: copy each published SystemJS plugin's dist into
 // resources/atlas/plugins/<id>/ and apply any endpoint repoints. Mirrors how
-// @ohdsi/atlas3 itself is staged; see plugins.standalone.json for registration.
+// atlas3 itself is staged; see plugins.standalone.json for registration.
 const PLUGINS = [
   {
-    pkg: '@ohdsi/pythia-plugin',
+    pkg: 'pythia-plugin',
     id: 'pythia-plugin',
-    // Point the chat endpoint at the agent fn served by trex at /d2e/agent.
-    repoints: [['/WebAPI/trexsql/agent', '/d2e/agent']],
+    repoints: [],
   },
   {
-    pkg: '@ohdsi/results-viewer',
+    pkg: 'sibyl-results-viewer',
     id: 'results-viewer',
     repoints: [],
   },
-  { pkg: '@ohdsi/strategus-plugin', id: 'strategus-plugin', repoints: [] },
-  { pkg: '@ohdsi/notebook-plugin', id: 'notebook-plugin', repoints: [] },
-  { pkg: '@ohdsi/network-plugin', id: 'network-plugin', repoints: [] },
-  { pkg: '@ohdsi/studies-plugin', id: 'studies-plugin', repoints: [] },
+  { pkg: 'sibyl-strategus', id: 'strategus-plugin', repoints: [] },
+  { pkg: 'sibyl-notebook', id: 'notebook-plugin', repoints: [] },
+  { pkg: 'sibyl-network', id: 'network-plugin', repoints: [] },
+  { pkg: 'sibyl-studies', id: 'studies-plugin', repoints: [] },
   { pkg: '@data2evidence/atlas-data-quality', id: 'data-quality', repoints: [] },
+  { pkg: '@data2evidence/atlas-account', id: 'account', repoints: [] },
 ];
 
-for (const { pkg, id, repoints } of PLUGINS) {
-  const src = join(rootDir, 'node_modules', ...pkg.split('/'), 'dist');
+const LOCAL_PLUGINS = BUILDS.filter((b) => b.stage).map((b) => ({ dir: join(b.dir, b.out), id: b.stage }));
+
+function stagePlugin(src, id, repoints, label) {
   const dest = join(resourcesDir, 'plugins', id);
   if (!existsSync(src)) {
-    console.warn(`[postinstall] WARN: ${pkg} dist not found at ${src}; skipping ${id}`);
-    continue;
+    console.warn(`[postinstall] WARN: ${label} dist not found at ${src}; skipping ${id}`);
+    return;
   }
   rmSync(dest, { recursive: true, force: true });
   mkdirSync(dest, { recursive: true });
@@ -225,6 +229,13 @@ for (const { pkg, id, repoints } of PLUGINS) {
     }
   }
   console.log(`[postinstall] Served ${id} at /atlas/plugins/${id}`);
+}
+
+for (const { pkg, id, repoints } of PLUGINS) {
+  stagePlugin(join(rootDir, 'node_modules', ...pkg.split('/'), 'dist'), id, repoints, pkg);
+}
+for (const { dir, id } of LOCAL_PLUGINS) {
+  stagePlugin(join(rootDir, dir), id, [], dir);
 }
 
 console.log('[postinstall] Atlas3 plugin setup complete!');

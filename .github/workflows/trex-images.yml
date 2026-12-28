@@ -1,0 +1,19 @@
+name: Trex image consistency
+on:
+  pull_request:
+    paths:
+      - services/trex/images.json
+      - services/trex/Dockerfile.v2
+      - docker-compose-devx.yml
+      - .github/workflows/docker-build-push.yaml
+      - .github/workflows/trex-images.yml
+      - scripts/trex-images.mjs
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/trex-images.mjs

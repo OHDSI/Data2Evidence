@@ -15,7 +15,7 @@
     "@sap/xsenv": "npm:@sap/xsenv@^3.3.2",
     "base64": "jsr:@std/encoding/base64",
     "bcryptjs": "npm:bcryptjs@^2.4.3",
-    "express": "npm:express@^4.18",
+    "express": "npm:express@4.22.3",
     "hdb": "npm:hdb@2.27.1",
     "jsonwebtoken": "npm:jsonwebtoken@^9.0.0",
     "pako": "npm:pako@1.0.11",
@@ -46,8 +46,6 @@
     "../_shared/alp-base-utils/src/SecurityUtils": "../_shared/alp-base-utils/src/SecurityUtils.ts",
     "../_shared/alp-base-utils/src/QueryObject": "../_shared/alp-base-utils/src/QueryObject.ts",
     "../_shared/alp-base-utils/src/User": "../_shared/alp-base-utils/src/User.ts",
-    "../_shared/alp-base-utils/src/helpers/hanaTranslation": "../_shared/alp-base-utils/src/helpers/hanaTranslation.ts",
-    "../_shared/alp-base-utils/src/helpers/translateHanaToDuckdb.test": "../_shared/alp-base-utils/src/helpers/translateHanaToDuckdb.test.ts",
-    "../_shared/alp-base-utils/src/helpers/translateHanaToPostgres.test": "../_shared/alp-base-utils/src/helpers/translateHanaToPostgres.test.ts"
+    "../_shared/alp-base-utils/src/helpers/hanaTranslation": "../_shared/alp-base-utils/src/helpers/hanaTranslation.ts"
   }
 }

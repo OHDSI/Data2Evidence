@@ -46,6 +46,10 @@
     background: rgba(0, 0, 128, 0.04);
   }
 
+  &[aria-expanded="true"] {
+    background: var(--d2e-color-primary-xtra-lightest);
+  }
+
   &:focus-visible {
     outline: 1px dashed var(--d2e-color-primary);
     outline-offset: -2px;

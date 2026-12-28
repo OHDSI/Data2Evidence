@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { MarkdownField } from "./MarkdownField";
 
 const meta: Meta<typeof MarkdownField> = {
-  title: "Components/MarkdownField",
+  title: "Inputs/MarkdownField",
   component: MarkdownField,
 };
 export default meta;
