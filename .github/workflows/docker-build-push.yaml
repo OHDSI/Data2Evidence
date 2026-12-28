@@ -640,6 +640,7 @@ jobs:
         working-directory: ${{ matrix.PKGPATH }}
         env:
           CI: "true"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           npm run build
       - name: Patch Package
