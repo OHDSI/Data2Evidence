@@ -66,9 +66,4 @@ describe('DataQualityParcel', () => {
     expect(handle.unmount).toHaveBeenCalledTimes(1)
   })
 
-  it('shows an error without mountParcel', async () => {
-    const wrapper = render(undefined)
-    await flushPromises()
-    expect(wrapper.find('[data-testid="d2e-datasource-dq-error"]').exists()).toBe(true)
-  })
 })

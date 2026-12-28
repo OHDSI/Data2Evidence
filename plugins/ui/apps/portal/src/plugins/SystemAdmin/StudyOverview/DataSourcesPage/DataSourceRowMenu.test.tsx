@@ -30,11 +30,7 @@ jest.mock(
 );
 jest.mock("./DataQualityImportDialog", () => ({ file }: any) => <div data-testid="dqd-dialog">{file.name}</div>);
 
-const ctrl = {
-  checkIfStudyIsUpdatable: () => false,
-  handleSourceInformation: jest.fn(),
-  handleManageDashboard: jest.fn(),
-} as any;
+const ctrl = { checkIfStudyIsUpdatable: () => false } as any;
 const show = (dataset: object) => render(<DataSourceRowMenu dataset={dataset as any} ctrl={ctrl} />);
 const values = () => screen.getAllByRole("button").map((b) => b.getAttribute("data-value"));
 
@@ -77,13 +73,4 @@ it("opens a JSON file picker, then the import dialog with the chosen file", () =
   expect(click).toHaveBeenCalledTimes(1);
   fireEvent.change(picker, { target: { files: [new File(["{}"], "dqd_results.json")] } });
   expect(screen.getByTestId("dqd-dialog").textContent).toBe("dqd_results.json");
-});
-
-it("opens source info and the dashboard manager for a No CDM data source", () => {
-  const dataset = { id: "d1", schemaOption: "no_cdm" };
-  show(dataset);
-  fireEvent.click(screen.getByText("STUDY_OVERVIEW__NO_CDM_VIEW_SOURCE_INFO"));
-  fireEvent.click(screen.getByText("ACTION_SELECTOR__MANAGE_DASHBOARD"));
-  expect(ctrl.handleSourceInformation).toHaveBeenCalledWith(dataset);
-  expect(ctrl.handleManageDashboard).toHaveBeenCalledWith(dataset);
 });

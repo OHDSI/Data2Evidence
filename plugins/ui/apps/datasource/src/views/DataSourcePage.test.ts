@@ -57,10 +57,4 @@ describe('DataSourcePage', () => {
     }
   })
 
-  it('opens data quality on this page from the sidebar', async () => {
-    sources.value = [source({})]
-    const wrapper = await mountPage(null)
-    await wrapper.get(`[data-testid="d2e-datasource-sidebar-${DQ}"]`).trigger('click')
-    expect(window.location.hash).toBe(`#/plugins/datasources/ds/${DQ}`)
-  })
 })

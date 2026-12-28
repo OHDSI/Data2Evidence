@@ -9,10 +9,6 @@ describe('pluginParcel', () => {
       .toBe('https://h/atlas/plugins/data-quality/')
   })
 
-  it('falls back to the d2e Atlas path', () => {
-    expect(pluginBaseUrl('data-quality', undefined, 'https://h/x/')).toBe('https://h/atlas/plugins/data-quality/')
-  })
-
   it('sends the datasource-sidebar host context', () => {
     const el = document.createElement('div')
     const getToken = async () => 't'

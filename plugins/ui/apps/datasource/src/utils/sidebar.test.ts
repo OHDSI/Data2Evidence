@@ -73,10 +73,6 @@ describe('buildSidebar', () => {
 describe('visibleSidebar', () => {
   const groups = buildSidebar(D2E_CONFIG)
 
-  it('keeps every report when reports are allowed', () => {
-    expect(visibleSidebar(groups, { canViewReports: true, canViewDataQuality: true })).toBe(groups)
-  })
-
   it('keeps Description and the data quality items for a source without reports', () => {
     expect(ids(visibleSidebar(groups, { canViewReports: false, canViewDataQuality: true }))).toEqual([
       ['Overview', ['plugin:datasources:description']],

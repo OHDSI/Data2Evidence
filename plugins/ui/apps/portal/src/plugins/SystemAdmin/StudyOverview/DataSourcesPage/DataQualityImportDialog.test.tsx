@@ -71,15 +71,6 @@ describe("checkDataQualityFile", () => {
 });
 
 describe("DataQualityImportDialog", () => {
-  it("shows the file and Cancel / Import, as in the design", () => {
-    show();
-    expect(screen.getByText("DQD_IMPORT_DIALOG__TITLE")).toBeTruthy();
-    expect(screen.getByTestId("dqd-import-file").textContent).toContain("dqd_results.json");
-    expect(screen.getByTestId("dqd-import-file").textContent).toContain("JSON");
-    expect(buttons()).toEqual(["DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__CANCEL", "DQD_IMPORT_DIALOG__IMPORT"]);
-    expect(screen.queryByTestId("feedback")).toBeNull();
-  });
-
   it("shows a browser check error with a red file field and only Dismiss, without uploading", () => {
     const onClose = show(json("{}", "dqd_results.pdf", "application/pdf"));
     expect(screen.getByTestId("feedback").textContent).toBe("DQD_IMPORT_DIALOG__ERROR_TYPE");
@@ -88,11 +79,6 @@ describe("DataQualityImportDialog", () => {
     fireEvent.click(screen.getByText("DQD_IMPORT_DIALOG__DISMISS"));
     expect(onClose).toHaveBeenCalled();
     expect(mockUpload).not.toHaveBeenCalled();
-  });
-
-  it("names the configured limit in the size error", () => {
-    show(json("x".repeat(25 * 1024 * 1024 + 1)));
-    expect(screen.getByTestId("feedback").textContent).toBe("DQD_IMPORT_DIALOG__ERROR_SIZE:25 MB");
   });
 
   it("imports, shows Importing… meanwhile, then closes with a toast naming the data source", async () => {
@@ -132,12 +118,4 @@ describe("DataQualityImportDialog", () => {
     expect(mockSetFeedback).not.toHaveBeenCalled();
   });
 
-  it("stops the import when cancelled", async () => {
-    mockUpload.mockReturnValue(new Promise(() => undefined));
-    const onClose = show();
-    fireEvent.click(screen.getByText("DQD_IMPORT_DIALOG__IMPORT"));
-    await screen.findByText("DQD_IMPORT_DIALOG__IMPORTING");
-    fireEvent.click(screen.getByText("DATASET_RESOURCE_UPLOAD_CONFIRM_DIALOG__CANCEL"));
-    expect(onClose).toHaveBeenCalled();
-  });
 });

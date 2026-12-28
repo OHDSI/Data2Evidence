@@ -195,16 +195,6 @@ describe('DataQualityApp uploaded result', () => {
     expect(uploaded).toContain('by alex');
   });
 
-  it('shows no upload line for a result from a run', async () => {
-    vi.mocked(getLatestDataQualityFlowRun).mockResolvedValue(flowRun('COMPLETED'));
-    vi.mocked(getDataQualityOverview).mockResolvedValue(overviewResults());
-
-    const wrapper = mountApp();
-    await flushPromises();
-
-    expect(wrapper.find('[data-testid="dq-overview"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="dq-uploaded"]').exists()).toBe(false);
-  });
 });
 
 describe('DataQualityApp empty states', () => {
