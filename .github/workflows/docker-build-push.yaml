@@ -62,8 +62,6 @@ jobs:
         run: echo "random_runner=$(shuf -e ubuntu-22.04 ubuntu-24.04 | head -n 1)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
 
       - id: tag
@@ -129,20 +127,23 @@ jobs:
           filters: |
             src:
               - "plugins/flows/**"
+              - "etl/**"
               - "services/**"
               - "package.json"
               - "docker-compose.yml"
               - ".github/workflows/docker-build-push.yaml"
             # Everything the dataflow-gen-worker image bakes. Its Dockerfile
-            # COPYs only plugins/flows/* even though the build context is the
+            # copies both flow trees even though the build context is the
             # repo root, so a change anywhere else cannot alter the result — and
             # rebuilding it is the slowest job in the matrix (~1h50m).
             dataflow:
               - "plugins/flows/**"
+              - "etl/flows/**"
               - "services/alp-dataflow-gen-worker/**"
               - ".github/workflows/docker-build-push.yaml"
             plugins:
               - "plugins/flows/**"
+              - "etl/**"
               - "package.json"
               - "docker-compose.yml"
               - "plugins/ui/**"
@@ -154,6 +155,7 @@ jobs:
               - "services/trex/ext/**"
               - ".github/workflows/docker-build-push.yaml"
             http_tests:
+              - "etl/functions/**"
               - "plugins/functions/_shared/alp-libs/nodejs/**"
               - "plugins/functions/analytics-svc/**"
               - "plugins/functions/bookmark-svc/**"
@@ -177,12 +179,14 @@ jobs:
               - ".github/workflows/_test-regression.yml"
               - "plugins/flows/base/create_cachedb_file_plugin/**"
             ui:
+              - "etl/ui/**"
               - "plugins/ui/**"
               - ".github/workflows/docker-build-push.yaml"
             flow_package_json:
               - "plugins/flows/base/package.json"
               - ".github/workflows/docker-build-push.yaml"
             e2e:
+              - "etl/**"
               - "tests/e2e/**"
               - "docker-compose-local.yml"
               - "services/trex/**"
@@ -282,8 +286,6 @@ jobs:
           swap-storage: true
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -318,7 +320,6 @@ jobs:
           # reproducible, so the digest can match a version pushed days ago, and
           # another run's untagged-version cleanup would delete it before merge.
           push: true
-          pull: ${{ matrix.pull_base == 'true' || false }}
           tags: ${{ env.REG_URL }}/${{ matrix.AZ_REG_REPOSITORY }}:${{ env.RUN_TAG }}${{ matrix.push_by_digest == 'true' && format('-{0}', matrix.ARCH) || '' }}
           provenance: false
           sbom: false
@@ -480,7 +481,16 @@ jobs:
             IMAGE=${REG_URL}/${name}
             [ "$(ls "$name" | wc -l)" -eq 2 ] || { echo "::error::expected 2 digests for ${name}, got: $(ls "$name")"; exit 1; }
             docker buildx imagetools create -t "${IMAGE}:${RUN_TAG}" $(cd "$name" && printf "${IMAGE}@sha256:%s " *)
-            docker buildx imagetools inspect "${IMAGE}:${RUN_TAG}"
+            # GHCR may briefly return "not found" after accepting a new tag.
+            for delay in 2 4 8 16 0; do
+              docker buildx imagetools inspect "${IMAGE}:${RUN_TAG}" && break
+              if [ "$delay" -eq 0 ]; then
+                echo "::error::Could not verify ${IMAGE}:${RUN_TAG} after 5 attempts"
+                exit 1
+              fi
+              echo "Retrying manifest inspection in ${delay}s"
+              sleep "$delay"
+            done
           done
 
       - name: Publish run tags for skipped build
@@ -531,7 +541,13 @@ jobs:
           - PKGPATH: ./plugins/flows/loyalty_score/
           - PKGPATH: ./plugins/flows/cohort_discovery/
           - PKGPATH: ./plugins/flows/eq5d5l_index_calculation/
-          - PKGPATH: ./plugins/flows/data_transformation/
+          - PKGPATH: ./etl/flows/data_transformation/
+          - PKGPATH: ./etl/ui
+            NPM: bun
+            NODE_VERSION: "20.x"
+          - PKGPATH: ./etl/functions/
+            DESTPATH: /usr/src/data/plugins/@data2evidence/etl-functions
+            RUNNER: ubuntu-24.04
           - PKGPATH: ./plugins/ui
             NPM: bun
             NODE_VERSION: "20.x"
@@ -567,20 +583,19 @@ jobs:
           swap-storage: true
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
           fetch-depth: 0
 
       - name: Use Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.NODE_VERSION || '18.x' }}
-          registry-url: "https://npm.pkg.github.com"
+          registry-url: ${{ matrix.ATLAS && 'https://registry.npmjs.org' || 'https://npm.pkg.github.com' }}
           scope: "@data2evidence"
       - name: Setup bun
         if: ${{ matrix.NPM == 'bun' }}
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.2.23
+          bun-version: ${{ matrix.PKGPATH == './etl/ui' && '1.3.14' || '1.2.23' }}
       - name: Setup NPM
         if: ${{ matrix.NPM && matrix.NPM != 'bun' }}
         run: npm install -g ${{ matrix.NPM }}
@@ -590,6 +605,10 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - name: Stage shared ETL dependencies
+        if: startsWith(matrix.PKGPATH, './etl/') && !startsWith(matrix.PKGPATH, './etl/flows/')
+        working-directory: ${{ matrix.PKGPATH }}
+        run: node scripts/prepare.mjs
       - name: Install dependencies
         if: ${{ matrix.DESTPATH }}
         run: |
@@ -613,106 +632,16 @@ jobs:
           CI: ${{ matrix.NPM != 'bun' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # Atlas3 sub-plugins (network/notebook-plugin/strategus/studies) live in the
-      # trex-notebook submodule at plugins/atlas/trex-notebook and are unpublished;
-      # build them from source so plugins/atlas's file: deps resolve during its
-      # install/postinstall. This is a second checkout of trex-notebook, pinned to the
-      # restructured monorepo; plugins/ui/libs/react-notebook stays on the older
-      # single-package commit that the portal's webr-notebook builds against.
-      # results-viewer is NOT built here: it is consumed prebuilt from GitHub
-      # Packages (@ohdsi/results-viewer) with its WebR/shinylive runtime included,
-      # so no R toolchain is needed on this runner.
-      - name: Build Atlas sub-plugins (trex-notebook submodule)
-        if: ${{ matrix.ATLAS }}
-        env:
-          CI: "true"
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          SUB=plugins/atlas/trex-notebook/plugins
-          # notebook-plugin bundles the notebook app's source, which imports webr.
-          ( cd "$SUB/notebook" && npm install )
-          # Prefer build:pkg (targets dist/); the plain build targets the sibyl dev host.
-          for p in network notebook-plugin strategus studies; do
-            ( cd "$SUB/$p" && npm install \
-              && npm run "$(node -e "process.stdout.write(require('./package.json').scripts['build:pkg'] ? 'build:pkg' : 'build')")" )
-          done
-          # data-quality lives in this repo (plugins/atlas/subplugins), not the
-          # submodule, but is a file: dep of plugins/atlas — so unlike
-          # patient-analytics it must be built BEFORE the atlas install, whose
-          # postinstall stages its dist/. Mirrors scripts/build-atlas.sh.
-          DQ_DIR=plugins/atlas/subplugins/data-quality
-          ( cd "$DQ_DIR" && npm install && npm run build )
-          if [ ! -f "$DQ_DIR/dist/index.system.js" ]; then
-            echo "::error::data-quality did not produce dist/index.system.js"
-            exit 1
-          fi
-          AC_DIR=plugins/atlas/subplugins/account
-          ( cd "$AC_DIR" && npm install --legacy-peer-deps && npm run build )
-          if [ ! -f "$AC_DIR/dist/index.system.js" ]; then
-            echo "::error::account did not produce dist/index.system.js"
-            exit 1
-          fi
-      # Atlas plugin: postinstall bakes Atlas3 + the Pythia UI into resources/,
-      # which is the whole of what gets packed (see package.json "files"), so
-      # npm install is the build. This ran `npm run build:portal` until the
-      # portal-embedded Atlas was removed; that script built only the iframe
-      # wrapper, and no other entry was ever built here.
+      # `npm run build` (plugins/atlas/scripts/build.js) builds the @d2e/ui library and
+      # each in-repo sub-plugin in scripts/builds.js, then runs npm install, whose
+      # postinstall stages Atlas3 and each bundle into resources/.
       - name: Build Atlas plugin
         if: ${{ matrix.ATLAS }}
         working-directory: ${{ matrix.PKGPATH }}
         env:
           CI: "true"
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npm install
-      # Patient Analytics (Data Exploration) is an Atlas3 sub-plugin too, but it lives
-      # in the UI monorepo instead of the trex-notebook submodule, so it is built and
-      # staged here rather than by the atlas postinstall — and it has to run AFTER the
-      # step above, whose postinstall recreates resources/atlas from scratch.
-      # --workspaces=false keeps npm out of the surrounding bun-managed monorepo.
-      # Mirrors the same steps in scripts/build-atlas.sh; keep the two in sync.
-      - name: Build Atlas sub-plugin (patient-analytics)
-        if: ${{ matrix.ATLAS }}
-        env:
-          CI: "true"
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          PA_DIR=plugins/ui/apps/vue-mri-ui-lib
-          ( cd "$PA_DIR" && npm install --workspaces=false --legacy-peer-deps && npm run build:atlas-native )
-          if [ ! -f "$PA_DIR/dist-atlas-native/index.system.js" ]; then
-            echo "::error::patient-analytics did not produce dist-atlas-native/index.system.js"
-            exit 1
-          fi
-          PA_DEST=plugins/atlas/resources/atlas/plugins/patient-analytics
-          rm -rf "$PA_DEST"
-          mkdir -p "$PA_DEST"
-          cp -r "$PA_DIR/dist-atlas-native/." "$PA_DEST/"
-          echo "Staged patient-analytics at /atlas/plugins/patient-analytics"
-      # Datasources is a third UI-monorepo Atlas3 sub-plugin, staged the same way as
-      # patient-analytics above. Mirrors the same steps in scripts/build-atlas.sh;
-      # keep the two in sync.
-      - name: Build Atlas sub-plugin (datasource)
-        if: ${{ matrix.ATLAS }}
-        env:
-          CI: "true"
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          DS_DIR=plugins/ui/apps/datasource
-          DS_OUT=$DS_DIR/dist-atlas
-          ( cd "$DS_DIR" && npm install --workspaces=false --legacy-peer-deps && npm run build )
-          if [ ! -f "$DS_OUT/index.system.js" ]; then
-            echo "::error::datasource did not produce $DS_OUT/index.system.js"
-            exit 1
-          fi
-          DS_DEST=plugins/atlas/resources/atlas/plugins/datasource
-          rm -rf "$DS_DEST"
-          mkdir -p "$DS_DEST"
-          cp -r "$DS_OUT/." "$DS_DEST/"
-          echo "Staged datasource at /atlas/plugins/datasource"
+          npm run build
       - name: Patch Package
         if: ${{ matrix.NPM }}
         working-directory: ${{ matrix.PKGPATH }}
@@ -762,6 +691,9 @@ jobs:
             exit 1
           fi
           for PACK_FILE in "${TGZ_FILES[@]}"; do
+            if [[ "${{ matrix.PKGPATH }}" == "./etl/functions/" ]]; then
+              tar -tzf "$PACK_FILE" package/_shared/flow-runtime/api/PortalServerAPI.ts >/dev/null
+            fi
             SIZE=$(wc -c < "$PACK_FILE")
             SIZE_MIB=$(awk "BEGIN {printf \"%.2f\", $SIZE / 1048576}")
             if [ "$SIZE" -gt "$MAX_SIZE" ]; then
@@ -847,8 +779,6 @@ jobs:
           swap-storage: true
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -901,10 +831,8 @@ jobs:
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
-            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.47.g1daa83a
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
-            "github_token=${{ secrets.GITHUB_TOKEN }}"
 
       # Built on every run, not just develop, so the tag exists for whatever
       # DOCKER_TAG_NAME a local stack is pointed at — release tags included.
@@ -923,11 +851,9 @@ jobs:
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
-            PLUGINS_FROM_REGISTRY=@ohdsi/pythia-agent@0.1.0-develop.47.g1daa83a
-            TREXSQL_REF=sha-54f536f2a0258d9398b7842213bc0a68ef6b7fa1@sha256:ce709bc58f6470139337c893d0cda20d3f9ef2a77e1e0bfa039d332565e0e1ff
+            TREXSQL_REF=0.5.0-beta.2@sha256:ae252680f4a58d911d59b2f4d366c9c25a4d7d898a5c193c8a189ec94054d82d
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
-            "github_token=${{ secrets.GITHUB_TOKEN }}"
 
       - name: Prune system
         if: always()
@@ -1021,7 +947,7 @@ jobs:
     # (trexsql-base) trex image; running it on helm needs the trex/WebAPI runtime
     # env + DB-bootstrap gating wired into the chart. Re-enabled in a follow-up PR.
     # When skipped, test_helm_kind_gate skips and docker-success treats it as OK.
-    if: false
+    if: vars.ENABLE_HELM_KIND_TEST == 'true'
     needs: [setup, build_images, merge_worker_image, build_trex_image]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -1192,6 +1118,9 @@ jobs:
       matrix:
         attempt: [1, 2]
     env:
+      # Avoid host port 443 collisions on runners. The CLI and browser must use the same origin.
+      PORT: "41100"
+      CADDY_HTTP_PORT: "0"  # Let Docker allocate the unused plain HTTP host port.
       VERSION: develop
       DOCKER_TAG_NAME: ${{ needs.setup.outputs.run_tag }}
       PLUGINS_IMAGE_TAG: ${{ needs.setup.outputs.run_tag }}
@@ -1217,8 +1146,6 @@ jobs:
           sudo swapon --show
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -1237,14 +1164,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # --legacy-peer-deps: @trex/notebook (reached through the nested file:
-        # link chain atlas -> notebook-plugin -> notebook) pulls webr, which
-        # pulls react-data-grid@^7.0.0-beta.44. That floats to a beta whose
-        # peers moved to react@^19.2, conflicting with the react@^18.2.0 pinned
-        # here. Resolving that conflict across the link chain crashes npm 10.8.2
-        # with "Cannot read properties of null (reading 'edgesOut')". Skipping
-        # peer resolution avoids the code path entirely. Same flag, same reason
-        # as the patient-analytics install above.
         run: npm install --legacy-peer-deps
 
       - name: Patch seed config for e2e tests
@@ -1418,8 +1337,8 @@ jobs:
 
       - name: Verify app is reachable
         run: |
-          curl -k -s -o /dev/null -w "%{http_code}" https://localhost:443/d2e/portal || echo "App not reachable"
-          curl -k -I https://localhost:443/d2e/portal || true
+          curl -k -s -o /dev/null -w "%{http_code}" "https://localhost:${PORT}/d2e/portal" || echo "App not reachable"
+          curl -k -I "https://localhost:${PORT}/d2e/portal" || true
 
       - name: Disable IPv6 to prevent ERR_NETWORK_CHANGED
         run: sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1
@@ -1432,7 +1351,7 @@ jobs:
             --ipc=host \
             -v "$(pwd)/test-results:/work/test-results" \
             -v "$(pwd)/ctrf:/work/ctrf" \
-            -e D2E_BASE_URL=https://localhost:443 \
+            -e D2E_BASE_URL="https://localhost:${PORT}" \
             -e CI=true \
             -e GITHUB_ACTIONS=true \
             -e SKIP_IDP_SPECS=1 \
@@ -1490,9 +1409,12 @@ jobs:
     # build-args -- the last of which is the one CI actually builds from, so a
     # bump that misses it changes nothing here. Not in docker-success's needs yet — promote it once it has
     # passed on three consecutive runs.
-    needs: [setup, build_images, build_trex_image, build_plugins, build_e2e_image]
+    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins, build_e2e_image]
     runs-on: ubuntu-24.04
     env:
+      # Use the same non-default HTTPS port for the legacy seed, upgrade and browser.
+      PORT: "41100"
+      CADDY_HTTP_PORT: "0"  # Let Docker allocate the unused plain HTTP host port.
       VERSION: develop
       COMPOSE_PROJECT_NAME: d2e
       # The installation this job starts from, to produce the Logto-era
@@ -1535,8 +1457,6 @@ jobs:
           sudo swapon --show
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -1555,14 +1475,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # --legacy-peer-deps: @trex/notebook (reached through the nested file:
-        # link chain atlas -> notebook-plugin -> notebook) pulls webr, which
-        # pulls react-data-grid@^7.0.0-beta.44. That floats to a beta whose
-        # peers moved to react@^19.2, conflicting with the react@^18.2.0 pinned
-        # here. Resolving that conflict across the link chain crashes npm 10.8.2
-        # with "Cannot read properties of null (reading 'edgesOut')". Skipping
-        # peer resolution avoids the code path entirely. Same flag, same reason
-        # as the patient-analytics install above.
         run: npm install --legacy-peer-deps
 
       - name: Patch seed config for e2e tests
@@ -1586,7 +1498,6 @@ jobs:
         with:
           ref: ${{ env.LOGTO_ERA_REF }}
           path: legacy
-          submodules: recursive
 
       # Without this, a tag missing for one image surfaces three minutes later
       # as `alp-logto-post-init Error manifest unknown` buried in compose's
@@ -1688,7 +1599,7 @@ jobs:
           cd ./tests/e2e
           docker run --rm --network=host --ipc=host \
             -v "$(pwd)/test-results:/work/test-results" \
-            -e D2E_BASE_URL=https://localhost:443 -e CI=true -e GITHUB_ACTIONS=true \
+            -e D2E_BASE_URL="https://localhost:${PORT}" -e CI=true -e GITHUB_ACTIONS=true \
             -e D2E_LOGTO_FEDERATION=1 \
             d2e-e2e npx playwright test tests/99-federation
 
@@ -1697,13 +1608,16 @@ jobs:
         run: ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v develop logs
 
   test_demosetup_hana:
-    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins]
-    runs-on: ${{ needs.setup.outputs.random_runner }}
+    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins, build_e2e_image]
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         attempt: [1, 2]
     env:
+      # Match the demo and HTTP tests without binding host port 443.
+      PORT: "41100"
+      CADDY_HTTP_PORT: "0"  # Let Docker allocate the unused plain HTTP host port.
       VERSION: develop
       DOCKER_TAG_NAME: ${{ needs.setup.outputs.run_tag }}
       PLUGINS_IMAGE_TAG: ${{ needs.setup.outputs.run_tag }}
@@ -1720,8 +1634,6 @@ jobs:
           swap-storage: true
 
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v3
@@ -1741,6 +1653,22 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm install --legacy-peer-deps
+
+      - name: Patch seed config for e2e tests
+        run: node ./scripts/patch-seed-for-e2e.js
+
+      - name: Download UI package tarball
+        uses: actions/download-artifact@v4
+        with:
+          name: ui-tgz
+          path: ./plugins/ui
+
+      - name: Extract UI package
+        run: |
+          TGZ=$(ls ./plugins/ui/data2evidence-d2e-ui-*.tgz | head -1)
+          rm -rf ./plugins/ui-built
+          mkdir -p ./plugins/ui-built
+          tar -xzf "$TGZ" -C ./plugins/ui-built --strip-components=1
 
       - name: Initialise d2e
         if: success() || failure()
@@ -1767,7 +1695,7 @@ jobs:
       - name: Pull docker compose images
         if: success() || failure()
         run: |
-          DOTENV_FILE=.env ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v develop --hana -d ./plugins/functions pull
+          DOTENV_FILE=.env ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v develop --hana pull
           docker images --format "table {{.ID}}\t{{.Repository}}\t{{.Tag}}"
 
       - name: Start services
@@ -1780,7 +1708,7 @@ jobs:
           max_attempts: 2
           retry_on: any
           command: |
-            DOTENV_FILE=.env ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions --hana start
+            DOTENV_FILE=.env ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -c ./docker-compose-ci.yml --hana start
             DC_EXIT_CODE=$?
             DOCKER_STATUS_FILE=../docker-status-${GITHUB_RUN_ID:-ghRunId}-$(date '+%Y%m%dT%H%M%S').txt
             echo "DOCKER_STATUS_FILE=$DOCKER_STATUS_FILE" >> $GITHUB_ENV
@@ -1800,7 +1728,23 @@ jobs:
       - name: Logs
         if: success() || failure()
         run: |
-          ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions logs
+          ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} logs
+
+      - name: Wait for d2e-trex healthy
+        if: success() || failure()
+        run: |
+          status=missing
+          for i in $(seq 1 60); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' d2e-trex 2>/dev/null || echo "missing")
+            echo "[$i] d2e-trex health: $status"
+            [ "$status" = "healthy" ] && break
+            sleep 5
+          done
+          docker ps --format '{{.Names}},{{.Status}}' | sort
+          if [ "$status" != "healthy" ]; then
+            echo "::error::d2e-trex did not become healthy (last status: $status)"
+            exit 1
+          fi
 
       - name: Setupdemohana
         if: success() || failure()
@@ -1811,8 +1755,9 @@ jobs:
           retry_wait_seconds: 100
           max_attempts: 1
           retry_on: any
+          # Use `Demo dataset` as dataset name for hana e2e test
           command: |
-            ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }}  -d ./plugins/functions setupdemohana
+            D2E__HANA_DEMO_DATASET_NAME="Demo dataset" ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }}  setupdemohana
             DC_EXIT_CODE=$?
             DOCKER_STATUS_FILE=../docker-status-${GITHUB_RUN_ID:-ghRunId}-$(date '+%Y%m%dT%H%M%S').txt | tee -a $GITHUB_ENV
             docker ps --format {{.Names}},{{.Status}} 2> /dev/null | sort | tee $DOCKER_STATUS_FILE | tee -a $GITHUB_STEP_SUMMARY
@@ -1821,7 +1766,7 @@ jobs:
       - name: Logs
         if: success() || failure()
         run: |
-          ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions logs
+          ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} logs
 
       - name: Checkflow
         if: success() || failure()
@@ -1832,9 +1777,15 @@ jobs:
           max_attempts: 1
           retry_on: any
           command: |
-            ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions checkflow
+            ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} checkflow
             DC_EXIT_CODE=$?
             [ $DC_EXIT_CODE = 0 ] || { echo EXIT DC_EXIT_CODE=$DC_EXIT_CODE && exit $DC_EXIT_CODE; }
+
+      - name: Restart d2e services
+        if: success() || failure()
+        run: |
+          DOTENV_FILE=.env ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -c ./docker-compose-ci.yml stop
+          DOTENV_FILE=.env ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -c ./docker-compose-ci.yml start
 
       - name: Wait for trex healthy
         run: |
@@ -1850,16 +1801,15 @@ jobs:
           [ -n "$name" ] && docker logs "$name" || true
           exit 1
 
-      # build_e2e_image only runs when e2e or plugin sources change, and d2e-e2e
-      # has no canonical tag to fall back on, so build it here when this run did
-      # not publish one.
-      - name: Get e2e Docker image
+      - name: Pull e2e Docker image
         run: |
-          if docker pull ${REG_URL}/d2e-e2e:${DOCKER_TAG_NAME}; then
-            docker tag ${REG_URL}/d2e-e2e:${DOCKER_TAG_NAME} d2e-e2e
-          else
-            docker build -t d2e-e2e ./tests/e2e
-          fi
+          docker pull ${REG_URL}/d2e-e2e:${DOCKER_TAG_NAME}
+          docker tag ${REG_URL}/d2e-e2e:${DOCKER_TAG_NAME} d2e-e2e
+
+      - name: Verify app is reachable
+        run: |
+          curl -k -s -o /dev/null -w "%{http_code}" https://localhost:443/d2e/portal || echo "App not reachable"
+          curl -k -I https://localhost:443/d2e/portal || true
 
       - name: Disable IPv6 to prevent ERR_NETWORK_CHANGED
         run: sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1
@@ -1872,7 +1822,7 @@ jobs:
             --ipc=host \
             -v "$(pwd)/test-results:/work/test-results" \
             -v "$(pwd)/ctrf:/work/ctrf" \
-            -e D2E_BASE_URL=https://localhost:443 \
+            -e D2E_BASE_URL="https://localhost:${PORT}" \
             -e E2E_DB_DIALECT=hana \
             -e SKIP_IDP_SPECS=1 \
             -e CI=true \
@@ -1901,6 +1851,11 @@ jobs:
           path: tests/e2e/test-results/**/*
           overwrite: true
 
+      - name: Logs
+        if: success() || failure()
+        run: |
+          ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} logs
+
       - name: Publish Test Report
         if: always()
         uses: ctrf-io/github-test-reporter@v1
@@ -1911,7 +1866,7 @@ jobs:
       - name: Stop d2e services
         if: success() || failure()
         run: |
-          ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} -d ./plugins/functions stop
+          ENV_TYPE=remote CADDY__CONFIG=./deploy/caddy-config node ./scripts/dist/cli.js -e -v ${{ env.VERSION }} stop
 
       - name: Prune system
         if: always()
@@ -1959,7 +1914,7 @@ jobs:
   # freshly-built run_tag images + ui-tgz. Runs on develop merges, manual dispatch, and
   # PRs that touch the e2e harness (changes_e2e) — never on unrelated PRs.
   test_e2e_idp:
-    needs: [setup, build_images, build_trex_image, build_plugins]
+    needs: [setup, build_images, merge_worker_image, build_trex_image, build_plugins]
     if: |
       needs.setup.outputs.is_develop_push == 'true' ||
       github.event_name == 'workflow_dispatch' ||

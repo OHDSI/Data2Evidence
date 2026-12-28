@@ -1,0 +1,31 @@
+name: Cohort result parity
+on:
+  pull_request:
+    paths:
+      - plugins/functions/query-gen-svc/**
+      - plugins/functions/_shared/**
+      - .github/workflows/cohort-results.yml
+  push:
+    branches: [develop]
+    paths:
+      - plugins/functions/query-gen-svc/**
+      - plugins/functions/_shared/**
+      - .github/workflows/cohort-results.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  duckdb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install duckdb==1.4.4
+      - name: Verify IDs and counts with both translators
+        working-directory: plugins/functions/query-gen-svc
+        run: python spec/qe/golden.py

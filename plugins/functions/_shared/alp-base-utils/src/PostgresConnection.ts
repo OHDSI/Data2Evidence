@@ -156,7 +156,7 @@ export class PostgresConnection implements ConnectionInterface {
   public parseSql(temp: string, parameters?: ParameterInterface[]): string {
     switch (this.dialect) {
       case "postgresql":
-        return translateHanaToPostgres(temp, this.schemaName, this.vocabSchemaName, this.resultsSchemaName);
+        return translateHanaToPostgres(temp, this.schemaName, this.vocabSchemaName, this.resultsSchemaName, parameters);
       case "duckdb":
         return translateHanaToDuckdb(temp, this.schemaName, this.vocabSchemaName, this.resultsSchemaName, parameters);
       default:

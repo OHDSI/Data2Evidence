@@ -117,11 +117,11 @@ export function DataSourceDialogs({ ctrl }: DataSourceDialogsProps) {
           onClose={handleCloseManageMetadataDialog}
         />
       )}
+      {showResourcesDialog && (
+        <DatasetResourcesDialog study={activeDataset} open={showResourcesDialog} onClose={closeResourcesDialog} />
+      )}
 
       <ThemeProvider theme={nativeTheme}>
-          {showResourcesDialog && (
-            <DatasetResourcesDialog study={activeDataset} open={showResourcesDialog} onClose={closeResourcesDialog} />
-          )}
           {showCopyStudyDialog && (
             <CopyStudyDialog
               study={activeDataset}

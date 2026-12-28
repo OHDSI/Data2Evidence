@@ -7,7 +7,7 @@ Deno.test("splitModules parses a comma list and trims", () => {
   assertEquals(splitModules(null), []);
 });
 
-Deno.test("normalizeJob maps hades_jobs row to HadesJob", () => {
+Deno.test("normalizeJob maps trex_hades_jobs row to HadesJob", () => {
   const job = normalizeJob({
     job_id: "j1", status: "RUNNING", pid: 42,
     current_module: "CohortGeneratorModule", modules_completed: "A,B",
@@ -39,7 +39,7 @@ Deno.test("buildExecuteSql escapes and orders args", () => {
   });
   assertEquals(
     sql,
-    "SELECT hades_execute('/data/hades/runs/x/spec.json','cdm','work'," +
+    "SELECT trex_hades_execute('/data/hades/runs/x/spec.json','cdm','work'," +
     "'/data/hades/runs/x','o''brien','study1','/data/hades/envs') AS result",
   );
 });

@@ -1,0 +1,6 @@
+node_modules/
+.histoire/
+dist/
+# The repository .gitignore ignores each package-lock.json. This library uses
+# npm, so keep its lockfile in git.
+!package-lock.json

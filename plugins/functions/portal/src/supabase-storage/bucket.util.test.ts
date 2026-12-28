@@ -1,6 +1,6 @@
 import { describe, it } from '@std/testing/bdd'
 import { assertEquals } from '@std/assert'
-import { isBucketAlreadyExists, isBucketNotFound } from './bucket.util.ts'
+import { isBucketAlreadyExists, isBucketNotFound, isObjectNotFound } from './bucket.util.ts'
 
 describe('isBucketAlreadyExists', () => {
   it('accepts a plain 409', () => {
@@ -27,5 +27,18 @@ describe('isBucketNotFound', () => {
   it('rejects other failures', () => {
     assertEquals(isBucketNotFound(400, '{"statusCode":"403","error":"Unauthorized","message":"invalid signature"}'), false)
     assertEquals(isBucketNotFound(502, '<html></html>'), false)
+  })
+})
+
+describe('isObjectNotFound', () => {
+  it('accepts a plain 404 and storage-api v1 errors sent as HTTP 400', () => {
+    assertEquals(isObjectNotFound(404, ''), true)
+    assertEquals(isObjectNotFound(400, '{"statusCode":"404","error":"not_found","message":"Object not found"}'), true)
+  })
+
+  it('rejects other failures, including a missing bucket', () => {
+    assertEquals(isObjectNotFound(400, '{"statusCode":"404","error":"Bucket not found","message":"Bucket not found"}'), false)
+    assertEquals(isObjectNotFound(400, '{"statusCode":"403","error":"Unauthorized","message":"invalid signature"}'), false)
+    assertEquals(isObjectNotFound(502, '<html></html>'), false)
   })
 })

@@ -1,0 +1,59 @@
+import { assertEquals } from "jsr:@std/assert@1";
+import { QueryObject as qo } from "@alp/alp-base-utils";
+import { FfhConfig } from "./config.ts";
+
+// The statements as they were written before `%b` replaced TO_NCLOB(%s) in the text.
+const WRITE_CONFIG_TO_NCLOB =
+  'INSERT INTO "ConfigDbModels_Config" ' +
+  '("Id", "Version", "Status", "Name", "Type", "ParentId", "ParentVersion", "Creator", "Created", "Modifier", "Modified", "Data") ' +
+  "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%t,%s,%t,TO_NCLOB(%s))";
+const UPDATE_CONFIG_TO_NCLOB =
+  'UPDATE "ConfigDbModels_Config" ' +
+  'SET "Name" = %s, "Data" = TO_NCLOB(%s), "Status" = %s, "ParentId" = %s, "ParentVersion" = %s, "Modifier" = %s, "Modified" = %t ' +
+  'WHERE "Id" = %s AND "Version" = %s';
+
+// Records the SQL handed to QueryObject.format instead of running it.
+function captureFormat(body: (sqls: string[]) => void) {
+  const QueryObject = qo.QueryObject as unknown as { format: (...a: unknown[]) => unknown };
+  const original = QueryObject.format;
+  const sqls: string[] = [];
+  QueryObject.format = (sql: unknown) => {
+    sqls.push(sql as string);
+    return { executeUpdate: (_conn: unknown, cb: (e: unknown, r: unknown) => void) => cb(null, 1) };
+  };
+  try {
+    body(sqls);
+  } finally {
+    QueryObject.format = original;
+  }
+}
+
+const settings = (parent: boolean) => ({
+  configId: "id",
+  configVersion: "1",
+  configStatus: "",
+  configName: "name",
+  configType: "HC/HPH/CDW",
+  dependentConfig: parent ? { configId: "parent", configVersion: "2" } : {},
+});
+
+Deno.test("cdw config writes send the binary %b statement they sent before", () => {
+  // deno-lint-ignore no-explicit-any
+  const cfg = new FfhConfig({ commit: () => {} } as any, false) as any;
+  captureFormat((sqls) => {
+    for (const parent of [true, false]) {
+      cfg._createConfig({}, settings(parent), () => {});
+      cfg._updateConfig({}, settings(parent), () => {});
+    }
+    assertEquals(sqls, [
+      WRITE_CONFIG_TO_NCLOB.replace("TO_NCLOB(%s)", "%b"),
+      UPDATE_CONFIG_TO_NCLOB.replace('"Data" = TO_NCLOB(%s)', '"Data" = %b'),
+      WRITE_CONFIG_TO_NCLOB.replace("VALUES (%s,%s,%s,%s,%s,%s,%s", "VALUES (%s,%s,%s,%s,%s,%UNSAFE,%UNSAFE")
+        .replace("TO_NCLOB(%s)", "%b"),
+      UPDATE_CONFIG_TO_NCLOB.replace(
+        '"ParentId" = %s, "ParentVersion" = %s,',
+        '"ParentId" = %UNSAFE, "ParentVersion" = %UNSAFE,',
+      ).replace('"Data" = TO_NCLOB(%s)', '"Data" = %b'),
+    ]);
+  });
+});

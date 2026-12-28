@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpException,
   Middleware,
   Param,
   Put,
@@ -11,6 +12,19 @@ import { RequestContextMiddleware } from "../common/request-context.middleware.t
 import { ConfigService } from "./config.service.ts";
 import { ConfigUpdateDto } from "./dto/config.update.dto.ts";
 
+export const parseTypes = (types: string | undefined): string[] => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(types ?? "");
+  } catch {
+    throw new HttpException(400, "Invalid types");
+  }
+  if (!Array.isArray(parsed) || !parsed.every((t) => typeof t === "string")) {
+    throw new HttpException(400, "Invalid types");
+  }
+  return parsed;
+};
+
 @Middleware(RequestContextMiddleware)
 @Controller("system-portal/config")
 export class ConfigController {
@@ -19,14 +33,14 @@ export class ConfigController {
   @Get("types")
   async getConfigValuesByTypes(@Query("types") types: string) {
     return await this.configService.getRedactedConfigValuesByTypes(
-      JSON.parse(types)
+      parseTypes(types)
     );
   }
 
   @Get("public/types")
   async getPublicConfigValuesByTypes(@Query("types") types: string) {
     return await this.configService.getPublicConfigValuesByTypes(
-      JSON.parse(types)
+      parseTypes(types)
     );
   }
 
@@ -40,7 +54,7 @@ export class ConfigController {
 
   @Get("secret/types")
   async getSecretConfigValuesByTypes(@Query("types") types: string) {
-    return await this.configService.getConfigValuesByTypes(JSON.parse(types));
+    return await this.configService.getConfigValuesByTypes(parseTypes(types));
   }
 
   @Get("secret/:type")

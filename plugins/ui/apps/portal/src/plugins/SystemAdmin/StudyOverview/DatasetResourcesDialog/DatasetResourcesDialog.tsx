@@ -1,25 +1,32 @@
-import Divider from "@mui/material/Divider";
-import Table from "@mui/material/Table";
-import TableBody from "@mui/material/TableBody";
-import TableHead from "@mui/material/TableHead";
+import InputAdornment from "@mui/material/InputAdornment";
+import AddIcon from "@mui/icons-material/Add";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
+import SearchIcon from "@mui/icons-material/Search";
 import {
   Button,
   Dialog,
-  DownloadIcon,
-  IconButton,
-  Loader,
+  Spinner,
+  Table,
+  TableBody,
   TableCell,
+  TableHead,
   TableRow,
+  TextField,
   Tooltip,
-  TrashIcon,
-} from "@portal/components";
-import React, { ChangeEvent, FC, useCallback, useState } from "react";
+} from "ui-react";
+import React, { ChangeEvent, FC, useCallback, useMemo, useState } from "react";
 import { api } from "../../../../axios/api";
 import { useFeedback, useTranslation } from "../../../../contexts";
 import { useDatasetResources, useDialogHelper, useResourceUploadConfig } from "../../../../hooks";
 import { CloseDialogType, DatasetResource, Feedback, Study } from "../../../../types";
 import { downloadFromJsonResponse } from "../../../../utils/downloadResource";
-import { formatFileTypeList, formatMaxFileSize, toAcceptAttribute } from "../../../../utils/resourceUpload";
+import {
+  formatFileTypeList,
+  formatMaxFileSize,
+  parseResourceSize,
+  toAcceptAttribute,
+} from "../../../../utils/resourceUpload";
 import DatasetDeleteResourceDialog from "./DatasetDeleteResourceDialog/DatasetDeleteResourceDialog";
 import "./DatasetResourcesDialog.scss";
 import DatasetResourceUploadConfirmDialog from "./DatasetResourceUploadConfirmDialog/DatasetResourceUploadConfirmDialog";
@@ -37,6 +44,9 @@ const addFileTooltipSx = {
   whiteSpace: "pre-line",
 } as const;
 
+type SortKey = "name" | "size";
+type Sort = { key: SortKey; dir: "asc" | "desc" };
+
 interface DatasetResourcesDialogProps {
   study?: Study;
   open: boolean;
@@ -46,7 +56,6 @@ interface DatasetResourcesDialogProps {
 const DatasetResourcesDialog: FC<DatasetResourcesDialogProps> = ({ study, open, onClose }) => {
   const { getText, i18nKeys } = useTranslation();
   const datasetId = study?.id || "";
-  const [hasChanges, setHasChanges] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>({});
   const hiddenFileInput = React.useRef<HTMLInputElement>(null);
   const [refetch, setRefetch] = useState(0);
@@ -58,6 +67,28 @@ const DatasetResourcesDialog: FC<DatasetResourcesDialogProps> = ({ study, open, 
   const [downloading, setDownloading] = useState<string>();
   const [uploadConfig] = useResourceUploadConfig();
   const { setSuccessFeedback } = useFeedback();
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<Sort>();
+
+  // Search matches anywhere in the file name, ignoring case. Sorting is by one
+  // column at a time; clicking it again flips the direction.
+  const visibleResources = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    const list = term ? resources.filter((r) => r.name.toLowerCase().includes(term)) : resources;
+    if (!sort) return list;
+    const compare = (a: DatasetResource, b: DatasetResource) =>
+      sort.key === "size"
+        ? parseResourceSize(a.size) - parseResourceSize(b.size)
+        : a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+    const sorted = [...list].sort(compare);
+    return sort.dir === "asc" ? sorted : sorted.reverse();
+  }, [resources, search, sort]);
+
+  const handleSort = useCallback((key: SortKey) => {
+    setSort((current) => ({ key, dir: current?.key === key && current.dir === "asc" ? "desc" : "asc" }));
+  }, []);
+
+  const sortDirection = (key: SortKey) => (sort?.key === key ? sort.dir : false);
 
   const handleClose = useCallback(() => {
     setFeedback({});
@@ -87,7 +118,6 @@ const DatasetResourcesDialog: FC<DatasetResourcesDialogProps> = ({ study, open, 
       if (!datasetId) return;
 
       if (type === "success") {
-        setHasChanges(true);
         setRefetch((refetch) => refetch + 1);
         if (resource) {
           setSuccessFeedback(getText(i18nKeys.DATASET_RESOURCES_DIALOG__UPLOAD_SUCCESS, [resource.name]));
@@ -131,40 +161,45 @@ const DatasetResourcesDialog: FC<DatasetResourcesDialogProps> = ({ study, open, 
       if (!datasetId) return;
 
       if (type === "success") {
-        setHasChanges(true);
-
-        setFeedback({
-          type: "success",
-          message: getText(i18nKeys.DATASET_RESOURCES_DIALOG__SUCCESS),
-        });
-
+        setSuccessFeedback(getText(i18nKeys.DATASET_RESOURCES_DIALOG__SUCCESS));
         setRefetch((refetch) => refetch + 1);
       }
 
       closeDeleteDialog();
     },
-    [closeDeleteDialog, datasetId]
+    [closeDeleteDialog, datasetId, setSuccessFeedback, getText, i18nKeys]
   );
 
   if (error) console.error(error.message);
-  if (loading) return <Loader />;
 
   return (
     <>
       <Dialog
         className="dataset-resources-dialog"
+        size="l"
         title={`${getText(i18nKeys.DATASET_RESOURCES_DIALOG__TITLE_1)} - ${
           study?.studyDetail?.name || getText(i18nKeys.DATASET_RESOURCES_DIALOG__TITLE_2)
         }`}
-        closable
         open={open}
-        onClose={() => handleClose()}
-        feedback={feedback}
-        maxWidth="md"
+        onClose={handleClose}
+        banner={feedback.message ? { severity: "error", message: feedback.message } : undefined}
       >
-        <Divider />
         <div className="dataset-resources-dialog__content">
           <div className="dataset-resources-dialog__content-header">
+            <TextField
+              className="dataset-resources-dialog__search"
+              hideDetails
+              placeholder={getText(i18nKeys.DATASET_RESOURCES_DIALOG__SEARCH)}
+              value={search}
+              onChange={setSearch}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon fontSize="small" />
+                  </InputAdornment>
+                ),
+              }}
+            />
             <Tooltip
               title={
                 uploadConfig
@@ -179,7 +214,9 @@ const DatasetResourcesDialog: FC<DatasetResourcesDialogProps> = ({ study, open, 
               slotProps={{ tooltip: { sx: addFileTooltipSx }, arrow: { sx: { color: "#fff" } } }}
             >
               <span>
-                <Button text={getText(i18nKeys.DATASET_RESOURCES_DIALOG__ADD_FILE)} onClick={handleAddFile} />
+                <Button variant="primary" prependIcon={<AddIcon />} onClick={handleAddFile}>
+                  {getText(i18nKeys.DATASET_RESOURCES_DIALOG__ADD_FILE)}
+                </Button>
               </span>
             </Tooltip>
             <input
@@ -196,67 +233,71 @@ const DatasetResourcesDialog: FC<DatasetResourcesDialogProps> = ({ study, open, 
               style={{ display: "none" }}
             />
           </div>
-          <Table className="dataset-resources-dialog__content-table">
-            <colgroup>
-              <col />
-              <col style={{ width: 140 }} />
-              <col style={{ width: 100 }} />
-              <col style={{ width: 240 }} />
-            </colgroup>
-            <TableHead>
-              <TableRow>
-                <TableCell>{getText(i18nKeys.DATASET_RESOURCES_DIALOG__FILENAME)}</TableCell>
-                <TableCell>{getText(i18nKeys.DATASET_RESOURCES_DIALOG__SIZE)}</TableCell>
-                <TableCell>{getText(i18nKeys.DATASET_RESOURCES_DIALOG__FILE)}</TableCell>
-                <TableCell>{getText(i18nKeys.DATASET_RESOURCES_DIALOG__ACTION)}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {(!resources || resources.length === 0) && (
+          {loading ? (
+            <Spinner center />
+          ) : (
+            <Table>
+              <colgroup>
+                <col />
+                <col style={{ width: 140 }} />
+                <col style={{ width: 240 }} />
+              </colgroup>
+              <TableHead>
                 <TableRow>
-                  <TableCell colSpan={4} align="center">
-                    {getText(i18nKeys.DATASET_RESOURCES_DIALOG__NO_FILE_AVAILABLE)}
+                  <TableCell header sortable sortDirection={sortDirection("name")} onSort={() => handleSort("name")}>
+                    {getText(i18nKeys.DATASET_RESOURCES_DIALOG__FILENAME)}
                   </TableCell>
-                </TableRow>
-              )}
-              {resources.map((res) => (
-                <TableRow key={res.name}>
-                  <TableCell style={{ color: "#000e7e" }}>{res.name}</TableCell>
-                  <TableCell style={{ color: "#000e7e" }}>{res.size}</TableCell>
-                  <TableCell style={{ color: "#000e7e" }}>{res.type}</TableCell>
-                  <TableCell>
-                    <IconButton
-                      startIcon={<DownloadIcon />}
-                      title={getText(i18nKeys.DATASET_RESOURCES_DIALOG__DOWNLOAD)}
-                      onClick={() => handleDownloadResource(res)}
-                      loading={downloading === res.name}
-                    />
-                    <IconButton
-                      startIcon={<TrashIcon />}
-                      title={getText(i18nKeys.DATASET_RESOURCES_DIALOG__DELETE)}
-                      onClick={() => handleDeleteResource(res)}
-                    />
+                  <TableCell header sortable sortDirection={sortDirection("size")} onSort={() => handleSort("size")}>
+                    {getText(i18nKeys.DATASET_RESOURCES_DIALOG__SIZE)}
                   </TableCell>
+                  <TableCell header>{getText(i18nKeys.DATASET_RESOURCES_DIALOG__ACTION)}</TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-        <Divider />
-        <div className="button-group-actions">
-          <Button
-            text={getText(i18nKeys.DATASET_RESOURCES_DIALOG__CANCEL)}
-            onClick={handleClose}
-            variant="outlined"
-            block
-            disabled={hasChanges}
-          />
-          <Button
-            text={getText(i18nKeys.DATASET_RESOURCES_DIALOG__DONE)}
-            onClick={handleClose}
-            block
-            disabled={!hasChanges}
-          />
+              </TableHead>
+              <TableBody>
+                {(!resources || resources.length === 0) && (
+                  <TableRow>
+                    <TableCell colSpan={3} align="center">
+                      {getText(i18nKeys.DATASET_RESOURCES_DIALOG__NO_FILE_AVAILABLE)}
+                    </TableCell>
+                  </TableRow>
+                )}
+                {resources.length > 0 && visibleResources.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={3} align="center">
+                      {getText(i18nKeys.DATASET_RESOURCES_DIALOG__NO_MATCH)}
+                    </TableCell>
+                  </TableRow>
+                )}
+                {visibleResources.map((res) => (
+                  <TableRow key={res.name}>
+                    <TableCell>{res.name}</TableCell>
+                    <TableCell>{res.size}</TableCell>
+                    <TableCell>
+                      <div className="dataset-resources-dialog__actions">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          prependIcon={<FileDownloadOutlinedIcon />}
+                          loading={downloading === res.name}
+                          onClick={() => handleDownloadResource(res)}
+                        >
+                          {getText(i18nKeys.DATASET_RESOURCES_DIALOG__DOWNLOAD)}
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          prependIcon={<DeleteOutlineIcon />}
+                          onClick={() => handleDeleteResource(res)}
+                        >
+                          {getText(i18nKeys.DATASET_RESOURCES_DIALOG__DELETE)}
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </div>
       </Dialog>
       {study?.id && (
