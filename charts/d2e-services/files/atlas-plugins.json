@@ -47,7 +47,7 @@
       "id": "wizards",
       "name": "Wizard",
       "version": "1.0.0",
-      "entryPoint": "/resources/wizards/lifecycles.js",
+      "entryPoint": "wizards/index.system.js",
       "menuItems": [
         {
           "id": "wizards.main",

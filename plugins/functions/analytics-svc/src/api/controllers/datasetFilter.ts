@@ -11,6 +11,7 @@ import QueryObject = qo.QueryObject;
 import { dataflowRequest } from "../../utils/DataflowMgmtProxy";
 import { FilterScopeQueryBuilder } from "../../utils/dataset-filter/filter-scope-query-builder";
 import { FilterQueryBuilder } from "../../utils/dataset-filter/query-builder";
+import { readJsonParam } from "../../utils/dataset-filter/request-params.ts";
 import {
     createCdmSqlAuditConnection,
     createCdmSqlAuditContext,
@@ -47,12 +48,7 @@ const DisplayDomainRequirements = {
 
 export async function getFilterScopes(req: IMRIRequest, res, next: any) {
     try {
-        const encodedDatasetsWithSchema =
-            req.query.datasetsWithSchema;
-
-        const datasetsWithSchema = JSON.parse(
-            decodeURIComponent(encodedDatasetsWithSchema)
-        );
+        const datasetsWithSchema = readJsonParam(req, "datasetsWithSchema");
 
         const databaseSchemaMap = createDatabaseSchemaMap(datasetsWithSchema);
         const schemaMappings = await getSchemaMappings(req);
@@ -128,17 +124,10 @@ export async function getDatabaseSchemaFilterResults(
     next: any
 ) {
     try {
-        const encodedDatasetsWithSchema =
-            req.query.datasetsWithSchema;
-
-        const datasetsWithSchema = JSON.parse(
-            decodeURIComponent(encodedDatasetsWithSchema)
-        );
-
-        const encodedFilterParams = req.query.filterParams;
-
-        const filterParams: IDatasetFilterParamsDto = JSON.parse(
-            decodeURIComponent(encodedFilterParams)
+        const datasetsWithSchema = readJsonParam(req, "datasetsWithSchema");
+        const filterParams: IDatasetFilterParamsDto = readJsonParam(
+            req,
+            "filterParams"
         );
 
         const databaseSchemaMap = createDatabaseSchemaMap(datasetsWithSchema);

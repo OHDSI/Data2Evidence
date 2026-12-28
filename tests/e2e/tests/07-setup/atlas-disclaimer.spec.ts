@@ -1,13 +1,14 @@
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from '../fixtures'
 
-async function signInToAtlas(page: Page, enabled: () => boolean) {
+async function signInToAtlas(page: Page, enabled: () => boolean, source?: () => string) {
   await page.route('**/system-portal/config/types?*', route => {
     const types = new URL(route.request().url()).searchParams.get('types')
     if (!types?.includes('disclaimer')) return route.continue()
     return route.fulfill({
       json: {
         'disclaimer-display': enabled() ? '1' : '0',
+        ...(source && { 'disclaimer-source': source() }),
         disclaimer: 'Read **these terms**. <script>alert(1)</script>'
       }
     })
@@ -54,8 +55,8 @@ test('Atlas uses the configured D2E disclaimer for the portal session', async ({
   let enabled = true
   await signInToAtlas(page, () => enabled)
 
-  const disclaimer = page.getByRole('dialog', { name: 'Disclaimer', exact: true })
-  const license = page.getByRole('dialog', { name: 'License Agreement' })
+  const disclaimer = page.locator('#d2e-disclaimer')
+  const license = page.getByRole('dialog', { name: 'License Agreement' }).and(page.locator(':not(#d2e-disclaimer)'))
   const atlas = page.getByText('Data Exploration', { exact: true }).first()
   await expect(disclaimer.locator('strong')).toHaveText('these terms')
   await expect(disclaimer.locator('script')).toHaveCount(0)
@@ -81,9 +82,24 @@ test('Atlas uses the configured D2E disclaimer for the portal session', async ({
 test('Declining the D2E disclaimer signs out a direct Atlas login', async ({ page }) => {
   await mockAudit(page)
   await signInToAtlas(page, () => true)
-  const disclaimer = page.getByRole('dialog', { name: 'Disclaimer', exact: true })
-  await decideAfterRefresh(page, disclaimer.getByRole('button', { name: 'Logout' }), 'DECLINED')
+  const disclaimer = page.locator('#d2e-disclaimer')
+  await decideAfterRefresh(page, disclaimer.getByRole('button', { name: 'Reject' }), 'DECLINED')
   await expect(page.locator('input[name="identifier"]')).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem('bearerToken'))).toBeNull()
   expect(await page.evaluate(() => sessionStorage.getItem('disclaimer-accepted'))).toBeNull()
+})
+
+test('The ATLAS source shows or hides the Atlas license and ignores the custom text', async ({ page }) => {
+  let enabled = true
+  await signInToAtlas(page, () => enabled, () => 'atlas')
+  const disclaimer = page.locator('#d2e-disclaimer')
+  const license = page.getByRole('dialog', { name: 'License Agreement' }).and(page.locator(':not(#d2e-disclaimer)'))
+  await expect(license).toBeVisible()
+  await expect(disclaimer).toBeHidden()
+
+  enabled = false
+  await page.reload()
+  await expect(page.getByText('Data Exploration', { exact: true }).first()).toBeVisible()
+  await expect(license).toBeHidden()
+  await expect(disclaimer).toBeHidden()
 })

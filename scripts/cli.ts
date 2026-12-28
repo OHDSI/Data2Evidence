@@ -1058,7 +1058,8 @@ class D2ECli {
         });
         proc.on("close", async (code) => {
           if (code !== 0) {
-            console.log(`Process exited with code ${code}`);
+            console.error(`Process exited with code ${code}`);
+            process.exitCode = code ?? 1;
             return;
           }
           console.log("Process completed successfully.");
@@ -1072,10 +1073,14 @@ class D2ECli {
           // granted access that never reaches a token.
           if (this.sync_trex_service_role_key()) {
             console.log("Applying the trex service-role key...");
-            await new Promise<void>((resolve) => {
+            const reapplyCode = await new Promise<number | null>((resolve) => {
               const again = spawn(cmd, { stdio: "inherit", shell: true, env });
-              again.on("close", () => resolve());
+              again.on("close", resolve);
             });
+            if (reapplyCode !== 0) {
+              process.exitCode = reapplyCode ?? 1;
+              return;
+            }
             // Compose returns as soon as the container is started, not when the
             // service inside it answers. Whatever runs next - a setup script, a
             // test suite - would otherwise race a trex that is still loading

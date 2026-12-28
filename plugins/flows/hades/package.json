@@ -5,8 +5,8 @@
   "main": "index.js",
   "scripts": {
     "build": "docker build ../../.. -f ../../../services/alp-dataflow-gen-worker/Dockerfile --target worker-studies -t d2e-dataflow-gen-worker-studies:local --secret id=github_pat,env=GITHUB_PAT",
-    "prepack": "bash ../build/stage_package.sh",
-    "postpack": "bash ../build/stage_package.sh clean"
+    "prepack": "python3 ../../../services/alp-dataflow-gen-worker/sibyl/package_bridge.py",
+    "postpack": "python3 ../../../services/alp-dataflow-gen-worker/sibyl/package_bridge.py --clean"
   },
   "repository": {
     "type": "git",
@@ -179,7 +179,7 @@
   "files": [
     "flows",
     "_shared_flow_utils",
-    "__init__.py",
+    "__init__.py", "adapters", "SibylRunner", "NOTICE.md", "LICENSE",
     "pyproject.toml",
     "pixi.lock",
     "renv.lock",

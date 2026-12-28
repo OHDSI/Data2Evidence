@@ -242,6 +242,14 @@ D2E__SEED_USER:
   comment: "JSON {username, initialPassword} of the initial account created in trex on a new installation. Not added to installations upgraded from Logto."
   publish: true
   type: json
+TREX__SESSION_IDLE_TIMEOUT_MINUTES:
+  comment: "Signs a user out after this many minutes without activity. The portal and Atlas track activity, warn, then log out; trex only sees token refreshes, which clients send on a timer, so on its own it caps token and session lifetimes rather than detecting inactivity. Access tokens last half of it, and values under 20 are raised to 20, since Atlas renews its token 7 minutes before expiry. Unset disables it. Recommended: 30."
+  publish: true
+  type: string
+TREX__SESSION_MAX_LIFETIME_HOURS:
+  comment: "Ends a session this many hours after sign-in, however active; trex access tokens are cut short to match, OIDC ones may run up to one token lifetime past it. An unused session still ends after 7 days. Unset disables it. Recommended: 12."
+  publish: true
+  type: string
 TREX_OIDC_INTERNAL_BASE:
   comment: Origin server-side OIDC calls use when the public FQDN does not resolve inside the container (local, CI).
   publish: true

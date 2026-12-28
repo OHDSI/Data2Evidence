@@ -1,3 +1,5 @@
+import { sqlRenderRsExecutes } from '@alp/alp-base-utils'
+
 export type DatabaseDialects = 'postgresql' | 'hana'
 
 export enum DomainRequirement {
@@ -149,7 +151,9 @@ export class FilterQueryBuilder {
         const filter = filters[j]
         this.addFilterCol(schema, filter, j === filters.length - 1)
       }
-      if (this.dialect === 'hana') {
+      // The regex translator leaves a double space where it drops FROM DUMMY,
+      // so legacy and shadow keep omitting it.
+      if (this.dialect === 'hana' || sqlRenderRsExecutes()) {
         this.fromDummy()
       }
       if (i !== schemaLength - 1) {
