@@ -94,6 +94,7 @@ describe('JobPluginsApi', () => {
       const body = JSON.parse(capturedBody!)
       assertEquals(body.datasetId, 'ds-456')
       assertEquals(body.cacheId, 'ds_456')
+      assertEquals(body.previousFlowRunId, null)
     })
 
     // Fix for the Critical naming defect: bao's cohort handlers in trex hardcode the
@@ -155,82 +156,41 @@ describe('JobPluginsApi', () => {
     })
   })
 
-  describe('getFlowRunState', () => {
-    it('requests the exact /jobplugins/cachedb/results/<id> URL', async () => {
+  describe('getLatestCacheFlowRun', () => {
+    const respond = (body: BodyInit | null, status = 200) => {
       globalThis.fetch = (url: string) => {
         capturedUrl = url
-        return Promise.resolve(new Response(JSON.stringify({ state: { type: 'COMPLETED' } }), { status: 200 }))
+        return Promise.resolve(new Response(body, { status }))
       }
+    }
+    const unknown = { flowRunId: null, state: 'UNKNOWN', endTime: null }
 
-      const api = new JobPluginsApi()
-      await api.getFlowRunState('run-xyz')
-
-      assertEquals(capturedUrl, 'http://localhost:8000/jobplugins/cachedb/results/run-xyz')
+    it('looks the run up by the sanitized cache id', async () => {
+      respond(JSON.stringify({
+        flowRun: { id: 'run-1', state: { type: 'COMPLETED' }, end_time: '2026-09-01T12:00:00.000Z' },
+      }))
+      const run = await new JobPluginsApi().getLatestCacheFlowRun('0a-b')
+      assertEquals(capturedUrl, 'http://localhost:8000/jobplugins/cachedb/latest/_0a_b')
+      assertEquals(run, {
+        flowRunId: 'run-1',
+        state: 'COMPLETED',
+        endTime: Date.parse('2026-09-01T12:00:00.000Z'),
+      })
     })
 
-    it('maps COMPLETED payload to COMPLETED state', async () => {
-      globalThis.fetch = () => {
-        return Promise.resolve(new Response(JSON.stringify({ state: { type: 'COMPLETED' } }), { status: 200 }))
-      }
-
-      const api = new JobPluginsApi()
-      const result = await api.getFlowRunState('run-123')
-
-      assertEquals(result.state, 'COMPLETED')
+    it('returns null when Prefect knows of no run', async () => {
+      respond(JSON.stringify({ flowRun: null }))
+      assertEquals(await new JobPluginsApi().getLatestCacheFlowRun('a'), null)
     })
 
-    it('surfaces end_time as endTime alongside the state', async () => {
-      globalThis.fetch = () => {
-        return Promise.resolve(new Response(
-          JSON.stringify({ state: { type: 'COMPLETED' }, end_time: '2026-09-01T12:00:00.000Z' }),
-          { status: 200 },
-        ))
+    it('returns UNKNOWN rather than null when the lookup fails', async () => {
+      const failures: [BodyInit | null, number][] = [['down', 500], ['', 200], ['not json', 200], ['{}', 200]]
+      for (const [body, status] of failures) {
+        respond(body, status)
+        assertEquals(await new JobPluginsApi().getLatestCacheFlowRun('a'), unknown)
       }
-
-      const api = new JobPluginsApi()
-      const result = await api.getFlowRunState('run-123')
-
-      assertEquals(result.endTime, Date.parse('2026-09-01T12:00:00.000Z'))
-    })
-
-    it('returns UNKNOWN (does not throw) on non-ok response', async () => {
-      globalThis.fetch = () => {
-        return Promise.resolve(new Response('Not found', { status: 404 }))
-      }
-
-      const api = new JobPluginsApi()
-      const result = await api.getFlowRunState('run-missing')
-
-      assertEquals(result.state, 'UNKNOWN')
-      assertEquals(result.endTime, null)
-    })
-
-    // jobplugins' getFlowRunResults returns Prefect's result[0], which is undefined
-    // when the run has been pruned from Prefect's history. express then sends a 200
-    // with an EMPTY body, and a naive res.json() throws a SyntaxError on it.
-    it('returns UNKNOWN (does not throw) on a 200 with an empty body', async () => {
-      globalThis.fetch = () => {
-        return Promise.resolve(new Response('', { status: 200 }))
-      }
-
-      const api = new JobPluginsApi()
-      const result = await api.getFlowRunState('run-pruned')
-
-      assertEquals(result.state, 'UNKNOWN')
-      assertEquals(result.endTime, null)
-      assertEquals(result.pruned, true)
-    })
-
-    it('returns UNKNOWN (does not throw) on a 200 with an unparseable body', async () => {
-      globalThis.fetch = () => {
-        return Promise.resolve(new Response('not json', { status: 200 }))
-      }
-
-      const api = new JobPluginsApi()
-      const result = await api.getFlowRunState('run-garbled')
-
-      assertEquals(result.state, 'UNKNOWN')
-      assertEquals(result.endTime, null)
+      globalThis.fetch = () => Promise.reject(new Error('refused'))
+      assertEquals(await new JobPluginsApi().getLatestCacheFlowRun('a'), unknown)
     })
   })
 })
