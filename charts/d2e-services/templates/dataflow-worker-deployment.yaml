@@ -4,13 +4,13 @@ dataflowWorker.<queue>.enabled is true. */}}
 {{- $workers := list (dict "queue" "default" "suffix" "" "image" "d2e-dataflow-gen-worker") }}
 {{- $cfg := .Values.dataflowWorker | default dict }}
 {{- if dig "studies" "enabled" false $cfg }}
-{{- $workers = append $workers (dict "queue" "studies" "suffix" "-studies" "image" "d2e-dataflow-gen-worker-studies") }}
+{{- $workers = append $workers (dict "queue" "studies" "suffix" "-studies" "image" "sibyl-d2e-studies-worker" "tag" "0.1.0-beta.3") }}
 {{- end }}
 {{- if dig "etl" "enabled" false $cfg }}
 {{- $workers = append $workers (dict "queue" "etl" "suffix" "-etl" "image" "d2e-dataflow-gen-worker-etl") }}
 {{- end }}
 {{- range $w := $workers }}
-{{- $image := printf "ghcr.io/ohdsi/%s:%s" $w.image $.Values.global.image.tag }}
+{{- $image := printf "ghcr.io/ohdsi/%s:%s" $w.image ($w.tag | default $.Values.global.image.tag) }}
 {{- if and (eq $w.queue "studies") $.Values.sibylStudiesWorkerImage }}
 {{- $image = $.Values.sibylStudiesWorkerImage }}
 {{- end }}

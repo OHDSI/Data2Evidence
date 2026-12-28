@@ -1,10 +1,29 @@
 # Sibyl studies execution
 
-The standard `worker-studies` target executes the pinned release for canonical
-TREX deployments. The `worker-studies-sibyl` alias now uses the same code.
-Retain the pre-cutover dual-source image by digest for baseline comparisons.
-The [pins](pins.json) select the unscoped Sibyl npm release and its reviewed
-SHA-256 digests. A public beta alone does not qualify a worker for production.
+Compose and Helm use the Sibyl-published studies worker when the
+`studies` profile or `dataflowWorker.studies.enabled` is enabled. Its version
+is independent of the D2E tag. Compose mirrors must include
+`sibyl-d2e-studies-worker` under `DOCKER_IMAGE_PREFIX`. For a custom registry
+or rollback, set the full image reference in `SIBYL_STUDIES_WORKER_IMAGE`
+(Compose) or `sibylStudiesWorkerImage` (Helm).
+
+Use the canonical queue and existing TREX deployments. Keep optional alias
+registration disabled. The Sibyl release's `studies-worker.json` records the
+image digest and private flow hashes. The [npm pins](pins.json) still serve
+TREX packaging and the retained D2E worker builds. They do not select code
+in the Sibyl image.
+
+Before switching, save the previous image by digest, pause scheduling and
+submissions, and drain the studies queue. Replace all studies pollers
+together. Check worker health and deployment history before resuming. To
+roll back, repeat the drain and set the image override to the saved digest.
+Clearing the override selects the Sibyl default.
+
+## Retained D2E worker builds and historical pilot
+
+The `worker-studies` and `worker-studies-sibyl` targets remain available
+during the transition. The following pilot instructions concern those
+D2E-built images.
 
 ## Discovery runtime
 
