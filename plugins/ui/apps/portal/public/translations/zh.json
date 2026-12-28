@@ -661,7 +661,7 @@
   "FEATURE__PYTHIA": "Pythia（ATLAS AI 助手）",
   "FEATURE__PYTHIA_DESCRIPTION": "在 ATLAS 门户中启用 Pythia AI 助手，为 ATLAS 工作流程提供 AI 辅助支持。",
   "FEATURE__SIBYL": "研究",
-  "FEATURE__SIBYL_DESCRIPTION": "启用笔记本功能，让用户可以使用代码笔记本环境进行自定义分析。",
+  "FEATURE__SIBYL_DESCRIPTION": "启用“研究”页面，用户可以在其中使用 Strategus 可视化研究构建器和笔记本创建和管理研究。",
   "FEATURE__DATA_EXPLORATION": "数据探索",
   "FEATURE__DATA_EXPLORATION_DESCRIPTION": "启用数据探索功能，允许用户探索和可视化患者级数据。",
   "FEATURE__DATASET_FILTER": "数据源筛选",

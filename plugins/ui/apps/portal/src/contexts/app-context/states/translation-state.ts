@@ -747,7 +747,7 @@ export const i18nDefault = {
     FEATURE__SAVE: "Save changes",
     FEATURE__SIBYL: "Studies",
     FEATURE__SIBYL_DESCRIPTION:
-      "Enables the Notebook feature, giving users access to a code notebook environment for custom analysis.",
+      "Enables the Studies page, where users can create and manage studies using the Strategus visual study builder and notebooks.",
     FEATURE__SUB_FEATURES_OF: "Sub-features of {0}",
     FEATURE__SUBTITLE: "Switch features on or off.",
     FEATURE__SUCCESS: "Changes saved",

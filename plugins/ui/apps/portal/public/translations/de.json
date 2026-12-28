@@ -661,7 +661,7 @@
   "FEATURE__PYTHIA": "Pythia (ATLAS-KI-Assistent)",
   "FEATURE__PYTHIA_DESCRIPTION": "Aktiviert den KI-Assistenten Pythia im ATLAS-Portal, der KI-gestützte Unterstützung für ATLAS-Arbeitsabläufe bietet.",
   "FEATURE__SIBYL": "Studien",
-  "FEATURE__SIBYL_DESCRIPTION": "Aktiviert die Notebook-Funktion, mit der Benutzer Zugriff auf eine Code-Notebook-Umgebung für eigene Analysen erhalten.",
+  "FEATURE__SIBYL_DESCRIPTION": "Aktiviert die Seite „Studien“, auf der Benutzer Studien mit dem visuellen Strategus-Studienbaukasten und Notebooks erstellen und verwalten können.",
   "FEATURE__DATA_EXPLORATION": "Datenexploration",
   "FEATURE__DATA_EXPLORATION_DESCRIPTION": "Aktiviert die Datenexploration, mit der Benutzer Daten auf Patientenebene erkunden und visualisieren können.",
   "FEATURE__DATASET_FILTER": "Datenquellenfilter",
