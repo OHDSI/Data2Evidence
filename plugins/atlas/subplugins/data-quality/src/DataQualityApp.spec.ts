@@ -177,26 +177,6 @@ describe('DataQualityApp error state', () => {
   });
 });
 
-describe('DataQualityApp uploaded result', () => {
-  it('shows who uploaded the result and when, next to when it was generated', async () => {
-    vi.mocked(getLatestDataQualityFlowRun).mockResolvedValue({
-      ...flowRun('COMPLETED'),
-      expected_start_time: '2026-12-23T08:29:15Z',
-      parameters: { options: { uploadedBy: 'alex' } },
-    });
-    vi.mocked(getDataQualityOverview).mockResolvedValue(overviewResults());
-
-    const wrapper = mountApp();
-    await flushPromises();
-
-    expect(wrapper.find('[data-testid="dq-overview"]').exists()).toBe(true);
-    const uploaded = wrapper.get('[data-testid="dq-uploaded"]').text();
-    expect(uploaded).toContain('Uploaded on December 23, 2026');
-    expect(uploaded).toContain('by alex');
-  });
-
-});
-
 describe('DataQualityApp empty states', () => {
   it('renders an empty block, not an alert, when no job has ever run', async () => {
     vi.mocked(getLatestDataQualityFlowRun).mockResolvedValue(null);

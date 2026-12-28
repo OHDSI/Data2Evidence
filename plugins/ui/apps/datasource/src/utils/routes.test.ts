@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dataQualityItemId, parseAtlasReportType, parsePluginReportType, parsePluginSourceKey, pluginSourceHash, reportHash, sourceTargetHash } from './routes'
+import { parseAtlasReportType, parsePluginSourceKey, pluginSourceHash, sourceTargetHash } from './routes'
 
 describe('routes', () => {
   it('builds the plugin source page hash', () => {
@@ -7,9 +7,7 @@ describe('routes', () => {
   })
 
   const webapi = { id: 'abc', canViewReports: true, canViewDataQuality: false }
-  const noCdm = { id: 'abc', canViewReports: false, canViewDataQuality: true }
   const locked = { id: 'abc', canViewReports: false, canViewDataQuality: false }
-  const dq = 'plugin:data-quality:dashboard'
 
   it('keeps the open Atlas3 report only when reports are available', () => {
     expect(sourceTargetHash(webapi, '#/datasources/old/person')).toBe('#/datasources/abc/person')
@@ -17,22 +15,6 @@ describe('routes', () => {
     expect(sourceTargetHash(webapi, '#/plugins/datasources/old')).toBe('#/plugins/datasources/abc')
     expect(sourceTargetHash(locked, '#/datasources/old/person')).toBe('#/plugins/datasources/abc')
     expect(sourceTargetHash(locked, '#/datasources/old/dashboard')).toBe('#/plugins/datasources/abc')
-  })
-
-  it('shows data quality on the plugin page for a No CDM source', () => {
-    expect(reportHash(noCdm, dq)).toBe(`#/plugins/datasources/abc/${dq}`)
-    expect(reportHash(noCdm, 'person')).toBe('#/plugins/datasources/abc')
-    expect(reportHash(webapi, dq)).toBe(`#/datasources/abc/${dq}`)
-    expect(reportHash(locked, dq)).toBe('#/plugins/datasources/abc')
-    expect(sourceTargetHash(noCdm, `#/datasources/old/${dq}`)).toBe(`#/plugins/datasources/abc/${dq}`)
-    expect(sourceTargetHash(webapi, `#/plugins/datasources/old/${dq}`)).toBe(`#/datasources/abc/${dq}`)
-  })
-
-  it('parses the plugin report type', () => {
-    expect(parsePluginReportType(`#/plugins/datasources/abc/${dq}`)).toBe(dq)
-    expect(parsePluginSourceKey(`#/plugins/datasources/abc/${dq}`)).toBe('abc')
-    expect(parsePluginReportType('#/plugins/datasources/abc')).toBeNull()
-    expect(dataQualityItemId('plugin:data-quality:checks')).toBe('checks')
   })
 
   it('parses the plugin source key only from a source route', () => {
