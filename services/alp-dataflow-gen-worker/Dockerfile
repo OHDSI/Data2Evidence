@@ -168,6 +168,24 @@ RUN --mount=type=cache,target=/opt/pixi/cache,sharing=locked \
 WORKDIR /app
 ENTRYPOINT ["/usr/bin/tini", "--", "/entrypoint.sh"]
 
+# Build once per builder. Keep the project metadata outside the plugin tree.
+FROM --platform=$BUILDPLATFORM python:3.12-slim AS flow-client-wheel
+WORKDIR /build
+COPY services/alp-dataflow-gen-worker/flow-client/pyproject.toml .
+COPY plugins/flows/_shared_flow_utils/ _shared_flow_utils/
+RUN python -m pip wheel --no-deps --wheel-dir /wheels .
+COPY services/alp-dataflow-gen-worker/flow-client/verify.py /verify.py
+RUN --network=none python -m pip install --no-index --no-deps /wheels/*.whl \
+ && cd / && python -I /verify.py
+
+# Public base for external process workers. The flow interpreter is separate
+# from /opt/worker, so distribute the wheel without installing into Prefect.
+FROM worker-base AS published-worker-base
+COPY --from=flow-client-wheel /wheels/ /opt/d2e/wheels/
+COPY --chmod=755 services/alp-dataflow-gen-worker/entrypoint.sh /entrypoint.sh
+COPY --chmod=755 services/alp-dataflow-gen-worker/run-flow.sh /app/run-flow.sh
+COPY plugins/flows/drivers/ /app/inst/drivers/
+
 # ---------------------------------------------------------------- worker-studies
 FROM worker-base AS studies-runtime
 COPY --from=dependency-staging /staged/hades-flow /var/lib/d2e-flows/hades-flow
