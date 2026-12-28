@@ -9,10 +9,13 @@ import {
   findAchillesTables,
   type UploadedFile,
 } from "./DcUploadFiles.ts";
-import { resolveDcTarget } from "./dcTarget.ts";
+import {
+  DC_DIRECT_DIALECTS_USE_TREX_VARIABLE,
+  isTruthyVariable,
+  resolveDcTarget,
+  webapiCacheSourceKey,
+} from "./dcTarget.ts";
 
-// The types with a CDM that have a WebAPI source, so reports in Atlas.
-const CDM_TYPES = ["webapi", "hana__omop"];
 const RUNNING_STATES = ["SCHEDULED", "PENDING", "RUNNING", "PAUSED"];
 // A run whose worker was killed stays RUNNING. The flow uses the same limit (upload.py).
 const DEAD_AFTER_MS = 2 * 60 * 60 * 1000;
@@ -46,7 +49,7 @@ export class DcUploadService {
     const tables = findAchillesTables(stored);
 
     await this.assertNoRunningLoad(datasetId, prefect);
-    const target = await this.resolveTarget(dataset, portal);
+    const target = await this.resolveTarget(dataset, portal, prefect);
 
     const upload: StoredUpload = {
       nodeId: `dc-upload-${crypto.randomUUID()}`,
@@ -76,7 +79,7 @@ export class DcUploadService {
     const prefect = new PrefectAPI(token);
     const dataset = await this.getDataset(datasetId, portal);
     if (dataset.schemaOption !== "no_cdm") throw new DcUploadError("unsupported");
-    const target = await this.resolveTarget(dataset, portal);
+    const target = await this.resolveTarget(dataset, portal, prefect);
     return await this.startFlow(datasetId, { ...target, upload: null }, prefect);
   }
 
@@ -90,7 +93,7 @@ export class DcUploadService {
     }
     if (!dataset) throw new DcUploadError("dataset-not-found");
     // Other types have no dashboard in Atlas.
-    if (dataset.schemaOption !== "no_cdm" && !CDM_TYPES.includes(dataset.type)) throw new DcUploadError("unsupported");
+    if (dataset.schemaOption !== "no_cdm" && dataset.type !== "webapi") throw new DcUploadError("unsupported");
     return dataset;
   }
 
@@ -114,7 +117,7 @@ export class DcUploadService {
   }
 
   // deno-lint-ignore no-explicit-any
-  private async resolveTarget(dataset: any, portal: PortalServerAPI) {
+  private async resolveTarget(dataset: any, portal: PortalServerAPI, prefect: PrefectAPI) {
     if (dataset.schemaOption === "no_cdm") {
       try {
         const prepared = await portal.prepareNoCdmResults(dataset.id);
@@ -124,9 +127,11 @@ export class DcUploadService {
         throw error;
       }
     }
-    // The registered results schema, because Atlas reads that one. HANA is always
-    // written directly: trex attaches it read-only.
-    const { useSourceConnection, resultsSchema } = resolveDcTarget({ ...dataset, type: "webapi" }, undefined);
+    const directDialectsUseTrex = isTruthyVariable(
+      await prefect.getVariableValue(DC_DIRECT_DIALECTS_USE_TREX_VARIABLE),
+    );
+    // Where a normal run writes, because that is the schema Atlas reads.
+    const { useSourceConnection, resultsSchema } = resolveDcTarget(dataset, undefined, undefined, directDialectsUseTrex);
     if (!resultsSchema) throw new DcUploadError("unsupported");
     const cacheId = dataset.cacheId ?? dataset.databaseCode;
     return {
@@ -136,7 +141,7 @@ export class DcUploadService {
       // A cache build copies the vocabulary into the CDM schema.
       vocabSchemaName: useSourceConnection ? dataset.vocabSchemaName : `${cacheId}.${dataset.schemaName}`,
       useSourceConnection,
-      webapiSourceKey: dataset.id,
+      webapiSourceKey: webapiCacheSourceKey(dataset),
     };
   }
 

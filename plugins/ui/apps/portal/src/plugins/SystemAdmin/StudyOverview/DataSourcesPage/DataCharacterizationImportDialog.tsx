@@ -6,6 +6,7 @@ import { Study } from "../../../../types";
 import { getFileExtension } from "../../../../utils";
 import { formatMaxFileSize } from "../../../../utils/resourceUpload";
 import { withNames } from "../../../../utils/withNames";
+import { isNoCdmDataSource } from "./dataSourceActions";
 import ResultsImportDialog, { RESULTS_FILE_NAME } from "./ResultsImportDialog";
 
 const SERVER_ERRORS = [
@@ -113,8 +114,8 @@ const DataCharacterizationImportDialog: FC<DataCharacterizationImportDialogProps
     failed: getText(i18nKeys.DQD_IMPORT_DIALOG__ERROR_FAILED),
     "load-failed": getText(i18nKeys.DC_IMPORT_DIALOG__ERROR_LOAD_FAILED),
   };
-  // Only for this type a data characterization run writes where the upload goes.
-  const replacesRun = dataset.type === "webapi";
+  // With a CDM the upload goes where a data characterization run writes.
+  const replacesRun = !isNoCdmDataSource(dataset);
   const info =
     step === "loading"
       ? getText(i18nKeys.DC_IMPORT_DIALOG__LOADING)
