@@ -7,7 +7,22 @@ The switch controls new Portal graph and Jupyter kernel submissions for one cano
 | Compose setting | Helm value on d2e-services | Purpose |
 |---|---|---|
 | SIBYL_STRATEGUS_ROUTE | sibylStrategusRoute | Default `canonical` (`legacy` remains an alias for the same deployment), maintenance `paused:<dataset-uuid>`, pilot `sibyl:<dataset-uuid>:<deployment-uuid>:<package-sha256>` |
-| SIBYL_STUDIES_WORKER_IMAGE | sibylStudiesWorkerImage | Empty by default. Set to `ghcr.io/ohdsi/d2e-dataflow-gen-worker-studies-sibyl@sha256:<image-digest>` |
+| SIBYL_STUDIES_WORKER_IMAGE | sibylStudiesWorkerImage | Empty by default. Use the approved repository and image index digest below |
+
+For an isolated validation stack, Compose and Helm also accept
+`ghcr.io/ohdsi/sibyl-d2e-studies-worker@sha256:<image-digest>`. Pin the
+multi-platform index from the Sibyl release. Use the private
+`sibyl-hades-flow` hash in the worker’s `/app/sibyl/pins.json` for any
+alias deployment. The npm archive has different contents. Verify that the
+deployment matches the installed hash before dispatch. Existing aliases
+are create-only and cannot be silently updated. Test in an isolated stack
+with fresh aliases. Switching the dataset route alone cannot roll back
+the worker or isolate other consumers of the studies queue.
+
+The following historical dual-package pilot uses
+`ghcr.io/ohdsi/d2e-dataflow-gen-worker-studies-sibyl@sha256:<image-digest>`.
+Keep the old image and matching configuration for rollback.
+
 
 Use the Compose `studies` profile or enable Helm `dataflowWorker.studies.enabled`. Set these values only on the consenting isolated installation. Keep a copy of the previous rendered configuration, immutable image digests, deployment IDs, schedules, active and scheduled run IDs, and historical result counts under the site's change record.
 

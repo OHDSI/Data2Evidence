@@ -25,7 +25,7 @@ export function studyRoute(
   if (dataset.toLowerCase() !== datasetId.toLowerCase()) return legacy;
   if (paused) throw new Error("Study dispatch paused for maintenance");
   if (
-    !/^ghcr\.io\/ohdsi\/d2e-dataflow-gen-worker-studies-sibyl@sha256:[a-f0-9]{64}$/
+    !/^ghcr\.io\/ohdsi\/(?:d2e-dataflow-gen-worker-studies-sibyl|sibyl-d2e-studies-worker)@sha256:[a-f0-9]{64}$/
       .test(image)
   ) {
     throw new Error("A pinned Sibyl studies worker image is required");
