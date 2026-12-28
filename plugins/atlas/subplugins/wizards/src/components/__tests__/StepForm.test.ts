@@ -394,6 +394,18 @@ describe("StepForm", () => {
       expect(await page().findByRole("dialog")).toBeTruthy();
     });
 
+    it("disables Generate and marks it busy while the dashboard is being prepared", async () => {
+      wizardMocks.runWizardDashboardFlow.mockImplementation(() => new Promise(() => undefined));
+      await mount();
+      await waitForTypeaheads(form!);
+      await fillValidForm(form!);
+      const generate = view().getByRole<HTMLButtonElement>("button", { name: "Generate" });
+      expect(generate.disabled).toBe(false);
+      await submit();
+      await waitFor(() => expect(generate.disabled).toBe(true));
+      expect(generate.getAttribute("aria-busy")).toBe("true");
+    });
+
     it("does not submit when Enter is pressed in a field", async () => {
       const payloadSpy = vi.spyOn(deepLinks, "buildWizardSubmitPayload");
       await mount();

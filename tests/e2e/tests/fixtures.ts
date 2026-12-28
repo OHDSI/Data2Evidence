@@ -380,7 +380,7 @@ export async function deleteConceptSetIfExists(page: Page, name: string) {
   }
 }
 
-export async function getBearerToken(page: Page): Promise<string | undefined> {
+export async function cleanupTestDataflows(page: Page, namePatterns: RegExp[]) {
   const cookieToken = (await page.context().cookies()).find(cookie => cookie.name === 'bearerToken')?.value
   const storageToken = await page.evaluate(() => {
     const oidcKey = Object.keys(sessionStorage).find(key => key.startsWith('oidc.default:'))
@@ -394,11 +394,7 @@ export async function getBearerToken(page: Page): Promise<string | undefined> {
     }
     return localStorage.getItem('bearerToken') || sessionStorage.getItem('bearerToken')
   })
-  return cookieToken || storageToken || undefined
-}
-
-export async function cleanupTestDataflows(page: Page, namePatterns: RegExp[]) {
-  const bearerToken = await getBearerToken(page)
+  const bearerToken = cookieToken || storageToken
   if (!bearerToken) {
     throw new Error('Cannot clean up dataflows: bearer token is missing from cookies and web storage')
   }
