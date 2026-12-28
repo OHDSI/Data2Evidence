@@ -49,18 +49,6 @@ export interface FlowRun {
   parameters?: { options?: { uploadedBy?: string } };
 }
 
-/** Who uploaded a result and when; undefined for a result from a real run. */
-export interface UploadInfo {
-  uploadedBy: string;
-  uploadedAt?: string;
-}
-
-export function uploadInfoOf(run: FlowRun | null | undefined): UploadInfo | undefined {
-  const uploadedBy = run?.parameters?.options?.uploadedBy;
-  if (typeof uploadedBy !== 'string' || !uploadedBy) return undefined;
-  return { uploadedBy, uploadedAt: run?.expected_start_time ?? undefined };
-}
-
 export interface OverviewCategoryRow {
   pass: number;
   fail: number;

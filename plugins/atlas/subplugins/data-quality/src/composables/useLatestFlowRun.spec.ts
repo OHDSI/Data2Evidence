@@ -3,10 +3,9 @@ import { effectScope, nextTick, ref, type EffectScope } from 'vue';
 import { getLatestDataQualityFlowRun, type FlowRunStateType } from '../api/dqd';
 import { useLatestFlowRun } from './useLatestFlowRun';
 
-vi.mock('../api/dqd', async (importOriginal) => ({
+vi.mock('../api/dqd', () => ({
   getLatestDataQualityFlowRun: vi.fn(),
   LOAD_FAILED_MESSAGE: 'Unable to load data quality results. Please try again.',
-  uploadInfoOf: (await importOriginal<typeof import('../api/dqd')>()).uploadInfoOf,
 }));
 
 const POLL_MS = 10_000;

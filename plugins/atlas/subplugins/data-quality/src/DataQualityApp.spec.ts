@@ -15,12 +15,11 @@ import {
 
 // Only the HTTP boundary is faked; the real composable drives every state below,
 // so these assert on what the dashboard actually does rather than on a stub.
-vi.mock('./api/dqd', async (importOriginal) => ({
+vi.mock('./api/dqd', () => ({
   getLatestDataQualityFlowRun: vi.fn(),
   getDataQualityOverview: vi.fn(),
   // Real value, not a stub: it is the sentence the composable falls back to.
   LOAD_FAILED_MESSAGE: 'Unable to load data quality results. Please try again.',
-  uploadInfoOf: (await importOriginal<typeof import('./api/dqd')>()).uploadInfoOf,
 }));
 
 /** Mirrors useDataQualityOverview's own constants, which it keeps private. */
