@@ -323,13 +323,8 @@ export async function createCohort(req: IMRIRequest, res: Response) {
             await cohortEndpoint.deleteCohortFromDb(cohortDefinitionId);
         } else {
             // Else if there is no existing materialized cohort
-            // Save cohort definition to db and query cohort definition id for newly created cohort definition
-            // Save cohort to db
-            await cohortEndpoint.saveCohortDefinitionToDb(pendingCohort);
-
-            // Get cohort definition id from cohort object
             cohortDefinitionId =
-                await cohortEndpoint.queryCohortDefinitionId(pendingCohort);
+                await cohortEndpoint.saveCohortDefinitionToDb(pendingCohort);
         }
 
         if (stream) {
@@ -457,11 +452,8 @@ export async function createCohortDefinition(req: IMRIRequest, res: Response) {
             syntax: req.body.syntax,
         };
 
-        await cohortEndpoint.saveCohortDefinitionToDb(cohortDefiniton);
-
-        // Get inserted cohort definition id from cohort definition
         const cohortDefinitionId =
-            await cohortEndpoint.queryCohortDefinitionId(cohortDefiniton);
+            await cohortEndpoint.saveCohortDefinitionToDb(cohortDefiniton);
 
         res.status(200).send({
             data: cohortDefinitionId,

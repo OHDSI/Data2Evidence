@@ -11,8 +11,8 @@
   },
   "imports": {
     "zod": "npm:zod@^3.23.8",
-    "axios": "npm:axios@^1.7.7",
-    "express": "npm:express@^4.19.2",
+    "axios": "npm:axios@1.22.0",
+    "express": "npm:express@4.22.3",
     "express-validator": "npm:express-validator@^7.2.0",
     "./src/routes": "./src/routes.ts",
     "./src/services": "./src/services.ts",

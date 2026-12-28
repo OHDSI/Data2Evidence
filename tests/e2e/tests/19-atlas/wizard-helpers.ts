@@ -5,7 +5,7 @@ import type { Browser, Locator, Page, Route } from '@playwright/test'
 import { MINUTE_1 } from '../const'
 
 /**
- * Shared setup for the Atlas wizard tests (plugins/ui/apps/wizards, Analysis -> Wizard).
+ * Shared setup for the Atlas wizard tests (plugins/atlas/subplugins/wizards, Analysis -> Wizard).
  *
  * The expected names and texts are those of the original React wizard, recorded on a clean stack on
  * 2026-12-16. A test that fails on the Vue port marks a difference from the original: record it and

@@ -56,7 +56,8 @@ export const cohortdefinition: FastifyPluginAsyncZod = async function (app) {
     "/",
     {
       schema: {
-        description: "Creates a cohort definition in the database.",
+        description:
+          "Creates a cohort definition in the database. Returns 409 if the name is already taken.",
         tags: ["cohortdefinition"],
         body: AtlasCohortDefinitionDto,
         response: { 200: WebAPICohortDefinitionResponseDto },
@@ -129,7 +130,8 @@ export const cohortdefinition: FastifyPluginAsyncZod = async function (app) {
     "/:id",
     {
       schema: {
-        description: "Saves the cohort definition for the given id.",
+        description:
+          "Saves the cohort definition for the given id. Returns 409 if the name is already taken.",
         tags: ["cohortdefinition"],
         params: z.object({ id: z.coerce.number() }),
         body: AtlasCohortDefinitionDto,

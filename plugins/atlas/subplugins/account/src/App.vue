@@ -155,6 +155,9 @@ function redirectUnavailableSection(): void {
 
 // Atlas's own Sign Out only drops its token; this ends the D2E session.
 function endSession(accountDeleted = false): void {
+  // The request uses keepalive so navigation never waits on a failed gateway.
+  const host = window as Window & { ohdsiSignOut?: () => Promise<void> }
+  void host.ohdsiSignOut?.().catch(() => {})
   const url = signOutUrl(window.location.origin)
   if (url !== LOGOUT_URL) clearBrowserSession()
   // The portal's public page reads this after the logout and shows that the account was deleted.

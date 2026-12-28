@@ -216,6 +216,11 @@ try:
     with urllib.request.urlopen(req, timeout=30) as r:
         seen = set()
         for dep in json.load(r):
+            # Canonical studies source is pinned in this worker image.
+            if os.path.isfile("/app/sibyl/canonical") and dep.get("name") in (
+                "strategus_plugin", "cohort_generator_plugin", "cohort_discovery_plugin"
+            ):
+                continue
             a = (dep.get("job_variables") or {}).get("plugin_artifact")
             if a and a.get("sha256") and a["sha256"] not in seen:
                 seen.add(a["sha256"])

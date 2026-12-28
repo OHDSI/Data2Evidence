@@ -267,7 +267,7 @@ test.describe('choosing a data source (a second source is faked)', () => {
 })
 
 test.describe('the bundle Atlas loads', () => {
-  const BUNDLE_URL = '/resources/wizards/lifecycles.js'
+  const BUNDLE_URL = '/atlas/plugins/wizards/index.system.js'
   type Lifecycles = Record<string, (props?: unknown) => Promise<unknown>>
   type CheckWindow = Window & {
     System: { import(url: string): Promise<Lifecycles> }
