@@ -30,7 +30,7 @@ export function sectionHash(section: AccountSection): string {
 export const PORTAL_URLS: Record<PortalTarget, string> = {
   atlas: '/atlas/',
   admin: '/d2e/portal/systemadmin',
-  etl: '/d2e/portal/etl',
+  etl: '/etl/',
 }
 
 export const LOGOUT_URL = '/d2e/portal/logout'

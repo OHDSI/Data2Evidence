@@ -153,9 +153,6 @@ module.exports = function (grunt) {
     grunt.loadNpmTasks("grunt-openui5");
     grunt.loadNpmTasks("grunt-contrib-less");
     grunt.loadNpmTasks("grunt-contrib-clean");
-    grunt.loadNpmTasks("grunt-contrib-connect");
-    grunt.loadNpmTasks("grunt-contrib-qunit");
-    grunt.loadNpmTasks("grunt-qunit-junit");
     grunt.loadNpmTasks("grunt-contrib-copy");
 
     //generate css

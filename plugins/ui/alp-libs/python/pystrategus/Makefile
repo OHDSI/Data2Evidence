@@ -17,11 +17,6 @@ package:
 	python3 setup.py sdist bdist_wheel
 	md5sum ./dist/*.* > ./dist/checksum.md5
 
-package_local:
-	make purge
-	python3 setup.py sdist bdist_wheel
-	cp dist/pystrategus-0.0.1-py3-none-any.whl ../../../resources/starboard-notebook-base/
-
 sdist:
 	make purge
 	python3 setup.py sdist

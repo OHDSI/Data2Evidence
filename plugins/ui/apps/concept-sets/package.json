@@ -27,10 +27,10 @@
     "eslint": "^8.57.0",
     "jsdom": "^25.0.1",
     "typescript": "^5.2.2",
-    "vite": "^6.4.2",
+    "vite": "^6.4.6",
     "vite-plugin-css-injected-by-js": "^3.5.1",
     "vite-plugin-static-copy": "^3.1.6",
-    "vitest": "^4.0.18"
+    "vitest": "^4.1.11"
   },
   "dependencies": {
     "@d4l/web-components-library": "^3.20.2",
@@ -40,7 +40,7 @@
     "@mui/icons-material": "^5.8.3",
     "@mui/material": "^5.8.3",
     "@portal/components": "^1.0.0",
-    "axios": "^1.13.4",
+    "axios": "^1.22.0",
     "classnames": "^2.5.1",
     "material-react-table": "^2.9.2",
     "react": "^18.2.0",

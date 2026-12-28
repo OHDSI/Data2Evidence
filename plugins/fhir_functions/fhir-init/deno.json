@@ -10,7 +10,7 @@
     "emitDecoratorMetadata": true
   },
   "imports": {
-    "axios": "npm:axios@1.7.7",
+    "axios": "npm:axios@1.22.0",
     "./src/seed": "./src/seed.ts",
     "./src/env": "./src/env.ts",
     "./src/api/DbCredentialsAPI": "./src/api/DbCredentialsAPI.ts",

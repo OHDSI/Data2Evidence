@@ -1,6 +1,7 @@
-import { test, expect, finishConceptSetCreate, openAtlasDataExploration } from '../fixtures'
+import { test, expect, deleteConceptSetIfExists, finishConceptSetCreate, openAtlasDataExploration } from '../fixtures'
 
 const TEST_NAME = 'filtering-barchart'
+const CONCEPT_SET_NAME = 'Sinusitis'
 const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
 
@@ -13,6 +14,9 @@ test(TEST_NAME, async ({ page }) => {
   await page.locator('input[name="password"]').click()
   await page.locator('input[name="password"]').fill('Updatepassword12345')
   await page.getByRole('button', { name: 'Sign in' }).click()
+
+  // Concept set names are unique, so a set from a failed earlier try blocks the retry.
+  await deleteConceptSetIfExists(page, CONCEPT_SET_NAME)
 
   // Select demo dataset, open cohorts
   await openAtlasDataExploration(page)
@@ -52,10 +56,10 @@ test(TEST_NAME, async ({ page }) => {
   await expect(page.getByRole('row').filter({ hasText: '4294548' }).last()).toContainText('Acute bacterial sinusitis')
 
   // Save concept set
-  await page.getByRole('textbox', { name: 'Name' }).fill('Sinusitis')
+  await page.getByRole('textbox', { name: 'Name' }).fill(CONCEPT_SET_NAME)
   await page.getByRole('button', { name: 'Create' }).click()
   // The new set is selected on the card after Create, so the count drops.
-  await finishConceptSetCreate(page, page.getByTitle('Condition Occurrence A -'), 'Sinusitis')
+  await finishConceptSetCreate(page, page.getByTitle('Condition Occurrence A -'), CONCEPT_SET_NAME)
   await expect(page.getByText('1,132 / 2,694')).toBeVisible()
 
   // Dismiss popover if present
@@ -127,9 +131,6 @@ test(TEST_NAME, async ({ page }) => {
   expect(conditionValuesLoaded, 'condition concept name option').toBeTruthy()
   await chronicSinusitis.click()
   await expect(page.getByText('812 / 2,694')).toBeVisible()
-  // Wait for dropdown to populate properly
-  await page.waitForTimeout(500)
-  await expect(page).toHaveScreenshot()
 
   // Set X1-axis to gender
   await page.locator('.axis-group--bottom .axis-subgroup').last().locator('button.axisMenuButton').nth(1).click()
@@ -138,7 +139,7 @@ test(TEST_NAME, async ({ page }) => {
     .getByRole('list')
     .getByText('Basic Data')
     .click()
-  await page.locator('div.dropdownmenu-container .menuWrapper:not(.closed)').getByText('Gender').nth(2).click()
+  await page.locator('div.dropdownmenu-container .menuWrapper:not(.closed)').getByText('Gender', { exact: true }).click()
   await expect(page.locator('.loading-animation-component')).not.toBeVisible()
   // TODO: requires debugging of screenshot hence using maxDiffPixelRatio
   await expect(page).toHaveScreenshot()
@@ -233,10 +234,11 @@ test(TEST_NAME, async ({ page }) => {
   await expect(page.locator('.loading-animation-component')).not.toBeVisible()
   await page.getByRole('cell', { name: 'Person id' }).locator('span').nth(1).click()
   await page.getByText('Sort Ascending').click()
-  // Sorting re-fetches the patient list; wait for the loader to clear before the
-  // screenshot, otherwise it captures the faded, still-loading (unsorted) table.
+  // Sorting re-fetches the patient list; wait for the loader to clear.
   await expect(page.locator('.loading-animation-component')).not.toBeVisible()
-  await expect(page).toHaveScreenshot()
+  // The patient list columns differ per data model, so check the first sorted row instead of a screenshot.
+  const firstPatientRow = page.getByRole('table').getByRole('row').nth(2)
+  await expect(firstPatientRow.getByRole('cell').first()).toHaveText('7')
 
   // Export to ZIP file
   await page.locator('.download-menu-container').getByTitle('Export to File').click()

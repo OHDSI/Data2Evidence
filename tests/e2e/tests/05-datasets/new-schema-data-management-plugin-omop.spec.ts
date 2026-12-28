@@ -1,4 +1,4 @@
-import { test, expect, openAdminPortalFromAtlas } from '../fixtures'
+import { test, expect, openAdminPortalFromAtlas, selectDemoDatabase } from '../fixtures'
 import { MINUTE_2, MINUTE_5 } from '../const'
 
 const TEST_NAME = 'dataset-new-schema-data-management-plugin-omop'
@@ -6,7 +6,7 @@ const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
 const randomString = 'tsdmomop' + Math.random().toString(36).substring(2, 10)
 
-test(TEST_NAME, async ({ page }) => {
+test(TEST_NAME, async ({ page, target }) => {
   await page.goto('/d2e/portal')
   await page.locator('input[name="identifier"]').click()
   await page.locator('input[name="identifier"]').fill('admin')
@@ -24,16 +24,14 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('combobox', { name: 'Data source category' }).click()
   await page.getByRole('option', { name: 'OMOP', exact: true }).click()
   await page.getByRole('radio', { name: 'Create new schema' }).check()
-  await page.getByRole('combobox', { name: 'Database', exact: true }).click()
-  await page.getByRole('option', { name: 'demo_database-postgres' }).click()
+  await selectDemoDatabase(page)
   // Uncheck the "Use default result schema name" checkbox to enable custom input
   await page.getByRole('checkbox', { name: /use default result schema name/i }).uncheck()
   await page.getByRole('textbox', { name: 'Result Schema Name' }).fill(`result_schema_${randomString}`)
   await page.getByRole('combobox', { name: 'Data model option', exact: true }).click()
   await page.getByRole('option', { name: 'omop5-4 [data_management_plugin]' }).click()
   await page.getByRole('combobox', { name: 'Data exploration configuration' }).click()
-  await page.getByRole('option', { name: 'OMOP', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Data source code' }).click()
+  await page.getByRole('option', { name: target.paConfigName, exact: true }).click()
   await page.getByRole('textbox', { name: 'Data source code' }).fill(randomString)
   await page.getByRole('dialog', { name: 'Add data source' }).getByRole('button', { name: 'Add data source' }).click()
   // Close the "Dataset Created" notification dialog
