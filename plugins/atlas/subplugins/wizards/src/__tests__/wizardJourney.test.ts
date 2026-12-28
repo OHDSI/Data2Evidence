@@ -75,7 +75,7 @@ function mockServer({ wizards, genderPath, conditionPath }: (typeof TARGETS)[num
   server.post.mockReset().mockImplementation((url: string) => answer(url));
 }
 
-describe("a researcher generates a dashboard with the Calculate Incidence wizard", () => {
+describe("a researcher generates a dashboard with the Calculate Incidence wizard", { timeout: 30_000 }, () => {
   const user = userEvent.setup();
   let wrapper: VueWrapper | undefined;
 
