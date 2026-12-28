@@ -51,6 +51,8 @@ export default defineConfig(({ command }) => ({
       entry: './src/main.ts',
       formats: ['system'],
       fileName: 'index',
+      // Atlas loads style.css next to the entry; Vite 6 would name it index.css.
+      cssFileName: 'style',
     },
     rollupOptions: {
       external: ['vue'],
