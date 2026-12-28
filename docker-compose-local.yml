@@ -51,7 +51,7 @@ services:
       - 25432:5432
       - 25433:5433
       - 33000:33000
-      - 8094:8094
+      - 127.0.0.1:8094:8094
     volumes:
       - trex:/usr/src/data  # Persist plugins and cache data - must match PLUGINS_PATH
       - flows-dev:/usr/src/flows-dev

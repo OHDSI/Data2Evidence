@@ -244,11 +244,12 @@ export class WebApiSourceService {
   //
   // trexsql reports whether the cache file exists and is attached; the flow run this
   // portal started (in-memory, so lost on restart) only adds whether a build is in
-  // flight or failed. If trexsql cannot be asked, a completed run stands in for it.
+  // flight or failed. Only a live check can confirm an attachment.
   // The file checked is the one refreshCache builds, not the row's cache_id, which
   // can differ (see JobPluginsApi.createCacheFlowRun).
   async getCacheStatus(datasetId: string, authToken?: string): Promise<{
     ready: boolean
+    cacheStatusAvailable: boolean
     cacheExists: boolean
     cacheAttached: boolean
     lastModified: number | null
@@ -263,18 +264,19 @@ export class WebApiSourceService {
     let file: { cacheExists: boolean; cacheAttached: boolean; lastModified?: number | null } | null = null
     try {
       file = await this.webApiSourceApi.getCacheFileStatus(datasetId, sanitizeIdForCacheId(datasetId), authToken)
-    } catch (error) {
-      this.logger.warn(`trexsql cache status unreadable for ${datasetId}: ${error}`)
+    } catch {
+      this.logger.warn(`trexsql cache status unreadable for ${datasetId}`)
     }
 
-    const cacheExists = file ? !!file.cacheExists : runCompleted
-    const cacheAttached = file ? !!file.cacheAttached : runCompleted
+    const cacheExists = file?.cacheExists === true
+    const cacheAttached = file?.cacheAttached === true
     const fileModified = file?.cacheExists ? file.lastModified ?? null : null
     return {
+      cacheStatusAvailable: typeof file?.cacheExists === 'boolean' && typeof file?.cacheAttached === 'boolean',
       ready: cacheExists && cacheAttached && (state === null || runCompleted),
       cacheExists,
       cacheAttached,
-      lastModified: fileModified ?? (runCompleted ? run!.endTime : null),
+      lastModified: fileModified ?? (cacheExists && runCompleted ? run!.endTime : null),
       activeJobStatus: state,
       lastJobError: state === 'FAILED' ? `Cache flow run ${flowRunId} failed` : null,
     }
