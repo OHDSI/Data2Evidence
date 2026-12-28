@@ -653,8 +653,6 @@
   "FEATURE__CDM_DOWNLOAD": "CDM-Download",
   "FEATURE__CONCEPT_RECORD_COUNTS": "Konzept-Datensatzanzahlen",
   "FEATURE__CONCEPT_RECORD_COUNTS_DESCRIPTION": "Zeigt an, wie viele Datensätze und Patienten mit jedem Konzept in der Konzeptliste verknüpft sind (z. B. in der Konzeptzuordnung). Wenn deaktiviert, werden diese Zahlen ausgeblendet.",
-  "FEATURE__COHORT": "Kohortendefinitionen",
-  "FEATURE__COHORT_DESCRIPTION": "Aktiviert die Kohortenfunktion im Forscherportal, mit der Benutzer Kohortendefinitionen erstellen, ansehen und verwalten können.",
   "FEATURE__CONCEPTS": "Konzept",
   "FEATURE__CONCEPTS_DESCRIPTION": "Aktiviert den Konzept-Browser, mit dem Benutzer OMOP-Konzepte suchen und erkunden können.",
   "FEATURE__DASHBOARD": "Dashboard",

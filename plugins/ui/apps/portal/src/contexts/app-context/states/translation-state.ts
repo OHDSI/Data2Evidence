@@ -707,9 +707,6 @@ export const i18nDefault = {
     FLOW_RUN_NOTIFICATION_DIALOG__CLOSE: "Close",
     FLOW_RUN_NOTIFICATION_DIALOG__VIEW_FLOW_RUN: "View flow run",
     FLOW_RUN_NOTIFICATION_DIALOG__PROGRESS_MESSAGE: "You can monitor its progress in the jobs page.",
-    FEATURE__COHORT: "Cohort definitions",
-    FEATURE__COHORT_DESCRIPTION:
-      "Enables the Cohorts feature in the Researcher Portal, allowing users to build, view, and manage cohort definitions.",
     FEATURE__CONCEPTS: "Concept",
     FEATURE__CONCEPTS_DESCRIPTION: "Enables the Concept browser, allowing users to search and explore OMOP concepts.",
     FEATURE__DASHBOARD: "Dashboard",

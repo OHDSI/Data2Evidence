@@ -653,8 +653,6 @@
   "FEATURE__CDM_DOWNLOAD": "CDM 下载",
   "FEATURE__CONCEPT_RECORD_COUNTS": "概念记录计数",
   "FEATURE__CONCEPT_RECORD_COUNTS_DESCRIPTION": "显示概念列表中（例如在概念映射中）与每个概念关联的记录数和患者数。关闭后，这些计数将被隐藏。",
-  "FEATURE__COHORT": "队列定义",
-  "FEATURE__COHORT_DESCRIPTION": "在研究人员门户中启用队列功能，允许用户创建、查看和管理队列定义。",
   "FEATURE__CONCEPTS": "概念",
   "FEATURE__CONCEPTS_DESCRIPTION": "启用概念浏览器，允许用户搜索和浏览 OMOP 概念。",
   "FEATURE__DASHBOARD": "仪表盘",

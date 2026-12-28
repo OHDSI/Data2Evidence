@@ -72,7 +72,6 @@ describe("Feature flags page", () => {
       "Concept record counts",
       "Data exploration",
       "Admin-only sharing",
-      "Cohort definitions",
       "Wizard",
       "Dashboard",
       "Studies",
