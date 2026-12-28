@@ -89,7 +89,7 @@ const RunStrategusStudyDialog: FC<RunStrategusStudyDialogProps> = ({ study, open
       <Divider />
       <div className="run-strategus-study-dialog__content">
         <div className="run-strategus-study-dialog-selector">
-          <label htmlFor="dataset-select" className="study-page__dataset-label">
+          <label htmlFor="dataset-select">
             {getText(i18nKeys.RUN_STRATEGUS_DIALOG__SELECT_DATASET)}
           </label>
           <Select

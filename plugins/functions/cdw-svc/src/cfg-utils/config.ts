@@ -10,6 +10,7 @@ type CallBackInterface = connLib.CallBackInterface;
 import { Settings } from "../qe/settings/Settings";
 import * as utilsLib from "../utils/utils";
 import { Buffer } from "node:buffer";
+import { upsertUserDefaultConfigQuery } from "../../../_shared/alp-config-utils/src/utils/userDefaultConfigQuery.ts";
 
 const CONFIG_TYPES = {
   GLOBAL_SETTINGS: "HC/HPH/GLOBAL",
@@ -38,10 +39,10 @@ export class FfhConfig {
       WRITE_CONFIG:
         'INSERT INTO "ConfigDbModels_Config" ' +
         '("Id", "Version", "Status", "Name", "Type", "ParentId", "ParentVersion", "Creator", "Created", "Modifier", "Modified", "Data") ' +
-        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%t,%s,%t,TO_NCLOB(%s))",
+        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%t,%s,%t,%b)",
       UPDATE_CONFIG:
         'UPDATE "ConfigDbModels_Config" ' +
-        'SET "Name" = %s, "Data" = TO_NCLOB(%s), "Status" = %s, "ParentId" = %s, "ParentVersion" = %s, "Modifier" = %s, "Modified" = %t ' +
+        'SET "Name" = %s, "Data" = %b, "Status" = %s, "ParentId" = %s, "ParentVersion" = %s, "Modifier" = %s, "Modified" = %t ' +
         'WHERE "Id" = %s AND "Version" = %s',
       GET_NEW_VERSION:
         'SELECT TO_VARCHAR(COALESCE(max(TO_INTEGER("Version")),0)+1) as "Version" ' +
@@ -59,9 +60,7 @@ export class FfhConfig {
         'SELECT "Id", "Version" FROM "ConfigDbModels_Config" WHERE "ParentId" = %s and "ParentVersion" = %s',
       CLEAR_DEFAULT:
         'DELETE FROM "ConfigDbModels_UserDefaultConfig" WHERE "User" = %s AND "ConfigType" = %s',
-      SET_DEFAULT:
-        'UPSERT "ConfigDbModels_UserDefaultConfig" ' +
-        '("User", "ConfigType", "ConfigId", "ConfigVersion") VALUES (%s,%s,%s,%s) WITH PRIMARY KEY',
+      SET_DEFAULT: upsertUserDefaultConfigQuery(this.conn?.dialect),
       GET_DEFAULT:
         'SELECT "ConfigId" as "ConfigId", "ConfigVersion" as "ConfigVersion" ' +
         'FROM "ConfigDbModels_UserDefaultConfig" WHERE "User" = %s AND "ConfigType" = %s',
@@ -146,9 +145,6 @@ export class FfhConfig {
     params.push(settings.configId);
     params.push(settings.configVersion);
 
-    querySql = utilsLib.isXS2()
-      ? querySql.replace('"Data" = TO_NCLOB(%s)', '"Data" = %b')
-      : querySql;
     params.unshift(querySql); //insert at the beginning
     const queryObj = QueryObject.format.apply(this, params); //Pass array as set of arguments
 
@@ -201,10 +197,6 @@ export class FfhConfig {
         ? Buffer.from(JSON.stringify(config), "utf8")
         : JSON.stringify(config)
     );
-
-    querySql = utilsLib.isXS2()
-      ? querySql.replace("TO_NCLOB(%s)", "%b")
-      : querySql;
 
     params.unshift(querySql); //insert at the beginning
     const queryObj = QueryObject.format.apply(this, params); //Pass array as set of arguments

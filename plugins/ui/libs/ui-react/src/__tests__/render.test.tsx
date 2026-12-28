@@ -10,6 +10,7 @@ import { Skeleton } from "../components/Skeleton";
 import { Pagination } from "../components/Pagination";
 import { EmptyState } from "../components/EmptyState";
 import { PageCard } from "../components/PageCard";
+import { SideMenu } from "../components/SideMenu";
 import { Dialog } from "../components/Dialog";
 import { Menu } from "../components/Menu";
 import { Select } from "../components/Select";
@@ -85,6 +86,26 @@ describe("render smoke", () => {
     const card = container.querySelector(".d2e-page-card");
     expect(card?.classList.contains("extra")).toBe(true);
     expect(card?.textContent).toBe("Body");
+  });
+
+  it("renders a side menu, marks the selected item and reports selection", () => {
+    let selected = "";
+    mount(
+      <SideMenu
+        title="My account"
+        value="details"
+        onSelect={(v) => (selected = v)}
+        sections={[
+          { label: "Account", items: [{ value: "details", label: "Account details" }] },
+          { label: "Legal texts", items: [{ value: "terms", label: "Terms of use" }] },
+        ]}
+      />,
+    );
+    expect(screen.getByText("My account")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Account details" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: "Terms of use" }).getAttribute("aria-current")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Terms of use" }));
+    expect(selected).toBe("terms");
   });
 
   it("renders pagination with range and disables nav at bounds", () => {

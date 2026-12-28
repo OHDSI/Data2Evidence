@@ -66,7 +66,7 @@ export async function processRequest(
             connection,
             (err, results) => {
                 if (err) {
-                    return;
+                    return callback(err, null);
                 }
                 if (results?.data?.[0].valueCount) {
                     // fetch actual data if the count is less than the threshold, else return emtry array
@@ -77,7 +77,7 @@ export async function processRequest(
                             connection,
                             (err, results) => {
                                 if (err) {
-                                    return;
+                                    return callback(err, null);
                                 }
                                 callback(err, {
                                     results,

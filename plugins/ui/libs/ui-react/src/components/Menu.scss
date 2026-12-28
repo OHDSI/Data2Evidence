@@ -85,3 +85,8 @@
     text-overflow: ellipsis;
   }
 }
+
+// The Popover paper wraps the menu; MUI's default 4px radius would square its corners.
+.d2e-menu__paper.d2e-menu__paper {
+  border-radius: 8px;
+}

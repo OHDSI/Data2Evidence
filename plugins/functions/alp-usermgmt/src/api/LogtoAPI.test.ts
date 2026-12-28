@@ -1,7 +1,7 @@
 /**
  * Run: deno test --allow-env --no-check src/api/LogtoAPI.test.ts
  */
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertRejects } from '@std/assert'
 
 Deno.env.set('SERVICE_ROUTES', JSON.stringify({ idIssuerUrl: 'http://logto.test/oidc' }))
 Deno.env.set('IDP__BASE_URL', 'http://logto.test')
@@ -60,6 +60,8 @@ const fakeLogto = (opts: {
     if (method === 'POST' && path === '/api/roles/role-1/scopes') return json({}, 201)
     if (method === 'GET' && path === '/api/users/user-1/roles') return json(opts.userRoles ?? [])
     if (method === 'POST' && path === '/api/users/user-1/roles') return json({}, 201)
+    if (method === 'DELETE' && path === '/api/users/user-1') return new Response(null, { status: 204 })
+    if (method === 'DELETE' && path === '/api/users/gone') return json({ message: 'not found' }, 404)
     return json({ message: `unexpected ${method} ${path}` }, 500)
   }) as typeof fetch
 
@@ -176,6 +178,27 @@ Deno.test('ensureDatasetRole attaches every researcher scope in one call', async
     assertEquals(fake.count('GET /api/resources/res-1/scopes'), 1)
     assertEquals(fake.count('POST /api/roles/role-1/scopes'), 1)
     assertEquals((fake.posted['/api/roles/role-1/scopes'][0] as { scopeIds: string[] }).scopeIds.length, 5)
+  } finally {
+    fake.restore()
+  }
+})
+
+Deno.test('deleting a Logto user that is already gone succeeds', async () => {
+  const fake = fakeLogto({})
+  try {
+    const api = new LogtoAPI()
+    await api.deleteUser('user-1')
+    await api.deleteUser('gone')
+    assertEquals(fake.count('DELETE /api/users/gone'), 1)
+  } finally {
+    fake.restore()
+  }
+})
+
+Deno.test('deleting a Logto user still fails on other errors', async () => {
+  const fake = fakeLogto({})
+  try {
+    await assertRejects(() => new LogtoAPI().deleteUser('broken'))
   } finally {
     fake.restore()
   }

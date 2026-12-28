@@ -11,6 +11,7 @@ import QueryObject = qo.QueryObject;
 import { dataflowRequest } from "../../utils/DataflowMgmtProxy";
 import { FilterScopeQueryBuilder } from "../../utils/dataset-filter/filter-scope-query-builder";
 import { FilterQueryBuilder } from "../../utils/dataset-filter/query-builder";
+import { readJsonParam } from "../../utils/dataset-filter/request-params.ts";
 import {
     createCdmSqlAuditConnection,
     createCdmSqlAuditContext,
@@ -47,12 +48,7 @@ const DisplayDomainRequirements = {
 
 export async function getFilterScopes(req: IMRIRequest, res, next: any) {
     try {
-        const encodedDatasetsWithSchema =
-            req.query.datasetsWithSchema;
-
-        const datasetsWithSchema = JSON.parse(
-            decodeURIComponent(encodedDatasetsWithSchema)
-        );
+        const datasetsWithSchema = readJsonParam(req, "datasetsWithSchema");
 
         const databaseSchemaMap = createDatabaseSchemaMap(datasetsWithSchema);
         const schemaMappings = await getSchemaMappings(req);
@@ -128,17 +124,10 @@ export async function getDatabaseSchemaFilterResults(
     next: any
 ) {
     try {
-        const encodedDatasetsWithSchema =
-            req.query.datasetsWithSchema;
-
-        const datasetsWithSchema = JSON.parse(
-            decodeURIComponent(encodedDatasetsWithSchema)
-        );
-
-        const encodedFilterParams = req.query.filterParams;
-
-        const filterParams: IDatasetFilterParamsDto = JSON.parse(
-            decodeURIComponent(encodedFilterParams)
+        const datasetsWithSchema = readJsonParam(req, "datasetsWithSchema");
+        const filterParams: IDatasetFilterParamsDto = readJsonParam(
+            req,
+            "filterParams"
         );
 
         const databaseSchemaMap = createDatabaseSchemaMap(datasetsWithSchema);
@@ -250,7 +239,7 @@ const queryFilterScopes = async (
     const dbConnection = await getDatasetFilterDbConnection(databaseName, req);
 
     const queryobject = QueryObject.format(query);
-    var rangeResults = queryobject.executeQuery(dbConnection);
+    const { data: rangeResults } = await queryobject.executeQuery(dbConnection);
 
     const rangeResult = Object.fromEntries(
         Object.entries(rangeResults[0]).map<[string, number]>(([k, v]) => [
@@ -290,20 +279,11 @@ const filter = async (databaseName, schemas, dialect, filterParams, req) => {
 
     const queryobject = QueryObject.format(query);
 
-    let schemaResults: { schema_name: string; total_subjects: number }[];
-
-    await queryobject
-        .executeQuery(dbConnection)
-        .then((result) => {
-            schemaResults = result.data as {
-                schema_name: string;
-                total_subjects: number;
-            }[];
-        })
-        .catch((err) => {
-            logger.error("Failed to query data");
-            return err;
-        });
+    const { data } = await queryobject.executeQuery(dbConnection);
+    const schemaResults = data as {
+        schema_name: string;
+        total_subjects: number;
+    }[];
 
     return schemaResults.reduce<{
         [characterizationSchema: string]: {
@@ -392,7 +372,6 @@ const getDatabaseCredentials = () => {
     const all_database_credentials = JSON.parse(
         env.DATABASE_CREDENTIALS
     );
-    logger.info(all_database_credentials);
 
     let credentials = {};
 

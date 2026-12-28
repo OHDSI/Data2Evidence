@@ -1,4 +1,4 @@
-import { test, expect, openAdminPortalFromAtlas, openAtlasAccount, resetPortalSession } from '../fixtures'
+import { test, expect, openAdminPortalFromAtlas, resetPortalSession, signOut } from '../fixtures'
 import { randomInt } from 'crypto'
 
 test('test', async ({ page }) => {
@@ -21,8 +21,7 @@ test('test', async ({ page }) => {
   await page.getByTestId('dialog').getByText('User Admin').click()
   await page.getByRole('button', { name: 'Update' }).click()
   await expect(page.locator('tbody')).toContainText('ViewerAdminUser Admin')
-  await page.getByRole('link', { name: 'Account' }).click()
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
   await resetPortalSession(page)
   await page.locator('input[name="identifier"]').click()
   await page.locator('input[name="identifier"]').fill(roleName)
@@ -30,15 +29,9 @@ test('test', async ({ page }) => {
   await page.locator('input[name="password"]').fill('Updatepassword12345')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('link', { name: 'Data Sources' })).toBeVisible()
-  await openAtlasAccount(page, new RegExp(roleName, 'i'))
-  if (page.url().includes('/systemadmin/')) {
-    await page.getByRole('link', { name: 'Users' }).click()
-  } else {
-    await page.getByRole('button', { name: 'Switch to Admin portal' }).click()
-  }
+  await openAdminPortalFromAtlas(page, new RegExp(roleName, 'i'))
   await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible()
-  await page.getByRole('link', { name: 'Account' }).click()
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
   await resetPortalSession(page)
   await page.locator('input[name="identifier"]').click()
   await page.locator('input[name="identifier"]').fill('admin')

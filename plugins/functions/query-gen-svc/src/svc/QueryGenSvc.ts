@@ -26,7 +26,7 @@ export class QueryGenSvc {
         private settings: any,
         private placeholderTableMap: any,
         private pluginOptionalParams: any,
-        private censoringThreshold?: string,
+        private censoringThreshold?: number,
         private dialect?: string
     ) {}
     public async generateQuery(): Promise<QuerySvcResultType> {
@@ -610,7 +610,7 @@ export class QueryGenSvc {
 
         populationContext.queryString = populationContext.queryString.replace(
             "%(censoringThreshold)UNSAFE",
-            censoringThreshold
+            String(censoringThreshold)
         );
         let patientContextIdentifier = Utils.hasMultiRequest(nql)
             ? "PatientRequests"

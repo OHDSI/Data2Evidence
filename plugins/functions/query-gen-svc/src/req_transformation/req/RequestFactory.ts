@@ -4,7 +4,7 @@ import {InternalFilterRepresentation as IFR} from "./InternalFilterRepresentatio
 import {Config} from "../../qe/qe_config_interface/Config";
 
 export interface Request {
-    censoringThreshold: string;
+    censoringThreshold: number;
     parserContainers: ParserContainer[];
     parsedRequest: any[];
     parse();

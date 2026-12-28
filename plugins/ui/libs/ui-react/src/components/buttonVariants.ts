@@ -3,7 +3,9 @@ export const VARIANT_MAP = {
   secondary: { muiVariant: "outlined" },
   danger: { muiVariant: "text" },
   "danger-solid": { muiVariant: "contained" },
+  "danger-outlined": { muiVariant: "outlined" },
   positive: { muiVariant: "text" },
+  "positive-outlined": { muiVariant: "outlined" },
   ghost: { muiVariant: "text" },
 } as const;
 

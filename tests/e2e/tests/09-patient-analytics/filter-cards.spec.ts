@@ -139,9 +139,10 @@ test(TEST_NAME, async ({ browser }) => {
   await conditionOccConceptName.locator('div').nth(1).click()
   await conceptNameTextbox.fill('')
   await conceptNameTextbox.fill('abc')
-  await page.getByText('abc').click()
+  // exact: a random dataset id in the page can contain "abc" too
+  await page.getByText('abc', { exact: true }).click()
   const conditionOccuErrorBgcolor = await page
-    .getByText('abc')
+    .getByText('abc', { exact: true })
     .locator('..')
     .evaluate(el => window.getComputedStyle(el).backgroundColor)
   expect(conditionOccuErrorBgcolor).toBe('rgb(226, 49, 1)')
@@ -171,7 +172,7 @@ test(TEST_NAME, async ({ browser }) => {
   await page.waitForSelector('text=2,226 / 2,694', { state: 'visible' })
   // Step 10 - Reset filters
   await page.getByRole('button', { name: '↺' }).click()
-  await page.getByRole('button', { name: 'Reset' }).click()
+  await page.getByTestId('pa-reset-dialog-confirm-btn').click()
   await expect(page.getByText('Condition Occurrence A')).not.toBeVisible()
 
   // Step 12 - Basic data filter for gender
@@ -231,5 +232,5 @@ test(TEST_NAME, async ({ browser }) => {
 
   // Reset filters
   await page.getByRole('button', { name: '↺' }).click()
-  await page.getByRole('button', { name: 'Reset' }).click()
+  await page.getByTestId('pa-reset-dialog-confirm-btn').click()
 })

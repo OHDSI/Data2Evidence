@@ -96,6 +96,26 @@ export class WebApiSourceApi {
     return response.json()
   }
 
+  // trexsql's view of the cache file the flow wrote. It also attaches a cache that
+  // exists but is detached, e.g. after a restart.
+  async getCacheFileStatus(
+    sourceKey: string,
+    databaseCode: string,
+    authToken?: string
+  ): Promise<{ cacheExists: boolean; cacheAttached: boolean; lastModified?: number | null }> {
+    const params = new URLSearchParams({ databaseCode })
+    const url = `${this.baseUrl}/trexsql/${encodeURIComponent(sourceKey)}/cache/status?${params}`
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { ...this.buildHeaders(authToken), 'Accept': 'application/json' },
+    })
+    if (!response.ok) {
+      const errorText = await response.text()
+      throw new Error(`Failed to get trexsql cache status: ${response.status} ${errorText}`)
+    }
+    return response.json()
+  }
+
   async getSourceByKey(sourceKey: string, authToken?: string): Promise<ISourceInfo | null> {
     try {
       const sources = await this.getSources(authToken)

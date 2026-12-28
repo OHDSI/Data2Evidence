@@ -3,8 +3,8 @@ import {
   expect,
   acceptAtlasLicense,
   openAdminPortalFromAtlas,
-  openAtlasAccount,
-  resetPortalSession
+  resetPortalSession,
+  signOut
 } from '../fixtures'
 
 const TEST_NAME = 'researcher-request-dataset-access'
@@ -73,8 +73,7 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('textbox', { name: 'Password' }).fill('Updatepassword12345')
   userMayExist = true
   await page.getByRole('button', { name: 'Add' }).click()
-  await page.getByRole('link', { name: 'Account' }).click()
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
   await resetPortalSession(page)
 
   // Login as researcher
@@ -96,8 +95,7 @@ test(TEST_NAME, async ({ page }) => {
   await expect(page.getByTestId('access-badge')).toContainText('Pending access')
 
   // Login as admin and approve the request to dataset access
-  await openAtlasAccount(page, new RegExp(USERNAME, 'i'))
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
   await resetPortalSession(page)
   await page.locator('input[name="identifier"]').click()
   await page.locator('input[name="identifier"]').fill('admin')
@@ -123,8 +121,7 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('button', { name: 'Close', exact: true }).click()
 
   // Login as researcher and check that the dataset can be accessed
-  await page.getByRole('link', { name: 'Account' }).click()
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
   await resetPortalSession(page)
   await page.locator('input[name="identifier"]').click()
   await page.locator('input[name="identifier"]').fill(USERNAME)

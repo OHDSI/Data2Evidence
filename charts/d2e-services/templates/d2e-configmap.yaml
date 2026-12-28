@@ -30,6 +30,7 @@ data:
   PLUGINS_FLOW_CUSTOM_REPO_IMAGE_CONFIG: {{ .Values.config.PLUGINS_FLOW_CUSTOM_REPO_IMAGE_CONFIG | quote }}
   ACHILLES_THREAD_COUNT: {{ .Values.config.ACHILLES_THREAD_COUNT | quote }}
   EXCLUDE_ANALYSIS_IDS: {{ .Values.config.EXCLUDE_ANALYSIS_IDS | quote }}
+  HANA_MAX_ROWS: {{ .Values.config.HANA_MAX_ROWS | default 200000 | quote }}
   COHORT_CACHE_TTL_HOURS: {{ .Values.config.COHORT_CACHE_TTL_HOURS | default 24 | quote }}
   COHORT_CACHE_MAX_AGE_DAYS: {{ .Values.config.COHORT_CACHE_MAX_AGE_DAYS | default 30 | quote }}
   RESOURCE_UPLOAD_MAX_FILE_SIZE_MB: {{ .Values.config.RESOURCE_UPLOAD_MAX_FILE_SIZE_MB | default 25 | quote }}

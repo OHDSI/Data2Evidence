@@ -1,6 +1,9 @@
 {
   "workspace": [],
   "nodeModulesDir": "auto",
+  "tasks": {
+    "test:ci": "deno test --allow-read --allow-env --no-check --sloppy-imports ../_shared/alp-config-utils/src/utils/userDefaultConfigQuery.test.ts src"
+  },
   "compilerOptions": {
     "lib": ["deno.window"],
     "strict": false,
@@ -26,7 +29,7 @@
     "jsonwebtoken": "npm:jsonwebtoken@^9.0.0",
     "node-fetch": "npm:node-fetch@^2.6",
     "base64": "jsr:@std/encoding/base64",
-    "lodash": "npm:lodash@4.17.19",
+    "lodash": "npm:lodash@4.18.1",
     "../_shared/alp-base-utils/src/PostgresConnection": "../_shared/alp-base-utils/src/PostgresConnection.ts",
     "../_shared/alp-base-utils/src/EnvVarUtils": "../_shared/alp-base-utils/src/EnvVarUtils.ts",
     "../_shared/alp-base-utils/src/DBConnectionUtil": "../_shared/alp-base-utils/src/DBConnectionUtil.ts",
@@ -48,8 +51,6 @@
     "../_shared/alp-base-utils/src/QueryObject": "../_shared/alp-base-utils/src/QueryObject.ts",
     "../_shared/alp-base-utils/src/User": "../_shared/alp-base-utils/src/User.ts",
     "../_shared/alp-base-utils/src/helpers/hanaTranslation": "../_shared/alp-base-utils/src/helpers/hanaTranslation.ts",
-    "../_shared/alp-base-utils/src/helpers/translateHanaToDuckdb.test": "../_shared/alp-base-utils/src/helpers/translateHanaToDuckdb.test.ts",
-    "../_shared/alp-base-utils/src/helpers/translateHanaToPostgres.test": "../_shared/alp-base-utils/src/helpers/translateHanaToPostgres.test.ts",
     "./src/utils/trexConnection": "./src/utils/trexConnection.ts",
     "../_shared/alp-config-utils/src/utils/FFHConfig": "../_shared/alp-config-utils/src/utils/FFHConfig.ts",
     "../_shared/alp-config-utils/src/utils/mriConfigConnection": "../_shared/alp-config-utils/src/utils/mriConfigConnection.ts",
@@ -61,7 +62,7 @@
     "../_shared/alp-config-utils/src/types": "../_shared/alp-config-utils/src/types.ts",
     "../_shared/alp-config-utils/src/index": "../_shared/alp-config-utils/src/index.ts",
     "dotenv": "npm:dotenv@16.0.1",
-    "express": "npm:express@^4.18",
+    "express": "npm:express@4.22.3",
     "ts-node-dev": "npm:ts-node-dev@^2.0.0",
     "zod": "npm:zod@3.20.6",
     "./src/qe": "./src/qe.ts",

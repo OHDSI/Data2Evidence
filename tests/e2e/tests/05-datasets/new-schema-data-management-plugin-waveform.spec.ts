@@ -1,4 +1,4 @@
-import { test, expect, openAdminPortalFromAtlas } from '../fixtures'
+import { test, expect, openAdminPortalFromAtlas, openAtlasPortalFromAdmin } from '../fixtures'
 import { Page } from '@playwright/test'
 import { MINUTE_1, MINUTE_2, MINUTE_3, MINUTE_5, MINUTE_10 } from '../const'
 
@@ -161,8 +161,7 @@ test(TEST_NAME, async ({ page }) => {
   })
 
   await test.step('Open the waveform dataset in Data Exploration', async () => {
-    await page.getByRole('link', { name: 'Account' }).click()
-    await page.getByRole('button', { name: 'Switch to ATLAS' }).click()
+    await openAtlasPortalFromAdmin(page)
     await page.getByRole('link', { name: 'Data Exploration' }).click()
 
     const dataSource = page.getByTestId('explorations-datasource')

@@ -2,7 +2,6 @@ import { Connection as connLib } from "@alp/alp-base-utils";
 import ConnectionInterface = connLib.ConnectionInterface;
 import CallBackInterface = connLib.CallBackInterface;
 import {
-  QUERY,
   defaultPholderTableMap,
   defaultGuardedPholderTable,
   defaultInterfaceViewsPholderTableMap,
@@ -12,12 +11,8 @@ import {
   defaultTableTypePlaceholderMap,
 } from "./Defaults";
 import * as Utils from "./Utils";
+import { relationCountQuery } from "../catalogQueries.ts";
 export const DEFAULT_USER = "TEST_USER";
-
-function getQueryString(queryName) {
-  const query = QUERY[queryName];
-  return query;
-}
 
 export async function validateDBTable(
   connection: ConnectionInterface,
@@ -45,36 +40,22 @@ export async function validateDBTable(
     //   return resolve(returnObj);
     // }
 
-    const query = getQueryString("CHECK_TABLE");
-    let parameters;
-    if (connection.dialect === "hana") {
-      parameters = [
-        { value: schema },
-        { value: parsedName.tableName },
-        { value: schema },
-        { value: parsedName.tableName },
-      ];
-
-    } else { //duckdb
-      parameters = [
-        { value: connection.connection.__database },
-        { value: schema },
-        { value: parsedName.tableName },
-        { value: connection.connection.__database },
-        { value: schema },
-        { value: parsedName.tableName },
-      ];
-    }
-
+    const {
+      sql: query,
+      parameters,
+      countColumn: tableCountColumn,
+    } = relationCountQuery(
+      connection.dialect,
+      connection.connection?.__database,
+      schema,
+      parsedName.tableName
+    );
 
     connection.executeQuery(query, parameters, (err, result) => {
       if (err) {
         return reject(err);
       }
 
-      // Hana returns column name as TABLECOUNT but trex return as tableCount
-      const tableCountColumn =
-        connection.dialect === "hana" ? "TABLECOUNT" : "tableCount";
       let tableCount = 0;
       result.forEach((obj) => {
         tableCount = tableCount + obj[tableCountColumn];

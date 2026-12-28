@@ -19,6 +19,7 @@ _DAO_REGISTRY = {
     SupportedDatabaseDialects.DUCKDB: SqlAlchemyDao,
     SupportedDatabaseDialects.BIGQUERY: SqlAlchemyDao,
     SupportedDatabaseDialects.SNOWFLAKE: SqlAlchemyDao,
+    SupportedDatabaseDialects.DATABRICKS: SqlAlchemyDao,
     SupportedDatabaseDialects.TREX: TrexDao,
 }
 

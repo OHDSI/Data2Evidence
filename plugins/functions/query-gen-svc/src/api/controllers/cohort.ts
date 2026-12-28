@@ -9,6 +9,7 @@ import * as utilsLib from "@alp/alp-base-utils";
 import { bookmarkToIFRBackend } from "../../utils/formatter/BookmarkFormatter";
 import { updateIfrWithConcepts } from "../../utils/formatter/ConceptSetToConceptConverter";
 import { env } from "../../env";
+import { getCensoringThreshold } from "../../utils/censoringThreshold";
 
 const log = utilsLib.Logger.CreateLogger("query-gen-log");
 const { utils } = utilsLib;
@@ -214,10 +215,3 @@ function appendDialectSpecificQueries(query: string, dialect: string): string {
     return query;
 }
 
-function getCensoringThreshold(config: any): string {
-    // TODO: discuss where the censoring threshold should be stored
-    return utils.isNotNullOrEmpty(config.chartOptions.minCohortSize) &&
-        !Number.isNaN(Number(config.chartOptions.minCohortSize))
-        ? config.chartOptions.minCohortSize
-        : "10";
-}

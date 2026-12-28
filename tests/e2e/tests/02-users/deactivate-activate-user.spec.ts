@@ -1,4 +1,4 @@
-import { test, expect, openAdminPortalFromAtlas, openAtlasAccount, resetPortalSession } from '../fixtures'
+import { test, expect, openAdminPortalFromAtlas, openAtlasAccount, resetPortalSession, signOut } from '../fixtures'
 
 const TEST_NAME = 'deactivate-activate-user'
 const USERNAME = 'testuser'
@@ -41,8 +41,7 @@ test(TEST_NAME, async ({ page }) => {
   await page.reload()
   await expect(page.getByRole('row', { name: USERNAME })).toContainText('Inactive')
 
-  await page.getByRole('link', { name: 'Account' }).click()
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
   await resetPortalSession(page)
   await page.locator('input[name="identifier"]').click()
   await page.locator('input[name="identifier"]').fill(USERNAME)
@@ -66,8 +65,7 @@ test(TEST_NAME, async ({ page }) => {
   await page.reload()
   await expect(page.getByRole('row', { name: USERNAME })).not.toContainText('Inactive')
 
-  await page.getByRole('link', { name: 'Account' }).click()
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
   await resetPortalSession(page)
   await page.locator('input[name="identifier"]').click()
   await page.locator('input[name="identifier"]').fill(USERNAME)
@@ -75,8 +73,7 @@ test(TEST_NAME, async ({ page }) => {
   await page.locator('input[name="password"]').fill('J*%YqaKNbnqH@')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await openAtlasAccount(page, new RegExp(USERNAME, 'i'))
-  await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible()
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
 
   // Delete the user
   await resetPortalSession(page)

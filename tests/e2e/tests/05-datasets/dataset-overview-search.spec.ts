@@ -1,4 +1,4 @@
-import { test, expect, openAdminPortalFromAtlas } from '../fixtures'
+import { test, expect, openAdminPortalFromAtlas, openAtlasPortalFromAdmin } from '../fixtures'
 
 const TEST_NAME = 'dataset-overview-search'
 const SHOULD_SKIP = false
@@ -31,8 +31,7 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByTestId('button').click()
   await expect(page.getByTestId('snackbar-message')).toContainText('Changes saved')
 
-  await page.getByRole('link', { name: 'Account' }).click()
-  await page.getByRole('button', { name: 'Switch to ATLAS' }).click()
+  await openAtlasPortalFromAdmin(page)
   const search = page.getByRole('textbox', { name: 'Search' })
   const demoDataset = page.getByRole('button', { name: /Demo dataset.*Have access/ })
 

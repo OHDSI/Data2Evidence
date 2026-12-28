@@ -24,7 +24,7 @@ const NAME = `Status check ${RUN_ID}`
 const RENAMED = `Status renamed ${RUN_ID}`
 const COPY = `${RENAMED} (Copy)`
 
-const LIST_URL = '/d2e-webapi/cohortdefinition?source=pa'
+const LIST_URL = '/d2e-webapi/explorations'
 const STATUS = { ready: 'Ready', stale: 'Stale', notRun: 'Not run yet' }
 
 // Patient counts on Demo dataset, as in bookmark.spec.ts.
@@ -202,12 +202,13 @@ test('re-materialize shows Ready with the new count', async ({ page }) => {
   await expect(cardCount(page, NAME)).toHaveText(COUNT.monthOfBirthMale)
 
   await test.step('Check the cohort date in the list response', async () => {
-    const items = await (await listResponse).json()
-    const bookmark = items.find(item => item.bookmarkname === NAME)
-    const cohort = items.find(item => item.id === bookmark?.cohortDefinitionId && 'patientCount' in item)
-    expect(bookmark?.materializationStatus).toBe('ready')
-    expect(cohort).toBeDefined()
-    expect(new Date(cohort.createdOn).toISOString().slice(0, 10)).toBe(new Date().toISOString().slice(0, 10))
+    const body = await (await listResponse).json()
+    const exploration = body.explorations.find(item => item.bookmarkname === NAME)
+    expect(exploration?.materializationStatus).toBe('ready')
+    expect(exploration?.materializedCohort).toBeTruthy()
+    expect(new Date(exploration.materializedCohort.createdOn).toISOString().slice(0, 10)).toBe(
+      new Date().toISOString().slice(0, 10)
+    )
   })
 })
 

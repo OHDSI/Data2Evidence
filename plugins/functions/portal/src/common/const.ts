@@ -2,7 +2,7 @@ export const DATASET_QUERY_ROLES = ["researcher", "systemAdmin"] as const;
 export const DATASET_RESEARCHER_ROLE = "researcher";
 export const DATASET_SYSTEM_ADMIN_ROLE = "systemAdmin";
 export const VISIBILITY_STATUS = ["HIDDEN", "PUBLIC", "DEFAULT"];
-export const DATABASE_DIALECTS = ["postgres", "hana", "duckdb", "snowflake"];
+export const DATABASE_DIALECTS = ["postgres", "hana", "duckdb", "snowflake", "databricks"];
 export const CDM_SCHEMA_OPTIONS = [
   "create_cdm",
   "no_cdm",
@@ -50,7 +50,6 @@ export enum ATTRIBUTE_CONFIG_CATEGORIES {
 }
 
 export const PORTAL_REPOSITORY = "PORTAL_REPOSITORY";
-export const STUDIES_JSON_NAME = "studies.json";
 
 export enum ConfigTypes {
   OVERVIEW_DESCRIPTION = "overview-description",
@@ -66,6 +65,7 @@ export enum ConfigTypes {
   HEADER_IMAGE = "header-image",
   DATA_QUALITY_DESCRIPTION = "data-quality-description",
   DATA_QUALITY_DESCRIPTION_DISPLAY = "data-quality-description-display",
+  CUSTOM_FOOTER_LINKS = "custom-footer-links",
 }
 
 export const PUBLIC_CONFIG_TYPES = [
@@ -77,6 +77,7 @@ export const PUBLIC_CONFIG_TYPES = [
   ConfigTypes.PRIVACY_POLICY_DISPLAY,
   ConfigTypes.IMPRINT,
   ConfigTypes.IMPRINT_DISPLAY,
+  ConfigTypes.CUSTOM_FOOTER_LINKS,
 ];
 
 // Secret config types to be redacted

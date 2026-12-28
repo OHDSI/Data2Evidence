@@ -9,6 +9,7 @@ import * as utilsLib from "@alp/alp-base-utils";
 import { getConfigElement } from "../request_handler/RequestIterator";
 const log = utilsLib.Logger.CreateLogger("query-gen-log");
 const utils = utilsLib.utils;
+import { getCensoringThreshold } from "../../utils/censoringThreshold";
 import { bookmarkToIFRBackend } from "../../utils/formatter/BookmarkFormatter";
 import { updateIfrWithConcepts } from "../../utils/formatter/ConceptSetToConceptConverter";
 import { inclusionReportbasicDataConfig } from "../../utils/inclusionReport";
@@ -72,8 +73,11 @@ export async function generateQuery(req: IMRIRequest, res, next) {
 
         if (!ifrRequest) {
             if (queryType === "patientdetail") {
-                // for Patient list, IFRRequest is already created in UI, hence no need to use BookmarkFormatter
-                ifrRequest = JSON.parse(bookmarkInputStr);
+                // The patient list UI sends an IFR; stored bookmarks still need converting
+                const parsed = JSON.parse(bookmarkInputStr);
+                ifrRequest = parsed?.filter
+                    ? await bookmarkToIFRBackend(parsed)
+                    : parsed;
             } else {
                 // For the the other flows (i.e. except PatientListEndpoint & PluginEndpoint) where the IFRRequest should be created using the BookmarkFormatter
                 ifrRequest = await bookmarkToIFRBackend(bookmarkInputStr);
@@ -262,13 +266,6 @@ function assertIsArray(obj) {
     utilsLib.assert(Array.isArray(obj), "Expected an array");
 }
 
-function getCensoringThreshold(config: any): string {
-    // TODO: discuss where the censoring threshold should be stored
-    return utils.isNotNullOrEmpty(config.chartOptions.minCohortSize) &&
-        !Number.isNaN(Number(config.chartOptions.minCohortSize))
-        ? config.chartOptions.minCohortSize
-        : "10";
-}
 
 function enrichConfigWithBasicDataInteraction(
     config: any,
