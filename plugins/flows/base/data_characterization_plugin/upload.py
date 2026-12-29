@@ -41,7 +41,11 @@ ACHILLES_TABLES = {
 # Older Achilles versions don't export these.
 OPTIONAL_COLUMNS = {"is_default", "category"}
 
+# With the tables built from them: kept from the last upload until the new ones are published.
+REPORT_TABLES = [*ACHILLES_TABLES, "concept_hierarchy", "achilles_result_concept_count"]
+
 STAGING_SUFFIX = "_upload"
+PREVIOUS_SUFFIX = "_previous"
 CHUNK_ROWS = 10_000
 
 ACTIVE_STATES = [StateType.SCHEDULED, StateType.PENDING, StateType.RUNNING, StateType.PAUSED]
@@ -181,14 +185,50 @@ def insert_rows(dbdao, schema: str, table: str, types: dict, rows: list[tuple]):
     )
 
 
-def swap_statements(schema: str, existing: set[str]) -> list[str]:
-    """Replace each Achilles table by its loaded staging table."""
-    statements = []
-    for table in ACHILLES_TABLES:
-        if table in existing:
-            statements.append(f"DROP TABLE {schema}.{table}")
-        statements.append(f"ALTER TABLE {schema}.{table}{STAGING_SUFFIX} RENAME TO {table}")
-    return statements
+def existing_tables(dbdao, schema: str, suffix: str = "") -> list[str]:
+    return [t for t in REPORT_TABLES if dbdao.check_table_exists(schema, f"{t}{suffix}")]
+
+
+def execute_together(dbdao, statements: list[str]):
+    with dbdao._get_connection(autocommit=False) as connection:
+        for statement in statements:
+            dbdao.execute_sql(statement, con=connection)
+
+
+def publish_staging_tables(dbdao, schema: str):
+    """Put the loaded tables in place and set the previous results aside."""
+    execute_together(dbdao, [
+        *(f"ALTER TABLE {schema}.{table} RENAME TO {table}{PREVIOUS_SUFFIX}"
+          for table in existing_tables(dbdao, schema)),
+        *(f"ALTER TABLE {schema}.{table}{STAGING_SUFFIX} RENAME TO {table}"
+          for table in ACHILLES_TABLES),
+    ])
+
+
+def restore_previous_results(dbdao, schema: str):
+    """Undo publish_staging_tables, also after a killed run. Does nothing if none are set aside."""
+    previous = existing_tables(dbdao, schema, PREVIOUS_SUFFIX)
+    if not previous:
+        return
+    execute_together(dbdao, [
+        *(f"DROP TABLE {schema}.{table}" for table in existing_tables(dbdao, schema)),
+        *(f"ALTER TABLE {schema}.{table}{PREVIOUS_SUFFIX} RENAME TO {table}"
+          for table in previous),
+    ])
+
+
+@contextmanager
+def previous_results_kept(dbdao, schema: str):
+    """Drops the previous results when the steps in here succeed, and restores them otherwise."""
+    try:
+        yield
+        execute_together(dbdao, [
+            f"DROP TABLE {schema}.{table}{PREVIOUS_SUFFIX}"
+            for table in existing_tables(dbdao, schema, PREVIOUS_SUFFIX)
+        ])
+    except Exception:
+        restore_previous_results(dbdao, schema)
+        raise
 
 
 def drop_staging_tables(dbdao, schema: str):
@@ -208,6 +248,7 @@ def load_achilles_tables(
     if not is_safe_schema_name(schema):
         raise ValueError(f"Unsafe schema name: {schema}")
     drop_staging_tables(dbdao, schema)
+    restore_previous_results(dbdao, schema)
     try:
         for table in ACHILLES_TABLES:
             staging = f"{table}{STAGING_SUFFIX}"
@@ -219,10 +260,7 @@ def load_achilles_tables(
                     count += len(rows)
             logger.info(f"Loaded {count} rows for {schema}.{table}")
         check_token_lasts()
-        existing = {t for t in ACHILLES_TABLES if dbdao.check_table_exists(schema, t)}
-        with dbdao._get_connection(autocommit=False) as connection:
-            for statement in swap_statements(schema, existing):
-                dbdao.execute_sql(statement, con=connection)
+        publish_staging_tables(dbdao, schema)
     except Exception:
         drop_staging_tables(dbdao, schema)
         raise

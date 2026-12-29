@@ -20,6 +20,8 @@ from .upload import (
     downloaded_files,
     find_vocabulary,
     load_achilles_tables,
+    previous_results_kept,
+    restore_previous_results,
     save_used_vocabulary,
     wait_for_earlier_loads,
 )
@@ -227,7 +229,7 @@ def load_uploaded_results(options: DCUploadOptionsType, flow_run_id: str, logger
         ) as folder:
             # In here, so the stored files are also deleted when the wait fails.
             wait_for_earlier_loads(flow_run_id, options.datasetId, logger)
-            # Before the swap: without a vocabulary the later steps fail, and the old results are gone.
+            # Before the load, so that a missing vocabulary is found early.
             vocab_schema = find_vocabulary(dbdao, vocab_schemas, logger)
             save_used_vocabulary(flow_run_id, vocab_schema)
             if not dbdao.check_schema_exists(schema):
@@ -235,20 +237,22 @@ def load_uploaded_results(options: DCUploadOptionsType, flow_run_id: str, logger
             load_uploaded_tables(dbdao, schema, folder, options.upload.tables)
     else:
         wait_for_earlier_loads(flow_run_id, options.datasetId, logger)
+        restore_previous_results(dbdao, schema)
         vocab_schema = find_vocabulary(dbdao, vocab_schemas, logger)
         save_used_vocabulary(flow_run_id, vocab_schema)
 
-    # Not owned, so that a failure here doesn't drop the uploaded tables.
-    create_results_schema(
-        schema,
-        vocab_schema,
-        dbdao,
-        logger,
-        use_trex_connection=True,
-        owns_results_schema=False,
-    )
-    execute_concept_record_count(schema, vocab_schema, dbdao, logger)
-    PortalServerAPI().register_uploaded_dc_results(options.datasetId, vocab_schema)
+    with previous_results_kept(dbdao, schema):
+        # Not owned, so that a failure here doesn't drop the uploaded tables.
+        create_results_schema(
+            schema,
+            vocab_schema,
+            dbdao,
+            logger,
+            use_trex_connection=True,
+            owns_results_schema=False,
+        )
+        execute_concept_record_count(schema, vocab_schema, dbdao, logger)
+        PortalServerAPI().register_uploaded_dc_results(options.datasetId, vocab_schema)
     clear_webapi_results_cache(options, flow_run_id, logger)
 
 

@@ -5,7 +5,11 @@ import duckdb
 import pytest
 
 from data_characterization_plugin.types import AchillesTableLocation
-from data_characterization_plugin.upload import ACHILLES_TABLES, load_achilles_tables
+from data_characterization_plugin.upload import (
+    ACHILLES_TABLES,
+    load_achilles_tables,
+    previous_results_kept,
+)
 
 logger = logging.getLogger(__name__)
 SCHEMA = "main"
@@ -102,3 +106,29 @@ def test_a_failed_upload_keeps_the_old_results(dao, tmp_path):
         load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
     assert dao.query("SELECT count_value FROM achilles_results WHERE analysis_id = 1") == [(100000,)]
     assert tables_in(dao) == list(ACHILLES_TABLES)
+
+
+def test_a_failure_after_the_load_restores_the_old_results(dao, tmp_path):
+    write_files(tmp_path)
+    load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
+    dao.query("CREATE TABLE concept_hierarchy AS SELECT 'old' AS source")
+    (tmp_path / "achilles_results.csv").write_text(RESULTS.replace("1e+05", "7"))
+
+    def publish(fail):
+        load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
+        with previous_results_kept(dao, SCHEMA):
+            dao.query("CREATE TABLE concept_hierarchy AS SELECT 'new' AS source")
+            if fail:
+                raise RuntimeError("Atlas can't be reached")
+
+    def shown():
+        assert not dao.query("SELECT 1 FROM information_schema.tables WHERE table_name LIKE '%_previous'")
+        return dao.query(
+            "SELECT count_value, source FROM achilles_results, concept_hierarchy WHERE analysis_id = 1"
+        )
+
+    with pytest.raises(RuntimeError):
+        publish(fail=True)
+    assert shown() == [(100000, "old")]
+    publish(fail=False)
+    assert shown() == [(7, "new")]
