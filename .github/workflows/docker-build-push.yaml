@@ -888,7 +888,7 @@ jobs:
             GIT_COMMIT_ARG=${{ github.sha }}
             BUILD_TYPE=OSS
             PLUGINS_FEED=${{ needs.setup.outputs.is_release_push == 'true' && 'stable' || 'd2e' }}
-            TREXSQL_REF=0.5.0-beta.3@sha256:30016005a6cb0b1e841dcff3eea4a03950bdbd68f36baedd9409f4c005b8cc62
+            TREXSQL_REF=0.5.0-beta.4@sha256:19daa9cdf397dcffd135e0084d8b71a656f9894b3a409664ce4c6a47fc386941
           secrets: |
             "PLUGINS_REGISTRY=${{ secrets.PLUGINS_REGISTRY }}"
 

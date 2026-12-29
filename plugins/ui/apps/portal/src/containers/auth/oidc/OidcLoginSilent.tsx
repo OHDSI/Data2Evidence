@@ -22,7 +22,7 @@ interface OidcLoginSilentProps {
   onReady?: () => void;
 }
 
-let firstTimeLoggedIn = false;
+let lastSubject: string | undefined;
 let bootstrapSettled = false;
 let bootstrapFailed = false;
 let lastAttemptedAccessTokenIat: number | null | undefined = null;
@@ -36,23 +36,22 @@ export const OidcLoginSilent: FC<OidcLoginSilentProps> = ({ onReady }) => {
   useDisclaimerHook();
 
   const loggedIn = useCallback(
-    async (idpUserId: string, isFirstLogin: boolean) => {
+    async (idpUserId: string, isFirstLogin: boolean, federated: boolean) => {
       try {
-        // `sync:true` grants entitlements (e.g. the PhysioNet dataset-researcher role) in Logto.
         let userGroups = await api.userMgmt.getUserGroupList(idpUserId, true);
-        setUserGroup(idpUserId, userGroups);
-
-        // On a first login the response derives from the caller's pre-grant token (role source = logto),
-        // so it doesn't yet reflect the grant. Refresh + re-fetch, bounded, until the fresh mint shows it.
-        if (isFirstLogin && !hasPortalAccess(userGroups)) {
-          for (let attempt = 0; attempt < MAX_REFRESH_ATTEMPTS && !hasPortalAccess(userGroups); attempt++) {
+        // A database-backed response can already show a federated grant while
+        // WebAPI still sees the pre-sync token. Renew before publishing access.
+        if (isFirstLogin) {
+          for (let attempt = 0; attempt < MAX_REFRESH_ATTEMPTS; attempt++) {
+            if (hasPortalAccess(userGroups) && !(federated && attempt === 0)) break;
             if (attempt > 0) await new Promise<void>((resolve) => setTimeout(resolve, REFRESH_RETRY_DELAY_MS));
-            await refreshAuthToken();
+            const renewed = await refreshAuthToken();
+            if (federated && !renewed) throw new Error("Federated token renewal failed");
             lastAttemptedAccessTokenIat = ((await getOidcTokenPayload()) as { iat?: number } | undefined)?.iat;
             userGroups = await api.userMgmt.getUserGroupList(idpUserId, true);
-            setUserGroup(idpUserId, userGroups);
           }
         }
+        setUserGroup(idpUserId, userGroups);
 
         await api.userMgmt.syncWebApiRoles().catch((err) => console.warn("WebAPI role sync failed", err));
       } catch (err: any) {
@@ -65,6 +64,7 @@ export const OidcLoginSilent: FC<OidcLoginSilentProps> = ({ onReady }) => {
     [navigate, setUserGroup, clearUser]
   );
 
+  const federated = Boolean((accessTokenPayload as { idp_provider?: string } | undefined)?.idp_provider);
   const accessTokenIat = (accessTokenPayload as { iat?: number } | undefined)?.iat;
 
   useEffect(() => {
@@ -73,14 +73,14 @@ export const OidcLoginSilent: FC<OidcLoginSilentProps> = ({ onReady }) => {
 
     const idpUserId = idTokenPayload?.[subProp];
     const isNewToken = accessTokenIat !== lastAttemptedAccessTokenIat;
-    const needsSync = idpUserId && isNewToken;
+    const needsSync = idpUserId && (isNewToken || lastSubject !== idpUserId);
 
     if (needsSync) {
-      const isFirstLogin = !firstTimeLoggedIn || bootstrapFailed;
-      firstTimeLoggedIn = true;
+      const isFirstLogin = lastSubject !== idpUserId || bootstrapFailed;
+      lastSubject = idpUserId;
       bootstrapFailed = false;
       lastAttemptedAccessTokenIat = accessTokenIat;
-      loggedIn(idpUserId, isFirstLogin).finally(() => {
+      loggedIn(idpUserId, isFirstLogin, federated).finally(() => {
         bootstrapSettled = true;
         onReady?.();
       });
@@ -90,7 +90,7 @@ export const OidcLoginSilent: FC<OidcLoginSilentProps> = ({ onReady }) => {
     if (bootstrapSettled) {
       onReady?.();
     }
-  }, [idToken, idTokenPayload, accessTokenIat, loggedIn, onReady]);
+  }, [idToken, idTokenPayload, accessTokenIat, federated, loggedIn, onReady]);
 
   return null;
 };

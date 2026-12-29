@@ -111,9 +111,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: npm install
+      - name: Install locked CLI and test DB dependencies
         if: success() || failure()
-        run: npm install
+        run: npm ci
 
       - name: Download UI package tarball
         if: inputs.ui_from_artifact
@@ -340,9 +340,7 @@ jobs:
 
       - name: Setup Test DB
         run: |
-          PGPASSWORD=$(echo $(docker exec d2e-trex printenv DEMO__DB_PASSWORD))
-          yarn --prefer-offline
-          yarn inittestdb-pg
+          PGPASSWORD=$(docker exec d2e-trex printenv DEMO__DB_PASSWORD) npm run inittestdb-pg
 
       - name: Install dependencies in backend integration tests
         run: |

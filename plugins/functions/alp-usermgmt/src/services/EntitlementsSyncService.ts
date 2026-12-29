@@ -1,3 +1,4 @@
+import { federationResource } from './FederationResource'
 import { Container, Service } from 'typedi'
 import jwt from 'jsonwebtoken'
 import { createLogger } from '../Logger'
@@ -43,12 +44,14 @@ export class EntitlementsSyncService {
     if (!env.USERMGMT_ENTITLEMENTS_SYNC_ENABLED) {
       return null
     }
-    if (!env.USERMGMT_ENTITLEMENTS_PHYSIONET_BASE_URL) {
+    const direct = Boolean(env.PHYSIONET_DIRECT_ISSUER)
+    if (direct && jwtClaims.idp_provider !== 'physionet') return null
+    if (!direct && !env.USERMGMT_ENTITLEMENTS_PHYSIONET_BASE_URL) {
       return null
     }
     const claims = jwtClaims as Record<string, unknown>
     let physionetToken = claims[env.USERMGMT_ENTITLEMENTS_TOKEN_CLAIM] as string | undefined
-    if (!physionetToken) {
+    if (!direct && !physionetToken) {
       const refreshToken = claims[env.USERMGMT_ENTITLEMENTS_REFRESH_TOKEN_CLAIM] as string | undefined
       if (refreshToken) {
         physionetToken = await this.exchangeRefreshToken(refreshToken).catch(err => {
@@ -57,7 +60,7 @@ export class EntitlementsSyncService {
         })
       }
     }
-    if (!physionetToken) {
+    if (!direct && !physionetToken) {
       // user wasn't federated via PhysioNet, or we have neither a usable access
       // token nor a redeemable refresh token; nothing to do
       this.logger.info(`[Entitlements] no PhysioNet token for ${idpUserId}; skipping`)
@@ -98,7 +101,9 @@ export class EntitlementsSyncService {
 
       let isGrant = false
       try {
-        isGrant = await this.checkDatasetAccess(physionetToken, mapped.slug, mapped.version)
+        isGrant = direct
+          ? await directDatasetAccess(idpUserId, mapped)
+          : await this.checkDatasetAccess(physionetToken!, mapped.slug, mapped.version)
       } catch (err) {
         this.logger.warn(
           `[Entitlements] check failed for ${dataset.token_dataset_code} (${mapped.slug}/${mapped.version}): ${err}; skipping`,
@@ -329,4 +334,13 @@ export class EntitlementsSyncService {
     }
     return group
   }
+}
+
+export async function directDatasetAccess(userId: string, { slug, version }: DatasetMapping): Promise<boolean> {
+  const query = new URLSearchParams({ slug, version }).toString()
+  const result = await federationResource('physionet', userId, query)
+  if (result.status === 404) return false
+  const decision = (result.data as { has_access?: unknown })?.has_access
+  if (typeof decision !== 'boolean') throw new Error('Invalid PhysioNet response')
+  return decision
 }

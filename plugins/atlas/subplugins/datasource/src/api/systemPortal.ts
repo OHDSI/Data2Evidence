@@ -42,9 +42,10 @@ export interface DatasetAttribute {
 
 export interface DatasetListItem {
   id: string
-  type: string
+  schemaOption?: string | null
+  type: string | null
   visibilityStatus: string
-  dataModel: string
+  dataModel: string | null
   studyDetail?: {
     name?: string
     summary?: string
@@ -54,10 +55,15 @@ export interface DatasetListItem {
   attributes?: DatasetAttribute[]
 }
 
-// The Data Sources overview shows only WebAPI ("webapi") and HANA
-// ("hana__omop" / "hana__non_omop") datasets — not source/fhir/study/etc.
+// No CDM datasets can have a null type, so use the explicit schema option.
+export function isNoCdmDataset(d: DatasetListItem): boolean {
+  return d.schemaOption === 'no_cdm'
+}
+
+// The Data Sources overview shows only WebAPI ("webapi"), HANA
+// ("hana__omop" / "hana__non_omop") and No CDM datasets — not source/fhir/study/etc.
 export function isOverviewDataset(d: DatasetListItem): boolean {
-  return d.type === 'webapi' || (d.type?.startsWith('hana') ?? false)
+  return d.type === 'webapi' || (d.type?.startsWith('hana') ?? false) || isNoCdmDataset(d)
 }
 
 function onlyOverviewDatasets(list: DatasetListItem[]): DatasetListItem[] {

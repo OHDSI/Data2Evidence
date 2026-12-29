@@ -9,7 +9,7 @@
   var TREX_BASE = "/trex/auth/v1";
   var AUTHORIZE_PATH = "/trex/oidc/oauth2/authorize";
   var FALLBACK_RETURN = "/atlas/";
-  var LABELS = { logto: "Logto" };
+  var LABELS = { logto: "Logto", physionet: "PhysioNet", entra: "Microsoft Entra ID", entra_external: "Microsoft Entra External ID" };
   var MESSAGES = {
     no_account: "No D2E account is linked to this sign-in. Ask your administrator.",
     account_disabled: "This account is deactivated.",

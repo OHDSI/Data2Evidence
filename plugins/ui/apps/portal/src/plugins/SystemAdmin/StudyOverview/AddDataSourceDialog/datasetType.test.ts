@@ -51,4 +51,38 @@ describe("filterCreatableDataModels", () => {
       "custom [custom-flow]",
     ]);
   });
+
+  describe("by database", () => {
+    const all = [
+      "omop5-4 [omop_cdm_plugin]",
+      "omop5-4 [hana_load_plugin]",
+      "omop5-4 [data_management_plugin]",
+      "waveform [data_management_plugin]",
+      "custom [custom-flow]",
+    ];
+
+    it("offers no HANA-only models for Postgres", () => {
+      expect(filterCreatableDataModels(all, true, "postgres")).toEqual([
+        "omop5-4 [omop_cdm_plugin]",
+        "omop5-4 [data_management_plugin]",
+      ]);
+    });
+
+    it("offers only HANA-capable models for HANA", () => {
+      expect(filterCreatableDataModels(all, true, "hana")).toEqual([
+        "omop5-4 [hana_load_plugin]",
+        "omop5-4 [data_management_plugin]",
+      ]);
+      expect(filterCreatableDataModels(all, false, "hana")).toEqual([
+        "omop5-4 [hana_load_plugin]",
+        "omop5-4 [data_management_plugin]",
+        "waveform [data_management_plugin]",
+        "custom [custom-flow]",
+      ]);
+    });
+
+    it("offers only omop_cdm_plugin models for other databases", () => {
+      expect(filterCreatableDataModels(all, true, "databricks")).toEqual(["omop5-4 [omop_cdm_plugin]"]);
+    });
+  });
 });

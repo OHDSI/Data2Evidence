@@ -252,13 +252,13 @@ export async function selectDataModelConfig(page: Page) {
   await loaded
 }
 
-/** In the Add data source dialog, selects the target's demo database; a HANA database also needs Type OMOP. */
+/** In the Add data source dialog, selects the target's demo database; a HANA database must stay on Type OMOP. */
 export async function selectDemoDatabase(page: Page) {
-  await page.getByRole('combobox', { name: 'Databases' }).click()
+  await page.getByRole('combobox', { name: 'Database', exact: true }).click()
   await page.getByRole('option', { name: `${defaultTarget.databaseCode}-${defaultTarget.name}`, exact: true }).click()
   if (defaultTarget.name === 'hana') {
-    await page.getByRole('combobox', { name: 'Type', exact: true }).click()
-    await page.getByRole('option', { name: 'OMOP', exact: true }).click()
+    // The dialog pre-selects OMOP, and the combobox's name then reads "Type OMOP".
+    await expect(page.getByRole('combobox', { name: /^Type\b/ })).toHaveText('OMOP')
   }
 }
 

@@ -31,11 +31,16 @@ export function skipReason(names: string[]): string {
 
 // ---- login --------------------------------------------------------------------
 
-/**
- * Sign in with username/password through Logto's own form, reached via trex's "Sign in with
- * Logto" (federated mode) — never trex's native password form.
- */
-export async function loginViaUI(page: Page, username: string, password: string): Promise<void> {
+// Direct Entra tests use Trex's native administrator after resetSession.
+export async function loginViaUI(
+  page: Page, username: string, password: string, provider: 'logto' | 'native' = 'logto'
+): Promise<void> {
+  if (provider === 'native') {
+    await page.locator('input[name="identifier"]').fill(username)
+    await page.locator('input[name="password"]').fill(password)
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    return
+  }
   // /login starts sign-in straight away; goto can ERR_ABORTED.
   await page.goto('/d2e/portal/login').catch(() => {})
 
@@ -235,7 +240,7 @@ export async function resetSession(page: Page): Promise<void> {
 
 function requireEnv(name: string): string {
   const v = (process.env[name] ?? '').trim()
-  if (!v) throw new Error(`prelink needs ${name} (from the stack's generated .env)`)
+  if (!v) throw new Error(`Logto test setup needs ${name} (from the stack's generated .env)`)
   return v
 }
 
@@ -372,14 +377,21 @@ async function readTokenFromPage(page: Page): Promise<string | null> {
   }
 }
 
-export async function readAccessToken(page: Page): Promise<string> {
+// On first sign-in the portal can store an initial token before role sync.
+export async function readAccessToken(page: Page, requiredRoles: string[] = []): Promise<string> {
+  let token: string | null = null
   await expect
-    .poll(() => readTokenFromPage(page), {
+    .poll(async () => {
+      token = await readTokenFromPage(page)
+      if (!token) return false
+      if (!requiredRoles.length) return true
+      const roles = rolesFromToken(token)
+      return requiredRoles.every(role => roles.includes(role))
+    }, {
       timeout: MINUTE_1,
-      message: 'access token did not appear in portal sessionStorage or Atlas localStorage'
+      message: `Waiting for a stored access token with roles [${requiredRoles.join(', ')}]`
     })
-    .toBeTruthy()
-  const token = await readTokenFromPage(page)
+    .toBe(true)
   if (!token) throw new Error('access token did not appear in portal sessionStorage or Atlas localStorage')
   return token
 }
@@ -625,18 +637,27 @@ export async function assertLinkedBySub(
   return linked!
 }
 
-/** Grant ALP_SYSTEM_ADMIN (-> role.systemadmin -> `admin`). */
-export async function grantSystemAdmin(
+// The federated stack maps role.systemadmin from Logto. A local-only grant
+// would be revoked at sign-in because the upstream groups do not include it.
+export async function grantLogtoSystemAdmin(
   api: APIRequestContext,
   base: string,
   adminHeaders: Record<string, string>,
-  userId: string
+  userId: string,
+  username: string
 ): Promise<void> {
-  const res = await api.post(`${base}${USERMGMT}/alp-data-admin/register`, {
-    headers: adminHeaders,
-    data: { userId, roles: ['ALP_SYSTEM_ADMIN'] }
+  const user = await findUser(api, base, adminHeaders, u => u.id === userId && u.username === username)
+  if (!user?.idpUserId) throw new Error('New test user has no linked Logto subject')
+  const headers = { authorization: `Bearer ${await logtoMgmtToken(api, base)}` }
+  const res = await api.get(`${base}/api/roles`, { headers, params: { page_size: '100' } })
+  expect(res.ok(), `Logto role lookup failed: ${res.status()}`).toBeTruthy()
+  const roles = (await res.json()) as Array<{ id: string; name: string; type: string }>
+  const role = roles.find(r => r.name === 'role.systemadmin' && r.type === 'User')
+  if (!role) throw new Error('Missing Logto role.systemadmin user role')
+  const grant = await api.post(`${base}/api/users/${encodeURIComponent(user.idpUserId)}/roles`, {
+    headers, data: { roleIds: [role.id] }
   })
-  expect(res.status(), `alp-data-admin/register failed: ${await res.text()}`).toBe(200)
+  expect(grant.ok(), `Logto role assignment failed: ${grant.status()}`).toBeTruthy()
 }
 
 /** Grant RESEARCHER on a dataset (-> Source user / cohort scopes). */

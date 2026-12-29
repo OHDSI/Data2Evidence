@@ -86,13 +86,17 @@ describe("OidcLoginSilent - NoAccess after token refresh during tab inactivity",
     mockAccessTokenPayload = { roles: ["role.researcher.demo"], iat: 1000 };
   });
 
-  it("first login: role-less token yields a no-access response, then refresh + re-fetch surfaces the granted role without re-login", async () => {
+  it.each([false, true])("first login renews stale roles even with database-backed access=%s", async (databaseAccess) => {
     // PhysioNet first-login race under USER_MGMT__ROLE_SOURCE=logto: the first access token is minted
     // before the entitlements grant, and the /user-group/list response is derived from that token's
     // `roles` claim — so the grant (which DID happen server-side) is invisible in the first response
     // and the access gate is false. Only after refreshing the token (a fresh mint carries the role)
     // and re-fetching does the response reflect access. No re-login.
-    mockAccessTokenPayload = { roles: [], iat: 1000 };
+    if (databaseAccess) {
+      mockIdTokenPayload = { sub: "user-2" };
+      mockRefreshAuthToken.mockResolvedValue("renewed");
+    }
+    mockAccessTokenPayload = { roles: [], iat: 1000, idp_provider: databaseAccess ? "entra" : undefined };
     const noAccessGroups = {
       userId: "user-1",
       groups: [],
@@ -107,7 +111,7 @@ describe("OidcLoginSilent - NoAccess after token refresh during tab inactivity",
     };
     const grantedGroups = { ...noAccessGroups, alp_role_study_researcher: ["study-1"] };
     // First fetch (pre-refresh token) shows no access; the re-fetch after the refresh shows the grant.
-    mockGetUserGroupList.mockResolvedValueOnce(noAccessGroups).mockResolvedValue(grantedGroups);
+    mockGetUserGroupList.mockResolvedValueOnce(databaseAccess ? grantedGroups : noAccessGroups).mockResolvedValue(grantedGroups);
     mockGetOidcTokenPayload.mockResolvedValue({ roles: ["role.researcher.study-1"], iat: 2000 });
 
     render(
@@ -118,7 +122,7 @@ describe("OidcLoginSilent - NoAccess after token refresh during tab inactivity",
     );
 
     // Sync (the grant) runs first, with sync:true.
-    await waitFor(() => expect(mockGetUserGroupList).toHaveBeenCalledWith("user-1", true));
+    await waitFor(() => expect(mockGetUserGroupList).toHaveBeenCalledWith(mockIdTokenPayload.sub, true));
     // Access only appears after a refresh + re-fetch, since the first response mirrored the role-less token.
     await waitFor(() => expect(readProbe().canAccessResearcherPortal).toBe(true));
     expect(mockRefreshAuthToken).toHaveBeenCalled();

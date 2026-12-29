@@ -17,6 +17,8 @@ export interface Target {
   cdmVersion: string
   /** "Data source type" shown on the dataset card. */
   dataSourceType: string
+  /** "Management mode" shown in the Add data source dialog; null when the dialog hides the field. */
+  managementMode: string | null
 }
 
 const TARGETS: Record<TargetName, Target> = {
@@ -28,7 +30,8 @@ const TARGETS: Record<TargetName, Target> = {
     paConfigName: 'OMOP',
     cdmPlugin: 'omop_cdm_plugin',
     cdmVersion: '5.4',
-    dataSourceType: 'omop5-4'
+    dataSourceType: 'omop5-4',
+    managementMode: 'WebAPI - managed'
   },
   hana: {
     name: 'hana',
@@ -38,7 +41,8 @@ const TARGETS: Record<TargetName, Target> = {
     paConfigName: 'OMOP_HANA',
     cdmPlugin: 'hana_load_plugin',
     cdmVersion: '5.3',
-    dataSourceType: 'omop5-3'
+    dataSourceType: 'omop5-3',
+    managementMode: null
   }
 }
 
