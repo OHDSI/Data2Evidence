@@ -25,7 +25,7 @@ const opts = useDataSourceOptions(() => props.token)
 
 const current = computed(() => opts.sources.value.find(s => s.id === props.currentKey) ?? null)
 watch(current, source => {
-  if (source && source.access !== 'approved') props.onUnavailable?.(source)
+  if (source && !source.canViewReports) props.onUnavailable?.(source)
 }, { immediate: true })
 
 watch([opts.loading, current], ([loading, source]) => {

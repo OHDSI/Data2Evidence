@@ -25,6 +25,7 @@ const source = (id: string, access: DataSourceCardVM['access']): DataSourceCardV
   version: '',
   isPublic: false,
   access,
+  canViewReports: access === 'approved',
 })
 
 function mountHost(currentKey: string) {
@@ -82,5 +83,13 @@ describe('DataSourcePickerHost', () => {
     await flushPromises()
     expect(onUnavailable).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }))
     expect(onFallback).not.toHaveBeenCalled()
+  })
+
+  it('reports an approved source with unavailable reports', async () => {
+    const { onUnavailable } = mountHost('a')
+    sources.value = [{ ...source('a', 'approved'), canViewReports: false }]
+    loading.value = false
+    await flushPromises()
+    expect(onUnavailable).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }))
   })
 })

@@ -1,5 +1,3 @@
-import type { AccessState } from '../composables/useDataSourceAccess'
-
 export const DESCRIPTION_REPORT = 'plugin:datasources:description'
 
 export function atlasSourceHash(sourceKey: string, reportType: string = DESCRIPTION_REPORT): string {
@@ -10,9 +8,9 @@ export function pluginSourceHash(sourceKey: string): string {
   return `#/plugins/datasources/${encodeURIComponent(sourceKey)}`
 }
 
-export function sourceTargetHash(sourceKey: string, access: AccessState, currentHash: string): string {
+export function sourceTargetHash(sourceKey: string, canViewReports: boolean, currentHash: string): string {
   const report = parseAtlasReportType(currentHash)
-  return access === 'approved' && report && report !== DESCRIPTION_REPORT
+  return canViewReports && report && report !== DESCRIPTION_REPORT
     ? atlasSourceHash(sourceKey, report)
     : pluginSourceHash(sourceKey)
 }

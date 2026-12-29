@@ -2,6 +2,7 @@
 import { Request } from "express";
 import { Agent } from "http";
 import { env } from "../env.ts";
+import { assertHasCdm } from "../../../_shared/no-cdm.ts";
 import { ConceptSet } from "../types.ts";
 
 interface CreateConceptSetDto {
@@ -59,6 +60,8 @@ export class SystemPortalAPI {
     if (!dataset) {
       throw new Error(`Could not find dataset with datasetId: ${datasetId}`);
     }
+
+    assertHasCdm(dataset);
 
     if (!dataset.databaseCode) {
       throw new Error(
