@@ -1,3 +1,4 @@
+import { configurePhysioNet } from '@alp/idp/physionet.ts'
 // Runs after trex listens ("afterListen" in plugins/functions/package.json):
 // every step goes through trex's admin API, which is not reachable while trex
 // is still running ordinary init functions.
@@ -19,10 +20,11 @@ const admin = new HttpFederationAdmin({
 })
 
 try {
+  await configurePhysioNet(mode, env.PHYSIONET, Boolean(env.ENTRA.tenantId), admin)
   await configureEntra(mode, { ...env.ENTRA, autoProvision: env.AUTO_PROVISION_USERS }, admin)
 } catch (error) {
   // Keep native admin access and the independent Logto migration available.
-  console.error('[idp-migration] Entra configuration failed; check ENTRA__DIRECT_* and restart:', error)
+  console.error('[idp-migration] Direct provider configuration failed; check provider settings and restart:', error)
 }
 
 // The subject usermgmt holds for the seed account, matched the way its seed

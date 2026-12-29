@@ -45,6 +45,7 @@ deploy/**/generated
 # Connector overlay templates (the real .env.<provider> stay ignored).
 !.env.entra.example
 !.env.entra-direct.example
+!.env.physionet-direct.example
 !.env.entra-external-id.example
 !.env.physionet.example
 

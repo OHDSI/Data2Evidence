@@ -14,9 +14,8 @@ The existing `npm run start:entra` and `npm run start:entra-external-id` command
 2. Create a client secret. Record its value, the Directory (tenant) ID and the
    Application (client) ID. Restrict enterprise application sign-in to assigned
    users or groups if only a subset of the tenant should have D2E accounts.
-3. For a workforce tenant, in **Token configuration**, add a groups claim to the ID token using group
-   object IDs. Prefer groups assigned to the application to avoid overage.
-   Alternatively, define and assign application roles and use `roles` below.
+3. For workforce, grant delegated Microsoft Graph `User.Read` and consent to it.
+   Group claims and app roles are unnecessary.
 4. For External ID, associate a sign-up and sign-in user flow with the web application. Skip the groups claim.
 5. Use the standard `openid profile` scopes. Leave the optional email claim
    off the ID token. Trex uses the provider and subject to identify the user
@@ -45,8 +44,8 @@ Use the external tenant's own tenant ID, application ID and secret. Set
 host. For example, enter `contoso` for `contoso.ciamlogin.com`. Leave the
 subdomain unset for a workforce directory. Use lowercase tenant IDs and names.
 
-External ID handles sign-in and provisioning only. Remove the two workforce
-mapping settings from the example. D2E ignores upstream groups and app roles
+External ID handles sign-in and provisioning only. Remove the workforce
+mapping setting from the example. D2E ignores upstream groups and app roles
 for this provider. To reproduce the Logto demo's researcher grant on a demo
 stack, set `AUTO_GRANT_RESEARCHER_BY_DATASET_CODES=demo`. This option applies
 to all synchronized users on the stack. Leave it unset to avoid a blanket grant.
@@ -61,23 +60,14 @@ For group IDs, copy the role-to-GUID entries of an existing
 with actual group object IDs and dataset token codes.
 
 ```dotenv
-ENTRA__DIRECT_GROUPS_CLAIM=groups
 IDP__GROUP_ROLE_MAPPING='{"entra":{"role.researcher.demo":"<group-guid>","role.dashboardviewer":"<viewer-group-guid>"}}'
 ```
 
-For app roles, use the exact role value assigned by Entra.
-
-```dotenv
-ENTRA__DIRECT_GROUPS_CLAIM=roles
-IDP__GROUP_ROLE_MAPPING='{"entra":{"role.researcher.demo":"Demo.Researcher"}}'
-```
-
-Only explicitly mapped values grant D2E roles. D2E can also map
-`role.systemadmin` and `role.useradmin`. On a new upstream login and role
-sync, a mapped role is revoked if the corresponding membership is absent.
-An overage token without a groups array supplies no groups. This path does
-not follow Graph membership links. Use application roles or limit the groups
-in the token if overage occurs.
+At each workforce sign-in, D2E requests all pages of Microsoft Graph
+`/v1.0/me/memberOf` through Trex (v0.5.0-beta.4 or newer). Only direct
+group memberships count. Group IDs stay out of D2E tokens. A complete
+result reconciles mapped roles, including revocation. An incomplete lookup
+returns HTTP 503 and leaves existing grants unchanged.
 
 ## Verify and roll back
 
@@ -91,8 +81,7 @@ in the token if overage occurs.
   Remove the assignment, sign out and sign back in to check revocation.
 - For the workforce Playwright check, copy `tests/e2e/.env.entra.example` to
   `tests/e2e/.env.entra` and set the test account, expected role,
-  `E2E_ENTRA_DIRECT=true` and `E2E_ENTRA_EXPECTED_GROUP` to the expected
-  group ID or app role value. Run `npm run test:idp:entra` in `tests/e2e`.
+  `E2E_ENTRA_DIRECT=true`. Run `npm run test:idp:entra` in `tests/e2e`.
   The test checks the provider, membership, role, WebAPI access and D2E user link.
 - To roll back, restart with the original env file. This stops new direct
   sign-ins and retains existing accounts. Revoke active sessions separately

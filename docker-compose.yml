@@ -335,17 +335,24 @@ services:
       # trex or logto-federated. Stamped into the env file by `d2e init` / `d2e start`;
       # logto-federated is applied with docker-compose-logto-federation.yml.
       D2E_IDP_MODE: ${D2E_IDP_MODE:-trex}
-      # Direct Entra uses Trex federation without enabling the Logto services.
-      TREX_FEDERATION_ENABLED: "${ENTRA__DIRECT_TENANT_ID:+true}"
+      # Direct sign-in uses Trex federation without enabling the Logto services.
+      TREX_FEDERATION_ENABLED: "${PHYSIONET__DIRECT_ISSUER:+true}${ENTRA__DIRECT_TENANT_ID:+true}"
+      PHYSIONET__DIRECT_ISSUER: "${PHYSIONET__DIRECT_ISSUER:-}"
+      TREX_FEDERATION_RESOURCES: >-
+        {"entra":{"issuer":"https://login.microsoftonline.com/${ENTRA__DIRECT_TENANT_ID:-}/v2.0",
+        "endpoint":"https://graph.microsoft.com/v1.0/me/memberOf",
+        "tokenEndpoint":"https://login.microsoftonline.com/${ENTRA__DIRECT_TENANT_ID:-}/oauth2/v2.0/token"},
+        "physionet":{"issuer":"${PHYSIONET__DIRECT_ISSUER:-}",
+        "endpoint":"${PHYSIONET__DIRECT_ISSUER:-}/oauth/dataset-access/",
+        "tokenEndpoint":"${PHYSIONET__DIRECT_ISSUER:-}/oauth/token/"}}
       TREX_FEDERATION_REDIRECT_URI: "https://${CADDY__D2E__PUBLIC_FQDN:-${CADDY__ALP__PUBLIC_FQDN:-localhost}}${D2E__PUBLIC_PORT_SUFFIX-${CADDY_PORT:+:${CADDY_PORT}}}/trex/auth/v1/callback"
       # Discovery also advertises the Microsoft Graph userinfo endpoint.
-      BETTER_AUTH_TRUSTED_ORIGINS: "${ENTRA__DIRECT_TENANT_ID:+https://login.microsoftonline.com,https://graph.microsoft.com${ENTRA__DIRECT_TENANT_SUBDOMAIN:+,https://${ENTRA__DIRECT_TENANT_SUBDOMAIN}.ciamlogin.com,https://${ENTRA__DIRECT_TENANT_ID}.ciamlogin.com}}"
-      D2E_IDP_SCOPE: "openid profile email ${ENTRA__DIRECT_TENANT_ID:+idp_groups }offline_access"
+      BETTER_AUTH_TRUSTED_ORIGINS: "${PHYSIONET__DIRECT_ISSUER:-}${PHYSIONET__DIRECT_MOCK:+,http://localhost:8000}${ENTRA__DIRECT_TENANT_ID:+https://login.microsoftonline.com,https://graph.microsoft.com${ENTRA__DIRECT_TENANT_SUBDOMAIN:+,https://${ENTRA__DIRECT_TENANT_SUBDOMAIN}.ciamlogin.com,https://${ENTRA__DIRECT_TENANT_ID}.ciamlogin.com}}"
+      D2E_IDP_SCOPE: "openid profile email ${PHYSIONET__DIRECT_ISSUER:+idp_groups }${ENTRA__DIRECT_TENANT_ID:+idp_groups }offline_access"
       ENTRA__DIRECT_TENANT_SUBDOMAIN: "${ENTRA__DIRECT_TENANT_SUBDOMAIN:-}"
       ENTRA__DIRECT_TENANT_ID: "${ENTRA__DIRECT_TENANT_ID:-}"
       ENTRA__DIRECT_CLIENT_ID: "${ENTRA__DIRECT_CLIENT_ID:-}"
       ENTRA__DIRECT_CLIENT_SECRET: "${ENTRA__DIRECT_CLIENT_SECRET:-}"
-      ENTRA__DIRECT_GROUPS_CLAIM: "${ENTRA__DIRECT_GROUPS_CLAIM:-}"
       # D2E_IDP_AUDIENCES and D2E_IDP_RESOURCE are left unset on
       # purpose. Under D2E_IDP=trex the engine derives both from the issuer
       # and the client id, and each one REPLACES that derivation rather than

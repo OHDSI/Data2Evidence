@@ -1,3 +1,4 @@
+import { workforceGroups } from '../services/FederationResource'
 import { IDP_SCOPE_ROLE, CONTAINER_KEY, ROLES } from '../const'
 import { NextFunction, Request, Response } from 'express'
 import { Container } from 'typedi'
@@ -51,7 +52,7 @@ export const grantRolesByScopes = async (req: Request, res: Response, next: Next
       logger.info(`Assigning roles for user with subject "${sub}"`)
     }
 
-    const { scope, roles, email, idp_groups: idpGroups, idp_provider: idpProvider } = token as {
+    const { scope, roles, email, idp_groups: claimedGroups, idp_provider: idpProvider } = token as {
       scope: string
       roles: string[]
       email: string
@@ -61,13 +62,21 @@ export const grantRolesByScopes = async (req: Request, res: Response, next: Next
       idp_groups?: string[]
       idp_provider?: string
     }
+    let idpGroups = claimedGroups
+    if (isSync && env.IDP_AUTO_PROVISION_USERS && idpProvider === 'entra') {
+      try {
+        idpGroups = await workforceGroups(sub)
+      } catch {
+        return res.status(503).send({ message: 'Unable to retrieve Microsoft Graph memberships' })
+      }
+    }
     let user = await userService.getUserByIdpUserId(sub)
     let userId = user?.id
 
     let username = email
     if (!user) {
-      const directEntra = idpProvider === 'entra' || idpProvider === 'entra_external'
-      if (!directEntra && env.IDP_FETCH_USER_INFO_TYPE === 'logto') {
+      const directProvider = idpProvider === 'entra' || idpProvider === 'entra_external' || idpProvider === 'physionet'
+      if (!directProvider && env.IDP_FETCH_USER_INFO_TYPE === 'logto') {
         // Fetch user info as Logto's access_token does not contain username
         const logtoUser = await logtoApi.getUser(sub).catch(err => {
           if (err?.response?.status === 404) return null
@@ -81,10 +90,10 @@ export const grantRolesByScopes = async (req: Request, res: Response, next: Next
 
       logger.info(`User with idp_user_id "${sub}" not found, try finding by username "${username}"`)
       user = await userService.getUserByUsername(username)
-      // Only Trex can link an Entra identity. A matching username is not
+      // Only Trex can link a federated identity. A matching username is not
       // evidence that the new subject owns an existing D2E account.
-      if (directEntra && user && user.idpUserId !== sub) {
-        return res.status(409).send({ message: 'Entra identity requires an explicit account link' })
+      if (directProvider && user && user.idpUserId !== sub) {
+        return res.status(409).send({ message: 'Federated identity requires an explicit account link' })
       }
       userId = user?.id
 
@@ -139,7 +148,7 @@ export const grantRolesByScopes = async (req: Request, res: Response, next: Next
       logger.warn(`[Entitlements] sync threw for ${sub}: ${err}; keeping existing roles`)
     })
 
-    if (isSync && env.IDP_AUTO_PROVISION_USERS) {
+    if (isSync && env.IDP_AUTO_PROVISION_USERS && !(env.PHYSIONET_DIRECT_ISSUER && idpProvider === 'physionet')) {
       const tenantId = env.APP_TENANT_ID
       if (!tenantId) {
         logger.error(`Tenant not found`)

@@ -148,10 +148,29 @@ const run = async (tokenOverrides: Record<string, unknown> = {}, extraStubs?: ()
 
   let nextCalled = false
   let nextErr: unknown
-  await grantRolesByScopes(req, res, (err?: unknown) => {
-    nextCalled = true
-    nextErr = err
-  })
+  const original = globalThis.fetch
+  const previous = [env.TREX_FEDERATION_ADMIN_URL, env.TREX_SERVICE_ROLE_KEY]
+  try {
+    env.TREX_FEDERATION_ADMIN_URL = 'https://trex.test/admin/federation'
+    env.TREX_SERVICE_ROLE_KEY = 'test'
+    const ids = (tokenOverrides.idp_groups ?? []) as string[]
+    globalThis.fetch = async (_, options) => {
+      const body = JSON.parse(String(options?.body))
+      assertEquals(body.providerId, 'entra')
+      assertEquals(body.userId, IDP_USER_ID)
+      if (tokenOverrides.graphFailed) return new Response(null, { status: 503 })
+      const value = ids.map(id => ({ id, '@odata.type': '#microsoft.graph.group' }))
+      return Response.json({ status: 200, data: { value } })
+    }
+    await grantRolesByScopes(req, res, (err?: unknown) => {
+      nextCalled = true
+      nextErr = err
+    })
+  } finally {
+    globalThis.fetch = original
+    env.TREX_FEDERATION_ADMIN_URL = previous[0]
+    env.TREX_SERVICE_ROLE_KEY = previous[1]
+  }
 
   return { ...stubs, req, res, nextCalled, nextErr }
 }
@@ -465,4 +484,13 @@ Deno.test('External ID ignores group mappings and honors explicit dataset auto-g
   } finally {
     env.AUTO_GRANT_RESEARCHER_BY_DATASET_CODES = previous
   }
+})
+
+Deno.test('failed workforce lookup never falls back to claims or mutates roles', async () => {
+  await withEnv(async () => {
+    const result = await run({ idp_provider: 'entra', graphFailed: true, idp_groups: ['admins-guid'] })
+    assertEquals(result.res.statusCode, 503)
+    assertEquals(result.groupCalls, [])
+    assertEquals(result.nextCalled, false)
+  }, ENTRA_MAPPING)
 })

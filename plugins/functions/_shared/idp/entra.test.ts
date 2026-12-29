@@ -6,7 +6,6 @@ const config = {
   tenantId: 'aaaaaaaa-1234-1234-1234-123456789abc',
   clientId: 'bbbbbbbb-1234-1234-1234-123456789abc',
   clientSecret: 'test-only',
-  groupsClaim: 'groups',
   autoProvision: true
 }
 
@@ -31,12 +30,12 @@ Deno.test('direct Entra registers the tenant v2 issuer and refreshes the same pr
     displayName: 'Microsoft Entra ID',
     clientId: config.clientId, clientSecret: config.clientSecret,
     issuer: authority + '/v2.0', authorizationEndpoint: authority + '/oauth2/v2.0/authorize',
-    scopes: 'openid profile', groupsSource: 'claim', groupsClaim: 'groups',
+    scopes: 'openid profile https://graph.microsoft.com/User.Read', groupsSource: 'none',
     autoProvision: true, enabled: true
   }]])
-  await configureEntra('trex', { ...config, groupsClaim: 'roles', clientSecret: 'rotated', autoProvision: false }, admin)
+  await configureEntra('trex', { ...config, clientSecret: 'rotated', autoProvision: false }, admin)
   const [id, provider] = admin.registrations[1]
-  assertEquals([id, provider.groupsClaim, provider.clientSecret, provider.autoProvision], ['entra', 'roles', 'rotated', false])
+  assertEquals([id, provider.clientSecret, provider.autoProvision], ['entra', 'rotated', false])
   assertEquals(admin.disabled, [['entra_external', false], ['entra_external', false]])
 })
 
@@ -51,7 +50,7 @@ Deno.test('native boot makes no request and Logto mode disables a stale direct p
 
 Deno.test('invalid direct configuration disables stale registration without sending credentials', async () => {
   for (const invalid of [{ tenantId: 'common' }, { tenantId: 'organizations' }, { clientId: '' },
-    { clientSecret: ' ' }, { groupsClaim: 'preferred_username' }]) {
+    { clientSecret: ' ' }]) {
     const admin = recorder()
     await assertRejects(() => configureEntra('trex', { ...config, ...invalid }, admin))
     assertEquals(admin.registrations, [])
@@ -61,7 +60,7 @@ Deno.test('invalid direct configuration disables stale registration without send
 
 Deno.test('External ID uses CIAM discovery, a tenant-bound issuer and no group claim', async () => {
   const admin = recorder()
-  await configureEntra('trex', { ...config, tenantSubdomain: 'Customers', groupsClaim: 'roles' }, admin)
+  await configureEntra('trex', { ...config, tenantSubdomain: 'Customers' }, admin)
   const authority = 'https://customers.ciamlogin.com/' + config.tenantId
   assertEquals(admin.disabled, [['entra', false]])
   assertEquals(admin.registrations, [['entra_external', {

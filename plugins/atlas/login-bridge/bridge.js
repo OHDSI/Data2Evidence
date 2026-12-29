@@ -33,7 +33,7 @@
   // short enough that a stalled one is never what the user waits behind.
   var USERMGMT_ME_TIMEOUT_MS = 3000;
   var USERMGMT_SYNC_URL = "/d2e/usermgmt/api/user-group/list";
-  var USERMGMT_SYNC_TIMEOUT_MS = 5000;
+  var USERMGMT_SYNC_TIMEOUT_MS = 25000;
 
   // Provisions the user and reconciles their roles once per sign-in, as the portal does.
   async function syncUserRoles(accessToken) {
@@ -55,9 +55,11 @@
         body: JSON.stringify({ userId: sub, sync: true }),
         signal: ctl.signal
       });
+      if (!res.ok && claims.idp_provider === "entra") throw new Error("Entra role sync failed");
       if (!res.ok) console.warn("[login] usermgmt role sync returned " + res.status);
       return res.ok && !!claims.idp_provider;
     } catch (e) {
+      if (claims.idp_provider === "entra") throw e;
       console.warn("[login] usermgmt role sync failed: " + e);
     } finally {
       clearTimeout(timer);

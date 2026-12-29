@@ -3,7 +3,7 @@
  *
  * Distinguishing behaviour: after the upstream token exchange the connector calls MS Graph
  * (/me/memberOf) and maps the user's Azure groups to Logto roles via LOGTO_ROLES_AZ_GROUPS_MAPPING.
- * E2E_ENTRA_DIRECT=true instead exercises the Trex button and the signed groups or roles claim.
+ * E2E_ENTRA_DIRECT=true instead exercises the Trex button and paginated Graph membership lookup.
  *
  * Gated: needs a real Azure AD tenant + an MFA-exempt test account in the mapped group
  * (no self-hostable upstream), so it self-skips unless its E2E_* secrets are set.
@@ -38,7 +38,6 @@ test('idp:entra', async ({ page, baseURL }) => {
   test.skip(missingEnv(REQUIRED_ENV).length > 0, skipReason(REQUIRED_ENV))
 
   const direct = process.env.E2E_ENTRA_DIRECT === 'true'
-  if (direct) expect(process.env.E2E_ENTRA_EXPECTED_GROUP).toBeTruthy()
   const api = page.request
   const base = baseURL ?? 'https://localhost:41100'
   const creds = {
@@ -63,7 +62,7 @@ test('idp:entra', async ({ page, baseURL }) => {
   const claims = assertClaimContract(userToken)
   if (direct) {
     expect(claims.idp_provider).toBe('entra')
-    expect(claims.idp_groups).toContain(process.env.E2E_ENTRA_EXPECTED_GROUP)
+    expect(claims.idp_groups).toEqual([])
   }
   const sub = String(claims.sub)
   console.log(`[assert] iss=${claims.iss} sub=${sub}`)

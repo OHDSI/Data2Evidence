@@ -6,7 +6,6 @@ interface EntraConfig {
   tenantSubdomain?: string
   clientId: string
   clientSecret: string
-  groupsClaim: string
   autoProvision: boolean
 }
 
@@ -36,9 +35,6 @@ export async function configureEntra(
     if (subdomain && !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) {
       throw new Error('ENTRA__DIRECT_TENANT_SUBDOMAIN must be a single CIAM subdomain label')
     }
-    if (!subdomain && config.groupsClaim !== 'groups' && config.groupsClaim !== 'roles') {
-      throw new Error('ENTRA__DIRECT_GROUPS_CLAIM must be groups or roles')
-    }
     const tenant = config.tenantId.toLowerCase()
     const authority = subdomain
       ? `https://${subdomain}.ciamlogin.com/${tenant}`
@@ -54,9 +50,8 @@ export async function configureEntra(
       authorizationEndpoint: authority + '/oauth2/v2.0/authorize',
       // Do not ask for email: Entra does not attest email_verified. Trex
       // provisions by provider + subject and supplies its own local address.
-      scopes: 'openid profile',
-      groupsSource: subdomain ? 'none' : 'claim',
-      ...(!subdomain ? { groupsClaim: config.groupsClaim } : {}),
+      scopes: subdomain ? 'openid profile' : 'openid profile https://graph.microsoft.com/User.Read',
+      groupsSource: 'none',
       autoProvision: config.autoProvision,
       enabled: true
     })
