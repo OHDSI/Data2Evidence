@@ -3,7 +3,7 @@ import { test, expect, openAdminPortalFromAtlas } from '../fixtures'
 const TEST_NAME = 'webapi-create-datamart-option'
 
 // UI-only: opens the Create data mart dialog on a WebAPI row and never submits.
-test(TEST_NAME, async ({ page }) => {
+test(TEST_NAME, async ({ page, target }) => {
   await page.goto('/d2e/portal')
   await page.locator('input[name="identifier"]').click()
   await page.locator('input[name="identifier"]').fill('admin')
@@ -14,11 +14,15 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('link', { name: 'Data sources' }).click()
   await expect(page.locator('.d2e-table tbody tr').first()).toBeVisible()
 
-  // The demo dataset is a non-HANA WebAPI dataset with its own results schema.
+  // The demo dataset is a WebAPI dataset with its own results schema, on the target's database.
   const datasetRow = page.locator('tr', { hasText: 'Demo dataset' }).first()
   await datasetRow.getByRole('button', { name: 'Actions' }).click()
   const createDataMart = page.getByRole('menuitem', { name: 'Create data mart' })
   await expect(createDataMart).toBeVisible()
+  if (!target.canCreateDataMart) {
+    await expect(createDataMart).toBeDisabled()
+    return
+  }
   await expect(createDataMart).toBeEnabled()
   await createDataMart.click()
 
