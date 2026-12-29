@@ -26,11 +26,13 @@
   var inFlight = null;
   function refresh() {
     if (!inFlight) {
-      var seen = localStorage.getItem(RT_KEY);
-      inFlight = acrossTabs(function () {
-        // Another tab refreshed while this one waited.
-        if (localStorage.getItem(RT_KEY) !== seen) return localStorage.getItem(TOKEN_KEY);
-        return doRefresh();
+      var seen = { rt: localStorage.getItem(RT_KEY), token: localStorage.getItem(TOKEN_KEY) };
+      inFlight = acrossTabs(function (waited) {
+        return (waited ? rotatedElsewhere(seen) : Promise.resolve(false)).then(function (rotated) {
+          // Another tab refreshed while this one waited.
+          if (rotated) return localStorage.getItem(TOKEN_KEY);
+          return doRefresh();
+        });
       }).finally(function () { inFlight = null; });
     }
     return inFlight;
@@ -38,9 +40,35 @@
 
   // Tabs share the refresh token, and background tabs wake on the same tick; a second
   // tab sending the token just rotated signs the user out on every device.
+  var LOCK = "d2e-atlas-token-refresh";
   function acrossTabs(fn) {
     var locks = window.navigator && window.navigator.locks;
-    return locks ? locks.request("d2e-atlas-token-refresh", fn) : fn();
+    if (!locks) return fn(false);
+    return locks.request(LOCK, { ifAvailable: true }, function (lock) {
+      return lock ? fn(false) : locks.request(LOCK, function () { return fn(true); });
+    });
+  }
+
+  // Another tab's localStorage writes can reach this tab after its lock is released.
+  var PROPAGATE_MS = 1000;
+  function rotatedElsewhere(seen) {
+    // A failed refresh in the other tab only removes the refresh token.
+    function settled() {
+      var rt = localStorage.getItem(RT_KEY);
+      if (rt === seen.rt) return false;
+      return rt === null || localStorage.getItem(TOKEN_KEY) !== seen.token;
+    }
+    return new Promise(function (resolve) {
+      if (settled()) return resolve(true);
+      var timer = setTimeout(done, PROPAGATE_MS);
+      function onStorage() { if (settled()) done(); }
+      function done() {
+        window.removeEventListener("storage", onStorage);
+        clearTimeout(timer);
+        resolve(localStorage.getItem(RT_KEY) !== seen.rt);
+      }
+      window.addEventListener("storage", onStorage);
+    });
   }
 
   // Returns the new access token, or null if there's nothing to refresh with / it failed.
