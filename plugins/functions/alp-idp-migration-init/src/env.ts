@@ -1,5 +1,18 @@
 export const env = {
   D2E_IDP_MODE: Deno.env.get('D2E_IDP_MODE'),
+  PHYSIONET: {
+    issuer: Deno.env.get('PHYSIONET__DIRECT_ISSUER') || '',
+    clientId: Deno.env.get('USERMGMT__ENTITLEMENTS_PHYSIONET_CLIENT_ID') || '',
+    clientSecret: Deno.env.get('USERMGMT__ENTITLEMENTS_PHYSIONET_CLIENT_SECRET') || '',
+    autoProvision: Deno.env.get('USERMGMT__AUTO_PROVISION_ENABLED') === 'true' &&
+      Deno.env.get('USERMGMT__AUTO_PROVISION_CONNECTORS')?.split(',').some(id => id.trim() === 'physionet') === true,
+  },
+  ENTRA: {
+    tenantSubdomain: Deno.env.get('ENTRA__DIRECT_TENANT_SUBDOMAIN') || '',
+    tenantId: Deno.env.get('ENTRA__DIRECT_TENANT_ID') || '',
+    clientId: Deno.env.get('ENTRA__DIRECT_CLIENT_ID') || '',
+    clientSecret: Deno.env.get('ENTRA__DIRECT_CLIENT_SECRET') || '',
+  },
   LOGTO_ISSUER: Deno.env.get('LOGTO__ISSUER') ?? '',
   LOGTO_UPSTREAM_CLIENT_ID: Deno.env.get('D2E__LOGTO_UPSTREAM__CLIENT_ID') ?? '',
   LOGTO_UPSTREAM_CLIENT_SECRET: Deno.env.get('D2E__LOGTO_UPSTREAM__CLIENT_SECRET') ?? '',

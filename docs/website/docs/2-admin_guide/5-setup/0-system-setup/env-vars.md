@@ -5,6 +5,7 @@ All of the following environment varialbles are required to operate the system.
 | key                                             | type           | comment                                                                              |
 | ----------------------------------------------- | -------------- | ------------------------------------------------------------------------------------ |
 | `CADDY__D2E__PUBLIC_FQDN`                       | string         | Public FQDN                                                                          |
+| `CADDY__HSTS`                                   | string         | Optional. Strict-Transport-Security value Caddy sends, e.g. `max-age=31536000`. Unset by default, which leaves upstream values unchanged. |
 | `DOCKER_TAG_NAME`                               | string         | Default tag                                                                          |
 | `ENV_TYPE`                                      | string         | Local or remote; also refers to `.env.${ENV_TYPE}`                                   |
 | `LOGTO__D2E_APP__CLIENT_ID`                     | string         | Logto D2E app client ID                                                              |

@@ -15,7 +15,7 @@ const __dirname = dirname(__filename);
 const rootDir = join(__dirname, '..');
 
 const resourcesDir = join(rootDir, 'resources', 'atlas');
-const atlasDistDir = join(rootDir, 'node_modules', 'atlas3', 'dist');
+const atlasDistDir = join(rootDir, 'node_modules', '@ohdsi', 'atlas3', 'dist');
 
 console.log('[postinstall] Setting up Atlas3 plugin resources...');
 
@@ -49,7 +49,7 @@ if (existsSync(d2eLoginSrc)) {
 
 if (!existsSync(atlasDistDir)) {
   console.error('[postinstall] ERROR: atlas3 dist not found at', atlasDistDir);
-  console.error('[postinstall] Check that npm installed atlas3 from the public registry.');
+  console.error('[postinstall] Check that npm installed @ohdsi/atlas3 from GitHub Packages.');
   process.exit(1);
 }
 
