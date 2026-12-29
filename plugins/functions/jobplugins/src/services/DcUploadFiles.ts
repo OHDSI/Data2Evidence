@@ -1,16 +1,12 @@
 import { Unzip, UnzipInflate } from "fflate";
 import { getMaxUploadBytes } from "../../../_shared/upload/size.ts";
 import { ACHILLES_TABLES, AchillesCsvChecker, type AchillesTable, CsvError } from "../utils/achillesCsv.ts";
+import { formatMb, isValidFileName, type UploadedFile } from "./uploadChecks.ts";
 
 export const maxDcUploadBytes = getMaxUploadBytes();
 const MAX_UNPACKED_BYTES = 250 * 1024 * 1024;
 // Small, so one step of a very compressed zip cannot unpack to much at once.
 const ZIP_STEP_BYTES = 16 * 1024;
-
-const formatMb = (bytes: number) => {
-  const mb = bytes / (1024 * 1024);
-  return `${Number.isInteger(mb) ? mb : Number(mb.toFixed(1))} MB`;
-};
 
 // English API text; the portal shows its own translations.
 export const DC_UPLOAD_ERRORS = {
@@ -52,12 +48,6 @@ export class DcUploadError extends Error {
   }
 }
 
-export interface UploadedFile {
-  originalname: string;
-  mimetype: string;
-  buffer: Uint8Array;
-}
-
 /** Where a table's CSV is: the uploaded file, and the entry inside it when that file is a zip. */
 export interface TableLocation {
   file: string;
@@ -65,7 +55,6 @@ export interface TableLocation {
 }
 export type DcTables = Record<AchillesTable, TableLocation>;
 
-const FILE_NAME = /^[A-Za-z0-9 ._-]+$/;
 const GENERIC_TYPES = ["application/octet-stream", ""];
 const MIME_TYPES: Record<string, string[]> = {
   // Windows reports a CSV as an Excel file.
@@ -85,7 +74,7 @@ export function checkDcFiles(files: UploadedFile[] | undefined) {
   }
   if (files.reduce((total, file) => total + file.buffer.length, 0) > maxDcUploadBytes) throw new DcUploadError("size");
   if (files.some((file) => file.buffer.length === 0)) throw new DcUploadError("empty");
-  if (files.some((file) => !FILE_NAME.test(file.originalname))) throw new DcUploadError("name");
+  if (files.some((file) => !isValidFileName(file.originalname))) throw new DcUploadError("name");
 }
 
 /** Checks the content and says where each of the three tables is. */

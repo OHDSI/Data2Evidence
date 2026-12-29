@@ -4,8 +4,9 @@ import { stub } from "@std/testing/mock";
 import { strToU8, zipSync } from "fflate";
 import { PortalServerAPI } from "../src/api/PortalServerAPI.ts";
 import { PrefectAPI } from "../src/api/PrefectAPI.ts";
-import { DcUploadError, findAchillesTables, type UploadedFile } from "../src/services/DcUploadFiles.ts";
+import { DcUploadError, findAchillesTables } from "../src/services/DcUploadFiles.ts";
 import { DcUploadService } from "../src/services/DcUploadService.ts";
+import type { UploadedFile } from "../src/services/uploadChecks.ts";
 
 const DATASET = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
 const RESULTS = `analysis_id,stratum_1,stratum_2,stratum_3,stratum_4,stratum_5,count_value

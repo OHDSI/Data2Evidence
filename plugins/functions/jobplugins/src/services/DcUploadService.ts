@@ -7,16 +7,13 @@ import {
   type DcTables,
   DcUploadError,
   findAchillesTables,
-  type UploadedFile,
 } from "./DcUploadFiles.ts";
+import { noCdmError, scanError, statusOf, type UploadedFile } from "./uploadChecks.ts";
 
 const RUNNING_STATES = ["SCHEDULED", "PENDING", "RUNNING", "PAUSED"];
 // A run whose worker was killed stays RUNNING. The flow uses the same limit (upload.py).
 const DEAD_AFTER_MS = 2 * 60 * 60 * 1000;
 const AUTH_TOKEN_LIFETIME_MS = 5 * 60 * 1000;
-
-// deno-lint-ignore no-explicit-any
-const statusOf = (error: any) => error?.response?.status ?? error?.status;
 
 interface StoredUpload {
   nodeId: string;
@@ -77,23 +74,16 @@ export class DcUploadService {
   }
 
   private async assertNoCdm(datasetId: string, portal: PortalServerAPI) {
-    // deno-lint-ignore no-explicit-any
-    let dataset: any;
-    try {
-      dataset = await portal.getDataset(datasetId);
-    } catch (error) {
-      if (statusOf(error) !== 404) throw error;
-    }
-    if (!dataset) throw new DcUploadError("dataset-not-found");
-    // With a CDM, data characterization is run instead.
-    if (dataset.schemaOption !== "no_cdm") throw new DcUploadError("unsupported");
+    const refused = await noCdmError(datasetId, portal);
+    if (refused) throw new DcUploadError(refused === "has-cdm" ? "unsupported" : refused);
   }
 
   private async assertClean(file: UploadedFile, datasetId: string) {
     const scan = await this.scan(file.buffer);
-    if (scan.status !== "infected" && scan.status !== "unavailable") return;
+    const error = scanError(scan);
+    if (!error) return;
     console.error(`DC upload ${file.originalname} for dataset ${datasetId} refused: ${JSON.stringify(scan)}`);
-    throw new DcUploadError(scan.status === "infected" ? "blocked" : "scan-unavailable");
+    throw new DcUploadError(error);
   }
 
   // Two loads of one dataset would write the same staging tables.

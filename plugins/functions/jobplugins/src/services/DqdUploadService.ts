@@ -3,16 +3,11 @@ import { datasetIdTag, PrefectAPI } from "../api/PrefectAPI.ts";
 import { PrefectFlowName, PrefectTagNames } from "../const.ts";
 import { scanUpload, type ScanResult } from "../../../_shared/upload/scan.ts";
 import { getMaxUploadBytes } from "../../../_shared/upload/size.ts";
+import { formatMb, isValidFileName, noCdmError, scanError, type UploadedFile } from "./uploadChecks.ts";
 
 export const DQD_UPLOAD_TAG = "dqd_upload";
-const NO_CDM_SCHEMA_OPTION = "no_cdm";
 
 export const maxDqdUploadBytes = getMaxUploadBytes();
-
-const formatMb = (bytes: number) => {
-  const mb = bytes / (1024 * 1024);
-  return `${Number.isInteger(mb) ? mb : Number(mb.toFixed(1))} MB`;
-};
 
 // English API text, as in the design; the portal shows its own translations.
 export const DQD_UPLOAD_ERRORS = {
@@ -47,18 +42,11 @@ export class DqdUploadError extends Error {
   }
 }
 
-export interface UploadedFile {
-  originalname: string;
-  mimetype: string;
-  buffer: Uint8Array;
-}
-
 export interface Uploader {
   username: string;
   id: string;
 }
 
-const FILE_NAME = /^[A-Za-z0-9 ._-]+$/;
 const JSON_TYPES = ["application/json", "application/octet-stream", ""];
 const CATEGORIES = ["Plausibility", "Conformance", "Completeness"];
 const CONTEXTS = ["Verification", "Validation"];
@@ -78,7 +66,7 @@ export function checkDqdFile(file: UploadedFile | undefined) {
   }
   if (file.buffer.length > maxDqdUploadBytes) throw new DqdUploadError("size");
   if (file.buffer.length === 0) throw new DqdUploadError("empty");
-  if (!FILE_NAME.test(file.originalname)) throw new DqdUploadError("name");
+  if (!isValidFileName(file.originalname)) throw new DqdUploadError("name");
 }
 
 export function parseDqdResult(bytes: Uint8Array): string {
@@ -119,16 +107,14 @@ function isDqdResult(data: any): boolean {
   );
 }
 
-const scanError = (scan: ScanResult) =>
-  scan.status === "infected" ? "blocked" : scan.status === "unavailable" ? "scan-unavailable" : undefined;
-
 export class DqdUploadService {
   constructor(private scan: (bytes: Uint8Array) => Promise<ScanResult> = (bytes) => scanUpload(bytes)) {}
 
   /** Stores an uploaded DQD result as a completed run, so it is read like one. Returns the run id. */
   async upload(datasetId: string, file: UploadedFile | undefined, uploader: Uploader, token: string) {
     checkDqdFile(file);
-    await this.assertNoCdmDataset(datasetId, token);
+    const refused = await noCdmError(datasetId, new PortalServerAPI(token));
+    if (refused) throw new DqdUploadError(refused === "has-cdm" ? "not-no-cdm" : refused);
 
     const scan = await this.scan(file!.buffer);
     const error = scanError(scan);
@@ -155,20 +141,5 @@ export class DqdUploadService {
       artifactData: text,
       artifactDescription: "Uploaded DQD output stored as JSON",
     });
-  }
-
-  // Uploads are for No CDM only: CDM data sources run data quality themselves.
-  private async assertNoCdmDataset(datasetId: string, token: string) {
-    let dataset;
-    try {
-      dataset = await new PortalServerAPI(token).getDataset(datasetId);
-    } catch (error) {
-      // deno-lint-ignore no-explicit-any
-      const status = (error as any)?.response?.status ?? (error as any)?.status;
-      if (status === 404) throw new DqdUploadError("dataset-not-found");
-      throw error;
-    }
-    if (!dataset) throw new DqdUploadError("dataset-not-found");
-    if (dataset.schemaOption !== NO_CDM_SCHEMA_OPTION) throw new DqdUploadError("not-no-cdm");
   }
 }
