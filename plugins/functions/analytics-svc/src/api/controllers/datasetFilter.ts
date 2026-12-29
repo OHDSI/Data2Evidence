@@ -307,7 +307,7 @@ const getSchemaMappings = async (req: IMRIRequest) => {
         req,
         "GET",
         "dqd/data-characterization/schema-mapping/list",
-        {}
+        null
     );
     logger.info(`Total schema maps: ${schemaMaps.length}`);
 

@@ -80,9 +80,7 @@ export function tableColumnMetadataQuery(
     tables: string[]
 ): CatalogQuery {
     if (engine === "trex") {
-        const placeholders = tables
-            .map((_, index) => `$${index + 3}`)
-            .join(", ");
+        const placeholders = tables.map(() => "?").join(", ");
         return {
             sql: `
                     SELECT
@@ -121,8 +119,8 @@ export function tableColumnMetadataQuery(
                             AND tc.table_schema = kcu.table_schema
                         )
                     where
-                        c.table_catalog = $1
-                        and c.table_schema = $2
+                        c.table_catalog = ?
+                        and c.table_schema = ?
                         and c.table_name IN (${placeholders})
                 `,
             // Use direct_connection_suffix instead of databaseName as snapshot metadata like NOT NULL, PKEY, FKEY is missing in cache.

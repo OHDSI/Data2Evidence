@@ -475,6 +475,7 @@ export default {
       return this.fireQuery({
         url: '/analytics-svc/api/services/population/json/inclusionreport',
         params: { mriquery, datasetId },
+        keepChartState: true,
       }).then(result => {
         this.inclusionReportCache = { mriquery, result }
         return result
@@ -490,6 +491,7 @@ export default {
       return this.fireQuery({
         url: '/analytics-svc/api/services/population/json/selectiveinclusionreport',
         params,
+        keepChartState: true,
       })
     },
   },

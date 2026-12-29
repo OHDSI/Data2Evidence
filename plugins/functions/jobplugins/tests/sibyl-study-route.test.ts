@@ -23,6 +23,28 @@ const approved = {
   },
 };
 
+Deno.test("only approved worker repositories pinned by digest can serve pilots", () => {
+  const repo = "ghcr.io/ohdsi/sibyl-d2e-studies-worker";
+  const digest = "a".repeat(64);
+  const pinned = `${repo}@sha256:${digest}`;
+  assert.deepEqual(studyRoute(route, dataset, flow, pinned), {
+    deploymentId,
+    sha256,
+  });
+  for (const ref of [
+    repo,
+    `${repo}:latest`,
+    pinned.slice(0, -1),
+    pinned + "0",
+    pinned.replace("ohdsi", "other"),
+    pinned.replace("ghcr.io", "example.com"),
+    pinned.replace("worker@", "worker-test@"),
+    pinned.replace("sha256", "sha512"),
+  ]) {
+    assert.throws(() => studyRoute(route, dataset, flow, ref), /pinned/);
+  }
+});
+
 Deno.test("pilot, maintenance and rollback apply only to the canonical dataset", () => {
   assert.equal(studyRoute("canonical", dataset, flow), flow);
   assert.equal(studyRoute("legacy", dataset, flow), flow);

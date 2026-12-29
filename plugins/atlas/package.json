@@ -15,8 +15,8 @@
   "dependencies": {
     "@data2evidence/atlas-account": "file:./subplugins/account",
     "@data2evidence/atlas-data-quality": "file:./subplugins/data-quality",
-    "atlas3": "3.0.2",
-    "pythia-plugin": "0.1.0-beta.1",
+    "@ohdsi/atlas3": "0.0.0-next.52273375662.1.g887cab95",
+    "pythia-plugin": "0.1.0-beta.2",
     "markdown-it": "^14.3.4",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

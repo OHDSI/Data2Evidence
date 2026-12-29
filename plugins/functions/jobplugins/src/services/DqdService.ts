@@ -1,6 +1,6 @@
 import { AnalyticsSvcAPI } from "../api/AnalyticsAPI.ts";
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
-import { PrefectAPI } from "../api/PrefectAPI.ts";
+import { datasetIdTag, PrefectAPI } from "../api/PrefectAPI.ts";
 import {
   DATA_QUALITY_DOMAINS,
   FLOW_RUN_STATE_TYPES,
@@ -16,6 +16,7 @@ import {
 import { DataQualityOverviewParser } from "../utils/DataQualityOverviewParser.ts";
 import { parseCdmVersionForOhdsi } from "../utils/OhdsiParser.ts";
 import { assertDatasetPrerequisites } from "../utils/datasetPrerequisites.ts";
+import { getDatasetFlowRuns } from "../utils/datasetFlowRuns.ts";
 import {
   DC_DIRECT_DIALECTS_USE_TREX_VARIABLE,
   isTruthyVariable,
@@ -114,14 +115,12 @@ export class DqdService {
   public async getLatestFlowRunWithoutCohort(datasetId: string, token: string) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
-    const { schemaName, databaseCode } = await portalServerApi.getDataset(
-      datasetId
-    );
-    const flowRuns = await prefectApi.getFlowRunsByDataset(
-      databaseCode,
-      schemaName,
+    const flowRuns = await getDatasetFlowRuns(
+      datasetId,
+      this.flowRunNamePrefix,
       PrefectTagNames.DQD,
-      this.flowRunNamePrefix
+      portalServerApi,
+      prefectApi
     );
 
     return flowRuns.find(
@@ -136,14 +135,12 @@ export class DqdService {
   ) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
-    const { schemaName, databaseCode } = await portalServerApi.getDataset(
-      datasetId
-    );
-    const flowRuns = await prefectApi.getFlowRunsByDataset(
-      databaseCode,
-      schemaName,
+    const flowRuns = await getDatasetFlowRuns(
+      datasetId,
+      this.flowRunNamePrefix,
       PrefectTagNames.DQD,
-      this.flowRunNamePrefix
+      portalServerApi,
+      prefectApi
     );
 
     const cohortflowRuns = flowRuns.filter((flowRun) => {
@@ -166,14 +163,12 @@ export class DqdService {
   ) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
-    const { schemaName, databaseCode } = await portalServerApi.getDataset(
-      datasetId
-    );
-    const flowRuns = await prefectApi.getFlowRunsByDataset(
-      databaseCode,
-      schemaName,
+    const flowRuns = await getDatasetFlowRuns(
+      datasetId,
+      this.flowRunNamePrefix,
       PrefectTagNames.DQD,
-      this.flowRunNamePrefix
+      portalServerApi,
+      prefectApi
     );
 
     return flowRuns.find(
@@ -250,7 +245,9 @@ export class DqdService {
       name,
       PrefectDeploymentName.DQD,
       PrefectFlowName.DQD,
-      parameters
+      parameters,
+      null,
+      [datasetIdTag(datasetId)]
     );
 
     await prefectApi.createInputAuthToken(flowRunId);
@@ -340,7 +337,7 @@ export class DqdService {
         const domainFailures = dataQualityResult.CheckResults.reduce(
           (acc, cr) => {
             if (DATA_QUALITY_DOMAINS.includes(cr.cdmTableName)) {
-              acc[cr.cdmTableName] = cr.failed;
+              acc[cr.cdmTableName] = (acc[cr.cdmTableName] ?? 0) + cr.failed;
             } else {
               console.warn(
                 `Data quality check results missing CDM table name: ${JSON.stringify(
@@ -368,18 +365,16 @@ export class DqdService {
   public async getDatasetDomainContinuity(datasetId: string, token: string) {
     const prefectApi = new PrefectAPI(token);
     const portalServerApi = new PortalServerAPI(token);
-    const { schemaName, databaseCode } = await portalServerApi.getDataset(
-      datasetId
-    );
+    // exportToAres artifacts come from data characterization runs, not DQD.
     const flowRuns = (
-      await prefectApi.getFlowRunsByDataset(
-        databaseCode,
-        schemaName,
-        PrefectTagNames.DQD,
-        this.flowRunNamePrefix
+      await getDatasetFlowRuns(
+        datasetId,
+        "DC",
+        PrefectTagNames.DATA_CHARACTERIZATION,
+        portalServerApi,
+        prefectApi
       )
     ).filter(
-      // filter for completed flowRuns
       (flowRun) => flowRun.state_type === FLOW_RUN_STATE_TYPES.COMPLETED
     );
 
@@ -387,29 +382,29 @@ export class DqdService {
     if (!flowRunIds.length) {
       return [];
     }
-    const dqdResults = await this.getDqdResults(prefectApi, flowRunIds);
-    const domainIndexes: { [key: string]: number } = {};
+    const artifacts = await this.getDqdResults(prefectApi, flowRunIds);
 
-    return dqdResults
-      .filter((r) => {
-        return this.isDataCharacterizationResult(r.result);
-      })
-      .reduce((acc, r) => {
-        const result = r.result as IDataCharacterizationResult;
-        const continuityResults = this.transformToDomainContinuity(result);
-        if (acc.length > 0) {
-          continuityResults.forEach((r) => {
-            const domainIndex = domainIndexes[r.domain];
-            acc[domainIndex].records.push(...r.records);
-          });
-        } else {
-          continuityResults.forEach(
-            (r, index) => (domainIndexes[r.domain] = index)
-          );
-          acc = continuityResults;
+    // Merge per domain; a later run may add a domain the earlier ones lack.
+    const byDomain = new Map<string, IDomainContinuityResult>();
+    artifacts
+      .map((artifact) => this.parseArtifactData(artifact))
+      .filter((result) => this.isDataCharacterizationResult(result))
+      .forEach((result: IDataCharacterizationResult) => {
+        for (const r of this.transformToDomainContinuity(result)) {
+          const existing = byDomain.get(r.domain);
+          if (existing) {
+            existing.records.push(...r.records);
+          } else {
+            byDomain.set(r.domain, r);
+          }
         }
-        return acc;
-      }, []);
+      });
+    for (const domain of byDomain.values()) {
+      domain.records.sort((a, b) =>
+        a.cdmReleaseDate.localeCompare(b.cdmReleaseDate)
+      );
+    }
+    return [...byDomain.values()];
   }
 
   private async getDatasetDataQualityResults(
@@ -417,28 +412,39 @@ export class DqdService {
     portalServerApi: PortalServerAPI,
     prefectApi: PrefectAPI
   ) {
-    const { schemaName, databaseCode } = await portalServerApi.getDataset(
-      datasetId
-    );
+    // Cohort runs check only a subset of patients; history covers the whole dataset.
     const flowRuns = (
-      await prefectApi.getFlowRunsByDataset(
-        databaseCode,
-        schemaName,
+      await getDatasetFlowRuns(
+        datasetId,
+        this.flowRunNamePrefix,
         PrefectTagNames.DQD,
-        this.flowRunNamePrefix
+        portalServerApi,
+        prefectApi
       )
     ).filter(
-      // filter for completed flowRuns
-      (flowRun) => flowRun.state_type === FLOW_RUN_STATE_TYPES.COMPLETED
+      (flowRun) =>
+        flowRun.state_type === FLOW_RUN_STATE_TYPES.COMPLETED &&
+        !flowRun.parameters?.options?.cohortDefinitionId
     );
     const flowRunIds = flowRuns.map((run) => run.id);
-    const dqdResults = await this.getDqdResults(prefectApi, flowRunIds);
+    if (!flowRunIds.length) {
+      return [];
+    }
+    const artifacts = await this.getDqdResults(prefectApi, flowRunIds);
 
-    return dqdResults!
-      .filter((r) => {
-        return this.isDataQualityResult(r);
-      })
-      .map((r) => r as IDataQualityResult);
+    return artifacts
+      .map((artifact) => this.parseArtifactData(artifact))
+      .filter((result) => this.isDataQualityResult(result))
+      .map((result) => result as IDataQualityResult);
+  }
+
+  /** Prefect stores the artifact payload as a JSON string in `data`. */
+  private parseArtifactData(artifact: { data?: string }) {
+    try {
+      return JSON.parse(artifact.data ?? "");
+    } catch {
+      return null;
+    }
   }
 
   private async getDqdResults(prefectApi: PrefectAPI, flowRunIds: string[]) {

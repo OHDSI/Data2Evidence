@@ -70,8 +70,15 @@ test(TEST_NAME, async ({ page }) => {
     // Modal not present, continue
   }
 
-  // Wait for notification to fade away
-  await page.waitForTimeout(500)
+  // The success toast fades automatically, but its unread badge stays until the inbox opens.
+  await expect(page.getByTestId('notification-host').getByText('Concept set created')).toBeHidden()
+  const bell = page.getByTestId('notification-bell').getByRole('button')
+  await bell.click()
+  await expect(page.getByTestId('notification-clear')).toBeVisible()
+  await expect(bell).toHaveAccessibleName('Notifications (0 unread)')
+  await bell.click()
+  await page.mouse.move(0, 0)
+  await expect(page.getByTestId('notification-clear')).toBeHidden()
   await expect(page).toHaveScreenshot()
 
   // reset x2-axis

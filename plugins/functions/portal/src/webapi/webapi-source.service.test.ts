@@ -35,7 +35,10 @@ function createApiStub(existingSource: unknown = null, otherSources: unknown[] |
     deleteRole: record('deleteRole'),
     getCacheFileStatus: record('getCacheFileStatus'),
   }
-  const jobPlugins = { createCacheFlowRun: record('createCacheFlowRun') }
+  const jobPlugins = {
+    createCacheFlowRun: record('createCacheFlowRun'),
+    getLatestCacheFlowRun: () => Promise.resolve(null),
+  }
   return { api, jobPlugins, calls, methods: () => calls.map((c) => c.method) }
 }
 
@@ -261,6 +264,25 @@ describe('WebApiSourceService.syncSourceForDataset', () => {
   })
 })
 
+// Prefect as every portal worker sees it: one list of runs, newest last.
+function fakePrefect(state = 'RUNNING', endTime: number | null = null) {
+  const runs: string[] = []
+  const previous: unknown[] = []
+  const prefect = {
+    state,
+    runs,
+    previous,
+    createCacheFlowRun: (_id: string, _token?: string, previousFlowRunId?: string | null) => {
+      previous.push(previousFlowRunId)
+      runs.push(`run-${runs.length + 1}`)
+      return Promise.resolve({ flowRunId: runs.at(-1)! })
+    },
+    getLatestCacheFlowRun: () =>
+      Promise.resolve(runs.length ? { flowRunId: runs.at(-1)!, state: prefect.state, endTime } : null),
+  }
+  return prefect
+}
+
 describe('WebApiSourceService.refreshCache', () => {
   it('starts a jobplugins cache flow run and reports success', async () => {
     const calls: unknown[] = []
@@ -269,6 +291,7 @@ describe('WebApiSourceService.refreshCache', () => {
         calls.push([datasetId, token])
         return Promise.resolve({ flowRunId: 'run-1' })
       },
+      getLatestCacheFlowRun: () => Promise.resolve(null),
     }
     // deno-lint-ignore no-explicit-any
     const svc = new WebApiSourceService({} as any, jobPlugins as any)
@@ -281,6 +304,7 @@ describe('WebApiSourceService.refreshCache', () => {
   it('reports failure with the error message when the flow cannot start', async () => {
     const jobPlugins = {
       createCacheFlowRun: () => Promise.reject(new Error('prefect down')),
+      getLatestCacheFlowRun: () => Promise.resolve(null),
     }
     // deno-lint-ignore no-explicit-any
     const svc = new WebApiSourceService({} as any, jobPlugins as any)
@@ -289,63 +313,48 @@ describe('WebApiSourceService.refreshCache', () => {
     assertEquals(result.error, 'prefect down')
   })
 
-  function svcTracking(state: string, pruned?: boolean) {
-    let created = 0
-    const jobPlugins = {
-      createCacheFlowRun: () => Promise.resolve({ flowRunId: `run-${++created}` }),
-      getFlowRunState: () => Promise.resolve({ state, endTime: null, pruned }),
-    }
+  it('does not start a second flow run while another worker has one in flight', async () => {
+    const prefect = fakePrefect('RUNNING')
     // deno-lint-ignore no-explicit-any
-    const svc = new WebApiSourceService({} as any, jobPlugins as any)
-    return { svc, created: () => created }
-  }
-
-  it('does not start a second flow run while one is still in flight', async () => {
-    const { svc, created } = svcTracking('RUNNING')
-    await svc.refreshCache('a-b-c', 'cdm', 'tok')
-    const result = await svc.refreshCache('a-b-c', 'cdm', 'tok')
+    const worker = () => new WebApiSourceService({} as any, prefect as any)
+    await worker().refreshCache('a-b-c', 'cdm', 'tok')
+    const result = await worker().refreshCache('a-b-c', 'cdm', 'tok')
     assertEquals(result, { success: true, databaseCode: 'a_b_c', flowRunId: 'run-1' })
-    assertEquals(created(), 1)
+    assertEquals(prefect.runs, ['run-1'])
   })
 
   for (const state of ['COMPLETED', 'FAILED']) {
     it(`starts a new flow run once the previous one is ${state}`, async () => {
-      const { svc, created } = svcTracking(state)
+      const prefect = fakePrefect(state)
+      // deno-lint-ignore no-explicit-any
+      const svc = new WebApiSourceService({} as any, prefect as any)
       await svc.refreshCache('a-b-c', 'cdm', 'tok')
       const result = await svc.refreshCache('a-b-c', 'cdm', 'tok')
       assertEquals(result.flowRunId, 'run-2')
-      assertEquals(created(), 2)
+      assertEquals(prefect.previous, [null, 'run-1'])
     })
   }
 
-  it('starts a new flow run once the previous one has been pruned from Prefect', async () => {
-    const { svc, created } = svcTracking('UNKNOWN', true)
-    await svc.refreshCache('a-b-c', 'cdm', 'tok')
-    const result = await svc.refreshCache('a-b-c', 'cdm', 'tok')
-    assertEquals(result.flowRunId, 'run-2')
-    assertEquals(created(), 2)
-  })
-
   it('keeps the previous flow run when its state is unknown', async () => {
-    const { svc, created } = svcTracking('UNKNOWN')
+    const prefect = fakePrefect('UNKNOWN')
+    // deno-lint-ignore no-explicit-any
+    const svc = new WebApiSourceService({} as any, prefect as any)
     await svc.refreshCache('a-b-c', 'cdm', 'tok')
     const result = await svc.refreshCache('a-b-c', 'cdm', 'tok')
     assertEquals(result.flowRunId, 'run-1')
-    assertEquals(created(), 1)
+    assertEquals(prefect.runs, ['run-1'])
   })
 
-  it('keeps the previous flow run when its state cannot be read', async () => {
-    let created = 0
-    const jobPlugins = {
-      createCacheFlowRun: () => Promise.resolve({ flowRunId: `run-${++created}` }),
-      getFlowRunState: () => Promise.reject(new Error('jobplugins down')),
+  it('does not start a flow run when running ones cannot be looked up', async () => {
+    const prefect = {
+      ...fakePrefect(),
+      getLatestCacheFlowRun: () => Promise.resolve({ flowRunId: null, state: 'UNKNOWN', endTime: null }),
     }
     // deno-lint-ignore no-explicit-any
-    const svc = new WebApiSourceService({} as any, jobPlugins as any)
-    await svc.refreshCache('a-b-c', 'cdm', 'tok')
+    const svc = new WebApiSourceService({} as any, prefect as any)
     const result = await svc.refreshCache('a-b-c', 'cdm', 'tok')
-    assertEquals(result.flowRunId, 'run-1')
-    assertEquals(created, 1)
+    assertEquals(result.success, false)
+    assertEquals(prefect.runs, [])
   })
 
   it('starts one flow run for overlapping calls', async () => {
@@ -358,7 +367,7 @@ describe('WebApiSourceService.refreshCache', () => {
         await gate
         return { flowRunId: `run-${created}` }
       },
-      getFlowRunState: () => Promise.resolve({ state: 'RUNNING', endTime: null }),
+      getLatestCacheFlowRun: () => Promise.resolve(null),
     }
     // deno-lint-ignore no-explicit-any
     const svc = new WebApiSourceService({} as any, jobPlugins as any)
@@ -375,6 +384,7 @@ describe('WebApiSourceService.refreshCache', () => {
     const jobPlugins = {
       createCacheFlowRun: () =>
         ++calls === 1 ? Promise.reject(new Error('prefect down')) : Promise.resolve({ flowRunId: 'run-2' }),
+      getLatestCacheFlowRun: () => Promise.resolve(null),
     }
     // deno-lint-ignore no-explicit-any
     const svc = new WebApiSourceService({} as any, jobPlugins as any)
@@ -395,13 +405,16 @@ describe('WebApiSourceService.deleteSourceForDataset', () => {
 })
 
 describe('WebApiSourceService.getCacheStatus via flow run', () => {
-  function svcWith(state: string, flowRunId = 'run-1', endTime: number | null = null) {
-    const jobPlugins = {
-      createCacheFlowRun: () => Promise.resolve({ flowRunId }),
-      getFlowRunState: () => Promise.resolve({ state, endTime }),
+  function svcWith(state: string, endTime: number | null = null) {
+    const prefect = fakePrefect(state, endTime)
+    const api = {
+      getCacheFileStatus: () => Promise.resolve({
+        cacheExists: prefect.runs.length > 0 && state === 'COMPLETED',
+        cacheAttached: prefect.runs.length > 0 && state === 'COMPLETED',
+      }),
     }
     // deno-lint-ignore no-explicit-any
-    return new WebApiSourceService({} as any, jobPlugins as any)
+    return new WebApiSourceService(api as any, prefect as any)
   }
 
   it('reports ready once the flow run completes', async () => {
@@ -416,7 +429,7 @@ describe('WebApiSourceService.getCacheStatus via flow run', () => {
 
   it('surfaces the flow run end_time as lastModified once completed', async () => {
     const endTime = Date.parse('2026-09-01T12:00:00.000Z')
-    const svc = svcWith('COMPLETED', 'run-1', endTime)
+    const svc = svcWith('COMPLETED', endTime)
     await svc.refreshCache('a-b-c', 'cdm', 'tok')
     const status = await svc.getCacheStatus('a-b-c', 'tok')
     assertEquals(status.lastModified, endTime)
@@ -459,12 +472,10 @@ describe('WebApiSourceService.getCacheStatus via trexsql', () => {
         return file instanceof Error ? Promise.reject(file) : Promise.resolve(file)
       },
     }
-    const jobPlugins = {
-      createCacheFlowRun: () => Promise.resolve({ flowRunId: 'run-1' }),
-      getFlowRunState: () => Promise.resolve({ state: runState, endTime: null }),
-    }
+    const prefect = fakePrefect(runState)
     // deno-lint-ignore no-explicit-any
-    return { svc: new WebApiSourceService(api as any, jobPlugins as any), calls }
+    const worker = () => new WebApiSourceService(api as any, prefect as any)
+    return { svc: worker(), worker, prefect, calls }
   }
 
   it('reports a cache trexsql has attached as ready without a known flow run', async () => {
@@ -493,16 +504,51 @@ describe('WebApiSourceService.getCacheStatus via trexsql', () => {
     assertEquals(status.activeJobStatus, 'RUNNING')
   })
 
-  it('falls back to the flow run when trexsql cannot be asked', async () => {
-    const { svc } = svcWith(new Error('502'), 'COMPLETED')
-    const warnings: unknown[] = []
+  it('is not ready on a worker that did not start the running copy', async () => {
+    const { svc, worker, prefect } = svcWith({ cacheExists: true, cacheAttached: true, lastModified: 42 }, 'RUNNING')
+    await svc.refreshCache('a-b', 'cdm', 'tok')
+    const during = await worker().getCacheStatus('a-b', 'tok')
+    assertEquals(during.ready, false)
+    assertEquals(during.activeJobStatus, 'RUNNING')
+    prefect.state = 'COMPLETED'
+    const after = await worker().getCacheStatus('a-b', 'tok')
+    assertEquals(after.ready, true)
+    assertEquals(after.activeJobStatus, 'COMPLETED')
+  })
+
+  it('is not ready while the flow run lookup fails', async () => {
+    const { svc, prefect } = svcWith({ cacheExists: true, cacheAttached: true })
     // deno-lint-ignore no-explicit-any
-    ;(svc as any).logger = { warn: (msg: unknown) => warnings.push(msg) }
+    ;(prefect as any).getLatestCacheFlowRun = () =>
+      Promise.resolve({ flowRunId: null, state: 'UNKNOWN', endTime: null })
+    const status = await svc.getCacheStatus('a-b', 'tok')
+    assertEquals(status.ready, false)
+    assertEquals(status.activeJobStatus, 'UNKNOWN')
+  })
+
+  for (const code of [401, 403, 502]) {
+    it(`keeps completed runs unready on a ${code} status error`, async () => {
+      const { svc, calls } = svcWith(new Error(String(code)), 'COMPLETED')
+      const warnings: unknown[] = []
+      // deno-lint-ignore no-explicit-any
+      ;(svc as any).logger = { warn: (msg: unknown) => warnings.push(msg) }
+      await svc.refreshCache('a-b', 'cdm', 'tok')
+      const status = await svc.getCacheStatus('a-b', 'tok')
+      assertEquals(status.ready, false)
+      assertEquals(status.cacheAttached, false)
+      assertEquals(status.cacheStatusAvailable, false)
+      assertEquals(status.activeJobStatus, 'COMPLETED')
+      assertEquals(calls[0][2], 'tok')
+      assertEquals(warnings.length, 1)
+    })
+  }
+
+  it('distinguishes a detached file after restart from an unavailable check', async () => {
+    const { svc } = svcWith({ cacheExists: true, cacheAttached: false }, 'COMPLETED')
     await svc.refreshCache('a-b', 'cdm', 'tok')
     const status = await svc.getCacheStatus('a-b', 'tok')
-    assertEquals(status.ready, true)
-    assertEquals(status.cacheAttached, true)
-    assertEquals(warnings.length, 1)
+    assertEquals(status.cacheStatusAvailable, true)
+    assertEquals(status.ready, false)
   })
 })
 
@@ -653,11 +699,7 @@ describe('WebApiSourceService trexsql cache sources', () => {
   // window fails in WebAPI, and getCacheStatus is what callers poll for readiness.
   it('registers the source immediately and leaves readiness to getCacheStatus', async () => {
     const { api, calls, methods } = createApiStub()
-    const jobPlugins = {
-      createCacheFlowRun: () => Promise.resolve({ flowRunId: 'run-1' }),
-      getFlowRunState: () => Promise.resolve({ state: 'RUNNING', endTime: null }),
-    }
-    const service = new WebApiSourceService(api as never, jobPlugins as never)
+    const service = new WebApiSourceService(api as never, fakePrefect('RUNNING') as never)
     const dataset = cachedDataset()
     await withToken('quack-token', () => service.syncSourceForDataset(dataset, detail, credentials))
 

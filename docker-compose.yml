@@ -569,11 +569,21 @@ services:
       DATAFLOW_TEMPLATE_BRANCH: ${DATAFLOW_TEMPLATE_BRANCH:-main}
       NOTEBOOK_TEMPLATE_REPO_URL: ${NOTEBOOK_TEMPLATE_REPO_URL:-https://github.com/data2evidence/templates.git}
       NOTEBOOK_TEMPLATE_REPO_BRANCH: ${NOTEBOOK_TEMPLATE_REPO_BRANCH:-main}
+      # Shared by the FHIR server and fhir-gateway; empty leaves the server open.
+      FHIR__API_KEY: ${FHIR__API_KEY:-}
+      FHIR__API_KEY_REQUIRED: ${FHIR__API_KEY_REQUIRED:-}
+      FHIR__API_KEY_NEXT: ${FHIR__API_KEY_NEXT:-}
+      FHIR__API_KEY_CUTOVER: ${FHIR__API_KEY_CUTOVER:-}
+      FHIR__GATEWAY_KEY: ${FHIR__GATEWAY_KEY:-}
       FHIR_STRUCTURE_MAP_TEMPLATE_REPO_URL: ${FHIR_STRUCTURE_MAP_TEMPLATE_REPO_URL:-https://github.com/data2evidence/templates.git}
       FHIR_STRUCTURE_MAP_TEMPLATE_REPO_BRANCH: ${FHIR_STRUCTURE_MAP_TEMPLATE_REPO_BRANCH:-main}
       GOOGLE_APPLICATION_CREDENTIALS: /usr/src/data/google-credentials.json
       PG_ADMIN_PASSWORD: ${PG_ADMIN_PASSWORD}
       PG_WRITE_PASSWORD: ${PG_WRITE_PASSWORD}
+      # Password of the database role PostGraphile and REST log in with; empty
+      # keeps the built-in one.
+      TREX_AUTHENTICATOR_PASSWORD: ${TREX_AUTHENTICATOR_PASSWORD:-}
+      TREX_AUTHENTICATOR_VERSION: ${TREX_AUTHENTICATOR_VERSION:-}
       PG_STUDY_RESULTS_READ_PASSWORD: ${PG_STUDY_RESULTS_READ_PASSWORD}
       PG_STUDY_RESULTS_ADMIN_PASSWORD: ${PG_STUDY_RESULTS_ADMIN_PASSWORD}
       SUPABASE_STORAGE_JWT_TOKEN: ${SUPABASE_STORAGE_JWT_TOKEN}
@@ -582,7 +592,7 @@ services:
       isHttpTestRun: ${isHttpTestRun:-false}
       isTestEnv: ${isTestEnv:-false}
       HTTPTEST_DB_DIALECT: ${HTTPTEST_DB_DIALECT:-duckdb}
-      SQL_TRANSLATOR: ${SQL_TRANSLATOR:-legacy}
+      SQL_TRANSLATOR: ${SQL_TRANSLATOR:-sqlrender-rs}
       SQLRENDER_BACKEND: ${SQLRENDER_BACKEND:-auto}
       local: ${local}
       TESTSCHEMA: ${TESTSCHEMA}
@@ -980,9 +990,10 @@ services:
       # No edge to alp-logto-post-init: it sits behind the logto profile and
       # compose cannot express a dependency that applies only when a profile is
       # active, so waiting on it would break every default start.
-      # Needs the alp_pg_* users, which trex's bootstrap creates.
+      # Trex starts listening after bootstrap. Prefect's startup migrations
+      # can deadlock with its GRANT ON ALL TABLES in the public schema.
       trex:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       interval: 30s
       retries: 30
@@ -1140,7 +1151,7 @@ services:
     profiles: [studies]
     container_name: &c83s ${PROJECT_NAME:-d2e}-dataflow-gen-worker-studies
     hostname: ${PROJECT_NAME:-d2e}-dataflow-gen-worker-studies.${TLS__INTERNAL__DOMAIN:-d2e.local}
-    image: ${SIBYL_STUDIES_WORKER_IMAGE:-${DOCKER_IMAGE_PREFIX:-ghcr.io/ohdsi/}d2e-dataflow-gen-worker-studies:${DOCKER_TAG_NAME:-develop}}
+    image: ${SIBYL_STUDIES_WORKER_IMAGE:-${DOCKER_IMAGE_PREFIX:-ghcr.io/ohdsi/}sibyl-d2e-studies-worker:0.1.0-beta.3}
     logging:
       options:
         tag: *c83s

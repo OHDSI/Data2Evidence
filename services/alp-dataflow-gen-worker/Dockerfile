@@ -135,8 +135,11 @@ ENV PIXI_CACHE_DIR=/opt/pixi/cache \
 # unzip: entrypoint.sh runtime-unpacks the BigQuery JDBC driver zip (the
 # Simba driver is proprietary and cannot be baked into the image — see
 # entrypoint.sh for the download step).
+# tini: runs as PID 1 and reaps orphaned processes. Without it PID 1 is
+# `pixi run`, which never reaps, so every stopped or cancelled flow run left
+# zombie processes behind (#3870).
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates curl git python3 unzip \
+        ca-certificates curl git python3 tini unzip \
     && rm -rf /var/lib/apt/lists/*
 # pixi ships one static musl binary per architecture, so the asset name has to
 # follow the leg being built (TARGETARCH is amd64 | arm64 under buildx). A
@@ -153,14 +156,35 @@ RUN set -eu; \
         -o /usr/local/bin/pixi && chmod +x /usr/local/bin/pixi
 COPY services/alp-dataflow-gen-worker/provision-envs.sh /app/provision-envs.sh
 COPY services/alp-dataflow-gen-worker/slim-envs.sh /app/slim-envs.sh
-RUN chmod 755 /app/provision-envs.sh /app/slim-envs.sh
+# Every launcher (run-flow.sh, sibyl/run-flow.sh) starts the flow through this,
+# so cancelling a run stops all of its processes (#3870).
+COPY services/alp-dataflow-gen-worker/run-in-group.sh /app/run-in-group.sh
+RUN chmod 755 /app/provision-envs.sh /app/slim-envs.sh /app/run-in-group.sh
 # The worker's own Prefect environment (also pixi-managed, lockfile-pinned).
 COPY services/alp-dataflow-gen-worker/pyproject.toml services/alp-dataflow-gen-worker/pixi.lock /opt/worker/
 RUN --mount=type=cache,target=/opt/pixi/cache,sharing=locked \
     pixi install --locked --manifest-path /opt/worker/pyproject.toml \
  && /app/slim-envs.sh --strip /opt/worker
 WORKDIR /app
-ENTRYPOINT ["/entrypoint.sh"]
+ENTRYPOINT ["/usr/bin/tini", "--", "/entrypoint.sh"]
+
+# Build once per builder. Keep the project metadata outside the plugin tree.
+FROM --platform=$BUILDPLATFORM python:3.12-slim AS flow-client-wheel
+WORKDIR /build
+COPY services/alp-dataflow-gen-worker/flow-client/pyproject.toml .
+COPY plugins/flows/_shared_flow_utils/ _shared_flow_utils/
+RUN python -m pip wheel --no-deps --wheel-dir /wheels .
+COPY services/alp-dataflow-gen-worker/flow-client/verify.py /verify.py
+RUN --network=none python -m pip install --no-index --no-deps /wheels/*.whl \
+ && cd / && python -I /verify.py
+
+# Public base for external process workers. The flow interpreter is separate
+# from /opt/worker, so distribute the wheel without installing into Prefect.
+FROM worker-base AS published-worker-base
+COPY --from=flow-client-wheel /wheels/ /opt/d2e/wheels/
+COPY --chmod=755 services/alp-dataflow-gen-worker/entrypoint.sh /entrypoint.sh
+COPY --chmod=755 services/alp-dataflow-gen-worker/run-flow.sh /app/run-flow.sh
+COPY plugins/flows/drivers/ /app/inst/drivers/
 
 # ---------------------------------------------------------------- worker-studies
 FROM worker-base AS studies-runtime

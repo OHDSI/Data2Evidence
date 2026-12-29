@@ -15,7 +15,7 @@ const __dirname = dirname(__filename);
 const rootDir = join(__dirname, '..');
 
 const resourcesDir = join(rootDir, 'resources', 'atlas');
-const atlasDistDir = join(rootDir, 'node_modules', 'atlas3', 'dist');
+const atlasDistDir = join(rootDir, 'node_modules', '@ohdsi', 'atlas3', 'dist');
 
 console.log('[postinstall] Setting up Atlas3 plugin resources...');
 
@@ -49,7 +49,7 @@ if (existsSync(d2eLoginSrc)) {
 
 if (!existsSync(atlasDistDir)) {
   console.error('[postinstall] ERROR: atlas3 dist not found at', atlasDistDir);
-  console.error('[postinstall] Check that npm installed atlas3 from the public registry.');
+  console.error('[postinstall] Check that npm installed @ohdsi/atlas3 from GitHub Packages.');
   process.exit(1);
 }
 
@@ -61,18 +61,9 @@ mkdirSync(resourcesDir, { recursive: true });
 console.log('[postinstall] Copying atlas3 dist to resources/atlas...');
 cpSync(atlasDistDir, resourcesDir, { recursive: true });
 
-// atlas3 dist omits the single-spa + React UMD files its index.html loads
-// to register the plugin runtime; supply them from node_modules.
 const vendorDir = join(resourcesDir, 'vendor');
 mkdirSync(vendorDir, { recursive: true });
-const vendorFiles = [
-  ['single-spa-vue/dist/system/single-spa-vue.js', 'single-spa-vue.js'],
-  ['single-spa-react/lib/system/single-spa-react.js', 'single-spa-react.js'],
-  ['react/umd/react.production.min.js', 'react.production.min.js'],
-  ['react/umd/react.development.js', 'react.development.js'],
-  ['react-dom/umd/react-dom.production.min.js', 'react-dom.production.min.js'],
-  ['react-dom/umd/react-dom.development.js', 'react-dom.development.js'],
-];
+const vendorFiles = [['single-spa-vue/dist/system/single-spa-vue.js', 'single-spa-vue.js']];
 for (const [from, to] of vendorFiles) {
   const src = join(rootDir, 'node_modules', from);
   if (existsSync(src)) {
@@ -81,7 +72,7 @@ for (const [from, to] of vendorFiles) {
     console.warn('[postinstall] WARN: vendor file missing in node_modules:', from);
   }
 }
-console.log('[postinstall] Supplied single-spa/react vendor files for the Atlas3 plugin runtime');
+console.log('[postinstall] Supplied the single-spa-vue vendor file for the Atlas3 plugin runtime');
 
 // Only loaded when the portal's disclaimer is enabled and pending.
 copyFileSync(join(rootDir, 'node_modules/markdown-it/dist/markdown-it.min.js'), join(vendorDir, 'markdown-it.min.js'));
