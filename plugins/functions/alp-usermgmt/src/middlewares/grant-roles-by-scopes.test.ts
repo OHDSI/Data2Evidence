@@ -447,3 +447,22 @@ Deno.test('direct Entra provisions and maps a first login without querying Logto
     env.IDP_FETCH_USER_INFO_TYPE = previous
   }
 })
+
+Deno.test('External ID ignores group mappings and honors explicit dataset auto-grants', async () => {
+  const previous = env.AUTO_GRANT_RESEARCHER_BY_DATASET_CODES
+  try {
+    await withEnv(async () => {
+      const claims = { roles: [], idp_provider: 'entra_external', idp_groups: ['admins-guid'] }
+      env.AUTO_GRANT_RESEARCHER_BY_DATASET_CODES = ''
+      const first = await run(claims, withDemoDataset)
+      assertEquals(first.nextErr, undefined)
+      assertEquals(groupIds(first.groupCalls, 'register'), [])
+      env.AUTO_GRANT_RESEARCHER_BY_DATASET_CODES = 'demo'
+      const demo = await run(claims, withDemoDataset)
+      assertEquals(demo.nextErr, undefined)
+      assertEquals(groupIds(demo.groupCalls, 'register'), ['group-study', 'group-tenant'])
+    }, JSON.stringify({ entra_external: { [IDP_SCOPE_ROLE.SYSTEM_ADMIN]: 'admins-guid' } }))
+  } finally {
+    env.AUTO_GRANT_RESEARCHER_BY_DATASET_CODES = previous
+  }
+})

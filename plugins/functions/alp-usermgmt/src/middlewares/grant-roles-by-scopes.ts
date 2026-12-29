@@ -66,7 +66,7 @@ export const grantRolesByScopes = async (req: Request, res: Response, next: Next
 
     let username = email
     if (!user) {
-      const directEntra = idpProvider === 'entra'
+      const directEntra = idpProvider === 'entra' || idpProvider === 'entra_external'
       if (!directEntra && env.IDP_FETCH_USER_INFO_TYPE === 'logto') {
         // Fetch user info as Logto's access_token does not contain username
         const logtoUser = await logtoApi.getUser(sub).catch(err => {
@@ -155,7 +155,8 @@ export const grantRolesByScopes = async (req: Request, res: Response, next: Next
       // earlier group grant wrote to, so trusting it would keep a role alive after
       // the user left the group.
       let groupGovernedRoles = new Set<string>()
-      if (Array.isArray(idpGroups) && idpProvider) {
+      // External ID (CIAM) provisions accounts without group-derived roles.
+      if (Array.isArray(idpGroups) && idpProvider && idpProvider !== 'entra_external') {
         const groupRoleMapping = getIdpGroupRoleMapping()
         mappedRoles = mapGroupsToRoles(idpGroups, idpProvider, groupRoleMapping)
 

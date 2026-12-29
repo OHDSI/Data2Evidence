@@ -96,13 +96,7 @@ test('idp:entra', async ({ page, baseURL }) => {
   // Identity linkage: usermgmt row must be bound to the token subject by idp_user_id.
   // Read as admin (the user's own token can't list users); poll for the first-login row.
   await resetSession(page)
-  if (direct) {
-    await page.locator('input[name="identifier"]').fill(ADMIN_USERNAME)
-    await page.locator('input[name="password"]').fill(ADMIN_PASSWORD)
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  } else {
-    await loginViaUI(page, ADMIN_USERNAME, ADMIN_PASSWORD)
-  }
+  await loginViaUI(page, ADMIN_USERNAME, ADMIN_PASSWORD, direct ? 'native' : 'logto')
   const adminHeaders = authHeaders(await readAccessToken(page), base)
 
   const linked = await assertLinkedBySub(api, base, adminHeaders, sub, { poll: true })

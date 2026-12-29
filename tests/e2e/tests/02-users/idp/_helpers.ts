@@ -31,11 +31,16 @@ export function skipReason(names: string[]): string {
 
 // ---- login --------------------------------------------------------------------
 
-/**
- * Sign in with username/password through Logto's own form, reached via trex's "Sign in with
- * Logto" (federated mode) — never trex's native password form.
- */
-export async function loginViaUI(page: Page, username: string, password: string): Promise<void> {
+// Direct Entra tests use Trex's native administrator after resetSession.
+export async function loginViaUI(
+  page: Page, username: string, password: string, provider: 'logto' | 'native' = 'logto'
+): Promise<void> {
+  if (provider === 'native') {
+    await page.locator('input[name="identifier"]').fill(username)
+    await page.locator('input[name="password"]').fill(password)
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    return
+  }
   // /login always starts sign-in; /d2e/portal may show the public page instead. goto can ERR_ABORTED.
   await page.goto('/d2e/portal/login').catch(() => {})
 

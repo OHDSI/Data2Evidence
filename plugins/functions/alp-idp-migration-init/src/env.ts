@@ -1,6 +1,7 @@
 export const env = {
   D2E_IDP_MODE: Deno.env.get('D2E_IDP_MODE'),
   ENTRA: {
+    tenantSubdomain: Deno.env.get('ENTRA__DIRECT_TENANT_SUBDOMAIN') || '',
     tenantId: Deno.env.get('ENTRA__DIRECT_TENANT_ID') || '',
     clientId: Deno.env.get('ENTRA__DIRECT_CLIENT_ID') || '',
     clientSecret: Deno.env.get('ENTRA__DIRECT_CLIENT_SECRET') || '',

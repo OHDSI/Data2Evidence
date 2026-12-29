@@ -37,7 +37,7 @@ Deno.test('direct Entra registers the tenant v2 issuer and refreshes the same pr
   await configureEntra('trex', { ...config, groupsClaim: 'roles', clientSecret: 'rotated', autoProvision: false }, admin)
   const [id, provider] = admin.registrations[1]
   assertEquals([id, provider.groupsClaim, provider.clientSecret, provider.autoProvision], ['entra', 'roles', 'rotated', false])
-  assertEquals(admin.disabled, [])
+  assertEquals(admin.disabled, [['entra_external', false], ['entra_external', false]])
 })
 
 Deno.test('native boot makes no request and Logto mode disables a stale direct provider', async () => {
@@ -45,7 +45,7 @@ Deno.test('native boot makes no request and Logto mode disables a stale direct p
   await configureEntra('trex', { ...config, tenantId: '' }, admin)
   assertEquals(admin.disabled, [])
   await configureEntra('logto-federated', config, admin)
-  assertEquals(admin.disabled, [['entra', false]])
+  assertEquals(admin.disabled, [['entra_external', false], ['entra', false]])
   assertEquals(admin.registrations, [])
 })
 
@@ -55,6 +55,30 @@ Deno.test('invalid direct configuration disables stale registration without send
     const admin = recorder()
     await assertRejects(() => configureEntra('trex', { ...config, ...invalid }, admin))
     assertEquals(admin.registrations, [])
-    assertEquals(admin.disabled, [['entra', false]])
+    assertEquals(admin.disabled, [['entra_external', false], ['entra', false]])
+  }
+})
+
+Deno.test('External ID uses CIAM discovery, a tenant-bound issuer and no group claim', async () => {
+  const admin = recorder()
+  await configureEntra('trex', { ...config, tenantSubdomain: 'Customers', groupsClaim: 'roles' }, admin)
+  const authority = 'https://customers.ciamlogin.com/' + config.tenantId
+  assertEquals(admin.disabled, [['entra', false]])
+  assertEquals(admin.registrations, [['entra_external', {
+    displayName: 'Microsoft Entra External ID',
+    clientId: config.clientId, clientSecret: config.clientSecret,
+    issuer: `https://${config.tenantId}.ciamlogin.com/${config.tenantId}/v2.0`,
+    discoveryUrl: authority + '/v2.0/.well-known/openid-configuration',
+    authorizationEndpoint: authority + '/oauth2/v2.0/authorize',
+    scopes: 'openid profile', groupsSource: 'none', autoProvision: true, enabled: true
+  }]])
+})
+
+Deno.test('External ID rejects a URL or malformed subdomain before sending credentials', async () => {
+  for (const tenantSubdomain of ['https://example.org', 'x.com', 'x/path', '-example', 'x,other']) {
+    const admin = recorder()
+    await assertRejects(() => configureEntra('trex', { ...config, tenantSubdomain }, admin))
+    assertEquals(admin.registrations, [])
+    assertEquals(admin.disabled, [['entra', false], ['entra_external', false]])
   }
 })

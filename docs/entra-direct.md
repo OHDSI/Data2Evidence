@@ -1,9 +1,9 @@
 # Direct Microsoft Entra ID sign-in
 
-Use this option for a single Microsoft Entra workforce tenant on a D2E
+Use this option for one Microsoft Entra workforce or External ID tenant on a D2E
 installation with `D2E_IDP_MODE=trex`. Trex uses Better Auth to sign users in
 and issues the D2E tokens. The native administrator login remains available.
-The existing `npm run start:entra` command continues to use Logto.
+The existing `npm run start:entra` and `npm run start:entra-external-id` commands continue to use Logto.
 
 ## Configure the Entra application
 
@@ -14,10 +14,11 @@ The existing `npm run start:entra` command continues to use Logto.
 2. Create a client secret. Record its value, the Directory (tenant) ID and the
    Application (client) ID. Restrict enterprise application sign-in to assigned
    users or groups if only a subset of the tenant should have D2E accounts.
-3. In **Token configuration**, add a groups claim to the ID token using group
+3. For a workforce tenant, in **Token configuration**, add a groups claim to the ID token using group
    object IDs. Prefer groups assigned to the application to avoid overage.
    Alternatively, define and assign application roles and use `roles` below.
-4. Use the standard `openid profile` scopes. Leave the optional email claim
+4. For External ID, associate a sign-up and sign-in user flow with the web application. Skip the groups claim.
+5. Use the standard `openid profile` scopes. Leave the optional email claim
    off the ID token. Trex uses the provider and subject to identify the user
    and generates a local address. An unverified email asserted by the upstream
    can cause Trex to refuse a first sign-in. Never use email as proof of
@@ -36,6 +37,24 @@ Setting `ENTRA__DIRECT_TENANT_ID` enables the provider. Supply the matching
 `ENTRA__DIRECT_CLIENT_ID` and `ENTRA__DIRECT_CLIENT_SECRET`. Keep
 `IDP__AUTO_PROVISION_USERS=true` for first sign-in and role synchronization.
 Only enable this for a tenant whose users you intend to provision.
+
+### External ID (CIAM)
+
+Use the external tenant's own tenant ID, application ID and secret. Set
+`ENTRA__DIRECT_TENANT_SUBDOMAIN` to the short name from the tenant's login
+host. For example, enter `contoso` for `contoso.ciamlogin.com`. Leave the
+subdomain unset for a workforce directory. Use lowercase tenant IDs and names.
+
+External ID handles sign-in and provisioning only. Remove the two workforce
+mapping settings from the example. D2E ignores upstream groups and app roles
+for this provider. To reproduce the Logto demo's researcher grant on a demo
+stack, set `AUTO_GRANT_RESEARCHER_BY_DATASET_CODES=demo`. This option applies
+to all synchronized users on the stack. Leave it unset to avoid a blanket grant.
+
+D2E registers this provider as `entra_external` and disables the workforce
+provider when switching to it. The two provider IDs keep account links separate.
+
+### Workforce roles
 
 For group IDs, copy the role-to-GUID entries of an existing
 `LOGTO_ROLES_AZ_GROUPS_MAPPING` under the `entra` key. Replace the examples
@@ -62,10 +81,15 @@ in the token if overage occurs.
 
 ## Verify and roll back
 
-- Confirm that `/trex/auth/v1/settings` returns `external.entra=true`. Choose
+- For External ID, check `external.entra_external=true` at `/trex/auth/v1/settings`
+  and choose **Sign in with Microsoft Entra External ID**. Copy the External ID
+  test example in `tests/e2e` to `.env.entra-external-id`, set the credentials
+  and `E2E_ENTRA_EXTID_DIRECT=true`, then run `npm run test:idp:entra-external-id`
+  there. Leave the expected role empty unless a grant is configured.
+- For workforce, confirm that `/trex/auth/v1/settings` returns `external.entra=true`. Choose
   **Sign in with Microsoft Entra ID** and verify access to the mapped dataset.
   Remove the assignment, sign out and sign back in to check revocation.
-- For the Playwright check, copy `tests/e2e/.env.entra.example` to
+- For the workforce Playwright check, copy `tests/e2e/.env.entra.example` to
   `tests/e2e/.env.entra` and set the test account, expected role,
   `E2E_ENTRA_DIRECT=true` and `E2E_ENTRA_EXPECTED_GROUP` to the expected
   group ID or app role value. Run `npm run test:idp:entra` in `tests/e2e`.

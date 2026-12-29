@@ -19,6 +19,9 @@ Deno.test("only enabled external providers become buttons; email is the password
   assertEquals(P.externalProviders({ external: { email: true, entra: true } }), [
     { id: "entra", label: "Microsoft Entra ID" },
   ]);
+  assertEquals(P.externalProviders({ external: { email: true, entra_external: true } }), [
+    { id: "entra_external", label: "Microsoft Entra External ID" },
+  ]);
   assertEquals(P.externalProviders({}), []);
   assertEquals(P.externalProviders(null), []);
 });
