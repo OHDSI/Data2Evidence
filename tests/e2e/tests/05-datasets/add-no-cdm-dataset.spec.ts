@@ -69,6 +69,7 @@ test(TEST_NAME, async ({ page }) => {
   await noCdmRow.getByRole('button', { name: 'Actions' }).click()
   await expect(page.getByRole('menuitem')).toHaveText([
     'Upload data quality',
+    'Upload data characterization',
     'Update data source',
     'View source info',
     'Update permissions',
