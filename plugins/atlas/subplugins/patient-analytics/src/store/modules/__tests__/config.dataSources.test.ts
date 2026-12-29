@@ -56,7 +56,7 @@ describe('store - config: data sources', () => {
 
     const dispatchWith = (sourcesData: unknown, rolesData: unknown) =>
       vi.fn().mockImplementation(async (_action: string, { url }: { url: string }) => {
-        if (url === '/d2e-webapi/source/sources') return { data: sourcesData }
+        if (url === '/WebAPI/source/sources') return { data: sourcesData }
         if (url === '/usermgmt/api/me/roles') return { data: rolesData }
         throw new Error(`Unexpected URL ${url}`)
       })
@@ -78,7 +78,7 @@ describe('store - config: data sources', () => {
 
       expect(dispatch).toHaveBeenCalledWith('ajaxAuth', {
         method: 'get',
-        url: '/d2e-webapi/source/sources',
+        url: '/WebAPI/source/sources',
       })
       expect(dispatch).toHaveBeenCalledWith('ajaxAuth', {
         method: 'get',
@@ -91,7 +91,7 @@ describe('store - config: data sources', () => {
       const commit = vi.fn()
       let resolveSources: (value: unknown) => void = () => undefined
       const dispatch = vi.fn().mockImplementation(async (_action: string, { url }: { url: string }) => {
-        if (url === '/d2e-webapi/source/sources') return new Promise(resolve => (resolveSources = resolve))
+        if (url === '/WebAPI/source/sources') return new Promise(resolve => (resolveSources = resolve))
         return { data: { datasetRoles: [researcher('aaa-111')] } }
       })
 
@@ -125,22 +125,26 @@ describe('store - config: data sources', () => {
       expectClearedThenCommitted(commit, [])
     })
 
-    it('commits an empty list when the roles response is malformed', async () => {
+    it('ends in error when the roles response is malformed', async () => {
       const commit = vi.fn()
       const dispatch = dispatchWith(sources, { roles: [] })
+      const state = { configStatus: 'pending' }
 
-      await configModule.actions.fireGetDataSources({ commit, dispatch } as never)
+      await configModule.actions.fireGetDataSources({ state, commit, dispatch } as never)
 
       expectClearedThenCommitted(commit, [])
+      expect(commit).toHaveBeenLastCalledWith(types.SET_DATA_SOURCES_STATUS, 'error')
     })
 
-    it('commits an empty list when the response is not an array', async () => {
+    it('ends in error when the response is not an array', async () => {
       const commit = vi.fn()
       const dispatch = dispatchWith({ error: 'nope' }, { datasetRoles: [researcher('aaa-111')] })
+      const state = { configStatus: 'pending' }
 
-      await configModule.actions.fireGetDataSources({ commit, dispatch } as never)
+      await configModule.actions.fireGetDataSources({ state, commit, dispatch } as never)
 
       expectClearedThenCommitted(commit, [])
+      expect(commit).toHaveBeenLastCalledWith(types.SET_DATA_SOURCES_STATUS, 'error')
     })
 
     it('swallows a failure and clears the list', async () => {
@@ -160,7 +164,7 @@ describe('store - config: data sources', () => {
     it('clears the list when only the roles request fails', async () => {
       const commit = vi.fn()
       const dispatch = vi.fn().mockImplementation(async (_action: string, { url }: { url: string }) => {
-        if (url === '/d2e-webapi/source/sources') return { data: sources }
+        if (url === '/WebAPI/source/sources') return { data: sources }
         throw new Error('403')
       })
       const state = { configStatus: 'pending' }
