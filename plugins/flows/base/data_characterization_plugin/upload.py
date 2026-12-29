@@ -1,5 +1,6 @@
 """Loads Achilles results that an admin uploaded, instead of running Achilles."""
 
+import json
 import os
 import tempfile
 import time
@@ -171,6 +172,15 @@ def has_rows(dbdao, schema: str, table: str) -> bool:
     return bool(dbdao.execute_sql(f"SELECT 1 FROM {schema}.{table} LIMIT 1", fetch=True))
 
 
+def insert_rows(dbdao, schema: str, table: str, types: dict, rows: list[tuple]):
+    """Send the rows as one JSON text: trex parses that much faster than a long VALUES list."""
+    data = json.dumps([dict(zip(types, row)) for row in rows]).replace("'", "''")
+    dbdao.execute_sql(
+        f"INSERT INTO {schema}.{table} ({', '.join(types)}) "
+        f"SELECT unnest(from_json('{data}'::JSON, '{json.dumps([types])}'), recursive := true)"
+    )
+
+
 def swap_statements(schema: str, existing: set[str]) -> list[str]:
     """Replace each Achilles table by its loaded staging table."""
     statements = []
@@ -199,13 +209,13 @@ def load_achilles_tables(
         raise ValueError(f"Unsafe schema name: {schema}")
     drop_staging_tables(dbdao, schema)
     try:
-        for table, columns in ACHILLES_TABLES.items():
+        for table in ACHILLES_TABLES:
             staging = f"{table}{STAGING_SUFFIX}"
             dbdao.create_table(schema, staging, column_types(table))
             count = 0
             with open_table(folder, tables[table]) as source:
                 for rows in read_chunks(source, table):
-                    dbdao.batch_insert_values(schema, staging, columns, rows)
+                    insert_rows(dbdao, schema, staging, column_types(table), rows)
                     count += len(rows)
             logger.info(f"Loaded {count} rows for {schema}.{table}")
         check_token_lasts()

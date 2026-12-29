@@ -12,7 +12,7 @@ SCHEMA = "main"
 
 RESULTS = '''"","ANALYSIS_ID","STRATUM_1","STRATUM_2","STRATUM_3","STRATUM_4","STRATUM_5","COUNT_VALUE"
 "1",1,NA,NA,NA,NA,NA,1e+05
-"2",2,"8507","a, ""b""",NA,NA,NA,9007199254740993
+"2",2,"8507","a, ""b"" 'é' \\n 5%",NA,NA,NA,9007199254740993
 '''
 DIST = (
     "analysis_id,stratum_1,stratum_2,stratum_3,stratum_4,stratum_5,count_value,min_value,max_value,"
@@ -49,12 +49,6 @@ class DuckDao:
     def drop_table(self, schema, table):
         self.con.execute(f"DROP TABLE {schema}.{table}")
 
-    def batch_insert_values(self, schema, table, columns, rows):
-        marks = ",".join("?" * len(columns))
-        self.con.executemany(
-            f"INSERT INTO {schema}.{table} ({','.join(columns)}) VALUES ({marks})", rows
-        )
-
     def execute_sql(self, statement, fetch=False, con=None):
         result = (con or self.con).execute(statement)
         return result.fetchall() if fetch else None
@@ -90,7 +84,7 @@ def test_loads_r_and_plain_csvs(dao, tmp_path):
     load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
     assert dao.query("SELECT * FROM achilles_results ORDER BY analysis_id") == [
         (1, None, None, None, None, None, 100000),
-        (2, "8507", 'a, "b"', None, None, None, 9007199254740993),
+        (2, "8507", 'a, "b" \'é\' \\n 5%', None, None, None, 9007199254740993),
     ]
     assert dao.query("SELECT avg_value, stdev_value FROM achilles_results_dist") == [(0.5, None)]
     assert dao.query("SELECT analysis_name, is_default, category FROM achilles_analysis") == [
