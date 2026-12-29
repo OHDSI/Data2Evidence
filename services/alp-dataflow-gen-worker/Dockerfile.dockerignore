@@ -2,8 +2,10 @@
 # Context is the repo root; only flow plugins + worker sources are needed.
 *
 !plugins/flows
+!etl/flows
 !services/alp-dataflow-gen-worker
 **/.pixi
 **/__pycache__
 **/*.tgz
 **/node_modules
+!services/alp-dataflow-gen-worker/sibyl/artifacts/*.tgz

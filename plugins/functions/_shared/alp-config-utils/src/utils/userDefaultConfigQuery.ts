@@ -13,9 +13,8 @@ export function upsertUserDefaultConfigQuery(
       '("User", "ConfigType", "ConfigId", "ConfigVersion") VALUES (%s,%s,%s,%s) WITH PRIMARY KEY'
     );
   }
+  // EXCLUDED rather than `$n`, so both HANA translators pass the statement through.
   return `INSERT INTO "ConfigDbModels_UserDefaultConfig" ("User", "ConfigType", "ConfigId", "ConfigVersion")
-          VALUES (%s,%s,%s,%s) on
-          conflict ("User", "ConfigType") do
-          update
-          set "User" = $1, "ConfigType" = $2, "ConfigId" = $3, "ConfigVersion" = $4`;
+          VALUES (%s,%s,%s,%s) ON CONFLICT ("User", "ConfigType")
+          DO UPDATE SET "ConfigId" = EXCLUDED."ConfigId", "ConfigVersion" = EXCLUDED."ConfigVersion"`;
 }

@@ -5,17 +5,17 @@ import { config } from "../../../config";
 import { useTranslation, useUser } from "../../../contexts";
 import "./NoAccess.scss";
 
-const NoAccess: FC = () => {
+const NoAccess: FC<{ redirectAuthorized?: boolean }> = ({ redirectAuthorized = true }) => {
   const { getText, i18nKeys } = useTranslation();
   const { user, userId } = useUser();
   const isAuthorized = user.canAccessResearcherPortal || user.canAccessSystemAdminPortal;
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (isAuthorized && userId) {
+    if (redirectAuthorized && isAuthorized && userId) {
       navigate("/");
     }
-  }, [navigate, isAuthorized, userId]);
+  }, [navigate, isAuthorized, userId, redirectAuthorized]);
 
   const handleLogout = useCallback(() => {
     navigate(config.ROUTES.logout);

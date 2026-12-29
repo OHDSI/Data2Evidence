@@ -54,4 +54,35 @@
       color: var(--d2e-color-alarm);
     }
   }
+
+  // A single file shown in place of the drop zone.
+  &--card {
+    padding: 12px 16px;
+    border: var(--d2e-border-width-sm) solid var(--d2e-color-neutral-lighter);
+    border-radius: var(--d2e-radius-md);
+    background: var(--d2e-color-neutral-xtra-lightest);
+  }
+
+  &__icon-box {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--d2e-radius-md);
+    background: var(--d2e-color-primary-xtra-lightest);
+
+    .d2e-file-item__icon {
+      color: var(--d2e-color-primary);
+    }
+  }
+
+  &--card.d2e-file-item--error .d2e-file-item__icon-box {
+    background: var(--d2e-color-alarm-light);
+
+    .d2e-file-item__icon {
+      color: var(--d2e-color-alarm);
+    }
+  }
 }

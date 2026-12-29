@@ -10,7 +10,7 @@
 - [load-demodataset.mjs](load-demodataset.mjs) - load demodataset
 - [get-noproxy.mjs](get-noproxy.mjs) - get docker proxy configuration
 - [setupdemo.mjs](setupdemo.mjs) - setup demo database
-- [setupdemohana.mjs](setupdemohana.mjs) - setup demo database for hana
+- [setupdemohana.mjs](setupdemohana.mjs) - setup demo database for hana; the dataset is named "Demo dataset HANA" unless `D2E__HANA_DEMO_DATASET_NAME` is set
 
 # For dev setup
 - To compile cli.ts file 

@@ -1,6 +1,7 @@
 import MuiTextField from "@mui/material/TextField";
 import type { TextFieldProps as MuiTextFieldProps } from "@mui/material/TextField";
 import clsx from "clsx";
+import type { ReactNode } from "react";
 import "./Field.scss";
 import "./TextField.scss";
 
@@ -20,7 +21,7 @@ type ForwardedProps = Omit<
 export interface TextFieldProps extends ForwardedProps {
   value?: string;
   onChange?: (value: string) => void;
-  label?: string;
+  label?: ReactNode;
   required?: boolean;
   errorMessages?: string | string[];
   /** Static helper text under the field; an error message replaces it. */

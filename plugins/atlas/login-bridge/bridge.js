@@ -33,14 +33,15 @@
   // short enough that a stalled one is never what the user waits behind.
   var USERMGMT_ME_TIMEOUT_MS = 3000;
   var USERMGMT_SYNC_URL = "/d2e/usermgmt/api/user-group/list";
-  var USERMGMT_SYNC_TIMEOUT_MS = 5000;
+  var USERMGMT_SYNC_TIMEOUT_MS = 25000;
 
   // Provisions the user and reconciles their roles once per sign-in, as the portal does.
   async function syncUserRoles(accessToken) {
     var sub;
     try {
       var payload = accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-      sub = JSON.parse(atob(payload)).sub;
+      var claims = JSON.parse(atob(payload));
+      sub = claims.sub;
     } catch (e) {
       return;
     }
@@ -54,8 +55,11 @@
         body: JSON.stringify({ userId: sub, sync: true }),
         signal: ctl.signal
       });
+      if (!res.ok && claims.idp_provider === "entra") throw new Error("Entra role sync failed");
       if (!res.ok) console.warn("[login] usermgmt role sync returned " + res.status);
+      return res.ok && !!claims.idp_provider;
     } catch (e) {
+      if (claims.idp_provider === "entra") throw e;
       console.warn("[login] usermgmt role sync failed: " + e);
     } finally {
       clearTimeout(timer);
@@ -206,10 +210,26 @@
       fail((data && (data.error_description || data.error)) || ("token endpoint " + resp.status));
       return;
     }
+    // Federated roles can change during sync. Publish only the post-sync token.
+    if (await syncUserRoles(data.access_token)) {
+      if (!data.refresh_token) return fail("missing refresh token after role sync");
+      var refresh = new URLSearchParams({
+        grant_type: "refresh_token", client_id: cfg.clientId,
+        refresh_token: data.refresh_token, resource: cfg.resource
+      });
+      var renewed = await fetch(cfg.token, {
+        method: "POST", body: refresh, signal: AbortSignal.timeout(15000)
+      });
+      if (!renewed.ok) return fail("could not renew the session after role sync");
+      var tokens = await renewed.json();
+      if (!tokens.access_token) return fail("missing access token after role sync");
+      data.access_token = tokens.access_token;
+      data.refresh_token = tokens.refresh_token || data.refresh_token;
+      data.id_token = tokens.id_token || data.id_token;
+    }
     localStorage.setItem(TOKEN_KEY, data.access_token);
     if (data.id_token) localStorage.setItem(ID_TOKEN_KEY, data.id_token);
     else localStorage.removeItem(ID_TOKEN_KEY);
-    await syncUserRoles(data.access_token);
     // vue-mri matches the current user's own bookmarks and cohort definitions by
     // username, so this has to be the SAME STRING the services that store them
     // write: usermgmt's `username` column, which bookmark-svc reads from this
@@ -264,6 +284,10 @@
     // Persist the refresh token + the bits the token-keeper needs to renew it,
     // so the session survives the (~1h) access-token TTL without re-prompting.
     if (data.refresh_token) localStorage.setItem("atlas_refresh_token", data.refresh_token);
+    // The portal's logout passes it as id_token_hint so trex ends the session without a confirmation page.
+    if (data.id_token) localStorage.setItem("atlas_id_token", data.id_token);
+    // A sign-in starts a fresh idle clock; the idle guard logs out on an overdue one.
+    localStorage.setItem("d2e.session.lastActivity", String(Date.now()));
     localStorage.setItem("atlas_oidc_cfg", JSON.stringify({
       tokenEndpoint: cfg.token,
       clientId: cfg.clientId,

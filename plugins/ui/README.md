@@ -18,47 +18,26 @@ export GITHUB_TOKEN=<GITHUB_PERSONAL_ACCESS_TOKEN>
 ### Local development setup
 
 - Copy contents of `.env.example` to a new `.env` file in the `/apps/portal` directory
-- Run `nx build vue-mri` to build patient analytics used by portal
 - Run `nx build jobs` to build log viewer used by jobs plugin in portal
 - Run `nx build mapping` to build mapping used by ETL plugin in portal
 - Run `nx build @portal/plugin` to build libs used by portal
 - Run `nx build @portal/components` to build components used by portal
 - Run `nx start portal` to start portal, and visit `https://localhost:4000/portal`
 
-## Patient Analytics (apps/vue-mri-ui-lib)
+## Apps moved to Atlas
 
-### Local development setup
+These apps moved to the Atlas UI plugin (#3674):
 
-- For developing Patient Analytics, run `nx serve vue-mri`, and visit `https://localhost:8081`
+- Patient Analytics: `plugins/atlas/subplugins/patient-analytics`
+- Data Sources: `plugins/atlas/subplugins/datasource`
+- Wizards: `plugins/atlas/subplugins/wizards`
+- `@d2e/ui`: `plugins/atlas/libs/d2e-ui`
 
-Note:
+Build them with `scripts/build-atlas.sh`. They use npm, not bun.
 
-- When accessing via `https://localhost:41100/portal`, the PA UI files is served from CDN (DEV)
-- When accessing via `https://localhost:4000/portal`, the PA UI files is served from local built-files under `resources/mri`
+## Log viewer (apps/jobs)
 
 - For developing log viewer, run `nx dev jobs`, and visit `https://localhost:5173/`
-
-## PYQE / Starboard Notebookpsave
-
-### Local development setup for testing new PYQE package
-
-- Create a new folder named `starboard-notebook-base` in `resources`
-- Ensure node modules are installed
-- Copy contents of `node_modules/@alp-os/alp-starboard-notebook/packages/starboard-notebook/dist` to `resources/starboard-notebook-base`
-- Copy newly created PYQE package to `resources/starboard-notebook-base`
-
-### Local development for existing PYQE package
-
-- Read [create-package.md](./alp-libs/python/pyodidepyqe/dev-docs/create-package.md) for instructions on building pyodidepyqe wheel package.
-- Copy built `pyodidepyqe-*-.whl` file into `resources/starboard-notebook-base`.
-- The `resources/starboard-notebook-base` folder should be mounted to `/usr/src/local-resources` in trex container.
-- From inside trex container, copy file in `/usr/src/local-resources` to `/usr/src/data/plugins/@data2evidence/d2e-ui/resources`
-
-  - Example copy command
-
-    ```bash
-    cp /usr/src/local-resources/starboard-notebook-base/pyodidepyqe-0.0.2-py3-none-any.whl /usr/src/data/plugins/@data2evidence/d2e-ui/resources/starboard-notebook-base/pyodidepyqe-0.0.2-py3-none-any.whl
-    ```
 
 ## Plugins
 

@@ -1,9 +1,10 @@
-import { Button, Checkbox, Dialog, MarkdownField, Select, TextField } from "ui-react";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import { Button, Checkbox, Dialog, RadioGroup, Select, TextField, Tooltip } from "ui-react";
 import React, { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../../../../axios/api";
 import { FEATURE_FHIR_SERVER } from "../../../../config";
 import { useTranslation } from "../../../../contexts";
-import { useDbVocabSchemas, useEnabledFeatures, usePaConfigs, useTenant } from "../../../../hooks";
+import { useEnabledFeatures, usePaConfigs, useTenant } from "../../../../hooks";
 import FlowRunNotificationDialog from "../FlowRunNotificationDialog/FlowRunNotificationDialog";
 import {
   CacheDatasetType,
@@ -15,16 +16,13 @@ import {
   Study,
   WebApiDatasetType,
 } from "../../../../types";
-import {
-  filterCreatableDataModels,
-  isWebApiManagedDataset,
-  parseDatamodelOption,
-} from "./datasetType";
+import { filterCreatableDataModels, isWebApiManagedDataset, parseDatamodelOption } from "./datasetType";
+import { DataSourceCategory, DEFAULT_SCHEMA_OPTION } from "../dataSourceCategory";
 import "./AddDataSourceDialog.scss";
 
 interface AddDataSourceDialogProps {
   open: boolean;
-  onClose?: (type: CloseDialogType) => void;
+  onClose?: (type: CloseDialogType, schemaOption?: string) => void;
   loading: boolean;
   setLoading: React.Dispatch<React.SetStateAction<boolean>>;
   studies: Study[];
@@ -39,10 +37,11 @@ const customDataModelOption: Datamodel = {
 
 const hanaDatasetTypeOptions: { title: string; type: CacheDatasetType }[] = [
   { title: "OMOP", type: CacheDatasetType.OMOP },
-  { title: "Other datamodel", type: CacheDatasetType.NON_OMOP },
+  { title: "Non-OMOP", type: CacheDatasetType.NON_OMOP },
 ];
 
 interface FormData {
+  category: string;
   type: string;
   tokenStudyCode: string;
   schemaOption: string;
@@ -54,7 +53,6 @@ interface FormData {
   name: string;
   summary: string;
   showRequestAccess: boolean;
-  description: string;
   dataModel: string;
   dataModelCustom: string;
   plugin: string;
@@ -120,6 +118,7 @@ const EMPTY_FORM_ERROR: FormError = {
 };
 
 const EMPTY_FORM_DATA: FormData = {
+  category: "",
   type: SourceDatasetType.SOURCE,
   tokenStudyCode: "",
   schemaOption: "",
@@ -131,7 +130,6 @@ const EMPTY_FORM_DATA: FormData = {
   name: "",
   summary: "",
   showRequestAccess: false,
-  description: "",
   dataModel: "", //Optional
   dataModelCustom: "", //Optional
   plugin: "",
@@ -155,12 +153,6 @@ interface Datamodel {
   flowId: string;
 }
 
-// Todo: remove
-// hardcoded values for FHIR dataset creation
-const FHIR_DB_CODE = "d2e_fhir";
-const FHIR_SCHEMA_NAME = "fhir";
-const FHIR_DIALECT = "postgres";
-
 export const SchemaTypes = {
   CreateCDM: "create_cdm",
   NoCDM: "no_cdm",
@@ -174,51 +166,48 @@ export const SchemaTypes = {
  * @param param0 AddDataSourceDialogProps
  * @returns The dialog object
  */
-const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, loading, setLoading, studies, databases }) => {
+const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, loading, setLoading, databases }) => {
   const { getText, i18nKeys } = useTranslation();
   const [tenant] = useTenant();
   const [formData, setFormData] = useState<FormData>(EMPTY_FORM_DATA);
   const [formError, setFormError] = useState<FormError>(EMPTY_FORM_ERROR);
   const [dataModelOptions, setDataModelOptions] = useState<string[]>([]);
-  const [schemas, setSchemas] = useState<string[]>([]);
   const [paConfigs] = usePaConfigs();
-  const [vocabSchemas] = useDbVocabSchemas(formData.databaseCode);
 
   const [feedback, setFeedback] = useState<Feedback>({});
   const [featureFlags] = useEnabledFeatures();
   const [flowRunId, setFlowRunId] = useState<string | null>(null);
   const [createdDatasetName, setCreatedDatasetName] = useState<string>("");
 
-  const SchemaOptions: dropdownOption[] = useMemo(() => {
+  const categoryOptions: dropdownOption[] = useMemo(() => {
     const result: dropdownOption[] = [
       {
-        title: getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__CREATE_NEW_SCHEMA),
-        type: SchemaTypes.CreateCDM,
-      },
-      {
-        title: getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__EXISTING_SCHEMA),
-        type: SchemaTypes.ExistingCDM,
+        title: "OMOP",
+        type: DataSourceCategory.OMOP,
       },
     ];
 
     if (featureFlags.includes(FEATURE_FHIR_SERVER)) {
       result.push({
-        title: getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__CREATE_FHIR),
-        type: SchemaTypes.FHIR,
+        title: "FHIR",
+        type: DataSourceCategory.FHIR,
       });
     }
+
+    result.push({ title: "No CDM", type: DataSourceCategory.NO_CDM });
 
     return result;
   }, [featureFlags]);
 
-  const displayDatabases = useMemo(
-    () => [SchemaTypes.CreateCDM, SchemaTypes.CustomCDM, SchemaTypes.ExistingCDM].includes(formData.schemaOption),
-    [formData.schemaOption]
-  );
+  const isOmopCategory = formData.category === DataSourceCategory.OMOP;
+  const isFhirCategory = formData.category === DataSourceCategory.FHIR;
+  const isNoCdmCategory = formData.category === DataSourceCategory.NO_CDM;
+
+  const displayDatabases = isOmopCategory;
 
   const displayDataModels = useMemo(
-    () => formData.databaseCode && ![SchemaTypes.NoCDM, SchemaTypes.FHIR].includes(formData.schemaOption),
-    [formData.schemaOption, formData.databaseCode]
+    () => isOmopCategory && !!formData.databaseCode,
+    [isOmopCategory, formData.databaseCode]
   );
 
   const displayCustomDataModelInput = useMemo(
@@ -226,51 +215,29 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
     [formData.dataModel]
   );
 
-  const displaySameCdmVocabSchemaCheckbox = useMemo(
-    () => [SchemaTypes.CreateCDM, SchemaTypes.CustomCDM, SchemaTypes.ExistingCDM].includes(formData.schemaOption),
-    [formData.schemaOption]
-  );
-
-  const displayVocabSchemaDropdown = useMemo(
-    () =>
-      formData.databaseCode &&
-      !formData.isSameCdmSchemaForVocab &&
-      [SchemaTypes.CreateCDM, SchemaTypes.CustomCDM].includes(formData.schemaOption),
-    [formData.databaseCode, formData.isSameCdmSchemaForVocab, formData.schemaOption]
-  );
-
-  const displayVocabSchemaInput = useMemo(
-    () => formData.schemaOption === SchemaTypes.ExistingCDM && !formData.isSameCdmSchemaForVocab,
-    [formData.schemaOption, formData.isSameCdmSchemaForVocab]
-  );
-
-  const displaySchemaNameInput = useMemo(
-    () => formData.schemaOption === SchemaTypes.CustomCDM || formData.schemaOption === SchemaTypes.ExistingCDM,
-    [formData.schemaOption]
-  );
-
-  const displayResultsSchemaInput = useMemo(() => formData.schemaOption !== SchemaTypes.FHIR, [formData.schemaOption]);
+  const displayResultsSchemaInput = isOmopCategory;
 
   const handleClose = useCallback(
     (type: CloseDialogType) => {
+      const createdSchemaOption = type === "success" ? formData.schemaOption : undefined;
       setFeedback({});
       setFormData(EMPTY_FORM_DATA);
       setFormError(EMPTY_FORM_ERROR);
       setFlowRunId(null);
       setCreatedDatasetName("");
-      typeof onClose === "function" && onClose(type);
+      typeof onClose === "function" && onClose(type, createdSchemaOption);
     },
-    [onClose]
+    [formData.schemaOption, onClose]
   );
 
   const isWebApiManaged = useMemo(
-    () => isWebApiManagedDataset(formData.dialect, formData.type),
-    [formData.dialect, formData.type]
+    () => isOmopCategory && isWebApiManagedDataset(formData.dialect, formData.type),
+    [isOmopCategory, formData.dialect, formData.type]
   );
 
   const filteredDataModelOptions = useMemo(
-    () => filterCreatableDataModels(dataModelOptions, isWebApiManaged),
-    [dataModelOptions, isWebApiManaged]
+    () => filterCreatableDataModels(dataModelOptions, isWebApiManaged, formData.dialect),
+    [dataModelOptions, isWebApiManaged, formData.dialect]
   );
 
   const getDataModels = useCallback(async () => {
@@ -292,32 +259,13 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
   }, [formData.schemaOption]);
 
   useEffect(() => {
-    if (![SchemaTypes.NoCDM, SchemaTypes.FHIR].includes(formData.schemaOption) && formData.databaseCode) {
+    if (isOmopCategory && formData.databaseCode) {
       const db = databases.find((db) => db.code === formData.databaseCode);
       if (db) {
         getDataModels();
       }
     }
-  }, [databases, formData.databaseCode, formData.schemaOption, getDataModels]);
-
-  useEffect(() => {
-    const getSchemas = () => {
-      const filterByDb = (isCurrentDb: boolean) => {
-        return studies
-          .filter((study) => {
-            if (study.schemaName)
-              return isCurrentDb
-                ? study.databaseCode === formData.databaseCode
-                : study.databaseCode !== formData.databaseCode;
-          })
-          .map((study) => study.schemaName.toUpperCase());
-      };
-
-      const filteredSchemas = filterByDb(false).filter((schema) => filterByDb(true).indexOf(schema) === -1);
-      setSchemas(filteredSchemas);
-    };
-    getSchemas();
-  }, [formData.databaseCode, studies]);
+  }, [databases, formData.databaseCode, getDataModels, isOmopCategory]);
 
   const handleFormDataChange = useCallback((changes: { [field: string]: any }) => {
     setFormData((formData) => ({ ...formData, ...changes }));
@@ -332,8 +280,8 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
 
   const isFormError = useCallback(() => {
     const {
-      type,
       tokenStudyCode,
+      category,
       schemaOption,
       cdmSchemaValue,
       isSameCdmSchemaForVocab,
@@ -344,7 +292,6 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
       databaseCode,
       paConfigId,
       name,
-      dialect,
     } = formData;
 
     let formError: FormError | {} = {};
@@ -356,23 +303,19 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
       formError = { ...formError, tokenStudyCode: { valid: true } };
     }
 
-    if (![SchemaTypes.NoCDM, SchemaTypes.FHIR].includes(formData.schemaOption) && !databaseCode) {
+    if (isOmopCategory && !databaseCode) {
       formError = { ...formError, databaseCode: { required: true } };
     }
 
-    if (!schemaOption) {
+    if (!category) {
       formError = { ...formError, schemaOption: { required: true } };
-    }
-
-    if (schemaOption == SchemaTypes.CustomCDM && cdmSchemaValue == "" && !schemas.includes(formData.cdmSchemaValue)) {
-      formError = { ...formError, cdmSchemaValue: { required: true } };
     }
 
     if ([SchemaTypes.ExistingCDM].includes(schemaOption) && cdmSchemaValue == "") {
       formError = { ...formError, cdmSchemaValue: { required: true } };
     }
 
-    if (![SchemaTypes.NoCDM, SchemaTypes.FHIR].includes(formData.schemaOption) && dataModel == "") {
+    if (isOmopCategory && dataModel == "") {
       formError = { ...formError, dataModel: { required: true } };
     }
 
@@ -393,23 +336,18 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
     // 2. Either not CreateCDM, OR CreateCDM but use default result schema is unchecked
     if (
       !resultsSchemaValue &&
-      schemaOption !== SchemaTypes.FHIR &&
+      isOmopCategory &&
       !(schemaOption === SchemaTypes.CreateCDM && formData.autoGenerateResultsSchema)
     ) {
       formError = { ...formError, resultsSchemaValue: { required: true } };
     }
 
-    if (!paConfigId) {
+    if (!isNoCdmCategory && !paConfigId) {
       formError = { ...formError, paConfigId: { required: true } };
     }
 
     if (!name.trim()) {
       formError = { ...formError, name: { required: true } };
-    }
-
-    // Type selection is required for HANA databases
-    if (dialect === "hana" && !type) {
-      formError = { ...formError, type: { required: true } };
     }
 
     if (Object.keys(formError).length > 0) {
@@ -418,7 +356,7 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
       return true;
     }
     return false;
-  }, [formData, schemas, tokenIsValid]);
+  }, [formData, isNoCdmCategory, isOmopCategory, tokenIsValid]);
 
   const handleSubmit = useCallback(async () => {
     console.log("Submitting form data:", formData);
@@ -441,7 +379,6 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
       name,
       summary,
       showRequestAccess,
-      description,
       dataModel,
       dataModelCustom,
       databaseCode,
@@ -449,36 +386,37 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
       paConfigId,
       visibilityStatus,
     } = formData;
-    const dataModelDetails = parseDatamodelOption(dataModel);
+    const dataModelDetails = isOmopCategory ? parseDatamodelOption(dataModel) : { dataModel: "", plugin: "" };
     const parsedDataModel =
       dataModelDetails.dataModel === customDataModelOption.datamodel ? dataModelCustom : dataModelDetails.dataModel;
 
-    const parsedDatasetType = dialect === "hana" ? `hana__${type}` : type;
+    const parsedDatasetType = isNoCdmCategory ? undefined : dialect === "hana" ? `hana__${type}` : type;
 
     const input: NewStudyInput = {
       tenantId: tenant?.id || "",
       detail: {
         name: name.trim(),
-        summary,
-        description,
+        summary: summary.trim(),
+        description: "",
         showRequestAccess,
       },
       type: parsedDatasetType,
       tokenStudyCode,
       schemaOption,
-      cdmSchemaValue,
-      vocabSchemaValue,
-      resultsSchemaValue,
-      dataModel: parsedDataModel,
-      plugin: dataModelDetails.plugin,
-      databaseCode,
-      dialect,
-      paConfigId,
+      cdmSchemaValue: isOmopCategory ? cdmSchemaValue : undefined,
+      vocabSchemaValue: isOmopCategory ? vocabSchemaValue : undefined,
+      resultsSchemaValue: isOmopCategory ? resultsSchemaValue : undefined,
+      // FHIR sends "" as before: older services call dataModel.replace on every listed row.
+      dataModel: isNoCdmCategory ? undefined : parsedDataModel,
+      plugin: isOmopCategory ? dataModelDetails.plugin : undefined,
+      databaseCode: isOmopCategory ? databaseCode : undefined,
+      dialect: isOmopCategory ? dialect : undefined,
+      paConfigId: isNoCdmCategory ? undefined : paConfigId,
       visibilityStatus: dialect === "hana" ? "DEFAULT" : visibilityStatus,
       attributes: [],
       tags: [],
       dashboards: [],
-      webApiManaged: isWebApiManaged,
+      webApiManaged: isOmopCategory ? isWebApiManaged : false,
     };
 
     try {
@@ -496,7 +434,7 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
     } finally {
       setLoading(false);
     }
-  }, [formData, tenant, isFormError, setLoading, handleClose, isWebApiManaged]);
+  }, [formData, tenant, isFormError, setLoading, isNoCdmCategory, isOmopCategory, isWebApiManaged]);
 
   if (createdDatasetName) {
     return (
@@ -518,54 +456,109 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
       open={open}
       busy={loading}
       onClose={() => handleClose("cancelled")}
+      leadingActions={
+        <Button variant="ghost" onClick={() => handleClose("cancelled")} disabled={loading}>
+          {getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__CANCEL)}
+        </Button>
+      }
       actions={
-        <>
-          <Button variant="secondary" onClick={() => handleClose("cancelled")} disabled={loading}>
-            {getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__CANCEL)}
-          </Button>
-          <Button variant="primary" onClick={handleSubmit} loading={loading}>
-            {getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__ADD)}
-          </Button>
-        </>
+        <Button variant="primary" onClick={handleSubmit} loading={loading}>
+          {getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__ADD_DATA_SOURCE)}
+        </Button>
       }
     >
       <div className="add-data-source-dialog__content">
-        <div style={{ fontWeight: "bold" }}>{getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__INFO_CONFIG)}</div>
+        <div className="add-data-source-dialog__section-label">DATA SOURCE INFO</div>
         <div>
           <TextField
+            required
             label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__DATA_SOURCE_NAME)}
             value={formData.name}
             onChange={(value) => handleFormDataChange({ name: value })}
+            maxlength={50}
             errorMessages={formError.name.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined}
           />
+          <div className="add-data-source-dialog__helper-row">
+            <span>Displayed on buttons and headers</span>
+            <span>{formData.name.length}/50</span>
+          </div>
+        </div>
+        <div>
+          <TextField
+            label={
+              <>
+                Data source code<span className="add-data-source-dialog__asterisk"> *</span>
+                <Tooltip
+                  placement="top-start"
+                  title={
+                    <>
+                      A short, unique name for this data source. Use it to:
+                      <ul className="add-data-source-dialog__tooltip-list">
+                        <li>Link this data source to other apps through the API</li>
+                        <li>Name the default CDM schema when you create a new one (for OMOP data sources only)</li>
+                      </ul>
+                      You can&apos;t change it after the data source is created.
+                    </>
+                  }
+                >
+                  {/* Focusable so keyboard users can open the tooltip too. */}
+                  <span
+                    tabIndex={0}
+                    role="button"
+                    aria-label="About the data source code"
+                    className="add-data-source-dialog__info-trigger add-data-source-dialog__label-icon"
+                  >
+                    <InfoOutlinedIcon fontSize="inherit" />
+                  </span>
+                </Tooltip>
+              </>
+            }
+            inputProps={{ "aria-label": "Data source code", "aria-required": true }}
+            value={formData.tokenStudyCode}
+            onChange={(value) => handleFormDataChange({ tokenStudyCode: value })}
+            // Create CDM rejects codes over 48 characters, so keep the limit develop had.
+            maxlength={48}
+            errorMessages={[
+              ...(formError.tokenStudyCode.required ? [getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED)] : []),
+              ...(formError.tokenStudyCode.valid
+                ? [getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__ENTER_VALID_DATA_SOURCE_CODE)]
+                : []),
+            ]}
+          />
+          <div className="add-data-source-dialog__field-hint">
+            {getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__DATA_SOURCE_CODE_ALLOWED_VALUES)}
+          </div>
         </div>
         <div>
           <TextField
             multiline
-            rows={4}
+            rows={2}
+            className="add-data-source-dialog__summary"
             label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__DATA_SOURCE_SUMMARY)}
             value={formData.summary}
             onChange={(value) => handleFormDataChange({ summary: value })}
+            maxlength={200}
           />
+          <div className="add-data-source-dialog__helper-row">
+            <span>A short description shown on the data source list</span>
+            <span>{formData.summary.length}/200</span>
+          </div>
         </div>
-        <div>
-          <MarkdownField
-            label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__DESCRIPTION)}
-            value={formData.description}
-            onChange={(value) => handleFormDataChange({ description: value })}
-          />
-        </div>
-        {/* Schema Options */}
         <div>
           <Select
-            label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__CDM_SCHEMA_OPTION)}
-            value={formData.schemaOption}
-            items={(SchemaOptions ?? []).map((option) => ({ label: option.title, value: option.type }))}
-            errorMessages={formError.schemaOption.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined}
+            required
+            label="Data source category"
+            value={formData.category}
+            items={categoryOptions.map((option) => ({ label: option.title, value: option.type }))}
+            errorMessages={
+              formError.schemaOption.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined
+            }
             onChange={(value) => {
-              const schemaOption = value as string;
-              const newType = schemaOption === SchemaTypes.FHIR ? SourceDatasetType.FHIR : SourceDatasetType.SOURCE;
+              const category = value as DataSourceCategory;
+              const schemaOption = DEFAULT_SCHEMA_OPTION[category];
+              const newType = category === DataSourceCategory.FHIR ? SourceDatasetType.FHIR : SourceDatasetType.SOURCE;
               handleFormDataChange({
+                category,
                 schemaOption,
                 cdmSchemaValue: "",
                 isSameCdmSchemaForVocab: true,
@@ -575,245 +568,268 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
                 databaseCode: "",
                 dialect: "",
                 type: newType,
+                dataModel: "",
+                dataModelCustom: "",
+                paConfigId: "",
               });
             }}
           />
+          {isNoCdmCategory && (
+            <div className="add-data-source-dialog__field-hint">
+              No database or schema is set up. After creating it, you can upload data quality and characterization
+              results.
+            </div>
+          )}
         </div>
-        {/* DB Input */}
+        <div className="add-data-source-dialog__section-label">CONFIGURATION</div>
+        {!formData.category && (
+          <div className="add-data-source-dialog__empty-configuration">
+            Choose data source category first to see configuration fields.
+          </div>
+        )}
+        {isNoCdmCategory && (
+          <div className="add-data-source-dialog__info-banner">
+            <InfoOutlinedIcon fontSize="small" />
+            <span>
+              No configuration needed for No CDM data source. After creating it, you can upload data quality and
+              characterization results.
+            </span>
+          </div>
+        )}
         {displayDatabases && (
           <div>
             <Select
-              label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__DATABASES)}
+              required
+              label="Database"
               value={formData.databaseCode}
               items={(databases ?? []).map((db) => ({ label: `${db.code}-${db.dialect}`, value: db.code }))}
-              errorMessages={formError.databaseCode.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined}
+              errorMessages={
+                formError.databaseCode.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined
+              }
               onChange={(value) => {
-                const db = databases.find((db) => db.code === value);
+                const db = databases.find((candidate) => candidate.code === value);
                 const isHana = db?.dialect === "hana";
-
                 handleFormDataChange({
                   databaseCode: db?.code || "",
                   dialect: db?.dialect || "",
                   cdmSchemaValue: "",
                   vocabSchemaValue: "",
-                  // Set type to empty for HANA where user need to manually select the type
-                  type: isHana ? "" : SourceDatasetType.SOURCE,
+                  dataModel: "",
+                  // HANA Type is optional in the design, so start it on OMOP.
+                  type: isHana ? CacheDatasetType.OMOP : SourceDatasetType.SOURCE,
                 });
               }}
             />
           </div>
         )}
 
-        {/*source dataset type */}
-        {formData.dialect !== "hana" ? (
-          <div>
-            <TextField
-              disabled
-              label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__TYPE)}
-              value={isWebApiManaged ? WebApiDatasetType.WEBAPI : formData.type}
-            />
-          </div>
-        ) : (
-          <div>
-            <Select
-              label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__HANA_TYPE)}
-              value={formData.type}
-              items={hanaDatasetTypeOptions.map((option) => ({ label: option.title, value: option.type }))}
-              errorMessages={formError.type?.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined}
-              onChange={(value) => handleFormDataChange({ type: value as CacheDatasetType, dataModel: "" })}
-            />
-          </div>
-        )}
-
-        {/* Custom Schema Input */}
-        {displaySchemaNameInput &&
-          (formData.schemaOption === SchemaTypes.ExistingCDM ? (
-            <div>
-              <TextField
-                label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__SCHEMA_NAME)}
-                value={formData.cdmSchemaValue}
-                onChange={(value) => {
-                  const cdmSchemaValue = value;
-                  const changes: any = { cdmSchemaValue };
-                  // Use default result schema if checkbox is checked
-                  if (formData.autoGenerateResultsSchema) {
-                    changes.resultsSchemaValue = cdmSchemaValue ? `${cdmSchemaValue}_results` : "";
-                  }
-                  handleFormDataChange(changes);
-                }}
-                errorMessages={formError.cdmSchemaValue.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined}
-              />
-            </div>
-          ) : formData.schemaOption === SchemaTypes.CustomCDM ? (
-            <div>
-              <Select
-                searchable
-                label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__SCHEMA_NAME)}
-                value={formData.cdmSchemaValue}
-                items={schemas.map((schema) => ({ label: schema, value: schema }))}
-                disabled={schemas.length === 0}
-                errorMessages={
-                  schemas.length === 0
-                    ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__NO_AVAILABLE_SCHEMA)
-                    : formError.cdmSchemaValue.required
-                      ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__INVALID_SCHEMA_NAME)
-                      : undefined
-                }
-                onChange={(value) => {
-                  const cdmSchemaValue = value as string;
-                  const changes: any = { cdmSchemaValue };
-                  // Use default result schema if checkbox is checked
-                  if (formData.autoGenerateResultsSchema && cdmSchemaValue) {
-                    changes.resultsSchemaValue = `${cdmSchemaValue}_results`;
-                  }
-                  handleFormDataChange(changes);
-                }}
-              />
-            </div>
-          ) : (
-            formData.schemaOption === SchemaTypes.FHIR && (
-              <div>
-                {/* Use vocab schemas defined in the database as the schema options */}
-                <Select
-                  label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__SCHEMA_NAME)}
-                  value={formData.cdmSchemaValue}
-                  items={(vocabSchemas[formData.databaseCode] ?? []).map((vocabSchema) => ({
-                    label: vocabSchema,
-                    value: vocabSchema,
-                  }))}
-                  errorMessages={formError.cdmSchemaValue.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined}
-                  onChange={(value) => handleFormDataChange({ cdmSchemaValue: value as string })}
-                />
-              </div>
-            )
-          ))}
-        {displaySameCdmVocabSchemaCheckbox && (
-          <div>
-            <Checkbox
-              checked={formData.isSameCdmSchemaForVocab}
-              label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__USE_SAME_SCHEMA)}
-              onChange={(checked) => {
-                const isSameCdmSchemaForVocab = checked;
-                handleFormDataChange(
-                  isSameCdmSchemaForVocab
-                    ? { vocabSchemaValue: "", isSameCdmSchemaForVocab }
-                    : { isSameCdmSchemaForVocab }
-                );
-              }}
-            />
-          </div>
-        )}
-        {/* Vocab Schema Dropdown */}
-        {displayVocabSchemaDropdown ? (
-          <div>
-            <Select
-              label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__VOCAB_SCHEMA_NAME)}
-              value={formData.vocabSchemaValue}
-              items={(vocabSchemas[formData.databaseCode] ?? []).map((vocabSchema) => ({
-                label: vocabSchema,
-                value: vocabSchema,
-              }))}
-              errorMessages={formError.vocabSchemaValue.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined}
-              onChange={(value) => handleFormDataChange({ vocabSchemaValue: value as string })}
-            />
-          </div>
-        ) : (
-          // Custom Vocab Schema Input
-          displayVocabSchemaInput && (
-            <div>
-              <TextField
-                label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__VOCAB_SCHEMA_NAME)}
-                value={formData.vocabSchemaValue}
-                onChange={(value) => handleFormDataChange({ vocabSchemaValue: value })}
-                errorMessages={formError.vocabSchemaValue.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined}
-              />
-            </div>
-          )
-        )}
-        {displayResultsSchemaInput && (
-          <>
-            <div>
-              <Checkbox
-                checked={formData.autoGenerateResultsSchema}
-                label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__AUTO_GENERATE_RESULT_SCHEMA)}
-                onChange={(checked) => {
-                  const autoGenerateResultsSchema = checked;
-                  const changes: any = { autoGenerateResultsSchema };
-                  // If checked, use default result schema name
-                  if (autoGenerateResultsSchema) {
-                    if (formData.schemaOption === SchemaTypes.CreateCDM) {
-                      // For CreateCDM, the value will be generated in the backend
-                      changes.resultsSchemaValue = "";
-                    } else if (formData.cdmSchemaValue) {
-                      // For other types, generate it based on cdm schema value
-                      changes.resultsSchemaValue = `${formData.cdmSchemaValue}_results`;
-                    }
-                  }
-                  handleFormDataChange(changes);
-                }}
-              />
-            </div>
-            {/* Hide textbox for CreateCDM when checkbox is checked */}
-            {!(formData.schemaOption === SchemaTypes.CreateCDM && formData.autoGenerateResultsSchema) && (
-              <div>
-                <TextField
-                  label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__RESULT_SCHEMA_NAME)}
-                  value={formData.resultsSchemaValue}
-                  onChange={(value) => handleFormDataChange({ resultsSchemaValue: value })}
-                  errorMessages={formError.resultsSchemaValue.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined}
-                  disabled={formData.autoGenerateResultsSchema}
-                />
-              </div>
-            )}
-          </>
-        )}
-        {/* Data Model Options */}
         {displayDataModels && (
           <div>
             <Select
+              required
               label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__DATA_MODEL_OPTION)}
               value={formData.dataModel}
               items={(filteredDataModelOptions ?? []).map((model) => ({ label: model, value: model }))}
-              errorMessages={formError.dataModel.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined}
+              errorMessages={
+                formError.dataModel.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined
+              }
               onChange={(value) => handleFormDataChange({ dataModel: value as string })}
             />
           </div>
         )}
-        {/* Custom Data Model Options */}
-        {displayCustomDataModelInput && (
+        {displayCustomDataModelInput && isOmopCategory && (
           <div>
             <TextField
               label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__CUSTOM_DATA_MODEL_OPTION)}
               value={formData.dataModelCustom}
               onChange={(value) => handleFormDataChange({ dataModelCustom: value })}
-              errorMessages={formError.dataModelCustom.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined}
+              errorMessages={
+                formError.dataModelCustom.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined
+              }
             />
           </div>
         )}
-        <div>
-          <Select
-            label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__PA_CONFIG)}
-            value={formData.paConfigId}
-            items={(paConfigs ?? []).map((config) => ({ label: config.configName, value: config.configId }))}
-            errorMessages={formError.paConfigId.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined}
-            onChange={(value) => handleFormDataChange({ paConfigId: value as string })}
-          />
-        </div>
-        <div>
-          <TextField
-            label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__TOKEN_DATA_SOURCE_CODE)}
-            value={formData.tokenStudyCode}
-            onChange={(value) => handleFormDataChange({ tokenStudyCode: value })}
-            maxlength={48}
-            errorMessages={[
-              ...(formError.tokenStudyCode.required ? [getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED)] : []),
-              ...(formError.tokenStudyCode.valid ? [getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__ENTER_VALID_DATA_SOURCE_CODE)] : []),
-            ]}
-          />
-          <div className="add-data-source-dialog__field-hint">
-            {getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__DATA_SOURCE_CODE_ALLOWED_VALUES)}
+
+        {isFhirCategory && <TextField disabled label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__TYPE)} value="fhir" />}
+        {isOmopCategory && formData.databaseCode && formData.dialect !== "hana" && (
+          <>
+            {/* WebAPI-managed is the only mode today, so the choice is fixed. */}
+            <Select
+              required
+              label="Management mode"
+              value="webapi-managed"
+              items={[{ label: "WebAPI - managed", value: "webapi-managed" }]}
+            />
+            <Select
+              disabled
+              label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__TYPE)}
+              value={WebApiDatasetType.WEBAPI}
+              items={[{ label: "WebAPI", value: WebApiDatasetType.WEBAPI }]}
+            />
+          </>
+        )}
+        {isOmopCategory && formData.dialect === "hana" && (
+          <div>
+            <Select
+              label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__HANA_TYPE)}
+              value={formData.type}
+              items={hanaDatasetTypeOptions.map((option) => ({ label: option.title, value: option.type }))}
+              onChange={(value) => handleFormDataChange({ type: value as CacheDatasetType, dataModel: "" })}
+            />
           </div>
-        </div>
+        )}
+
+        {isOmopCategory && (
+          <>
+            <div className="add-data-source-dialog__section-label">CDM SCHEMA</div>
+            <RadioGroup
+              row
+              name="cdmSchemaOption"
+              value={formData.schemaOption}
+              options={[
+                {
+                  label: (
+                    <>
+                      Create new schema
+                      <Tooltip
+                        placement="right"
+                        title="The new schema will be named after your data source code. To use a schema that already exists, choose “Use existing schema” and enter its name below."
+                      >
+                        <span
+                          tabIndex={0}
+                          role="button"
+                          aria-label="About creating a new schema"
+                          className="add-data-source-dialog__info-trigger add-data-source-dialog__option-icon"
+                          onClick={(event) => event.preventDefault()}
+                        >
+                          <InfoOutlinedIcon fontSize="inherit" />
+                        </span>
+                      </Tooltip>
+                    </>
+                  ),
+                  value: SchemaTypes.CreateCDM,
+                },
+                { label: "Use existing schema", value: SchemaTypes.ExistingCDM },
+              ]}
+              onChange={(schemaOption) =>
+                handleFormDataChange({
+                  schemaOption,
+                  cdmSchemaValue: "",
+                  vocabSchemaValue: "",
+                  resultsSchemaValue: "",
+                  autoGenerateResultsSchema: false,
+                  // The custom data model is offered for an existing schema only.
+                  ...(displayCustomDataModelInput ? { dataModel: "", dataModelCustom: "" } : {}),
+                })
+              }
+            />
+            {formData.schemaOption === SchemaTypes.ExistingCDM && (
+              <TextField
+                required
+                label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__SCHEMA_NAME)}
+                value={formData.cdmSchemaValue}
+                onChange={(value) => {
+                  const changes: Record<string, unknown> = { cdmSchemaValue: value };
+                  if (formData.autoGenerateResultsSchema) changes.resultsSchemaValue = value ? `${value}_results` : "";
+                  handleFormDataChange(changes);
+                }}
+                errorMessages={
+                  formError.cdmSchemaValue.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined
+                }
+              />
+            )}
+
+            <div className="add-data-source-dialog__section-label">VOCABULARY SCHEMA</div>
+            <Checkbox
+              checked={formData.isSameCdmSchemaForVocab}
+              label="Use the same CDM schema for vocabulary schema"
+              onChange={(checked) =>
+                handleFormDataChange({
+                  isSameCdmSchemaForVocab: checked,
+                  ...(checked ? { vocabSchemaValue: "" } : {}),
+                })
+              }
+            />
+            {!formData.isSameCdmSchemaForVocab && (
+              <TextField
+                required
+                label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__VOCAB_SCHEMA_NAME)}
+                value={formData.vocabSchemaValue}
+                onChange={(value) => handleFormDataChange({ vocabSchemaValue: value })}
+                errorMessages={
+                  formError.vocabSchemaValue.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined
+                }
+              />
+            )}
+
+            <div className="add-data-source-dialog__section-label">RESULT SCHEMA</div>
+            <Checkbox
+              checked={formData.autoGenerateResultsSchema}
+              label={
+                <>
+                  {getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__AUTO_GENERATE_RESULT_SCHEMA)}
+                  <Tooltip
+                    placement="right"
+                    title={
+                      <>
+                        When checked, the result schema is named after your CDM schema, with “_results” added.
+                        <br />
+                        Example:{" "}
+                        <code className="add-data-source-dialog__tooltip-code">cdm_synpuf → cdm_synpuf_results</code>
+                        <br />
+                        <br />
+                        Uncheck to name it differently
+                      </>
+                    }
+                  >
+                    <span
+                      tabIndex={0}
+                      role="button"
+                      aria-label="About the default result schema name"
+                      className="add-data-source-dialog__info-trigger add-data-source-dialog__option-icon"
+                      onClick={(event) => event.preventDefault()}
+                    >
+                      <InfoOutlinedIcon fontSize="inherit" />
+                    </span>
+                  </Tooltip>
+                </>
+              }
+              onChange={(checked) =>
+                handleFormDataChange({
+                  autoGenerateResultsSchema: checked,
+                  resultsSchemaValue: checked && formData.cdmSchemaValue ? `${formData.cdmSchemaValue}_results` : "",
+                })
+              }
+            />
+            {!formData.autoGenerateResultsSchema && displayResultsSchemaInput && (
+              <TextField
+                required
+                label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__RESULT_SCHEMA_NAME)}
+                value={formData.resultsSchemaValue}
+                onChange={(value) => handleFormDataChange({ resultsSchemaValue: value })}
+                errorMessages={
+                  formError.resultsSchemaValue.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined
+                }
+              />
+            )}
+          </>
+        )}
+
+        {(isOmopCategory || isFhirCategory) && (
+          <>
+            <div className="add-data-source-dialog__section-label">DATA EXPLORATION</div>
+            <Select
+              required
+              label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__PA_CONFIG)}
+              value={formData.paConfigId}
+              items={(paConfigs ?? []).map((config) => ({ label: config.configName, value: config.configId }))}
+              errorMessages={
+                formError.paConfigId.required ? getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__REQUIRED) : undefined
+              }
+              onChange={(value) => handleFormDataChange({ paConfigId: value as string })}
+            />
+          </>
+        )}
       </div>
     </Dialog>
   );

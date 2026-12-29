@@ -65,6 +65,7 @@ export const env = {
   // where the row is created instead. Unset means no account is treated this
   // way, so a deployment has to name it deliberately.
   D2E_SETUP_USER: Deno.env.get("D2E__SETUP_USER"),
+  PHYSIONET_DIRECT_ISSUER: Deno.env.get('PHYSIONET__DIRECT_ISSUER'),
   USERMGMT_AUTO_PROVISION_ENABLED: Deno.env.get("USERMGMT__AUTO_PROVISION_ENABLED") === 'true',
   USERMGMT_AUTO_PROVISION_CONNECTORS: Deno.env.get("USERMGMT__AUTO_PROVISION_CONNECTORS") || '',
   USERMGMT_AUTO_PROVISION_DEFAULT_TENANT_ID: Deno.env.get("USERMGMT__AUTO_PROVISION_DEFAULT_TENANT_ID") || Deno.env.get("APP__TENANT_ID"),

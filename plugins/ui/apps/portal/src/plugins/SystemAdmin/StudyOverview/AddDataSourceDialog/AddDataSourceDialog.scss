@@ -10,12 +10,132 @@
   .u-padding-vertical--small {
     padding-right: 20px;
   }
+
+  // Radio and checkbox rows are 40px tall, with the box 9px in from the field edge.
+  .MuiFormControlLabel-root {
+    min-height: 40px;
+    margin-left: 0;
+  }
 }
 
-.add-data-source-dialog__field-hint {
-  margin-top: 4px;
-  font-size: 12px;
+// Hints and counters under a field match the MUI helper text in the design:
+// 6px below the field, 16px in, 12px / 1.66 with 0.4px tracking.
+.add-data-source-dialog__field-hint,
+.add-data-source-dialog__helper-row {
+  margin-top: 6px;
+  padding-inline: 16px;
   color: var(--d2e-color-neutral);
+  font-size: 12px;
+  line-height: 1.66;
+  letter-spacing: 0.4px;
+}
+
+.add-data-source-dialog__helper-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+
+  // Counter
+  > :last-child {
+    flex: none;
+    color: rgba(0, 0, 0, 0.62);
+  }
+}
+
+.add-data-source-dialog__section-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 24px;
+  color: var(--d2e-color-neutral);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+
+  &::after {
+    height: 1px;
+    flex: 1;
+    background: var(--d2e-color-neutral-lighter);
+    content: "";
+  }
+}
+
+.add-data-source-dialog__asterisk {
+  color: var(--d2e-color-alarm);
+}
+
+// Focusable wrapper around an info icon, so its tooltip opens on keyboard focus too.
+.add-data-source-dialog__info-trigger {
+  display: inline-flex;
+  border-radius: 50%;
+  cursor: help;
+
+  &:focus-visible {
+    outline: 2px solid var(--d2e-color-primary);
+    outline-offset: 1px;
+  }
+
+  // MUI copies the label into the outline's hidden <legend> to size the notch; hide
+  // that copy so it is not a second, invisible tab stop.
+  .MuiOutlinedInput-notchedOutline & {
+    visibility: hidden;
+  }
+}
+
+// The outlined label ignores the pointer until it floats; the icon still needs hover.
+.add-data-source-dialog__label-icon {
+  margin-left: 4px;
+  vertical-align: -2px;
+  pointer-events: auto;
+}
+
+// Info icon after a radio or checkbox label, sized like the label text.
+.add-data-source-dialog__option-icon {
+  margin-left: 8px;
+  vertical-align: -2px;
+  color: var(--d2e-color-neutral);
+  font-size: 16px;
+}
+
+.add-data-source-dialog__tooltip-code {
+  font-weight: 600;
+}
+
+.add-data-source-dialog__tooltip-list {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.add-data-source-dialog__empty-configuration {
+  color: var(--d2e-color-neutral);
+  font-size: 14px;
+  font-style: italic;
+  line-height: normal;
+  text-align: center;
+}
+
+// MUI Alert look from the design: 8px corners, 22px icon, 14px / 1.5 black text.
+.add-data-source-dialog__info-banner {
+  display: flex;
+  align-items: flex-start;
+  padding: 6px 16px;
+  border-radius: 8px;
+  background: var(--d2e-color-primary-xtra-lightest);
+  color: var(--d2e-color-neutral-black);
+  font-size: 14px;
+  line-height: 1.5;
+
+  .MuiSvgIcon-root {
+    flex: none;
+    margin: 7px 12px 7px 0;
+    color: var(--d2e-color-primary);
+    font-size: 22px;
+  }
+
+  > span {
+    padding-block: 8px;
+  }
 }
 
 // Match the floated look of the ui-react field labels for the rich-text editor,
@@ -25,4 +145,10 @@
   margin-bottom: 8px;
   font-size: var(--d2e-font-caption1-size);
   color: var(--d2e-color-primary);
+}
+
+// Summary box is 64px tall in the design: 2 lines of 20px + 12px padding.
+.add-data-source-dialog__summary .MuiInputBase-multiline {
+  padding-top: 12px;
+  padding-bottom: 12px;
 }

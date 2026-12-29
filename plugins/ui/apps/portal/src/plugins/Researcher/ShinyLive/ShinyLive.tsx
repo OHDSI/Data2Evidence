@@ -88,9 +88,7 @@ export const ShinyLive: FC<ShinyLiveProps> = ({ metadata }: ShinyLiveProps) => {
   useEffect(() => {
     if (!selectedDashboard || !metadata?.studyId) return;
 
-    setDashboardUrl(
-      `/d2e/gateway/api/dataset/shiny-live/${metadata.studyId}_dashboard_${selectedDashboard}/`
-    );
+    setDashboardUrl(`/d2e/gateway/api/dataset/shiny-live/${metadata.studyId}_dashboard_${selectedDashboard}/`);
   }, [selectedDashboard, metadata?.studyId]);
 
   const handleDashboardChange = (event: SelectChangeEvent<string>) => {
@@ -132,7 +130,9 @@ export const ShinyLive: FC<ShinyLiveProps> = ({ metadata }: ShinyLiveProps) => {
     <div className="shinylive-plugin">
       <div className="shinylive-plugin__selector">
         <FormControl fullWidth size="small">
-          <InputLabel id="dashboard-select-label">{getText(i18nKeys.UI_PLUGIN_SHINY_LIVE__SELECT_DASHBOARD)}</InputLabel>
+          <InputLabel id="dashboard-select-label">
+            {getText(i18nKeys.UI_PLUGIN_SHINY_LIVE__SELECT_DASHBOARD)}
+          </InputLabel>
           <Select
             labelId="dashboard-select-label"
             id="dashboard-select"
@@ -154,7 +154,7 @@ export const ShinyLive: FC<ShinyLiveProps> = ({ metadata }: ShinyLiveProps) => {
           url={dashboardUrl}
           token={token}
           title={`Dashboard - ${selectedDashboard}`}
-          loadingMessage="Loading dashboard..."
+          loadingMessage="Preparing dashboard..."
         />
       ) : selectedDashboard && !showIframe ? (
         <div className="shinylive-plugin__empty">

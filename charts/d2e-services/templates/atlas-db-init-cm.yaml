@@ -273,6 +273,10 @@ data:
     --   Rates and Cohort Pathways tabs only for create:cohort-characterization,
     --   create:feature-analysis, create:incidence and create:pathway, which no role
     --   but admin holds.
+    -- * WebAPI 2.99 guards the Jobs panel and the Configure access dialog's
+    --   reads with `list`, which it grants only to `public`. D2E assigns
+    --   `public` to nobody, and `public` also carries `read`, so researchers
+    --   get `list` through `cohort reader` instead.
     --
     -- Researchers get create: and read:, never the global write: (#3819). WebAPI
     -- lets anyone with write:<type> change and delete every item of that type,
@@ -310,6 +314,7 @@ data:
                      (SELECT last_value FROM webapi.sec_role_permission_sequence)) + 1, false);
 
         FOR g IN SELECT * FROM (VALUES
+            ('cohort reader', 'list'),
             ('concept set creator', 'read:conceptset'),
             ('cohort creator', 'create:cohort-characterization'),
             ('cohort creator', 'read:cohort-characterization'),
@@ -401,7 +406,7 @@ data:
             FROM webapi.sec_role_permission rp
             JOIN webapi.sec_role r ON rp.role_id = r.id
             JOIN webapi.sec_permission p ON rp.permission_id = p.id
-            WHERE p.value ~ '^(create|read|write):(conceptset|cohort-characterization|feature-analysis|incidence|pathway)$'
+            WHERE p.value ~ '^((create|read|write):(conceptset|cohort-characterization|feature-analysis|incidence|pathway)|list)$'
             ORDER BY r.name, p.value
         LOOP
             RAISE NOTICE 'researcher grant: role %, permission % (%)',

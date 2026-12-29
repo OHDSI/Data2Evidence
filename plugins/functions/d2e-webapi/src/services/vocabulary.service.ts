@@ -14,6 +14,7 @@ import {
 } from "../dto/vocabulary.ts";
 import { TrexDAO } from "../dao/trex.dao.ts";
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
+import { assertHasCdm } from "../../../_shared/no-cdm.ts";
 import { IConcept } from "../types.ts";
 import { IAncestorsLookup } from "../dao/types.ts";
 import {
@@ -37,20 +38,13 @@ export const getVocabularySourceInfo = async (
   token: string,
   datasetId: string
 ): Promise<IVocabularySourceInfo> => {
-  // Get cdm version
+  const portalServerApi = new PortalServerAPI(token);
+  const dataset = await portalServerApi.getDataset(datasetId);
+  assertHasCdm(dataset);
+
   const analyticsSvcApi = new AnalyticsSvcAPI(token);
   const version = await analyticsSvcApi.getCdmVersion(datasetId);
-
-  // Get dialect
-  const portalServerApi = new PortalServerAPI(token);
-  const { dialect } = await portalServerApi.getDataset(datasetId);
-
-  // Construct response
-  const result = {
-    version,
-    dialect,
-  };
-  return result;
+  return { version, dialect: dataset.dialect };
 };
 
 export const resolveConceptSetExpression = async (
@@ -434,8 +428,8 @@ export const getVocabularies = async (
       return {
         VOCABULARY_ID: vocabulary.vocabulary_id,
         VOCABULARY_NAME: vocabulary.vocabulary_name,
-        VOCABULARY_REFERENCE: vocabulary.vocabulary_reference,
-        VOCABULARY_VERSION: vocabulary.vocabulary_version,
+        VOCABULARY_REFERENCE: vocabulary.vocabulary_reference ?? null,
+        VOCABULARY_VERSION: vocabulary.vocabulary_version ?? null,
         VOCABULARY_CONCEPT_ID: vocabulary.vocabulary_concept_id,
       };
     }

@@ -22,8 +22,12 @@ run_ssh.sh
 **/.parcel-cache/
 !tests/e2e/package-lock.json
 !plugins/functions/package-lock.json
+!etl/functions/package-lock.json
 !plugins/fhir_functions/package-lock.json
 !plugins/sibyl_functions/package-lock.json
+!plugins/atlas/subplugins/patient-analytics/package-lock.json
+!plugins/atlas/subplugins/datasource/package-lock.json
+!plugins/atlas/subplugins/wizards/package-lock.json
 # Pinned so CI's npm 10 never re-resolves vuetify's optional peers into the
 # vitest 4/5 @vitest/browser-* peer cycle it crashes on ("edgesOut").
 !plugins/atlas/subplugins/data-quality/package-lock.json
@@ -40,6 +44,8 @@ deploy/**/generated
 !plugins/ui/**/*private*
 # Connector overlay templates (the real .env.<provider> stay ignored).
 !.env.entra.example
+!.env.entra-direct.example
+!.env.physionet-direct.example
 !.env.entra-external-id.example
 !.env.physionet.example
 
@@ -85,8 +91,8 @@ plugins/ui/**/*private*
 plugins/ui/.nx
 plugins/ui/pyqetest
 plugins/ui/apps/webr-notebook/public/kernel-assets
-plugins/ui/apps/vue-mri-ui-lib/dist-atlas
-plugins/ui/apps/vue-mri-ui-lib/node_modules.localnpm.bak/*
+plugins/atlas/subplugins/patient-analytics/dist-atlas
+plugins/atlas/subplugins/patient-analytics/node_modules.localnpm.bak/*
 scripts/dist/
 scripts/docker-compose-embed.ts
 scripts/create_users.mjs

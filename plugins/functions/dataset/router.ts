@@ -1,3 +1,4 @@
+import { NO_CDM_RESPONSE } from "../_shared/no-cdm.ts";
 import express, { NextFunction, Request, Response } from "npm:express";
 import { Buffer } from "node:buffer";
 import fs from "node:fs/promises";
@@ -69,7 +70,16 @@ export class DatasetRouter {
           const metadata =
             await analyticsSvcAPI.getCdmSchemaSnapshotMetadata(datasetId);
           return res.status(200).json(metadata);
-        } catch (error) {
+        } catch (error: any) {
+          if (error?.status === 400 && error.response?.data?.code === NO_CDM_RESPONSE.code) {
+            return res.status(400).send(NO_CDM_RESPONSE.message);
+          }
+          // Keep other client errors' status, but not analytics-svc's body.
+          if (error?.status >= 400 && error.status < 500) {
+            return res
+              .status(error.status)
+              .send("Request rejected by analytics-svc");
+          }
           this.logger.error(
             `Error when getting CDM schema snapshot metadata: ${JSON.stringify(
               error,
@@ -134,6 +144,7 @@ export class DatasetRouter {
           cacheDatasetName,
           cacheDatasetType,
           webApiManaged,
+          loadCsvs,
         } = req.body;
 
         // Token study code validation
@@ -160,10 +171,13 @@ export class DatasetRouter {
           typeof dataModel === "string" &&
           dataModel.toLowerCase().startsWith("omop");
 
-        const isWebApiManaged =
-          typeof webApiManaged === "boolean" ? webApiManaged : isOmopDataModel;
-
         const isFhirDataset = type === SourceDatasetType.FHIR;
+        const isNoCdm = schemaOption === CDMSchemaTypes.NoCDM;
+        const isWebApiManaged = isNoCdm
+          ? false
+          : typeof webApiManaged === "boolean"
+            ? webApiManaged
+            : isOmopDataModel;
 
         if (isWebApiManaged && !isOmopDataModel) {
           return res
@@ -177,7 +191,11 @@ export class DatasetRouter {
             .send("Creating cache datasets is no longer supported");
         }
 
-        if (!isWebApiManaged && !NON_WEBAPI_DATASET_TYPES.includes(type)) {
+        if (
+          !isNoCdm &&
+          !isWebApiManaged &&
+          !NON_WEBAPI_DATASET_TYPES.includes(type)
+        ) {
           return res
             .status(400)
             .send(
@@ -186,7 +204,10 @@ export class DatasetRouter {
         }
 
         // Incoming dataset type is either SourceDatasetType.FHIR or SourceDatasetType.SOURCE
-        if (isFhirDataset) {
+        if (isNoCdm) {
+          vocabSchema = undefined;
+          resultsSchemaName = undefined;
+        } else if (isFhirDataset) {
           // Resolve fhirDatasetId here
           // Fail portal dataset creation if fhir dataset creation fails
           try {
@@ -249,18 +270,30 @@ export class DatasetRouter {
           this.logger.info(`Creating new dataset in Portal with id ${id}`);
           const newDatasetInput = {
             id,
-            type: isWebApiManaged ? "webapi" : type,
+            type: isNoCdm ? undefined : isWebApiManaged ? "webapi" : type,
             tokenDatasetCode: tokenStudyCode,
             schemaOption,
-            dialect: isFhirDataset ? DbDialect.Duckdb : (dialect as DbDialect),
-            databaseCode: isFhirDataset ? env.FHIR_DATABASE_CODE : databaseCode,
-            schemaName: isFhirDataset ? fhirSchemaName : schemaName,
-            vocabSchemaName: vocabSchema,
-            resultsSchemaName: resultsSchemaName,
-            dataModel,
-            plugin,
+            dialect: isNoCdm
+              ? null
+              : isFhirDataset
+                ? DbDialect.Duckdb
+                : (dialect as DbDialect),
+            databaseCode: isNoCdm
+              ? null
+              : isFhirDataset
+                ? env.FHIR_DATABASE_CODE
+                : databaseCode,
+            schemaName: isNoCdm
+              ? null
+              : isFhirDataset
+                ? fhirSchemaName
+                : schemaName,
+            vocabSchemaName: isNoCdm ? null : vocabSchema,
+            resultsSchemaName: isNoCdm ? null : resultsSchemaName,
+            dataModel: isNoCdm ? null : dataModel,
+            plugin: isNoCdm ? null : plugin,
             tenantId,
-            paConfigId,
+            paConfigId: isNoCdm ? null : paConfigId,
             visibilityStatus: isWebApiManaged ? "DEFAULT" : visibilityStatus,
             detail,
             dashboards,
@@ -335,6 +368,7 @@ export class DatasetRouter {
                   vocab_schema: vocabSchema,
                   results_schema: resultsSchemaName,
                   plugin: plugin,
+                  ...(typeof loadCsvs === "boolean" && { load_csvs: loadCsvs }),
                 },
               };
               const datamodelFlowRunDto = {
@@ -391,6 +425,11 @@ export class DatasetRouter {
         return res
           .status(400)
           .send("Creating new versions of source datasets is no longer supported");
+      }
+      // Checked first: such a dataset has no type, so the data mart check below
+      // would refuse it with a less helpful message.
+      if (parent.schemaOption === CDMSchemaTypes.NoCDM) {
+        return res.status(400).send(NO_CDM_RESPONSE.message);
       }
       const datamartError = getDatamartCreationError(
         parent,

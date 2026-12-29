@@ -25,6 +25,11 @@ export class CachedbController {
       await this.createCachedbFileFlowRun(req, res);
     });
 
+    // GET /cachedb/latest/:cacheId
+    this.router.get("/latest/:cacheId", async (req: Request, res: Response) => {
+      await this.getLatestFlowRun(req, res);
+    });
+
     // GET /cachedb/results/:flowRunId
     this.router.get(
       "/results/:flowRunId",
@@ -126,7 +131,8 @@ export class CachedbController {
           vocabSchemaName,
           resultsStructureOnly,
         },
-        token
+        token,
+        params.previousFlowRunId
       );
       res.send(result);
     } catch (error) {
@@ -146,6 +152,19 @@ export class CachedbController {
     } catch (error) {
       console.error(`Error creating fhir cache file flow run: ${error}`);
       res.status(500).send("Error creating fhir cache file flow run");
+    }
+  }
+
+  private async getLatestFlowRun(req: Request, res: Response) {
+    try {
+      const flowRun = await this.cachedbService.getLatestFlowRun(
+        req.params.cacheId,
+        req.headers.authorization!
+      );
+      res.json({ flowRun });
+    } catch (error) {
+      console.error(`Error getting latest cachedb flow run: ${error}`);
+      res.status(500).send("Error getting latest cachedb flow run");
     }
   }
 

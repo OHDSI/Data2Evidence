@@ -32,17 +32,14 @@ test(TEST_NAME, async ({ page }) => {
     .getByTestId('button')
     .click()
 
-  const fhirServerCheckbox = await page.getByText('Fhir server')
-  await fhirServerCheckbox.scrollIntoViewIfNeeded()
-  if (!(await fhirServerCheckbox.isChecked())) {
-    await fhirServerCheckbox.click()
+  // Turn on "FHIR data source creation" if it is off. Save is only enabled when something changed.
+  const fhirServerToggle = page.getByRole('switch', { name: 'FHIR data source creation' })
+  if (!(await fhirServerToggle.isChecked())) {
+    await fhirServerToggle.click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByTestId('snackbar-message')).toContainText('Changes saved')
   }
-  await expect(fhirServerCheckbox).toBeChecked()
-  const saveFeatureFlagButton = page
-    .locator('div.alp-button__container[data-testid="button-container"]')
-    .getByRole('button', { name: 'Save', exact: true })
-  await saveFeatureFlagButton.scrollIntoViewIfNeeded()
-  await saveFeatureFlagButton.click()
+  await expect(fhirServerToggle).toBeChecked()
 
   // Cleanup if the datasets already exist
   await page.getByRole('link', { name: 'Data sources' }).click()
@@ -65,14 +62,14 @@ test(TEST_NAME, async ({ page }) => {
   // Add new dataset
   // await page.getByRole('link', { name: 'Data sources' }).click()
   await page.getByRole('button', { name: 'Add data source' }).click()
-  await page.getByRole('textbox', { name: 'Data source name - Displayed on' }).fill(datasetSchema)
+  await page.getByRole('textbox', { name: 'Data source name' }).fill(datasetSchema)
   await page.getByRole('textbox', { name: 'Data source summary' }).fill(datasetSchema)
-  await page.getByRole('combobox', { name: 'CDM schema option' }).click()
-  await page.getByRole('option', { name: 'Create FHIR data source', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Data source category' }).click()
+  await page.getByRole('option', { name: 'FHIR', exact: true }).click()
   await page.getByRole('combobox', { name: 'Data exploration configuration' }).click()
   await page.getByRole('option', { name: 'FHIR_QR', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Token data source code' }).fill(`${randomString}1`)
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Data source code' }).fill(`${randomString}1`)
+  await page.getByRole('dialog', { name: 'Add data source' }).getByRole('button', { name: 'Add data source' }).click()
   await expect(page.getByText(`Data source ${datasetSchema} has been created successfully.`)).toBeVisible()
   await page.getByTestId('dialog-close').click()
   await page.reload()

@@ -14,7 +14,7 @@
     "pg": "npm:pg@^8.4.2",
     "path": "jsr:@std/path@^1.0.0",
     "uuid": "npm:uuid@8.3.2",
-    "express": "npm:express@4.17.3",
+    "express": "npm:express@4.22.3",
     "passport-azure-ad": "npm:passport-azure-ad@4.3.4",
     "@alp/idp/": "../_shared/idp/",
     "./src/env": "./src/env.ts",

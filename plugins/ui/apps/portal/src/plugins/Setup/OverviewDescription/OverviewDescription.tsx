@@ -1,6 +1,7 @@
 import React, { FC, useCallback, useEffect, useMemo, useRef, useState, ChangeEvent } from "react";
 import { Button, Title, Checkbox, Loader } from "@portal/components";
 import SimpleMdeReact from "react-simplemde-editor";
+import ReactMarkdown from "react-markdown";
 import { useConfigsByTypes } from "../../../hooks";
 import { api } from "../../../axios/api";
 import { useFeedback, useTranslation } from "../../../contexts";
@@ -8,6 +9,9 @@ import { i18nKeys } from "../../../contexts/app-context/states";
 import { isEqual } from "lodash";
 import { ConfigTypes } from "../../../constant";
 import env from "../../../env";
+import { DisclaimerSource, keepsAtlasDisclaimerSetting, resolveDisclaimerSource } from "../../../utils/disclaimerSource";
+import { DisclaimerSourceOptions } from "./DisclaimerSourceOptions";
+import { CustomFooterLinks, isValidFooterUrl, parseFooterLinks } from "./CustomFooterLinks";
 import "./OverviewDescription.scss";
 
 const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg"];
@@ -30,7 +34,9 @@ interface FormData {
   [ConfigTypes.IMPRINT_DISPLAY]: string;
   [ConfigTypes.DISCLAIMER]: string;
   [ConfigTypes.DISCLAIMER_DISPLAY]: string;
+  [ConfigTypes.DISCLAIMER_SOURCE]: string;
   [ConfigTypes.HEADER_IMAGE]: string;
+  [ConfigTypes.CUSTOM_FOOTER_LINKS]: string;
 }
 
 const EMPTY_FORM_DATA: FormData = {
@@ -45,7 +51,9 @@ const EMPTY_FORM_DATA: FormData = {
   [ConfigTypes.IMPRINT_DISPLAY]: "0",
   [ConfigTypes.DISCLAIMER]: "",
   [ConfigTypes.DISCLAIMER_DISPLAY]: "0",
+  [ConfigTypes.DISCLAIMER_SOURCE]: DisclaimerSource.ATLAS,
   [ConfigTypes.HEADER_IMAGE]: "",
+  [ConfigTypes.CUSTOM_FOOTER_LINKS]: "",
 };
 
 export const OverviewDescription: FC = () => {
@@ -63,7 +71,9 @@ export const OverviewDescription: FC = () => {
       ConfigTypes.TERMS_OF_USE_DISPLAY,
       ConfigTypes.DISCLAIMER,
       ConfigTypes.DISCLAIMER_DISPLAY,
+      ConfigTypes.DISCLAIMER_SOURCE,
       ConfigTypes.HEADER_IMAGE,
+      ConfigTypes.CUSTOM_FOOTER_LINKS,
     ],
     refetch,
   );
@@ -73,12 +83,25 @@ export const OverviewDescription: FC = () => {
   const [formData, setFormData] = useState<FormData>(EMPTY_FORM_DATA);
   const [loading, setLoading] = useState(false);
 
-  const savedFormData = useMemo(() => ({ ...EMPTY_FORM_DATA, ...configs }), [configs]);
+  const savedFormData = useMemo(() => {
+    const disclaimerSource = resolveDisclaimerSource(configs);
+    const legacyAtlas = !configs[ConfigTypes.DISCLAIMER_SOURCE] && disclaimerSource === DisclaimerSource.ATLAS;
+    return {
+      ...EMPTY_FORM_DATA,
+      ...configs,
+      [ConfigTypes.DISCLAIMER_SOURCE]: disclaimerSource,
+      ...(legacyAtlas && { [ConfigTypes.DISCLAIMER_DISPLAY]: "1" }),
+    };
+  }, [configs]);
 
   useEffect(() => {
     setFormData(savedFormData);
   }, [savedFormData]);
   const hasChanges = useMemo(() => !isEqual(formData, savedFormData), [formData, savedFormData]);
+  const footerLinksValid = useMemo(
+    () => parseFooterLinks(formData[ConfigTypes.CUSTOM_FOOTER_LINKS]).every((link) => isValidFooterUrl(link.url)),
+    [formData],
+  );
 
   const handleFormDataChange = useCallback((changes: { [field: string]: string }) => {
     setFormData((formData) => ({ ...formData, ...changes }));
@@ -91,10 +114,17 @@ export const OverviewDescription: FC = () => {
   const handleSave = useCallback(async () => {
     try {
       setLoading(true);
-      const parsedData = Object.keys(formData).map((key) => ({
-        type: key as ConfigTypes,
-        value: String(formData[key as keyof FormData]),
-      }));
+      const keepAtlasSetting = keepsAtlasDisclaimerSetting(configs, formData, savedFormData);
+      const parsedData = Object.keys(formData)
+        .map((key) => ({
+          type: key as ConfigTypes,
+          value: String(formData[key as keyof FormData]),
+        }))
+        .filter(({ type, value }) => type !== ConfigTypes.CUSTOM_FOOTER_LINKS || value !== "")
+        .filter(
+          ({ type }) =>
+            !keepAtlasSetting || (type !== ConfigTypes.DISCLAIMER_SOURCE && type !== ConfigTypes.DISCLAIMER_DISPLAY),
+        );
       await api.systemPortal.insertOrUpdateConfigs(parsedData);
       setFeedback({
         type: "success",
@@ -111,7 +141,7 @@ export const OverviewDescription: FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [formData]);
+  }, [configs, formData, savedFormData]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -174,7 +204,9 @@ export const OverviewDescription: FC = () => {
             <div className="overview_description__banner-preview-text">
               <div className="overview_description__banner-preview-title">Data2Evidence</div>
               <div className="overview_description__banner-preview-description">
-                {formData[ConfigTypes.OVERVIEW_DESCRIPTION] || getText(i18nKeys.HEADER_IMAGE__PLACEHOLDER_DESCRIPTION)}
+                <ReactMarkdown>
+                  {formData[ConfigTypes.OVERVIEW_DESCRIPTION] || getText(i18nKeys.HEADER_IMAGE__PLACEHOLDER_DESCRIPTION)}
+                </ReactMarkdown>
               </div>
             </div>
           </div>
@@ -232,6 +264,16 @@ export const OverviewDescription: FC = () => {
           onChange={(event: ChangeEvent<HTMLInputElement>) =>
             handleFormDataChange({ [ConfigTypes.DATA_QUALITY_DESCRIPTION_DISPLAY]: event.target.checked ? "1" : "0" })
           }
+        />
+      </div>
+
+      <div className="overview_description__header">
+        <Title>{getText(i18nKeys.CUSTOM_FOOTER_LINKS__TITLE)}</Title>
+      </div>
+      <div className="overview_description__content">
+        <CustomFooterLinks
+          value={formData[ConfigTypes.CUSTOM_FOOTER_LINKS]}
+          onChange={(value) => handleFormDataChange({ [ConfigTypes.CUSTOM_FOOTER_LINKS]: value })}
         />
       </div>
 
@@ -303,12 +345,18 @@ export const OverviewDescription: FC = () => {
       </div>
 
       <div className="overview_description__content">
-        <SimpleMdeReact
-          value={formData[ConfigTypes.DISCLAIMER]}
-          onChange={(value) => handleFormDataChange({ [ConfigTypes.DISCLAIMER]: value })}
-          options={mdeOptions}
-          style={{ marginTop: "11px" }}
+        <DisclaimerSourceOptions
+          value={formData[ConfigTypes.DISCLAIMER_SOURCE] as DisclaimerSource}
+          onChange={(value) => handleFormDataChange({ [ConfigTypes.DISCLAIMER_SOURCE]: value })}
         />
+
+        {formData[ConfigTypes.DISCLAIMER_SOURCE] === DisclaimerSource.CUSTOM && (
+          <SimpleMdeReact
+            value={formData[ConfigTypes.DISCLAIMER]}
+            onChange={(value) => handleFormDataChange({ [ConfigTypes.DISCLAIMER]: value })}
+            options={mdeOptions}
+          />
+        )}
 
         <Checkbox
           checked={convertStringToBoolean(formData[ConfigTypes.DISCLAIMER_DISPLAY])}
@@ -327,7 +375,12 @@ export const OverviewDescription: FC = () => {
               variant="outlined"
               onClick={handleDiscardChanges}
             />
-            <Button text={getText(i18nKeys.OVERVIEW_DESCRIPTION__SAVE)} onClick={handleSave} loading={loading} />
+            <Button
+              text={getText(i18nKeys.OVERVIEW_DESCRIPTION__SAVE)}
+              onClick={handleSave}
+              loading={loading}
+              disabled={!footerLinksValid}
+            />
           </div>
         </div>
       )}

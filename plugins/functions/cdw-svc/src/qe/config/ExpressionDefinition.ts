@@ -41,7 +41,8 @@ export class ExpressionDefinition {
             { regex: /<((?:EXP)|(?:AGGR))>[\s]*(=|>|<|>=|<=|!=|<>)[\s]*<((?:EXP)|(?:AGGR))>/, placeholder: "<COND>" },
             { regex: /<((?:EXP)|(?:AGGR))>[\s]+BETWEEN[\s]+<((?:EXP)|(?:AGGR))>[\s]+AND[\s]+<((?:EXP)|(?:AGGR))>/, placeholder: "<COND>" },
             { regex: /<COND>[\s]+(AND|OR)[\s]+<COND>/, placeholder: "<COND>" },
-            { regex: /<((?:EXP)|(?:AGGR))>[\s]+LIKE[\s]+<((?:EXP)|(?:AGGR))>/, placeholder: "<COND>" },
+            // <EXP>/<AGGR> LIKE <EXP>/<AGGR> [ESCAPE 'x']
+            { regex: /<((?:EXP)|(?:AGGR))>[\s]+LIKE[\s]+<((?:EXP)|(?:AGGR))>(?:[\s]+ESCAPE[\s]+'[^']')?/, placeholder: "<COND>" },
             { regex: /NOT[\s]+<COND>/, placeholder: "<COND>" },
             { regex: /<((?:EXP)|(?:AGGR))>[\s]+IN[\s]+\([\s]*<EXP>([\s]*,[\s]*<EXP>)*[\s]*\)/, placeholder: "<COND>" },
             { regex: /\([\s]*<COND>[\s]*\)/, placeholder: "<COND>" },

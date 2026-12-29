@@ -85,8 +85,8 @@ function buildService(rows: Row[]) {
     {} as any,
     { getAuthToken: () => ({ sub: 'u' }), getOriginalToken: () => 'Bearer t' } as any,
     {
-      syncSourceForDataset: (dataset: any, _d: any, _c: any, _t: any, startCacheBuild: unknown) => {
-        syncs.push({ id: dataset.id, startCacheBuild })
+      syncSourceForDataset: (dataset: any, _d: any, _c: any, _t: any, options: any) => {
+        syncs.push({ id: dataset.id, startCacheBuild: options.startCacheBuild })
         return Promise.resolve(undefined)
       },
       deleteSourceForDataset: (id: string) => {

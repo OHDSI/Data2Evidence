@@ -161,6 +161,27 @@ function manageGrantsForSchema(
   return out;
 }
 
+/** Lets the writer call nextval on WebAPI's cohort ID sequence. analytics-svc
+ *  takes the IDs of D2E cohorts from it, because D2E and WebAPI write to the
+ *  same results cohort table.
+ *
+ *  WebAPI's Flyway creates the sequence after this bootstrap has run, as the
+ *  same role. On a new database the default privilege covers it, on an existing
+ *  one the direct grant does. The writer gets no access to WebAPI's tables. */
+function cohortIdSequenceGrants(writer: string): string[] {
+  const w = quoteIdent(writer);
+  const sequence = "webapi.cohort_definition_sequence";
+  return [
+    `CREATE SCHEMA IF NOT EXISTS webapi`,
+    `GRANT USAGE ON SCHEMA webapi TO ${w}`,
+    `ALTER DEFAULT PRIVILEGES IN SCHEMA webapi GRANT USAGE ON SEQUENCES TO ${w}`,
+    doBlock(
+      `BEGIN IF to_regclass('${sequence}') IS NOT NULL THEN ` +
+        `GRANT USAGE ON SEQUENCE ${sequence} TO ${w}; END IF; END`,
+    ),
+  ];
+}
+
 /** Mirrors PGUserDAO.grantReadPrivilegesForSchema: SELECT on tables, EXECUTE on
  *  functions and sequence read access, for current and future objects. */
 function readGrantsForSchema(s: string, user: string, forRole: string): string[] {
@@ -340,6 +361,8 @@ export function buildBootstrapStatements(cfg: BootstrapConfig): string[] {
         out.push(...readGrantsForSchema(s, users.reader, forRole));
       }
     }
+
+    if (users.writer) out.push(...cohortIdSequenceGrants(users.writer));
   }
 
   // ── Extra role→user grants from POSTGRES_MANAGE_ROLES_USERS ───────────────
@@ -368,10 +391,10 @@ export function buildBootstrapStatements(cfg: BootstrapConfig): string[] {
 // are ordered by accident; on a restart those privileges already exist, the
 // poll passes immediately and the two run concurrently.
 //
-// Every statement built above is idempotent, so replaying the loser is safe,
-// and retry is the only remedy Postgres offers. Deliberately scoped to exactly
-// this error: any other failure still aborts on the first attempt, because a
-// half-provisioned database must never reach trex's server.listen.
+// A concurrent migration (e.g. Prefect renaming a public table) can also
+// deadlock with a schema-wide GRANT. Compose orders startup, but independent
+// restarts can still overlap. Each idempotent statement runs in its own
+// transaction via pool.query, so retry only the aborted statement.
 const CONCURRENT_UPDATE_ATTEMPTS = 5;
 const CONCURRENT_UPDATE_BACKOFF_MS = 100;
 
@@ -452,8 +475,8 @@ export interface RunBootstrapOptions {
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Execute the built statements in order. Rejects on the first failure — the
- *  caller treats a bootstrap failure as fatal — except for a concurrent
- *  catalog update, which is retried a bounded number of times first. */
+ *  caller treats a bootstrap failure as fatal — except for a deadlock or
+ *  concurrent catalog update, which is retried a bounded number of times first. */
 export async function runBootstrapStatements(
   exec: (sql: string) => Promise<unknown>,
   cfg: BootstrapConfig,
@@ -469,13 +492,14 @@ export async function runBootstrapStatements(
         await exec(sql);
         break;
       } catch (err) {
-        if (attempt >= attempts || !isConcurrentCatalogUpdate(err)) {
+        const deadlock = (err as { code?: unknown } | null)?.code === "40P01";
+        if (attempt >= attempts || (!deadlock && !isConcurrentCatalogUpdate(err))) {
           throw await describeFailure(exec, err, sql, i, statements.length);
         }
         // Logged, not swallowed: a bootstrap that quietly races another writer
         // on every restart is worth seeing in the boot log.
         console.warn(
-          `[d2e-bootstrap] concurrent catalog update on attempt ${attempt}/${attempts}, retrying: ${
+          `[d2e-bootstrap] ${deadlock ? "deadlock" : "concurrent catalog update"} on attempt ${attempt}/${attempts}, retrying: ${
             redactStatement(sql)
           }`,
         );

@@ -18,6 +18,7 @@ export interface ProviderBody {
   clientId: string
   clientSecret: string
   issuer: string
+  discoveryUrl?: string
   authorizationEndpoint: string
   scopes: string
   groupsSource: 'none' | 'claim'

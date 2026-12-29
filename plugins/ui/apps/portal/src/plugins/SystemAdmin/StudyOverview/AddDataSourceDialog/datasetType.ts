@@ -16,11 +16,24 @@ export const isWebApiManagedDataset = (dialect: string, type: string): boolean =
   return true;
 };
 
+// The databases each data model plugin can create tables in. Plugins not listed here
+// are offered for every database.
+const PLUGIN_DIALECTS: Record<string, (dialect: string) => boolean> = {
+  hana_load_plugin: (dialect) => dialect === "hana",
+  omop_cdm_plugin: (dialect) => dialect !== "hana",
+  data_management_plugin: (dialect) => dialect === "hana" || dialect === "postgres",
+};
+
 // WebAPI-managed datasets require OMOP, so only OMOP models are offered for them.
-// i2b2 can no longer be created.
-export const filterCreatableDataModels = (dataModelOptions: string[], webApiManaged: boolean): string[] =>
-  dataModelOptions.filter(
-    (option) =>
-      parseDatamodelOption(option).plugin !== I2B2_PLUGIN &&
-      (!webApiManaged || option.toLowerCase().startsWith("omop"))
-  );
+// i2b2 can no longer be created. Once a database is chosen, only the models whose
+// plugin supports its dialect are offered.
+export const filterCreatableDataModels = (dataModelOptions: string[], webApiManaged: boolean, dialect = ""): string[] =>
+  dataModelOptions.filter((option) => {
+    const { plugin } = parseDatamodelOption(option);
+    const supportsDialect = PLUGIN_DIALECTS[plugin];
+    return (
+      plugin !== I2B2_PLUGIN &&
+      (!webApiManaged || option.toLowerCase().startsWith("omop")) &&
+      (!dialect || !supportsDialect || supportsDialect(dialect))
+    );
+  });

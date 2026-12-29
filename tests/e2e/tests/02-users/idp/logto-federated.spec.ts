@@ -17,7 +17,7 @@ import {
   expectContainsAll,
   findUser,
   grantResearcher,
-  grantSystemAdmin,
+  grantLogtoSystemAdmin,
   loginViaUI,
   provisionUser,
   readAccessToken,
@@ -40,7 +40,7 @@ test('idp:logto-federated', async ({ page, baseURL }) => {
 
   try {
     await loginViaUI(page, ADMIN_USERNAME, ADMIN_PASSWORD)
-    adminToken = await readAccessToken(page)
+    adminToken = await readAccessToken(page, ['role.systemadmin', 'role.useradmin'])
     const adminHeaders = authHeaders(adminToken, base)
 
     const { datasetId, datasetCode, tenantId } = await resolveWebapiDataset(api, base, adminHeaders)
@@ -49,15 +49,17 @@ test('idp:logto-federated', async ({ page, baseURL }) => {
     userId = await provisionUser(api, base, adminHeaders, username, NEW_USER_PASSWORD)
     console.log(`[setup] created user ${username} (usermgmt id ${userId})`)
 
-    await grantSystemAdmin(api, base, adminHeaders, userId)
+    await grantLogtoSystemAdmin(api, base, adminHeaders, userId, username)
     await grantResearcher(api, base, adminHeaders, { userId, tenantId, studyId: datasetId })
 
     // Real browser login proves the password works.
     await resetSession(page)
     await loginViaUI(page, username, NEW_USER_PASSWORD)
-    const userToken = await readAccessToken(page)
+    const userToken = await readAccessToken(page, ['role.systemadmin', 'admin'])
 
     const claims = assertClaimContract(userToken)
+    expect(claims.idp_provider).toBe('logto')
+    expect(claims.idp_groups).toContain('role.systemadmin')
     console.log(`[assert] iss=${claims.iss} sub=${claims.sub} name=${claims.preferred_username ?? claims.username ?? claims.name}`)
 
     const tokenRoles = rolesFromToken(userToken)

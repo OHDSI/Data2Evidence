@@ -2,6 +2,7 @@ import MuiRadio, { type RadioProps as MuiRadioProps } from "@mui/material/Radio"
 import MuiRadioGroup from "@mui/material/RadioGroup";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import clsx from "clsx";
+import type { ReactNode } from "react";
 import { RADIO_SIZE_MAP, type RadioSize } from "./radioSizes";
 import "./Radio.scss";
 
@@ -37,7 +38,7 @@ export function Radio({ size = "sm", label, className, ...rest }: RadioProps) {
 }
 
 export interface RadioOption {
-  label: string;
+  label: ReactNode;
   value: string;
   disabled?: boolean;
 }

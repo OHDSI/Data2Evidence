@@ -66,6 +66,7 @@ const installStubs = () => {
   })
   Container.set(B2cGroupService, {
     getGroupBySystemRole: (_system: string, role: string) => Promise.resolve({ id: `group-for-${role}` }),
+    getGroupByTenantRole: () => Promise.resolve({ id: 'group-tenant' }),
     getGroupByStudyRole: () => Promise.resolve({ id: 'group-study' }),
     createGroup: () => Promise.resolve()
   })
@@ -147,10 +148,29 @@ const run = async (tokenOverrides: Record<string, unknown> = {}, extraStubs?: ()
 
   let nextCalled = false
   let nextErr: unknown
-  await grantRolesByScopes(req, res, (err?: unknown) => {
-    nextCalled = true
-    nextErr = err
-  })
+  const original = globalThis.fetch
+  const previous = [env.TREX_FEDERATION_ADMIN_URL, env.TREX_SERVICE_ROLE_KEY]
+  try {
+    env.TREX_FEDERATION_ADMIN_URL = 'https://trex.test/admin/federation'
+    env.TREX_SERVICE_ROLE_KEY = 'test'
+    const ids = (tokenOverrides.idp_groups ?? []) as string[]
+    globalThis.fetch = async (_, options) => {
+      const body = JSON.parse(String(options?.body))
+      assertEquals(body.providerId, 'entra')
+      assertEquals(body.userId, IDP_USER_ID)
+      if (tokenOverrides.graphFailed) return new Response(null, { status: 503 })
+      const value = ids.map(id => ({ id, '@odata.type': '#microsoft.graph.group' }))
+      return Response.json({ status: 200, data: { value } })
+    }
+    await grantRolesByScopes(req, res, (err?: unknown) => {
+      nextCalled = true
+      nextErr = err
+    })
+  } finally {
+    globalThis.fetch = original
+    env.TREX_FEDERATION_ADMIN_URL = previous[0]
+    env.TREX_SERVICE_ROLE_KEY = previous[1]
+  }
 
   return { ...stubs, req, res, nextCalled, nextErr }
 }
@@ -367,11 +387,13 @@ Deno.test('a group-governed role the token still carries is revoked once the use
 
 Deno.test('a researcher role granted through a group is revoked with the group', async () => {
   await withEnv(async () => {
-    const { groupCalls } = await run(
+    const { groupCalls, nextErr } = await run(
       { roles: [`${IDP_SCOPE_ROLE.DATASET_RESEARCHER_PREFIX}demo`], idp_groups: [], idp_provider: 'entra' },
       withDemoDataset
     )
 
+    assertEquals(nextErr, undefined)
+    assertEquals(groupIds(groupCalls, 'register').includes(groupFor(ROLES.STUDY_WRITE_DQD_RESEARCHER)), false)
     assertEquals(groupIds(groupCalls, 'register').includes('group-study'), false)
     assertEquals(withdrawOf(groupCalls, 'group-study')?.options?.skipAuthzStamp, false)
   }, ENTRA_MAPPING)
@@ -379,7 +401,7 @@ Deno.test('a researcher role granted through a group is revoked with the group',
 
 Deno.test('a group-governed role stays granted while the user is in the group', async () => {
   await withEnv(async () => {
-    const { groupCalls } = await run(
+    const { groupCalls, nextErr } = await run(
       {
         roles: [`${IDP_SCOPE_ROLE.DATASET_RESEARCHER_PREFIX}demo`],
         idp_groups: ['demo-researchers-guid'],
@@ -388,6 +410,8 @@ Deno.test('a group-governed role stays granted while the user is in the group', 
       withDemoDataset
     )
 
+    assertEquals(nextErr, undefined)
+    assertEquals(groupIds(groupCalls, 'register').includes(groupFor(ROLES.STUDY_WRITE_DQD_RESEARCHER)), true)
     assertEquals(groupIds(groupCalls, 'register').includes('group-study'), true)
     assertEquals(withdrawOf(groupCalls, 'group-study'), undefined)
   }, ENTRA_MAPPING)
@@ -411,5 +435,62 @@ Deno.test('a native login keeps a mapped role its token carries', async () => {
     const { groupCalls } = await run({ roles: [IDP_SCOPE_ROLE.USER_ADMIN] })
 
     assertEquals(groupIds(groupCalls, 'register'), [groupFor(ROLES.ALP_USER_ADMIN)])
+  }, ENTRA_MAPPING)
+})
+
+Deno.test('direct Entra provisions and maps a first login without querying Logto or linking by username', async () => {
+  const previous = env.IDP_FETCH_USER_INFO_TYPE
+  env.IDP_FETCH_USER_INFO_TYPE = 'logto'
+  try {
+    await withEnv(async () => {
+      const created: string[] = []
+      const token = { roles: [], idp_provider: 'entra', idp_groups: ['readers'] }
+      const login = (collision: boolean) => run(token, () => {
+        Container.set(LogtoAPI, { getUser: () => { throw new Error('Unexpected Logto lookup') } })
+        Container.set(UserService, {
+          getUserByIdpUserId: async () => undefined,
+          getUserByUsername: async () => collision ? { id: USER_ID, idpUserId: 'another-subject' } : undefined,
+          createUser: async (user: { idp_user_id: string }) => { created.push(user.idp_user_id) }
+        })
+        Container.set(AutoProvisionService, { provision: async () => null })
+      })
+      const first = await login(false)
+      assertEquals(first.nextErr, undefined)
+      assertEquals(groupIds(first.groupCalls, 'register'), [groupFor(ROLES.ALP_DASHBOARD_VIEWER)])
+      const conflict = await login(true)
+      assertEquals(conflict.res.statusCode, 409)
+      assertEquals(conflict.groupCalls, [])
+      assertEquals(created, [IDP_USER_ID])
+    }, JSON.stringify({ entra: { [IDP_SCOPE_ROLE.DASHBOARD_VIEWER]: 'readers' } }))
+  } finally {
+    env.IDP_FETCH_USER_INFO_TYPE = previous
+  }
+})
+
+Deno.test('External ID ignores group mappings and honors explicit dataset auto-grants', async () => {
+  const previous = env.AUTO_GRANT_RESEARCHER_BY_DATASET_CODES
+  try {
+    await withEnv(async () => {
+      const claims = { roles: [], idp_provider: 'entra_external', idp_groups: ['admins-guid'] }
+      env.AUTO_GRANT_RESEARCHER_BY_DATASET_CODES = ''
+      const first = await run(claims, withDemoDataset)
+      assertEquals(first.nextErr, undefined)
+      assertEquals(groupIds(first.groupCalls, 'register'), [])
+      env.AUTO_GRANT_RESEARCHER_BY_DATASET_CODES = 'demo'
+      const demo = await run(claims, withDemoDataset)
+      assertEquals(demo.nextErr, undefined)
+      assertEquals(groupIds(demo.groupCalls, 'register'), ['group-study', 'group-tenant'])
+    }, JSON.stringify({ entra_external: { [IDP_SCOPE_ROLE.SYSTEM_ADMIN]: 'admins-guid' } }))
+  } finally {
+    env.AUTO_GRANT_RESEARCHER_BY_DATASET_CODES = previous
+  }
+})
+
+Deno.test('failed workforce lookup never falls back to claims or mutates roles', async () => {
+  await withEnv(async () => {
+    const result = await run({ idp_provider: 'entra', graphFailed: true, idp_groups: ['admins-guid'] })
+    assertEquals(result.res.statusCode, 503)
+    assertEquals(result.groupCalls, [])
+    assertEquals(result.nextCalled, false)
   }, ENTRA_MAPPING)
 })

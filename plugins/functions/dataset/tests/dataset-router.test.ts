@@ -112,6 +112,43 @@ Deno.test("metadata endpoint returns 500 when the analytics call fails", async (
   }
 });
 
+for (const [status, data, expectedStatus] of [
+  [400, { code: "NO_CDM", message: "untrusted message" }, 400],
+  [400, "<html>Bad Request</html>", 400],
+  [400, { code: "OTHER" }, 400],
+  [403, { code: "NO_CDM" }, 403],
+  [500, { code: "NO_CDM" }, 500],
+] as const) {
+  Deno.test(`metadata handles analytics ${status} with ${JSON.stringify(data)}`, async () => {
+    const apiStub = stub(
+      AnalyticsSvcAPI.prototype,
+      "getCdmSchemaSnapshotMetadata",
+      () => Promise.reject({ status, response: { data } }),
+    );
+
+    try {
+      const req = createMockRequest({ query: { datasetId: "no-cdm" }, headers: AUTH });
+      const { res, captured } = createMockResponse();
+
+      await handlerFor("get", METADATA_PATH)(req, res);
+
+      assertEquals(captured.statusCode, expectedStatus);
+      const isNoCdm = status === 400 &&
+        typeof data === "object" && data.code === "NO_CDM";
+      assertEquals(
+        captured.body,
+        isNoCdm
+          ? "This dataset has no CDM."
+          : expectedStatus < 500
+          ? "Request rejected by analytics-svc"
+          : "Error when getting CDM schema snapshot metadata",
+      );
+    } finally {
+      apiStub.restore();
+    }
+  });
+}
+
 // The auth case. Documents a real gap: AnalyticsSvcAPI's constructor throws on
 // a missing token, and in the metadata handler it is constructed OUTSIDE the
 // try block (router.ts:64, try opens at :66), so the rejection escapes the
@@ -151,7 +188,11 @@ const SNAPSHOT_PATH = "/snapshot";
 
 async function postCreate(body: Record<string, unknown>) {
   const hasDatasetStub = stub(PortalAPI.prototype, "hasDataset", () => Promise.resolve(false));
-  const createStub = stub(PortalAPI.prototype, "createDataset", () => Promise.resolve({ id: "new-id" }));
+  let createInput: unknown;
+  const createStub = stub(PortalAPI.prototype, "createDataset", (input) => {
+    createInput = input;
+    return Promise.resolve({ id: "new-id" });
+  });
   try {
     const req = createMockRequest({
       body: { tokenStudyCode: "TOKEN_1", schemaOption: "existing_cdm", ...body },
@@ -159,12 +200,107 @@ async function postCreate(body: Record<string, unknown>) {
     });
     const { res, captured } = createMockResponse();
     await handlerFor("post", CREATE_PATH)(req, res);
-    return { captured, createCalls: createStub.calls.length };
+    return { captured, createCalls: createStub.calls.length, createInput };
   } finally {
     hasDatasetStub.restore();
     createStub.restore();
   }
 }
+
+async function postCreateCdm(body: Record<string, unknown>) {
+  const hasDatasetStub = stub(PortalAPI.prototype, "hasDataset", () => Promise.resolve(false));
+  const createStub = stub(PortalAPI.prototype, "createDataset", () => Promise.resolve({ id: "new-id" }));
+  const getDatasetStub = stub(PortalAPI.prototype, "getDataset", () =>
+    Promise.resolve({ cacheId: "cache-1" } as never));
+  const flowRunStub = stub(JobPluginsAPI.prototype, "createDatamodelFlowRun", () =>
+    Promise.resolve("flow-run-1" as never));
+  try {
+    const req = createMockRequest({
+      body: {
+        tokenStudyCode: "TOKEN_1",
+        schemaOption: "create_cdm",
+        schemaName: "CDM_TOKEN1_1",
+        type: "hana__omop",
+        dialect: "hana",
+        databaseCode: "demo_database_hana",
+        dataModel: "omop5-3",
+        plugin: "hana_load_plugin",
+        resultsSchemaValue: "cdmtoken1",
+        ...body,
+      },
+      headers: AUTH,
+    });
+    const { res, captured } = createMockResponse();
+    await handlerFor("post", CREATE_PATH)(req, res);
+    const flowOptions = (flowRunStub.calls[0]?.args[0] as {
+      options: { options: Record<string, unknown> };
+    })?.options.options;
+    return { captured, flowOptions };
+  } finally {
+    hasDatasetStub.restore();
+    createStub.restore();
+    getDatasetStub.restore();
+    flowRunStub.restore();
+  }
+}
+
+Deno.test("create passes loadCsvs to the datamodel flow as load_csvs", async () => {
+  const { captured, flowOptions } = await postCreateCdm({ loadCsvs: true });
+
+  assertEquals(captured.statusCode, 200);
+  assertEquals(flowOptions?.load_csvs, true);
+});
+
+Deno.test("create omits load_csvs when loadCsvs is not sent", async () => {
+  const { captured, flowOptions } = await postCreateCdm({});
+
+  assertEquals(captured.statusCode, 200);
+  assertEquals(flowOptions !== undefined, true);
+  assertEquals("load_csvs" in flowOptions!, false);
+});
+
+Deno.test("create omits load_csvs when loadCsvs is not a boolean", async () => {
+  const { captured, flowOptions } = await postCreateCdm({ loadCsvs: "true" });
+
+  assertEquals(captured.statusCode, 200);
+  assertEquals("load_csvs" in flowOptions!, false);
+});
+
+Deno.test("create accepts a metadata-only No CDM dataset", async () => {
+  const { captured, createCalls, createInput } = await postCreate({
+    schemaOption: "no_cdm",
+    tenantId: "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+    detail: { name: "External results" },
+    visibilityStatus: "HIDDEN",
+    dashboards: [],
+    attributes: [],
+    tags: [],
+  });
+
+  assertEquals(captured.statusCode, 200);
+  assertEquals(createCalls, 1);
+  assertEquals(createInput, {
+    id: (createInput as { id: string }).id,
+    type: undefined,
+    tokenDatasetCode: "TOKEN_1",
+    schemaOption: "no_cdm",
+    dialect: null,
+    databaseCode: null,
+    schemaName: null,
+    vocabSchemaName: null,
+    resultsSchemaName: null,
+    dataModel: null,
+    plugin: null,
+    tenantId: "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+    paConfigId: null,
+    visibilityStatus: "HIDDEN",
+    detail: { name: "External results" },
+    dashboards: [],
+    attributes: [],
+    tags: [],
+    fhirDatasetId: undefined,
+  });
+});
 
 Deno.test("create rejects a request for a cache dataset", async () => {
   const { captured, createCalls } = await postCreate({
@@ -516,4 +652,42 @@ Deno.test("syncWebApiSource reports a failed call as not synced instead of throw
   const { result } = await syncWith(() => Promise.reject(new Error("channel closed")));
   assertEquals(result.synced, false);
   assertEquals(result.reason?.includes("channel closed"), true);
+});
+
+Deno.test("schema preparation skips a No CDM request that still carries a dialect", async () => {
+  const { generateDatasetSchema } = await import("../GenerateDatasetSchema.ts");
+  const req = createMockRequest({
+    body: { schemaOption: "no_cdm", dialect: "postgres", tokenStudyCode: "TOKEN_1" },
+    headers: AUTH,
+  });
+  const { res, captured } = createMockResponse();
+  let nextCalls = 0;
+
+  // deno-lint-ignore no-explicit-any
+  await generateDatasetSchema(req as any, res as any, () => {
+    nextCalls++;
+  });
+
+  assertEquals(nextCalls, 1);
+  assertEquals(captured.statusCode, null);
+  assertEquals((req as { body: { schemaName?: string } }).body.schemaName, undefined);
+});
+
+Deno.test("snapshot answers 400 and copies nothing for a dataset without a CDM", async () => {
+  const getDatasetStub = stub(PortalAPI.prototype, "getDataset", () =>
+    Promise.resolve({ schemaOption: "no_cdm", schemaName: null } as never));
+  const copyStub = stub(PortalAPI.prototype, "copyDataset", () => Promise.resolve({ id: "copy" }));
+  try {
+    const req = createMockRequest({ body: { sourceStudyId: "no-cdm" }, headers: AUTH });
+    const { res, captured } = createMockResponse();
+
+    await handlerFor("post", SNAPSHOT_PATH)(req, res);
+
+    assertEquals(captured.statusCode, 400);
+    assertEquals(captured.body, "This dataset has no CDM.");
+    assertEquals(copyStub.calls.length, 0);
+  } finally {
+    getDatasetStub.restore();
+    copyStub.restore();
+  }
 });

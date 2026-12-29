@@ -266,7 +266,7 @@ describe('-- BASIC SPECS FOR MRI HANDLING OF CATEGORIES AND MEASURES (E.G. AXES)
             .yaxis('basicdata', 'pcount')
           requestBuilder.submit(aliceHanaRequest, PATH, defaultBarChartParameters, function (err, response, body) {
             var resultParser = mriResultParser.createMriResultParser(response, body)
-            expect(resultParser.getCategoryValues()).to.eql(['0e+0', '2e+0', '4e+0', '8e+0'])
+            expect(resultParser.getCategoryValues()).to.eql(['0', '2', '4', '8'])
             done()
           })
         })
@@ -284,10 +284,10 @@ describe('-- BASIC SPECS FOR MRI HANDLING OF CATEGORIES AND MEASURES (E.G. AXES)
             var resultParser = mriResultParser.createMriResultParser(response, body)
 
             expect(resultParser.getCategoryMeasurePairs()).to.eql([
-              ['0e+0', [1]],
-              ['2e+0', [2]],
-              ['4e+0', [1]],
-              ['8e+0', [1]]
+              ['0', [1]],
+              ['2', [2]],
+              ['4', [1]],
+              ['8', [1]]
             ])
             done()
           })

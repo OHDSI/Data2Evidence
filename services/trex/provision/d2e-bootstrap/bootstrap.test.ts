@@ -52,9 +52,11 @@ Deno.test("every generated statement is idempotent", () => {
 Deno.test("creates each configured schema exactly once", () => {
   const stmts = buildBootstrapStatements(CFG);
   const created = stmts.filter((s) => s.startsWith("CREATE SCHEMA IF NOT EXISTS"));
-  assertEquals(created.length, 2);
-  assertEquals(created[0], 'CREATE SCHEMA IF NOT EXISTS "portal"');
-  assertEquals(created[1], 'CREATE SCHEMA IF NOT EXISTS "usermgmt"');
+  assertEquals(created, [
+    'CREATE SCHEMA IF NOT EXISTS "portal"',
+    'CREATE SCHEMA IF NOT EXISTS "usermgmt"',
+    "CREATE SCHEMA IF NOT EXISTS webapi",
+  ]);
 });
 
 Deno.test("grants service_role USAGE on the storage schema only", () => {
@@ -435,6 +437,51 @@ Deno.test("runBootstrapStatements retries a concurrent catalog update and contin
   assertStringIncludes(seen[0], "CREATE ROLE anon");
   // Backoff doubled between the two retries.
   assertEquals(slept, [100, 200]);
+});
+
+Deno.test("bootstrap retries only the deadlocked public GRANT", async () => {
+  const cfg = { ...CFG, manageConfig: { databases: { "+alp": { schemas: { "+public": {} } } } } };
+  const statements = buildBootstrapStatements(cfg);
+  const grant = statements.findIndex((sql) =>
+    sql.includes('ON ALL TABLES IN SCHEMA "public" TO "alp_pg_write_user"')
+  );
+  if (grant < 0) throw new Error("missing public writer grant");
+  const seen: string[] = [];
+  const delays: number[] = [];
+  await runBootstrapStatements(
+    (sql) => {
+      seen.push(sql);
+      if (seen.length === grant + 1) {
+        return Promise.reject(Object.assign(new Error("deadlock detected"), { code: "40P01" }));
+      }
+      return Promise.resolve();
+    },
+    cfg,
+    { sleep: (ms) => { delays.push(ms); return Promise.resolve(); } },
+  );
+  assertEquals(delays, [100]);
+  statements.splice(grant, 0, statements[grant]);
+  assertEquals(seen, statements);
+});
+
+Deno.test("persistent deadlocks remain fatal and preserve the SQLSTATE", async () => {
+  let calls = 0;
+  let failure: unknown;
+  try {
+    await runBootstrapStatements(
+      (sql) => {
+        if (sql.startsWith("SELECT current_user")) return Promise.resolve();
+        calls++;
+        return Promise.reject(Object.assign(new Error("deadlock detected"), { code: "40P01" }));
+      },
+      CFG,
+      { attempts: 2, backoffMs: 0 },
+    );
+  } catch (err) {
+    failure = err;
+  }
+  assertEquals(calls, 2);
+  assertEquals((failure as Error & { code: string }).code, "40P01");
 });
 
 Deno.test("runBootstrapStatements gives up after the bounded attempts", async () => {

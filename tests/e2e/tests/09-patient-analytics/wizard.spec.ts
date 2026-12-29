@@ -25,6 +25,29 @@ const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
 test.describe.configure({ retries: 1 }) // Re-try for flaky long-running flow
 
+// Opens Admin › Setup › Feature flags and sets the Dashboard and Wizard flags.
+// Save is only enabled when a toggle changed, so it is clicked only then.
+async function setDashboardAndWizardFlags(page: Page, enabled: boolean) {
+  await page.getByRole('link', { name: 'Setup' }).click()
+  await page
+    .locator('div')
+    .filter({ hasText: /^Feature flagsEnable \/ disable featureConfigure$/ })
+    .getByTestId('button')
+    .click()
+  let changed = false
+  for (const name of ['Dashboard', 'Wizard']) {
+    const toggle = page.getByRole('switch', { name, exact: true })
+    if ((await toggle.isChecked()) !== enabled) {
+      await toggle.click()
+      changed = true
+    }
+  }
+  if (changed) {
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByTestId('snackbar-message')).toContainText('Changes saved')
+  }
+}
+
 async function getDialogMonacoValue(page: Page) {
   return page.evaluate(() => {
     const dialog = document.querySelector('.manage-viewer-dialog')
@@ -175,11 +198,12 @@ test(TEST_NAME, async ({ page }) => {
   await test.step('Add new dataset', async () => {
     await page.getByRole('link', { name: 'Data sources' }).click()
     await page.getByRole('button', { name: 'Add data source' }).click()
-    await page.getByRole('textbox', { name: 'Data source name - Displayed on' }).click()
-    await page.getByRole('textbox', { name: 'Data source name - Displayed on' }).fill('wizardE2E')
-    await page.getByRole('combobox', { name: 'CDM schema option' }).click()
-    await page.getByRole('option', { name: 'Use existing schema' }).click()
-    await page.getByRole('combobox', { name: 'Databases' }).click()
+    await page.getByRole('textbox', { name: 'Data source name' }).click()
+    await page.getByRole('textbox', { name: 'Data source name' }).fill('wizardE2E')
+    await page.getByRole('combobox', { name: 'Data source category' }).click()
+    await page.getByRole('option', { name: 'OMOP', exact: true }).click()
+    await page.getByRole('radio', { name: 'Use existing schema' }).check()
+    await page.getByRole('combobox', { name: 'Database', exact: true }).click()
     await page.getByRole('option', { name: 'demo_database-postgres' }).click()
     await page.getByRole('textbox', { name: 'Schema name', exact: true }).click()
     await page.getByRole('textbox', { name: 'Schema name', exact: true }).fill('demo_cdm')
@@ -188,9 +212,9 @@ test(TEST_NAME, async ({ page }) => {
     await page.getByRole('option', { name: 'omop5-4 [omop_cdm_plugin]' }).click()
     await page.getByRole('combobox', { name: 'Data exploration configuration' }).click()
     await page.getByRole('option', { name: 'OMOP', exact: true }).click()
-    await page.getByRole('textbox', { name: 'Token data source code' }).click()
-    await page.getByRole('textbox', { name: 'Token data source code' }).fill('wizardE2E')
-    await page.getByRole('button', { name: 'Add' }).click()
+    await page.getByRole('textbox', { name: 'Data source code' }).click()
+    await page.getByRole('textbox', { name: 'Data source code' }).fill('wizardE2E')
+    await page.getByRole('dialog', { name: 'Add data source' }).getByRole('button', { name: 'Add data source' }).click()
     await expect(page.getByText('Data source wizardE2E has been created successfully')).toBeVisible({
       timeout: MINUTE_1
     })
@@ -215,16 +239,7 @@ test(TEST_NAME, async ({ page }) => {
     }).toPass({ timeout: 60000 })
 
     // Check dashboard wizard is accessible and can be opened
-    await page.getByRole('link', { name: 'Setup' }).click()
-    await page.getByTestId('button').nth(2).click()
-    // check if Dashboard and Wizards are checked
-    if (!(await page.getByText('Dashboards').isChecked())) {
-      await page.getByText('Dashboards').click()
-    }
-    if (!(await page.getByText('Wizards').isChecked())) {
-      await page.getByText('Wizards').click()
-    }
-    await page.getByTestId('button').click()
+    await setDashboardAndWizardFlags(page, true)
   })
 
   // Edit Wizard in Data exploration configuration card
@@ -935,7 +950,14 @@ test(TEST_NAME, async ({ page }) => {
 
     // Ensure the Shiny build job completed before returning to Atlas,
     // otherwise the dashboard assets won't exist yet and the iframe won't render.
-    await expect(page.locator('a:has-text("Job Runs")')).toBeVisible()
+    const jobRuns = page.getByRole('heading', { name: 'Job Runs' })
+    // As in job-overview.spec.ts, the Jobs app can mount blank on first open.
+    const mounted = await jobRuns
+      .waitFor({ timeout: 20000 })
+      .then(() => true)
+      .catch(() => false)
+    if (!mounted) await page.reload()
+    await expect(jobRuns).toBeVisible()
     const shinyBuildRun = page
       .locator('.flow-run-list-item')
       .filter({ has: page.locator('a:has-text("shiny_live_plugin")') })
@@ -988,10 +1010,6 @@ test(TEST_NAME, async ({ page }) => {
     await page.getByRole('menuitem', { name: 'Delete data source' }).click()
     await page.getByRole('textbox', { name: 'Enter dataset name to confirm' }).fill('wizardE2E')
     await page.getByRole('button', { name: 'Yes, delete' }).click()
-    await page.getByRole('link', { name: 'Setup' }).click()
-    await page.getByTestId('button').nth(2).click()
-    await page.getByText('Dashboards').click()
-    await page.getByText('Wizards').click()
-    await page.getByTestId('button').click()
+    await setDashboardAndWizardFlags(page, false)
   })
 })

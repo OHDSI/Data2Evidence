@@ -1,0 +1,20 @@
+name: Workflow lint
+
+on:
+  pull_request:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  actionlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate GitHub Actions workflows
+        uses: docker://rhysd/actionlint:1.7.9
+        with:
+          args: -shellcheck= -pyflakes=

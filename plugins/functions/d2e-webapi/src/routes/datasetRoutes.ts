@@ -1,6 +1,7 @@
 import fastify from "fastify";
 
 import { cohortdefinition } from "./cohortdefinition.ts";
+import { explorations } from "./explorations.ts";
 import { conceptset } from "./conceptset.ts";
 import { vocabulary } from "./vocabulary.ts";
 import { cdmresults } from "./cdmresults.ts";
@@ -18,6 +19,9 @@ export default (app: fastify.FastifyInstance) => {
 
   app.register(cohortdefinition, {
     prefix: "/cohortdefinition",
+  });
+  app.register(explorations, {
+    prefix: "/explorations",
   });
   app.register(conceptset, {
     prefix: "/conceptset",

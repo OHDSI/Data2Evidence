@@ -6,7 +6,7 @@ import {
 } from "@danet/core";
 import { contentType } from "mime-types";
 import { env, services } from "../env.ts";
-import { isBucketAlreadyExists, isBucketNotFound } from "./bucket.util.ts";
+import { isBucketAlreadyExists, isBucketNotFound, isObjectNotFound } from "./bucket.util.ts";
 
 interface UploadFile {
   originalname: string;
@@ -374,6 +374,16 @@ export class SupabaseStorageClient {
 
       if (!response.ok) {
         const errorText = await response.text();
+        // Already gone counts as deleted. Otherwise a delete that worked but whose
+        // response was lost could never be retried successfully (#3508).
+        if (isObjectNotFound(response.status, errorText)) {
+          console.info(`File ${filePath} was already gone from ${targetBucket}`);
+          return {
+            status: "success",
+            filePath,
+            bucket: targetBucket,
+          };
+        }
         console.error(`Error deleting file: ${response.status} - ${errorText}`);
         throw new Error(
           `Storage service returned ${response.status}: ${errorText}`

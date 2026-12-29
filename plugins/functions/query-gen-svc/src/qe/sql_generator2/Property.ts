@@ -488,7 +488,7 @@ export class Property extends AstElement {
             } else if (type === "num" && this.node.binsize) {
                 // you are special, binsize
                 return QueryObject.format(
-                    "FLOOR((%UNSAFE)/TO_DECIMAL(%f)) * %f",
+                    "CAST(FLOOR((%UNSAFE)/TO_DECIMAL(%f)) AS BIGINT) * %f",
                     x,
                     this.node.binsize,
                     this.node.binsize
