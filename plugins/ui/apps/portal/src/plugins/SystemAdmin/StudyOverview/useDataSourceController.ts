@@ -3,6 +3,7 @@ import { api } from "../../../axios/api";
 import { useTranslation, useFeedback } from "../../../contexts";
 import { useDatabases, useDatasets, useDialogHelper } from "../../../hooks";
 import { CloseDialogType, NetworkStrategusStudy, Study, StudyAttribute } from "../../../types";
+import { DataSourceCategory, getDataSourceCategory } from "./dataSourceCategory";
 
 export enum StudyAttributeConfigIds {
   LATEST_SCHEMA_VERSION = "latest_schema_version",
@@ -13,6 +14,9 @@ export function useDataSourceController() {
   const { getText, i18nKeys } = useTranslation();
   const { setSuccessFeedback } = useFeedback();
   const [refetch, setRefetch] = useState(0);
+  // A new object per creation, so creating the same category twice still fires the
+  // page's effect (a repeated string value would not).
+  const [lastCreated, setLastCreated] = useState<{ schemaOption?: string; id: number }>();
   const [fetchUpdatesLoading, setFetchUpdatesLoading] = useState(false);
   const [datasets, loadingDatasets, error] = useDatasets("systemAdmin", undefined, undefined, refetch);
   const [databases] = useDatabases();
@@ -349,6 +353,10 @@ export function useDataSourceController() {
     // First pass: separate datasets by type and build children maps
     datasets.forEach((dataset: Study) => {
       const type = dataset.type?.toLowerCase();
+      const category = getDataSourceCategory(dataset);
+
+      // No CDM data sources are listed separately in noCdmDatasets.
+      if (category === DataSourceCategory.NO_CDM) return;
 
       if (type === "study") {
         // Only study type datasets go to studies table
@@ -356,7 +364,7 @@ export function useDataSourceController() {
       } else if (type === "strategus_analysis") {
         // Strategus analysis datasets
         strategusAnalysis.push(dataset);
-      } else if (type === "fhir" || type === "non_omop") {
+      } else if (category === DataSourceCategory.FHIR) {
         // FHIR and non_omop datasets go to FHIR table
         // Check if this is a child dataset (has source_dataset_id attribute)
         const sourceIdAttribute = dataset.attributes?.find((attr) => attr.attributeId === "source_dataset_id");
@@ -461,10 +469,16 @@ export function useDataSourceController() {
     }
   }, [sourceOmopHanaDatasets, fhirDatasets]);
 
+  const noCdmDatasets = useMemo(
+    () => (datasets ?? []).filter((dataset: Study) => getDataSourceCategory(dataset) === DataSourceCategory.NO_CDM),
+    [datasets]
+  );
+
   const handleCloseAddStudyDialog = useCallback(
-    (type: CloseDialogType) => {
+    (type: CloseDialogType, schemaOption?: string) => {
       closeAddStudyDialog();
       if (type === "success") {
+        setLastCreated((prev) => ({ schemaOption, id: (prev?.id ?? 0) + 1 }));
         setRefetch((refetch) => refetch + 1);
       }
     },
@@ -639,6 +653,8 @@ export function useDataSourceController() {
     loadingDatasets,
     error,
     sourceOmopHanaDatasets,
+    noCdmDatasets,
+    lastCreated,
     fhirDatasets,
     studyDatasets,
     strategusAnalysisDatasets,

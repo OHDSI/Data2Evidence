@@ -92,6 +92,19 @@ describe('resolveCacheId — the dialect/type matrix', () => {
   it('returns null for a source row with no databaseCode rather than a bogus catalog', () => {
     assertEquals(resolveCacheId({ dialect: 'postgres', type: 'source', id: DS_ID }), null)
   })
+
+  it('returns null for No CDM even when legacy connection fields are present', () => {
+    assertEquals(
+      resolveCacheId({
+        schemaOption: 'no_cdm',
+        dialect: 'postgres',
+        type: 'source',
+        id: DS_ID,
+        databaseCode: 'legacy_db'
+      }),
+      null
+    )
+  })
 })
 
 describe('Dataset.applyCacheIdDefault', () => {
@@ -123,6 +136,16 @@ describe('Dataset.applyCacheIdDefault', () => {
     })
     ds.applyCacheIdDefault()
     assertEquals(ds.cacheId, 'HANA_DB')
+  })
+
+  it('keeps cacheId null for a No CDM dataset', () => {
+    const ds = makeDataset({
+      id: DS_ID,
+      schemaOption: 'no_cdm',
+      cacheId: null
+    })
+    ds.applyCacheIdDefault()
+    assertEquals(ds.cacheId, null)
   })
 
   it('assigns the sanitized id for a postgres webapi dataset', () => {

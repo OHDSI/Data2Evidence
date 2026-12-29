@@ -1,4 +1,5 @@
-import { Fragment, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { DataSourceCategory, getDataSourceCategory } from "../dataSourceCategory";
 import { ThemeProvider } from "@mui/material/styles";
 import InputAdornment from "@mui/material/InputAdornment";
 import AddIcon from "@mui/icons-material/Add";
@@ -32,6 +33,13 @@ import { useDataSourceController, StudyAttributeConfigIds } from "../useDataSour
 import { DataSourceDialogs } from "../DataSourceDialogs";
 import { DataSourceRowMenu } from "./DataSourceRowMenu";
 import "./DataSourcesPage.scss";
+
+// Tab order on the Data sources page: OMOP, FHIR, No CDM.
+const TAB_BY_CATEGORY: Record<DataSourceCategory, number> = {
+  [DataSourceCategory.OMOP]: 0,
+  [DataSourceCategory.FHIR]: 1,
+  [DataSourceCategory.NO_CDM]: 2,
+};
 
 const theme = buildMuiTheme();
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
@@ -135,6 +143,8 @@ export function DataSourcesPage() {
         return ds.id;
       case "name":
         return ds.studyDetail?.name ?? "";
+      case "code":
+        return ds.tokenStudyCode;
       case "schema":
         return ds.schemaName ?? "";
       case "version":
@@ -162,8 +172,15 @@ export function DataSourcesPage() {
 
   const tabRows: DsRow[] = useMemo(() => {
     if (tab === 1) return ctrl.fhirDatasets;
+    if (tab === 2) return ctrl.noCdmDatasets;
     return ctrl.sourceOmopHanaDatasets;
-  }, [tab, ctrl.fhirDatasets, ctrl.sourceOmopHanaDatasets]);
+  }, [tab, ctrl.fhirDatasets, ctrl.noCdmDatasets, ctrl.sourceOmopHanaDatasets]);
+
+  useEffect(() => {
+    if (!ctrl.lastCreated) return;
+    setTab(TAB_BY_CATEGORY[getDataSourceCategory({ schemaOption: ctrl.lastCreated.schemaOption })]);
+    setPage(1);
+  }, [ctrl.lastCreated]);
 
   const filteredRows = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -174,6 +191,7 @@ export function DataSourcesPage() {
         return (
           candidate.id.toLowerCase().includes(term) ||
           name.toLowerCase().includes(term) ||
+          candidate.tokenStudyCode.toLowerCase().includes(term) ||
           (candidate.schemaName ?? "").toLowerCase().includes(term)
         );
       })
@@ -316,6 +334,53 @@ export function DataSourcesPage() {
     );
   };
 
+  const renderNoCdmTable = () => (
+    <Table>
+      <TableHead>
+        <TableRow>
+          <TableCell header sortable sortDirection={sortCol === "id" ? sortDir : false} onSort={() => toggleSort("id")}>
+            {getText(i18nKeys.STUDY_OVERVIEW__DATA_SOURCE_ID)}
+          </TableCell>
+          <TableCell
+            header
+            sortable
+            sortDirection={sortCol === "name" ? sortDir : false}
+            onSort={() => toggleSort("name")}
+          >
+            {getText(i18nKeys.STUDY_OVERVIEW__NAME)}
+          </TableCell>
+          <TableCell
+            header
+            sortable
+            sortDirection={sortCol === "code" ? sortDir : false}
+            onSort={() => toggleSort("code")}
+          >
+            {getText(i18nKeys.STUDY_OVERVIEW__DATA_SOURCE_CODE)}
+          </TableCell>
+          <TableCell header />
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {pageRows.map((ds) => (
+          <TableRow hover key={ds.id}>
+            <TableCell>
+              <CopyCell value={ds.id} className="d2e-ds__mono" />
+            </TableCell>
+            <TableCell>
+              <TruncCell value={nameOf(ds)} />
+            </TableCell>
+            <TableCell>
+              <CopyCell value={ds.tokenStudyCode} className="d2e-ds__mono" />
+            </TableCell>
+            <TableCell align="right">
+              <DataSourceRowMenu dataset={ds} ctrl={ctrl} />
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+
   const content = () => {
     if (ctrl.loadingDatasets) {
       return (
@@ -334,10 +399,12 @@ export function DataSourcesPage() {
     return (
       <div className="d2e-ds__content">
         <div className="d2e-ds__tablewrap">
-          {renderDataSourceTable(
-            tabRows.some((row) => (row.children?.length ?? 0) > 0),
-            tab === 0
-          )}
+          {tab === 2
+            ? renderNoCdmTable()
+            : renderDataSourceTable(
+                tabRows.some((row) => (row.children?.length ?? 0) > 0),
+                tab === 0
+              )}
         </div>
         <Pagination
           page={page}
@@ -377,6 +444,7 @@ export function DataSourcesPage() {
         >
           <Tab label={getText(i18nKeys.STUDY_OVERVIEW__OMOP_DATA_SOURCE)} />
           <Tab label={getText(i18nKeys.STUDY_OVERVIEW__FHIR_DATA_SOURCE)} />
+          <Tab label={getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_DATA_SOURCE)} />
         </Tabs>
 
         <div className="d2e-ds__toolbar">

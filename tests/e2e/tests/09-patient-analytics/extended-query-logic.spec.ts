@@ -1,9 +1,32 @@
+import type { Locator, Page } from '@playwright/test'
 import { test, expect, openAtlasDataExploration } from '../fixtures'
-import { deleteExploration } from '../explorations'
+import { deleteExploration, deleteExplorationCard, explorationCard } from '../explorations'
 const TEST_NAME = 'patient-analytics-extended-query-logic'
 const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
 test.describe.configure({ retries: 3 }) // Re-try up to 3 times for flaky tests
+
+const FILTER_NAME = 'Extended Logic Filter'
+
+// The explorations list loads its cards from d2e-webapi. Wait until it has finished
+// loading and did not fail, so a missing card means the card is missing, not that the
+// list is still loading.
+async function waitForExplorationsList(page: Page) {
+  await expect(page.getByTestId('explorations-loading')).toBeHidden()
+  await expect(page.getByTestId('explorations-error')).toBeHidden()
+  await expect(page.getByTestId('explorations-grid').or(page.getByTestId('explorations-empty'))).toBeVisible()
+}
+
+// Click something that changes the query and wait for the chart data it triggers.
+// A hidden spinner alone also passes when the barchart request failed and the page shows
+// an error banner instead of a chart.
+async function clickAndWaitForChart(page: Page, target: Locator) {
+  const barchart = page.waitForResponse((response) => response.url().includes('/population/json/barchart'))
+  await target.click()
+  expect((await barchart).status(), 'barchart request status').toBe(200)
+  await expect(page.locator('.loading-animation-component')).not.toBeVisible()
+  await expect(page.getByText('A database error has occurred')).toHaveCount(0)
+}
 
 test(TEST_NAME, async ({ page }) => {
   await page.goto('/d2e/portal')
@@ -14,6 +37,15 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in' }).click()
 
   await openAtlasDataExploration(page)
+
+  // Remove filters left behind by an earlier attempt that failed before its own cleanup
+  await waitForExplorationsList(page)
+  const leftovers = explorationCard(page, FILTER_NAME)
+  for (let count = await leftovers.count(); count > 0; count--) {
+    await deleteExplorationCard(page, leftovers.first())
+    await expect(leftovers).toHaveCount(count - 1)
+  }
+
   await page.getByTestId('explorations-new-btn').click()
   await expect(page.getByText('2,694 / 2,694')).toBeVisible()
   await expect(page.locator('.loading-animation-component')).not.toBeVisible()
@@ -44,18 +76,15 @@ test(TEST_NAME, async ({ page }) => {
   // This first click closes the gender dropdown first as after adding MALE, it automatically goes to the next tag dropdown selection
   await page.getByRole('button', { name: 'AND ' }).first().click()
   // This one does the actual change to AND
-  await page.getByRole('button', { name: 'AND ' }).first().click()
-  await expect(page.locator('.loading-animation-component')).not.toBeVisible()
+  await clickAndWaitForChart(page, page.getByRole('button', { name: 'AND ' }).first())
   await expect(page).toHaveScreenshot()
 
   // Click OR to change into AND
-  await page.getByRole('button', { name: 'OR ' }).first().click()
-  await expect(page.locator('.loading-animation-component')).not.toBeVisible()
+  await clickAndWaitForChart(page, page.getByRole('button', { name: 'OR ' }).first())
   await expect(page).toHaveScreenshot()
 
   // Click AND to change into OR
-  await page.getByRole('button', { name: 'AND ' }).first().click()
-  await expect(page.locator('.loading-animation-component')).not.toBeVisible()
+  await clickAndWaitForChart(page, page.getByRole('button', { name: 'AND ' }).first())
 
   // Click x1 and ensure only the filtercards that do not associate with any OR condition should be available to select
   await page.getByRole('button', { name: 'Basic Data Month of Birth ◢' }).first().click()
@@ -67,8 +96,7 @@ test(TEST_NAME, async ({ page }) => {
 
   // Add condition start date to x1
   await page.getByText('Condition Occurrence B').nth(1).hover()
-  await page.locator('#pane-right').getByText('Condition Start Date').click()
-  await expect(page.locator('.loading-animation-component')).not.toBeVisible()
+  await clickAndWaitForChart(page, page.locator('#pane-right').getByText('Condition Start Date'))
   await expect(page).toHaveScreenshot()
 
   // Click and Drag and press drilldown
@@ -82,7 +110,7 @@ test(TEST_NAME, async ({ page }) => {
   // Save filter
   await page.getByTestId('pa-save-cohort-btn').click()
   await page.getByRole('textbox', { name: 'Enter name' }).click()
-  await page.getByRole('textbox', { name: 'Enter name' }).fill('Extended Logic Filter')
+  await page.getByRole('textbox', { name: 'Enter name' }).fill(FILTER_NAME)
   await page.getByTestId('pa-save-dialog-save-btn').click()
   // Wait for save dialog to disappear
   await expect(page.getByText('Save Current Filters')).not.toBeVisible()
@@ -100,7 +128,8 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('button', { name: 'Leave without saving' }).click()
   await page.getByTestId('explorations-new-btn').click()
   await page.locator('#pane-left').getByRole('link', { name: 'Data exploration' }).click()
-  await page.getByText('Extended Logic Filter').click()
+  await waitForExplorationsList(page)
+  await page.getByText(FILTER_NAME).click()
   // The active cohort here is a fresh (clean) new cohort, so loading a saved filter no
   // longer prompts the unsaved-changes dialog (#2636). Dismiss it only if it appears.
   await page
@@ -112,8 +141,9 @@ test(TEST_NAME, async ({ page }) => {
 
   // Delete saved filter
   await page.locator('#pane-left').getByRole('link', { name: 'Data exploration' }).click()
-  await deleteExploration(page, 'Extended Logic Filter')
+  await waitForExplorationsList(page)
+  await deleteExploration(page, FILTER_NAME)
   // Wait for delete dialog to disappear
   await expect(page.getByText('Delete Saved Filter')).not.toBeVisible()
-  await expect(page.getByTestId('pa-cohort-card-Extended Logic Filter')).not.toBeVisible()
+  await expect(explorationCard(page, FILTER_NAME)).toHaveCount(0)
 })

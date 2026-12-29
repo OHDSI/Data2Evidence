@@ -1,6 +1,7 @@
 import MuiCheckbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import clsx from "clsx";
+import type { ReactNode } from "react";
 import { CHECKBOX_SIZE_MAP } from "./checkboxSizes";
 import type { CheckboxSize } from "./checkboxSizes";
 import "./Checkbox.scss";
@@ -9,7 +10,7 @@ export interface CheckboxProps {
   checked?: boolean;
   onChange?: (value: boolean) => void;
   indeterminate?: boolean;
-  label?: string;
+  label?: ReactNode;
   disabled?: boolean;
   size?: CheckboxSize;
   ariaLabel?: string;

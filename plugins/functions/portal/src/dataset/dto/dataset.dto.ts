@@ -1,4 +1,4 @@
-import { Type } from 'npm:class-transformer'
+import { Transform, Type } from 'npm:class-transformer'
 import {
   IsArray,
   IsBoolean,
@@ -14,7 +14,7 @@ import {
   ValidateIf,
   ValidateNested
 } from 'npm:class-validator'
-import { CDM_SCHEMA_OPTIONS, DATABASE_DIALECTS, VISIBILITY_STATUS } from '../../common/const.ts'
+import { CDM_SCHEMA_OPTION, CDM_SCHEMA_OPTIONS, DATABASE_DIALECTS, VISIBILITY_STATUS } from '../../common/const.ts'
 import {
   type CdmSchemaOption,
   type DatabaseDialect,
@@ -26,10 +26,19 @@ import {
 } from '../../types.d.ts'
 import { IsDatasetAttributeValueValid } from '../validator/dataset-attribute.validator.ts'
 
+// No CDM datasets carry metadata only: database, schema, data model and PA config fields do not apply.
+const requiresCdmConfig = (o: { schemaOption?: string }) => o.schemaOption !== CDM_SCHEMA_OPTION.NO_CDM
+
 export class DatasetDetailDto implements IDatasetDetailBaseDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
   @IsNotEmpty()
+  @MaxLength(50)
   name: string
 
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(200)
   summary: string
 
   description: string
@@ -79,14 +88,14 @@ export class DatasetDto implements IDatasetDto {
   @IsIn(CDM_SCHEMA_OPTIONS)
   schemaOption: CdmSchemaOption
 
-  @ValidateIf(o => o.schemaOption !== 'no_cdm')
+  @ValidateIf(requiresCdmConfig)
   @IsNotEmpty()
   @IsIn(DATABASE_DIALECTS)
-  dialect: DatabaseDialect
+  dialect?: DatabaseDialect | null
 
-  @ValidateIf(o => o.schemaOption !== 'no_cdm')
+  @ValidateIf(requiresCdmConfig)
   @IsNotEmpty()
-  databaseCode: string
+  databaseCode?: string | null
 
   @IsOptional()
   @IsString()
@@ -98,22 +107,27 @@ export class DatasetDto implements IDatasetDto {
 
   @ValidateIf(o => ['custom_cdm', 'existing_cdm'].includes(o.schemaOption))
   @IsNotEmpty()
-  schemaName: string
+  schemaName?: string | null
 
   @ValidateIf(o => ['custom_cdm', 'existing_cdm'].includes(o.schemaOption))
   @IsNotEmpty()
-  vocabSchemaName: string
+  vocabSchemaName?: string | null
 
+  @ValidateIf(requiresCdmConfig)
   @IsNotEmpty()
-  resultsSchemaName: string
+  resultsSchemaName?: string | null
 
-  @ValidateIf(o => o.schemaOption !== 'no_cdm')
+  @ValidateIf(requiresCdmConfig)
   @IsNotEmpty()
-  dataModel: string
+  dataModel?: string | null
 
+  @IsOptional()
+  plugin?: string | null
+
+  @ValidateIf(requiresCdmConfig)
   @IsNotEmpty()
   @IsUUID()
-  paConfigId: string
+  paConfigId?: string | null
 
   @IsNotEmpty()
   @IsIn(VISIBILITY_STATUS)

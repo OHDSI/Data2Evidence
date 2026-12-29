@@ -34,6 +34,7 @@ export class PublicDatasetQueryService {
         "dataset.databaseCode",
         "dataset.schemaName",
         "dataset.dataModel",
+        "dataset.schemaOption",
         "datasetDetail.id",
         "datasetDetail.name",
         "datasetDetail.description",
@@ -80,7 +81,7 @@ export class PublicDatasetQueryService {
         const acc = await accP;
 
         const { dataModel, ...restDataset } = dataset;
-        const formattedDataModel = dataModel.replace(/\s*\[.*?\]/, "").trim();
+        const formattedDataModel = dataModel?.replace(/\s*\[.*?\]/, "").trim();
         const datasetDto: IDatasetResponseDto = {
           dataModel: formattedDataModel,
           ...restDataset,

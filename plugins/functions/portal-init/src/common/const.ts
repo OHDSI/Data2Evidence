@@ -8,6 +8,7 @@ export const CDM_SCHEMA_OPTIONS = [
   "no_cdm",
   "custom_cdm",
   "existing_cdm",
+  "fhir",
 ];
 
 export enum DomainRequirement {
