@@ -9,9 +9,9 @@
 # (linux/amd64 + linux/arm64) — an older build of the same image, which is the
 # only arm64-capable base published so far. Re-point both lines at one digest
 # once the base image publishes amd64 and arm64 together.
-FROM --platform=linux/amd64 ghcr.io/data2evidence/logto-with-logto-schema@sha256:48ed3caae3d58145883266517c43bf4f5b0046969f6164cab647bd79caf89031 AS base-amd64
+FROM --platform=linux/amd64 ghcr.io/data2evidence/logto-with-logto-schema@sha256:0ad312ea1b39d730d610b6ad8786cfeac540edacfc5634ba02133bb402358385 AS base-amd64
 
-FROM --platform=linux/arm64 ghcr.io/data2evidence/logto-with-logto-schema@sha256:ff2d20ad16d27539b05a692cdca63194399831d9501ef8e7ef5485bf290d4ccd AS base-arm64
+FROM --platform=linux/arm64 ghcr.io/data2evidence/logto-with-logto-schema@sha256:4a3d3c8d5b64f2aa1d5c22f0453eb3e7b3d7145b74976b2364a61cbf04bce94d AS base-arm64
 
 # TARGETARCH (amd64 | arm64) is set by buildx per leg; only the selected stage
 # is pulled and built.
