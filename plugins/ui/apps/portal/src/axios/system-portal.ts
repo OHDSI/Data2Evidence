@@ -233,18 +233,6 @@ export class SystemPortal {
     });
   }
 
-  public getPublicDatasets(searchText: string | undefined) {
-    const params = new URLSearchParams();
-    if (searchText) params.set("searchText", searchText);
-
-    return request<Study[]>({
-      baseURL: SYSTEM_PORTAL_URL,
-      url: "dataset/public/list",
-      method: "GET",
-      params,
-    });
-  }
-
   public createDatasetRelease(input: CreateHanaReleaseInput) {
     return request({
       baseURL: SYSTEM_PORTAL_URL,
@@ -330,35 +318,10 @@ export class SystemPortal {
     });
   }
 
-  public getPublicOverviewDescription() {
-    return request({
-      baseURL: SYSTEM_PORTAL_URL,
-      url: "config/public/overview-description",
-      method: "GET",
-    });
-  }
-
-  public getPublicHeaderImage() {
-    return request({
-      baseURL: SYSTEM_PORTAL_URL,
-      url: "config/public/header-image",
-      method: "GET",
-    });
-  }
-
   public getConfigsByTypes(types: ConfigTypes[]) {
     return request({
       baseURL: SYSTEM_PORTAL_URL,
       url: "config/types",
-      method: "GET",
-      params: { types: JSON.stringify(types) },
-    });
-  }
-
-  public getPublicConfigsByTypes(types: ConfigTypes[]) {
-    return request({
-      baseURL: SYSTEM_PORTAL_URL,
-      url: "config/public/types",
       method: "GET",
       params: { types: JSON.stringify(types) },
     });

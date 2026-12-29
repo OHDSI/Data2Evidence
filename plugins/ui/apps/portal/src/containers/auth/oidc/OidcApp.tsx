@@ -4,7 +4,9 @@ import { OidcProvider, useOidc } from "@axa-fr/react-oidc";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { Feedback, Snackbar } from "@portal/components";
-import { PublicApp } from "../../../apps/PublicApp";
+import { Login } from "../Login";
+import { Redirect } from "../Redirect";
+import { hasIdTokenHint } from "../auth";
 import { PrivateApp } from "../../../apps/PrivateApp";
 import { AppProvider, usePostLoginRedirectUri, useTranslation } from "../../../contexts";
 import { i18nKeys } from "../../../contexts/app-context/states";
@@ -65,7 +67,8 @@ const OidcAppInternal: FC = () => {
   }
 
   if (!isAuthenticated) {
-    return <PublicApp />;
+    // No public portal: signed-out users always go to login.
+    return hasIdTokenHint() ? <Redirect /> : <Login />;
   }
 
   return (

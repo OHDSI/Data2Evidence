@@ -3,7 +3,6 @@ interface Config {
     systemadmin: string;
     researcher: string;
     etl: string;
-    public: string;
     login: string;
     logout: string;
     noAccess: string;
@@ -13,7 +12,6 @@ interface Config {
 }
 
 const RESEARCHER_PATH = "/researcher";
-const PUBLIC_PATH = "/public";
 const SYSTEM_ADMIN_PATH = "/systemadmin";
 const ETL_PATH = "/etl";
 const ATLAS_ACCOUNT_PATH = "/atlas/account";
@@ -23,7 +21,6 @@ export const config: Config = {
     systemadmin: SYSTEM_ADMIN_PATH,
     researcher: RESEARCHER_PATH,
     etl: ETL_PATH,
-    public: PUBLIC_PATH,
     login: "/login",
     logout: "/logout",
     noAccess: "/no-access",

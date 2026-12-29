@@ -3,9 +3,6 @@ import memoize from "memoizee";
 import { authLogout, getAuthToken, refreshAuthToken } from "../containers/auth/auth";
 import { isOidcAuthenticated } from "../containers/auth/oidc/oidc";
 
-const PUBLIC_URL_PREFIXES = ["dataset/public/list", "config/public"];
-const isPublicUrl = (url?: string) => !!url && PUBLIC_URL_PREFIXES.some((prefix) => url.startsWith(prefix));
-
 // The backend rejects access tokens minted before the user's roles last
 // changed. The token itself is still validly signed, so a silent refresh
 // (which re-mints against Logto's current role state) resolves it without
@@ -23,7 +20,7 @@ const client = axios.create();
 
 client.interceptors.request.use(
   async (config) => {
-    if (!isPublicUrl(config.url) && isOidcAuthenticated()) {
+    if (isOidcAuthenticated()) {
       const token = await getAuthToken(false);
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
