@@ -19,6 +19,7 @@ const vm: DataSourceCardVM = {
   access: 'approved',
   canViewReports: true,
   canViewDataQuality: false,
+  noCharacterizationResults: false,
 }
 
 const mountCard = (over: Partial<DataSourceCardVM> = {}) =>

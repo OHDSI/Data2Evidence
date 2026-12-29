@@ -18,6 +18,7 @@ export interface DataSourceCardVM {
   access: AccessState
   canViewReports: boolean
   canViewDataQuality: boolean
+  noCharacterizationResults: boolean
 }
 
 export interface BannerConfig {
@@ -57,7 +58,7 @@ export function toCardVM(
   d: DatasetListItem,
   access: AccessState,
   isPublic?: boolean,
-  reportKeys: Set<string> = new Set(),
+  reportKeys?: Set<string>,
 ): DataSourceCardVM {
   const rawCount = attr(d, 'patient_count')
   const count = Number(rawCount)
@@ -78,8 +79,10 @@ export function toCardVM(
     isPublic: isPublic ?? d.visibilityStatus === 'PUBLIC',
     access,
     // A No CDM dataset only has a WebAPI source, and so reports, once results were uploaded.
-    canViewReports: access === 'approved' && (!isNoCdmDataset(d) || reportKeys.has(d.id)),
+    canViewReports: access === 'approved' && (!isNoCdmDataset(d) || !!reportKeys?.has(d.id)),
     canViewDataQuality: access === 'approved' && isNoCdmDataset(d),
+    // Without reportKeys the lookup failed, so whether there are results is unknown.
+    noCharacterizationResults: access === 'approved' && isNoCdmDataset(d) && !!reportKeys && !reportKeys.has(d.id),
   }
 }
 
@@ -111,7 +114,7 @@ export async function fetchResearcherSources(token: string, idpUserId: string): 
   // iff it also appears in the public list (by id).
   const publicSet = new Set(publicIds)
   const reportKeys = datasets.some(isNoCdmDataset)
-    ? await getReportSourceKeys(token).catch(() => new Set<string>())
+    ? await getReportSourceKeys(token).catch(() => undefined)
     : undefined
   return datasets.map(d => toCardVM(d, resolveAccess(d, rSet, pSet, true), publicSet.has(d.id), reportKeys))
 }
