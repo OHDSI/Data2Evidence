@@ -957,6 +957,9 @@ jobs:
       - name: Helm lint
         run: helm lint "$CHART_DIR" -f "$CI_VALUES"
 
+      - name: Check Compose and Helm studies worker image selection
+        run: bash charts/d2e-services/ci/check-worker-images.sh
+
       - name: Render templates
         run: |
           mkdir -p /tmp/rendered

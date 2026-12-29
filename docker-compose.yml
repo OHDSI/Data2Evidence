@@ -1137,7 +1137,7 @@ services:
     profiles: [studies]
     container_name: &c83s ${PROJECT_NAME:-d2e}-dataflow-gen-worker-studies
     hostname: ${PROJECT_NAME:-d2e}-dataflow-gen-worker-studies.${TLS__INTERNAL__DOMAIN:-d2e.local}
-    image: ${SIBYL_STUDIES_WORKER_IMAGE:-${DOCKER_IMAGE_PREFIX:-ghcr.io/ohdsi/}d2e-dataflow-gen-worker-studies:${DOCKER_TAG_NAME:-develop}}
+    image: ${SIBYL_STUDIES_WORKER_IMAGE:-${DOCKER_IMAGE_PREFIX:-ghcr.io/ohdsi/}sibyl-d2e-studies-worker:0.1.0-beta.3}
     logging:
       options:
         tag: *c83s
