@@ -36,7 +36,7 @@ export function skipReason(names: string[]): string {
  * Logto" (federated mode) — never trex's native password form.
  */
 export async function loginViaUI(page: Page, username: string, password: string): Promise<void> {
-  // /login always starts sign-in; /d2e/portal may show the public page instead. goto can ERR_ABORTED.
+  // /login starts sign-in straight away; goto can ERR_ABORTED.
   await page.goto('/d2e/portal/login').catch(() => {})
 
   const logtoButton = page
@@ -77,7 +77,7 @@ export async function loginViaConnector(
 ): Promise<void> {
   const { target, connectorName, creds } = opts
 
-  // /login always starts sign-in; /d2e/portal may show the public page instead. goto can ERR_ABORTED.
+  // /login starts sign-in straight away; goto can ERR_ABORTED.
   await page.goto('/d2e/portal/login').catch(() => {})
   // Origin from the page (not an env fallback) so it always matches the fixture's baseURL.
   const portalOrigin = new URL(page.url()).origin

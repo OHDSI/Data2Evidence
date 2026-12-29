@@ -40,9 +40,7 @@ const deleteDatasetsIfPresent = async (page: Page, name: string) => {
   }
 }
 
-// Hooks and the test share one page, so sign in only on its first visit. The signed-out
-// public landing page renders the same button test ids before redirecting to sign-in,
-// so the DOM cannot tell the two states apart.
+// Hooks and the test share one page, so sign in only on its first visit.
 const signedInPages = new WeakSet<Page>()
 
 const openAdminPortal = async (page: Page) => {
