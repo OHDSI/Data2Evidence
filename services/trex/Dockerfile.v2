@@ -21,7 +21,7 @@
 # Bumping this pin is how trex code reaches a d2e stack — this file vendors no
 # core. Update the full image in docker-compose-devx.yml and the DevX job in
 # docker-build-push.yaml together. See docs/trex-oidc-provider-cutover.md.
-ARG TREXSQL_REF=prod-0.5.0-beta.3@sha256:633dd70658036bc08089a4292b53835335d663b5099be947197696b895a48283
+ARG TREXSQL_REF=prod-0.5.0-beta.4@sha256:92790f7c498d898429543e866da57236c4b2f222313b591d4d12f8b5844f60b7
 FROM ghcr.io/ohdsi/trexsql:${TREXSQL_REF} AS base
 
 USER root

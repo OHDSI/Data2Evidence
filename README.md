@@ -73,7 +73,7 @@ Data2Evidence supercharges the **OHDSI ecosystem**, combining familiar tools wit
 ### Enhanced Capabilities
 
 - **ETL Pipeline Orchestration** - Manage data pipelines with Prefect for transparency and reproducibility.  
-- **Data Storage & User Management** - Secure, compliant storage with role-based access control.  
+- **Data Storage & User Management** - Secure, compliant storage with role-based access control and optional [Microsoft Entra ID sign-in](docs/entra-direct.md).
 - **FHIR Integration** - Bridge clinical data exchange standards with OMOP.  
 - **Federated Network Studies** - Run analyses across sites without moving patient-level data.  
 

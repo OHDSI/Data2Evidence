@@ -24,7 +24,7 @@ services:
         # Keep this full image aligned with the DevX build in docker-build-push.yaml
         # and the matching prod image in services/trex/Dockerfile.v2.
         # See docs/trex-oidc-provider-cutover.md.
-        TREXSQL_REF: ${TREXSQL_REF:-0.5.0-beta.3@sha256:30016005a6cb0b1e841dcff3eea4a03950bdbd68f36baedd9409f4c005b8cc62}
+        TREXSQL_REF: ${TREXSQL_REF:-0.5.0-beta.4@sha256:19daa9cdf397dcffd135e0084d8b71a656f9894b3a409664ce4c6a47fc386941}
     volumes:
       - devx-workspaces:/tmp/devx-workspaces
       # The coder's per-task git worktrees. The workspaces above record them,
@@ -180,7 +180,7 @@ services:
   # Internal-only: no host port. trex proxies /plugins/trex/studio/** to it and
   # enforces its own admin-only gate.
   studio:
-    image: ghcr.io/ohdsi/trex-studio:0.5.0-beta.3@sha256:fa6bdaa0dd1354235912d0d6a31e3bd1af97a196db9cec0f650c4eb6bb72808a
+    image: ghcr.io/ohdsi/trex-studio:0.5.0-beta.4@sha256:f377896e5205dba7514fe44d6b1ef88ab9c15270da0d4cfc2eb6f228c8171421
     container_name: ${PROJECT_NAME:-d2e}-studio
     hostname: ${PROJECT_NAME:-d2e}-studio.${TLS__INTERNAL__DOMAIN:-d2e.local}
     restart: unless-stopped

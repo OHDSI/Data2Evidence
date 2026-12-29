@@ -16,6 +16,12 @@ Deno.test("only enabled external providers become buttons; email is the password
   assertEquals(P.externalProviders({ external: { email: true, logto: true, entra: false } }), [
     { id: "logto", label: "Logto" },
   ]);
+  assertEquals(P.externalProviders({ external: { email: true, entra: true } }), [
+    { id: "entra", label: "Microsoft Entra ID" },
+  ]);
+  assertEquals(P.externalProviders({ external: { email: true, entra_external: true } }), [
+    { id: "entra_external", label: "Microsoft Entra External ID" },
+  ]);
   assertEquals(P.externalProviders({}), []);
   assertEquals(P.externalProviders(null), []);
 });
@@ -31,7 +37,7 @@ Deno.test("trex's /trex/auth/v1/settings shape yields exactly one Logto provider
 });
 
 Deno.test("an unknown provider id is shown capitalised", () => {
-  assertEquals(P.externalProviders({ external: { physionet: true } }), [{ id: "physionet", label: "Physionet" }]);
+  assertEquals(P.externalProviders({ external: { example: true } }), [{ id: "example", label: "Example" }]);
 });
 
 Deno.test("auto-redirect only when a single provider is the only way in", () => {
@@ -183,4 +189,8 @@ Deno.test("an ordinary return_to is still not an authorization request", () => {
   assertEquals(P.continueUrl(refusal("no_account", "/atlas/")), "/atlas/");
   assertEquals(P.continueUrl(refusal("no_account", "/atlas/?tab=cohorts")), "/atlas/");
   assertEquals(P.continueUrl("?error=no_account"), "/atlas/");
+});
+
+Deno.test("direct PhysioNet uses the provider's display name", () => {
+  assertEquals(P.externalProviders({ external: { physionet: true } }), [{ id: "physionet", label: "PhysioNet" }]);
 });
