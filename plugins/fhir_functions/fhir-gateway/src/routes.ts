@@ -54,7 +54,7 @@ export class FhirRouter {
         const response = await getFhirDatasets(token);
         return res.status(200).json(response);
       } catch (error: any) {
-        console.error(`Error fetching datasets:`, error);
+        console.error(`Error fetching datasets:`, error.message);
         res.status(500).json({
           error: true,
           message: error.message,
@@ -86,7 +86,7 @@ export class FhirRouter {
             message: `FHIR dataset created successfully`,
           });
         } catch (error: any) {
-          console.error(error);
+          console.error(error.message);
           return res.status(500).json({
             error: true,
             message: error.message,
@@ -113,7 +113,7 @@ export class FhirRouter {
           // FHIR server returns 204 No Content on successful delete
           return res.status(204).send();
         } catch (error: any) {
-          console.error(`Error deleting FHIR dataset:`, error);
+          console.error(`Error deleting FHIR dataset:`, error.message);
           return res.status(500).json({
             error: true,
             message: error.message,
@@ -141,7 +141,7 @@ export class FhirRouter {
           const response = await ingestBundle(studyToken, bundle, token);
           return res.status(response.status).json(response.data);
         } catch (error: any) {
-          console.error(`Error posting bundle:`, error);
+          console.error(`Error posting bundle:`, error.message);
           res.status(500).json({
             error: true,
             message: error.message,
@@ -178,7 +178,7 @@ export class FhirRouter {
           );
           return res.status(response.status).json(response.data);
         } catch (error: any) {
-          console.error(`Error forwarding request:`, error);
+          console.error(`Error forwarding request:`, error.message);
           const statusCode = error.response?.status || error.status || 500;
           const errorMessage = error.response?.data?.message || error.message || 'Unknown error';
           res.status(statusCode).json({

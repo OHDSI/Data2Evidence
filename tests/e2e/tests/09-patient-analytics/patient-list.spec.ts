@@ -1,4 +1,4 @@
-import { test, expect, openAtlasDataExploration } from '../fixtures'
+import { test, expect, openAtlasDataExploration, conceptSetUpdateButton } from '../fixtures'
 import { deleteExploration, explorationCard } from '../explorations'
 
 const TEST_NAME = 'patient-analytics-patient-list'
@@ -57,7 +57,7 @@ test(TEST_NAME, async ({ page }) => {
       await page.getByTestId('add-selected').click()
       await page.getByRole('button', { name: 'Create' }).click()
       // Wait for Create button to change to Update (confirms concept set was created)
-      await expect(page.getByRole('button', { name: 'Update' })).toBeVisible()
+      await expect(conceptSetUpdateButton(page)).toBeVisible()
       await page.getByRole('button', { name: 'Close', exact: true }).click()
       await expect(page.locator('.loading-animation-component')).not.toBeVisible()
     }

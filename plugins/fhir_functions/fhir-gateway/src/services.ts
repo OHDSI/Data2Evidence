@@ -41,7 +41,7 @@ const getPortalDatasetIdByStudyToken = async (
     console.error(
       `Error fetching portal dataset id for studyToken '%s':`,
       studyToken,
-      error,
+      error.message,
     );
     throw error;
   }
@@ -67,7 +67,7 @@ const checkFhirDatasetExists = async (
     console.error(
       "Error checking if FHIR dataset with id '%s' exists",
       fhirDatasetId,
-      error,
+      error.message,
     );
     throw error;
   }

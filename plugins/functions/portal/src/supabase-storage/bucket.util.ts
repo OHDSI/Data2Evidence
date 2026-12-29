@@ -23,3 +23,16 @@ export function isBucketNotFound(status: number, body: string): boolean {
     return false;
   }
 }
+
+// storage-api answers a missing object with HTTP 400 and
+// {"statusCode":"404","error":"not_found","message":"Object not found"}.
+export function isObjectNotFound(status: number, body: string): boolean {
+  if (status === 404) {
+    return true;
+  }
+  try {
+    return JSON.parse(body)?.error === "not_found";
+  } catch {
+    return false;
+  }
+}

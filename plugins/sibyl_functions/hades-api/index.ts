@@ -65,7 +65,7 @@ Deno.serve(async (req: Request) => {
         const b = await req.json();
         if (!b.envName || !b.lockfilePath) return json({ error: "BAD_REQUEST" }, 400);
         const { rows } = await query(buildSetupEnvSql(b.lockfilePath, b.envName, ENVS_BASE));
-        // hades_setup_env returns snake_case keys in its JSON cell; map to the
+        // trex_hades_setup_env returns snake_case keys in its JSON cell; map to the
         // camelCase the REST contract / UI client expect.
         const o = JSON.parse(String(rows[0]?.result ?? "{}"));
         return json({ status: o.status, envName: o.env_name, packages: o.packages, rVersion: o.r_version });
@@ -98,11 +98,11 @@ Deno.serve(async (req: Request) => {
           outputPath: runDir, dbName, envName: b.envName, envBaseDir: ENVS_BASE,
         }));
         const result = JSON.parse(String(rows[0]?.result ?? "{}"));
-        // Surface hades_execute failures instead of returning a fake 200/jobId
+        // Surface trex_hades_execute failures instead of returning a fake 200/jobId
         // (e.g. "Rscript not found", spec/cdm errors) — otherwise the caller
         // thinks the run started when it didn't.
         if (result.status === "error") {
-          return json({ error: "HADES_EXECUTE_FAILED", detail: String(result.error ?? "hades_execute failed") }, 500);
+          return json({ error: "HADES_EXECUTE_FAILED", detail: String(result.error ?? "trex_hades_execute failed") }, 500);
         }
         const jobId = result.job_id ?? runId;
         // hades mints its OWN job_id (execute.rs create_job), distinct from our
@@ -111,7 +111,7 @@ Deno.serve(async (req: Request) => {
         // metadata-api publish step (which only knows jobId) can find the output.
         // Deno.symlink is blocklisted in the trex edge runtime and throws
         // synchronously (so .catch doesn't help) — wrap it; the job is still
-        // addressable by jobId via hades_status, only output-dir linkage is lost.
+        // addressable by jobId via trex_hades_status, only output-dir linkage is lost.
         if (result.job_id && result.job_id !== runId) {
           try {
             await Deno.symlink(runDir, `${OUTPUT_BASE}/${jobId}`);

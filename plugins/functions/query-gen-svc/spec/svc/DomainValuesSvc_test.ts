@@ -89,6 +89,71 @@ describe("DomainValuesSvc empty-search handling", () => {
     });
 });
 
+describe("DomainValuesSvc search text", () => {
+    const CONTAINS_NAME = "lower(@REF.CONCEPT_NAME) LIKE lower('%@SEARCH_QUERY%') ESCAPE '!'";
+    const CONTAINS_CODE = "lower(@REF.CONCEPT_CODE) LIKE lower('%@SEARCH_QUERY%') ESCAPE '!'";
+
+    const queryFor = async (attribute: Record<string, unknown>, searchQuery: string) => {
+        const config = {
+            chartOptions: { minCohortSize: 0 },
+            patient: {
+                attributes: {
+                    condition: {
+                        name: [{ lang: "", value: "Condition" }],
+                        type: "text",
+                        expression: '@PATIENT."CONDITION"',
+                        order: 0,
+                        ...attribute,
+                    },
+                },
+            },
+        };
+        const svc = new DomainValuesSvc(config, "patient.attributes.condition", 100, searchQuery);
+        return (await svc.generateQuery()).queryString;
+    };
+    const referenceQuery = (searchFilter: string, searchQuery: string) =>
+        queryFor(
+            {
+                referenceFilter: `@REF.DOMAIN_ID = 'Condition' AND ${searchFilter}`,
+                referenceExpression: "@REF.CONCEPT_NAME",
+                useRefValue: true,
+                useRefText: true,
+            },
+            searchQuery
+        );
+
+    it("matches LIKE wildcards in the search text literally", async () => {
+        expect(await referenceQuery(CONTAINS_NAME, "50%_o'n!")).toContain(
+            "LIKE lower('%50!%!_o''n!!%') ESCAPE '!'"
+        );
+    });
+
+    it("matches regular expression characters in the search text literally", async () => {
+        const escaped = "LIKE_REGEXPR 'a \\(b\\)\\.\\*' FLAG 'i'";
+        expect(
+            await referenceQuery("(@REF.CONCEPT_NAME) LIKE_REGEXPR '@SEARCH_QUERY' FLAG 'i'", "a (b).*")
+        ).toContain(escaped);
+        expect(await queryFor({}, "a (b).*")).toContain(escaped);
+    });
+
+    it("leaves the search text of other filters as entered", async () => {
+        expect(
+            await referenceQuery("JARO_SIMILARITY(lower(@REF.CONCEPT_NAME), lower('@SEARCH_QUERY')) >= 0.65", "50% (a)")
+        ).toContain("lower('50% (a)')");
+    });
+
+    it("searches the name and the code, and drops both conditions for an empty search", async () => {
+        const nameOrCode = `(${CONTAINS_NAME} OR ${CONTAINS_CODE})`;
+        expect(await referenceQuery(nameOrCode, "127")).toContain(
+            "(lower(R.CONCEPT_NAME) LIKE lower('%127%') ESCAPE '!' OR lower(R.CONCEPT_CODE) LIKE lower('%127%') ESCAPE '!')"
+        );
+        const all = await referenceQuery(nameOrCode, "");
+        expect(all).toContain("R.DOMAIN_ID = 'Condition'");
+        expect(all).not.toContain("LIKE");
+        expect(all).not.toContain("__EMPTY_SEARCH__");
+    });
+});
+
 describe("DomainValuesSvc join construction for dim-level attribute tables", () => {
     // A dim-level attribute table is a satellite hanging off a dim table, declared in that dim's
     // `attributeTables`. It carries no PATIENT_ID, so it is reachable only through its dim, which in

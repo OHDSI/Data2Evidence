@@ -175,18 +175,21 @@ const findConceptSetsInIfr = (config: Config, ifr: Ifr): IfrConceptSet[] => {
     return conceptSetIds;
 };
 
+// Never a valid OMOP concept id
+const NO_MATCH_CONCEPT_ID = -1;
+
 const generateConceptConstraints = (
     conceptIds: (number | null)[]
 ): Constraint => {
     // It is possible for the concept id to be null. This happens when a concept set is built using
     // a dataset where the concepts are available, but searched on a dataset which does not contain
     // the concepts.
+    const ids = conceptIds.filter((id) => id);
+    // Empty constraints are dropped from the query, which would match every patient.
     return {
-        content: conceptIds
-            .filter((id) => id)
-            .map((id) => {
-                return { _operator: "=", _value: id };
-            }),
+        content: (ids.length > 0 ? ids : [NO_MATCH_CONCEPT_ID]).map((id) => {
+            return { _operator: "=", _value: id };
+        }),
         op: "OR",
     };
 };

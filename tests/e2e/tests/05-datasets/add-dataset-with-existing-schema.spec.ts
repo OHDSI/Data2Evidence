@@ -1,4 +1,4 @@
-import { expect, openAdminPortalFromAtlas, test } from '../fixtures'
+import { expect, openAdminPortalFromAtlas, test, selectDemoDatabase } from '../fixtures'
 import { MINUTE_2 } from '../const'
 
 const TEST_NAME = 'add-dataset-with-existing-schema'
@@ -6,7 +6,7 @@ const SHOULD_SKIP = false
 test.fixme(SHOULD_SKIP, `${TEST_NAME} test is temporarily disabled.`)
 const randomString = Math.random().toString(36).substring(2, 10)
 
-test(TEST_NAME, async ({ page }) => {
+test(TEST_NAME, async ({ page, target }) => {
   test.setTimeout(360 * 1000)
   // Sign in
   await page.goto('/d2e/portal')
@@ -20,7 +20,6 @@ test(TEST_NAME, async ({ page }) => {
   const datasetNewCacheSchema = 'New automated test cache dataset 1'
   const datasetExistingSchema = 'New automated test dataset 2'
   const datasetExistingCacheSchema = 'New automated test cache dataset 2'
-  const vocabSchemaName = 'demo_cdm'
 
   // Switch to admin portal
   await openAdminPortalFromAtlas(page)
@@ -42,13 +41,19 @@ test(TEST_NAME, async ({ page }) => {
     }
   }
 
+  // The demo CDM schema name depends on the database: demo_cdm on Postgres, CDM_DEMOHANA_<timestamp> on HANA.
+  const demoSchemaName = (
+    await page.getByRole('row', { name: /Demo dataset/ }).first().locator('.d2e-ds__copy.d2e-ds__trunc').first().textContent()
+  )?.trim()
+  expect(demoSchemaName).toBeTruthy()
+
   async function createComplete() {
     // Wait for job container to stabilize before navigating to Jobs page
     await page.waitForTimeout(5000)
     await page.getByRole('link', { name: 'Jobs' }).click()
     const entry = page
       .locator('.flow-run-list-item')
-      .filter({ has: page.locator('a:text("omop_cdm_plugin")') })
+      .filter({ has: page.locator(`a:text("${target.cdmPlugin}")`) })
       .first()
     const stateBadge = entry.locator('.state-badge')
     await expect(stateBadge).toHaveText('Completed', { timeout: 720000 })
@@ -64,15 +69,14 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('textbox', { name: 'Data source summary' }).fill(datasetNewSchema)
   await page.getByRole('combobox', { name: 'CDM schema option' }).click()
   await page.getByRole('option', { name: 'Create new schema', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Databases' }).click()
-  await page.getByRole('option', { name: 'demo_database-postgres' }).click()
+  await selectDemoDatabase(page)
   // Uncheck the "Use default result schema name" checkbox to enable custom input
   await page.getByRole('checkbox', { name: /use default result schema name/i }).uncheck()
   await page.getByRole('textbox', { name: 'Result Schema Name' }).fill(`result_schema_${randomString}`)
   await page.getByRole('combobox', { name: 'Data model option', exact: true }).click()
-  await page.getByRole('option', { name: 'omop5-4 [omop_cdm_plugin]' }).click()
+  await page.getByRole('option', { name: `omop5-4 [${target.cdmPlugin}]` }).click()
   await page.getByRole('combobox', { name: 'Data exploration configuration' }).click()
-  await page.getByRole('option', { name: 'OMOP', exact: true }).click()
+  await page.getByRole('option', { name: target.paConfigName, exact: true }).click()
   await page.getByRole('textbox', { name: 'Token data source code' }).fill(`${randomString}1`)
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   // Close the "Dataset Created" notification dialog
@@ -103,17 +107,16 @@ test(TEST_NAME, async ({ page }) => {
   await page.getByRole('textbox', { name: 'Data source summary' }).fill(datasetExistingSchema)
   await page.getByRole('combobox', { name: 'CDM schema option' }).click()
   await page.getByRole('option', { name: 'Use existing schema', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Databases' }).click()
-  await page.getByRole('option', { name: 'demo_database-postgres' }).click()
-  await page.getByRole('textbox', { name: 'Schema name', exact: true }).fill('demo_cdm')
+  await selectDemoDatabase(page)
+  await page.getByRole('textbox', { name: 'Schema name', exact: true }).fill(demoSchemaName!)
   // Uncheck the "Use default result schema name" checkbox to enable custom input
   await page.getByRole('checkbox', { name: /use default result schema name/i }).uncheck()
   await page.getByRole('textbox', { name: 'Result Schema Name' }).fill(`result_schema_${randomString}`)
   await page.getByRole('combobox', { name: 'Data model option', exact: true }).click()
-  await expect(page.getByRole('option', { name: 'omop5-3 [omop_cdm_plugin]' })).toBeVisible()
-  await page.getByRole('option', { name: 'omop5-3 [omop_cdm_plugin]' }).click()
+  await expect(page.getByRole('option', { name: `omop5-3 [${target.cdmPlugin}]` })).toBeVisible()
+  await page.getByRole('option', { name: `omop5-3 [${target.cdmPlugin}]` }).click()
   await page.getByRole('combobox', { name: 'Data exploration configuration' }).click()
-  await page.getByRole('option', { name: 'OMOP', exact: true }).click()
+  await page.getByRole('option', { name: target.paConfigName, exact: true }).click()
   await page.getByRole('textbox', { name: 'Token data source code' }).fill(`${randomString}2`)
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   // Close the "Dataset Created" notification dialog

@@ -1,4 +1,4 @@
-import { test, expect, openAdminPortalFromAtlas } from '../fixtures'
+import { test, expect, openAdminPortalFromAtlas, selectDemoDatabase } from '../fixtures'
 import type { Page } from '@playwright/test'
 import { MINUTE_2, MINUTE_10 } from '../const'
 
@@ -36,7 +36,7 @@ test.afterEach(async ({ page }) => {
   await deleteDatasetIfPresent(page)
 })
 
-test(TEST_NAME, async ({ page }) => {
+test(TEST_NAME, async ({ page, target }) => {
   test.setTimeout(MINUTE_10)
   await page.goto('/d2e/portal')
   await page.locator('input[name="identifier"]').click()
@@ -55,15 +55,14 @@ test(TEST_NAME, async ({ page }) => {
   await page.locator('.d2e-markdown-field').getByRole('textbox').fill('Test Description')
   await page.getByRole('combobox', { name: 'CDM schema option' }).click()
   await page.getByRole('option', { name: 'Create new schema', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Databases' }).click()
-  await page.getByRole('option', { name: 'demo_database-postgres' }).click()
+  await selectDemoDatabase(page)
   // Uncheck the "Use default result schema name" checkbox to enable custom input
   await page.getByRole('checkbox', { name: /use default result schema name/i }).uncheck()
   await page.getByRole('textbox', { name: 'Result Schema Name' }).fill(`result_schema_${randomString}`)
   await page.getByRole('combobox', { name: 'Data model option', exact: true }).click()
-  await page.getByRole('option', { name: 'omop5-3 [omop_cdm_plugin]' }).click()
+  await page.getByRole('option', { name: `omop5-3 [${target.cdmPlugin}]` }).click()
   await page.getByRole('combobox', { name: 'Data exploration configuration' }).click()
-  await page.getByRole('option', { name: 'OMOP', exact: true }).click()
+  await page.getByRole('option', { name: target.paConfigName, exact: true }).click()
   await page.getByRole('textbox', { name: 'Token data source code' }).click()
   await page.getByRole('textbox', { name: 'Token data source code' }).fill(randomString)
   await page.getByRole('button', { name: 'Add', exact: true }).click()

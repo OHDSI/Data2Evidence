@@ -1,8 +1,8 @@
 /**
  * D2E: grant the per-tenant Postgres roles the privileges Logto's core needs at runtime.
  *
- * Source of truth lives here in the D2E repo. The logto image Dockerfile clones this repo and copies
- * this file to `/etc/logto/packages/core/d2e-grants.mjs`; the alp-logto container entrypoint runs it
+ * Source of truth lives here in the D2E repo. The D2E Logto image copies
+ * this file and its retry helper to `/etc/logto/packages/core/`; the alp-logto container entrypoint runs it
  * after `db seed` (see docker-compose.yml) via `node packages/core/d2e-grants.mjs`.
  *
  * Why it's needed: `logto db seed` fast-forwards the alteration watermark to the latest timestamp
@@ -22,6 +22,7 @@
  * `current_schema()`, mirroring the alteration.
  */
 import { createPool, sql } from '@silverhand/slonik';
+import { runGrant } from './grant-retry.mjs';
 
 const databaseUrl = process.env.DB_URL;
 
@@ -50,12 +51,14 @@ try {
     }
 
     const role = sql.identifier([roleName]);
-    await pool.query(sql`grant usage on schema ${schema} to ${role}`);
-    await pool.query(
+    await runGrant(pool, sql`grant usage on schema ${schema} to ${role}`);
+    await runGrant(
+      pool,
       sql`grant select, insert, update, delete on all tables in schema ${schema} to ${role}`
     );
     // Cover tables created by future alterations/seed steps too.
-    await pool.query(
+    await runGrant(
+      pool,
       sql`alter default privileges in schema ${schema} grant select, insert, update, delete on tables to ${role}`
     );
     console.log(`[d2e-grants] applied grants to ${roleName} (schema ${currentSchema}).`);

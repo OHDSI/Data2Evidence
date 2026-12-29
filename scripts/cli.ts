@@ -360,6 +360,14 @@ class D2ECli {
       // Encrypts stored AI provider API keys (AES-256-GCM), so it must be base64
       // of exactly 32 random bytes.
       AI_CONFIG_ENCRYPTION_KEY: crypto.randomBytes(32).toString("base64"),
+      FHIR__API_KEY_REQUIRED: "true",
+      FHIR__API_KEY: `${this.generate_random_password(
+        this.DEFAULT_PASSWORD_LENGTH,
+      )}`,
+      TREX_AUTHENTICATOR_VERSION: "1",
+      TREX_AUTHENTICATOR_PASSWORD: `${this.generate_random_password(
+        this.DEFAULT_PASSWORD_LENGTH,
+      )}`,
       JASYPT_ENCRYPTOR_ENABLED: `true`,
       JASYPT_ENCRYPTOR_PASSWORD: `${this.generate_random_password(
         this.DEFAULT_PASSWORD_LENGTH,
@@ -1058,7 +1066,8 @@ class D2ECli {
         });
         proc.on("close", async (code) => {
           if (code !== 0) {
-            console.log(`Process exited with code ${code}`);
+            console.error(`Process exited with code ${code}`);
+            process.exitCode = code ?? 1;
             return;
           }
           console.log("Process completed successfully.");
@@ -1072,10 +1081,14 @@ class D2ECli {
           // granted access that never reaches a token.
           if (this.sync_trex_service_role_key()) {
             console.log("Applying the trex service-role key...");
-            await new Promise<void>((resolve) => {
+            const reapplyCode = await new Promise<number | null>((resolve) => {
               const again = spawn(cmd, { stdio: "inherit", shell: true, env });
-              again.on("close", () => resolve());
+              again.on("close", resolve);
             });
+            if (reapplyCode !== 0) {
+              process.exitCode = reapplyCode ?? 1;
+              return;
+            }
             // Compose returns as soon as the container is started, not when the
             // service inside it answers. Whatever runs next - a setup script, a
             // test suite - would otherwise race a trex that is still loading

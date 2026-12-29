@@ -9,12 +9,25 @@ import {
   ICreateCachedbFileFlowRunDto
 } from "../types.ts";
 
+const cacheTag = (cacheId: string) => `cache:${cacheId}`;
+
+const terminalStates = [
+  FLOW_RUN_STATE_TYPES.COMPLETED,
+  FLOW_RUN_STATE_TYPES.FAILED,
+  FLOW_RUN_STATE_TYPES.CRASHED,
+  FLOW_RUN_STATE_TYPES.CANCELLED,
+];
+
 export class CachedbService {
   public async createCachedbFileFlowRun(
     createCachedbFileFlowRunDto: ICreateCachedbFileFlowRunDto,
-    token: string
+    token: string,
+    // Latest run the caller saw, null for none. Callers that saw the same one
+    // share a single new run instead of writing the same cache concurrently.
+    previousFlowRunId?: string | null
   ) {
     const prefectApi = new PrefectAPI(token);
+    const { cacheId } = createCachedbFileFlowRunDto;
     const flowName = PrefectFlowName.CACHEDB_CREATE_FILE;
     const deploymentName = PrefectDeploymentName.CACHEDB_CREATE_FILE;
     const parameters = { options: createCachedbFileFlowRunDto };
@@ -22,11 +35,28 @@ export class CachedbService {
       "Run cachedb file creation",
       deploymentName,
       flowName,
-      parameters
+      parameters,
+      null,
+      [cacheTag(cacheId)],
+      previousFlowRunId !== undefined
+        ? `${cacheTag(cacheId)}:${previousFlowRunId ?? "first"}`
+        : undefined
     );
     return { flowRunId };
   }
 
+  public async getLatestFlowRun(cacheId: string, token: string) {
+    const prefect = new PrefectAPI(token);
+    const tag = cacheTag(cacheId);
+    const latest = await prefect.getLatestFlowRunByTag(tag);
+    if (!latest) return null;
+    const state = latest.state?.type ?? latest.state_type ?? latest.state?.name;
+    if (!terminalStates.includes(state?.toUpperCase())) return latest;
+
+    // Manual builds can overlap. Filter in Prefect so an older writer cannot
+    // disappear behind a page of newer completed runs.
+    return (await prefect.getLatestFlowRunByTag(tag, terminalStates)) ?? latest;
+  }
 
   public async getFlowRunResults(flowRunId: string, token: string) {
     const prefectApi = new PrefectAPI(token);
