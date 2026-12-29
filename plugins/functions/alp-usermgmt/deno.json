@@ -100,6 +100,7 @@
     "./src/services/MemberService": "./src/services/MemberService.ts",
     "./src/services/AutoProvisionService": "./src/services/AutoProvisionService.ts",
     "./src/services/EntitlementsSyncService": "./src/services/EntitlementsSyncService.ts",
+    "./src/services/FederationResource": "./src/services/FederationResource.ts",
     "./src/services/B2cGroupService": "./src/services/B2cGroupService.ts",
     "./src/services/roles/IRoleService": "./src/services/roles/IRoleService.ts",
     "./src/services/roles/UserAdminService": "./src/services/roles/UserAdminService.ts",
