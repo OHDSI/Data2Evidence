@@ -22,6 +22,10 @@ CADDY__D2E__PUBLIC_FQDN:
   comment: Public FQDN
   publish: true
   type: string
+CADDY__HSTS:
+  comment: "Strict-Transport-Security value Caddy sends, e.g. `max-age=31536000`. Unset by default, which leaves upstream values unchanged."
+  publish: true
+  type: string
 D2E_CPU_LIMIT:
   comment: Dynamically Calculated Limit
   publish: true
