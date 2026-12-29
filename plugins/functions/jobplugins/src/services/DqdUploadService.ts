@@ -117,11 +117,8 @@ export class DqdUploadService {
     if (refused) throw new DqdUploadError(refused === "has-cdm" ? "not-no-cdm" : refused);
 
     const scan = await this.scan(file!.buffer);
-    const error = scanError(scan);
-    if (error) {
-      console.error(`DQD upload ${file!.originalname} for dataset ${datasetId} refused: ${JSON.stringify(scan)}`);
-      throw new DqdUploadError(error);
-    }
+    const error = scanError(scan, "DQD", file!.originalname, datasetId, uploader.username);
+    if (error) throw new DqdUploadError(error);
     const text = parseDqdResult(file!.buffer);
 
     return await new PrefectAPI(token).createCompletedRunWithArtifact({

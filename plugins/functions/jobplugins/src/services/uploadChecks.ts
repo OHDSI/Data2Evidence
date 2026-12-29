@@ -19,8 +19,24 @@ export const formatMb = (bytes: number) => {
   return `${Number.isInteger(mb) ? mb : Number(mb.toFixed(1))} MB`;
 };
 
-export const scanError = (scan: ScanResult) =>
-  scan.status === "infected" ? "blocked" : scan.status === "unavailable" ? "scan-unavailable" : undefined;
+/** Logs the scan's result; returns why the file is refused, if it is. */
+export function scanError(scan: ScanResult, upload: string, fileName: string, datasetId: string, user: string) {
+  // Quoted, because the names are user input and must not split the log line.
+  const file = `${upload} upload ${JSON.stringify(fileName)} for dataset ${datasetId}`;
+  switch (scan.status) {
+    case "infected":
+      console.info(
+        `[Data2Evidence][AUDITLOG][${Date.now()}] Blocked: ${file} matched malware signature ${scan.signature}. ` +
+          `User: ${JSON.stringify(user)}`,
+      );
+      return "blocked";
+    case "unavailable":
+      console.error(`Refused, because it could not be scanned: ${file}: ${scan.reason}`);
+      return "scan-unavailable";
+    case "not-scanned":
+      console.warn(`Accepted without a malware scan (CLAMAV_ENABLED is off): ${file}`);
+  }
+}
 
 // deno-lint-ignore no-explicit-any
 export const statusOf = (error: any) => error?.response?.status ?? error?.status;

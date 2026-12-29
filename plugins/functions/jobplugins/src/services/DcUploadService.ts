@@ -31,7 +31,7 @@ export class DcUploadService {
     const prefect = new PrefectAPI(token);
     await this.assertNoCdm(datasetId, portal);
 
-    for (const file of files!) await this.assertClean(file, datasetId);
+    for (const file of files!) await this.assertClean(file, datasetId, uploadedBy);
     // The upload's own names could be the same, or need escaping in a URL.
     const stored = files!.map((file, i) => ({
       ...file,
@@ -78,12 +78,10 @@ export class DcUploadService {
     if (refused) throw new DcUploadError(refused === "has-cdm" ? "unsupported" : refused);
   }
 
-  private async assertClean(file: UploadedFile, datasetId: string) {
+  private async assertClean(file: UploadedFile, datasetId: string, user: string) {
     const scan = await this.scan(file.buffer);
-    const error = scanError(scan);
-    if (!error) return;
-    console.error(`DC upload ${file.originalname} for dataset ${datasetId} refused: ${JSON.stringify(scan)}`);
-    throw new DcUploadError(error);
+    const error = scanError(scan, "DC", file.originalname, datasetId, user);
+    if (error) throw new DcUploadError(error);
   }
 
   // Two loads of one dataset would write the same staging tables.

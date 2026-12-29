@@ -57,9 +57,9 @@ RESOURCE_UPLOAD_MAX_FILE_SIZE_MB=10
 RESOURCE_UPLOAD_ALLOWED_EXTENSIONS=pdf,csv
 ```
 
-## Malware scanning of resource uploads
+## Malware scanning of uploads
 
-Uploaded resource files can be scanned for malware with [ClamAV](https://www.clamav.net/). Scanning is **off by default**, and Data2Evidence doesn't include or run ClamAV (it is licensed under GPLv2). To use it, run ClamAV yourself and switch scanning on: see [Malware scanning of resource uploads](./malware-scanning.md) for the setup steps.
+Uploaded resource files, data quality results and data characterization results can be scanned for malware with [ClamAV](https://www.clamav.net/). Scanning is **off by default**, and Data2Evidence doesn't include or run ClamAV (it is licensed under GPLv2). To use it, run ClamAV yourself and switch scanning on: see [Malware scanning of uploads](./malware-scanning.md) for the setup steps.
 
 When scanning is on, uploads are refused if ClamAV can't be reached, so files are never stored unscanned.
 
