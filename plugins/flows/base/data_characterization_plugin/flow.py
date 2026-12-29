@@ -248,7 +248,7 @@ def load_uploaded_results(options: DCUploadOptionsType, flow_run_id: str, logger
         owns_results_schema=False,
     )
     execute_concept_record_count(schema, vocab_schema, dbdao, logger)
-    PortalServerAPI().register_no_cdm_results(options.datasetId, vocab_schema)
+    PortalServerAPI().register_uploaded_dc_results(options.datasetId, vocab_schema)
     clear_webapi_results_cache(options, flow_run_id, logger)
 
 

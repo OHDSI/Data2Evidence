@@ -81,10 +81,10 @@ export class PortalServerAPI {
   }
 
   /** Creates a No CDM dataset's cache; answers 409 when there is no shared vocabulary. */
-  async prepareNoCdmResults(
+  async prepareUploadedDcResults(
     datasetId: string
   ): Promise<{ cacheId: string; resultsSchema: string; vocabSchemaName: string; fallbackVocabSchemas: string[] }> {
-    const url = `${this.baseURL}/no-cdm-results/prepare?datasetId=${encodeURIComponent(datasetId)}`;
+    const url = `${this.baseURL}/uploaded-dc-results/prepare?datasetId=${encodeURIComponent(datasetId)}`;
     const result = await fetch(url, this.createOptions("POST"));
     if (!result.ok) {
       const error = new Error(

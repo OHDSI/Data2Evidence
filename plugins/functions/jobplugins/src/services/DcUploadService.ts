@@ -100,7 +100,7 @@ export class DcUploadService {
 
   private async prepareTarget(datasetId: string, portal: PortalServerAPI) {
     try {
-      return { ...await portal.prepareNoCdmResults(datasetId), webapiSourceKey: datasetId };
+      return { ...await portal.prepareUploadedDcResults(datasetId), webapiSourceKey: datasetId };
     } catch (error) {
       if (statusOf(error) === 409) throw new DcUploadError("no-vocabulary");
       throw error;

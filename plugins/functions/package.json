@@ -1510,7 +1510,7 @@
           ]
         },
         {
-          "path": "^/system-portal/no-cdm-results/(prepare|register)$",
+          "path": "^/system-portal/uploaded-dc-results/(prepare|register)$",
           "scopes": [
             "portal.dataset.update"
           ],

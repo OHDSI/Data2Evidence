@@ -56,14 +56,14 @@ function fakes(over: Record<string, (...args: Any[]) => Any> = {}) {
   const calls: [string, ...Any[]][] = [];
   const defaults: Record<string, (...args: Any[]) => Any> = {
     getDataset: () => NO_CDM,
-    prepareNoCdmResults: () => ({ cacheId: "_ds", resultsSchema: "dc_results", vocabSchemaName: "_v.cdm", fallbackVocabSchemas: ["_w.cdm"] }),
+    prepareUploadedDcResults: () => ({ cacheId: "_ds", resultsSchema: "dc_results", vocabSchemaName: "_v.cdm", fallbackVocabSchemas: ["_w.cdm"] }),
     uploadFile: () => ({}),
     deleteFile: () => ({}),
     getFlowRunsByDataset: () => [{ state_type: "COMPLETED" }],
     createFlowRun: () => "run-1",
     createInputAuthToken: () => ({}),
   };
-  const portal = ["getDataset", "prepareNoCdmResults", "uploadFile", "deleteFile"];
+  const portal = ["getDataset", "prepareUploadedDcResults", "uploadFile", "deleteFile"];
   const stubs = Object.keys(defaults).map((name) =>
     stub((portal.includes(name) ? PortalServerAPI : PrefectAPI).prototype as Any, name, async (...args: Any[]) => {
       calls.push([name, ...args]);
@@ -121,10 +121,10 @@ test("a refused or failed upload leaves nothing behind", async () => {
   for (const [code, run, over] of refused) {
     using f = fakes(over);
     assertEquals(await codeOf(run), code);
-    assertEquals([...f.named("uploadFile"), ...f.named("prepareNoCdmResults"), ...f.named("createFlowRun")], [], code);
+    assertEquals([...f.named("uploadFile"), ...f.named("prepareUploadedDcResults"), ...f.named("createFlowRun")], [], code);
   }
   {
-    using _none = fakes({ prepareNoCdmResults: () => Promise.reject(httpError(409)) });
+    using _none = fakes({ prepareUploadedDcResults: () => Promise.reject(httpError(409)) });
     assertEquals(await codeOf(() => service().upload(DATASET, files(), "a", "t")), "no-vocabulary");
   }
   using down = fakes({ createFlowRun: () => Promise.reject(new Error("prefect down")) });

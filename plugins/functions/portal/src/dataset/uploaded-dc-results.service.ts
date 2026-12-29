@@ -19,7 +19,7 @@ import { TrexApiService } from './trex-api.service.ts'
 // Uploaded Achilles results of a dataset without a CDM: its own cache holds them
 // and a WebAPI source makes Atlas show them. The dataset itself stays No CDM.
 @Injectable({ scope: SCOPE.REQUEST })
-export class NoCdmResultsService {
+export class UploadedDcResultsService {
   private readonly logger = createLogger(this.constructor.name)
   // Read once: removals finish after the response, when the context may hold another request's token.
   private readonly originalToken: string | undefined

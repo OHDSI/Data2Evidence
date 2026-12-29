@@ -94,10 +94,10 @@ class PortalServerAPI(BaseAPI):
         else:
             return True
 
-    def register_no_cdm_results(self, dataset_id: str, vocab_schema: str) -> None:
+    def register_uploaded_dc_results(self, dataset_id: str, vocab_schema: str) -> None:
         """Make Atlas list a No CDM dataset's uploaded results, or update its vocabulary."""
         result = requests.post(
-            f"{self.url}no-cdm-results/register?datasetId={dataset_id}",
+            f"{self.url}uploaded-dc-results/register?datasetId={dataset_id}",
             headers=self.get_options(),
             verify=self.get_verify_value(),
             json={"vocabSchemaName": vocab_schema},

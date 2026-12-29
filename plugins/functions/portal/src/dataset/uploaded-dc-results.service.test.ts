@@ -1,5 +1,5 @@
 import { assertEquals } from '@std/assert'
-import { NoCdmResultsService } from './no-cdm-results.service.ts'
+import { UploadedDcResultsService } from './uploaded-dc-results.service.ts'
 
 const NO_CDM = '1a2b0000-0000-4000-8000-000000000001'
 const RESULTS_SCHEMA = '_1a2b0000_0000_4000_8000_000000000001.dc_results'
@@ -11,7 +11,7 @@ Deno.test('uploaded results are registered as CDM and Results, never as a defaul
     calls.push([name, ...args])
     return Promise.resolve()
   }
-  const service = new NoCdmResultsService(
+  const service = new UploadedDcResultsService(
     { getDataset: () => Promise.resolve({ schemaOption: 'no_cdm', tokenDatasetCode: 'tok' }) } as never,
     { getDetail: () => Promise.resolve({ name: 'Registry' }) } as never,
     { getOriginalToken: () => 'Bearer t' } as never,
