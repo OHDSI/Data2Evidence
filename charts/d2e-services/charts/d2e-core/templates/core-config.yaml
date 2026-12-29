@@ -40,7 +40,23 @@ data:
           header_up X-Forwarded-For {remote_host}
     }
 
+    (security_headers) {
+        header >X-Content-Type-Options nosniff
+        header ?Referrer-Policy strict-origin-when-cross-origin
+        header ?Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        header ?X-Frame-Options SAMEORIGIN
+        header ?Content-Security-Policy "frame-ancestors 'self'"
+        {{- with .Values.global.config.CADDY__HSTS }}
+        header >Strict-Transport-Security "{{ . }}"
+        {{- end }}
+    }
+
     (portal) {
+        import security_headers
+        handle_errors {
+            import security_headers
+        }
+
         log {
             format console {
                level_format color

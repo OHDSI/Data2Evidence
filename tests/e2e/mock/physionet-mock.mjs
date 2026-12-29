@@ -84,7 +84,7 @@ function loginPage(query) {
  * Binds 0.0.0.0 so it is reachable both from the browser (localhost:PORT) and from the
  * Logto/usermgmt containers (host.docker.internal:PORT).
  */
-export function startMock({ port = 8000 } = {}) {
+export function startMock({ port = 8000, issuer = ISSUER } = {}) {
   const { jwk, sign } = makeSigner()
   const codes = new Map() // code -> { nonce, clientId, user }
   const tokens = new Map() // access_token -> user
@@ -98,6 +98,20 @@ export function startMock({ port = 8000 } = {}) {
     }
 
     try {
+      if (path === '/.well-known/openid-configuration') {
+        return json(200, {
+          issuer,
+          authorization_endpoint: `http://localhost:${port}/oauth/authorize/`,
+          token_endpoint: issuer + '/oauth/token/',
+          userinfo_endpoint: issuer + '/oauth/oidc/userinfo',
+          jwks_uri: issuer + '/oauth/jwks/',
+          response_types_supported: ['code'],
+          subject_types_supported: ['public'],
+          id_token_signing_alg_values_supported: ['RS256'],
+          token_endpoint_auth_methods_supported: ['client_secret_post'],
+          scopes_supported: ['openid', 'profile', 'email', 'credentialing:read']
+        })
+      }
       if (path === '/oauth/authorize') {
         if (req.method === 'GET') {
           res.writeHead(200, { 'content-type': 'text/html' })
@@ -150,7 +164,7 @@ export function startMock({ port = 8000 } = {}) {
         const { sub, email, name, givenName, familyName } = record.user
         tokens.set(accessToken, record.user)
         const idToken = sign({
-          iss: ISSUER,
+          iss: issuer,
           aud: clientId, // connector verifies audience === parsedConfig.clientId
           sub,
           email,

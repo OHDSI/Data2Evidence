@@ -26,6 +26,8 @@
     "start:devx": "npm run local -- -c ./docker-compose-devx.yml start",
     "start:physionet": "(cat .env.local; echo; cat .env.physionet) > .env.local.physionet && npm run local -- -n .env.local.physionet start",
     "start:entra-external-id": "(cat .env.local; echo; cat .env.entra-external-id) > .env.local.entra-external-id && npm run local -- -n .env.local.entra-external-id start",
+    "start:entra-direct": "umask 077 && (cat .env.local && echo && cat .env.entra-direct) > .env.local.entra-direct && npm run local -- -n .env.local.entra-direct start",
+    "start:physionet-direct": "umask 077 && (cat .env.local && echo && cat .env.physionet-direct) > .env.local.physionet-direct && npm run local -- -n .env.local.physionet-direct start",
     "start:entra": "(cat .env.local; echo; cat .env.entra) > .env.local.entra && npm run local -- -n .env.local.entra start",
     "stop": "npm run local -- stop",
     "clean": "npm run local -- cleanci",

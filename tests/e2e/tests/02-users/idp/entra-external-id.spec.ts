@@ -12,7 +12,7 @@
  * entra-external-id-alp) + LOGTO__SOCIAL_SIGNIN_TARGETS applied to the stack, and
  * E2E_ENTRA_EXTID_USERNAME / E2E_ENTRA_EXTID_PASSWORD — a CIAM test account.
  */
-import { test } from '../../fixtures'
+import { expect, test } from '../../fixtures'
 import type { APIRequestContext } from '@playwright/test'
 import {
   ADMIN_PASSWORD,
@@ -40,6 +40,7 @@ const REQUIRED_ENV = ['E2E_ENTRA_EXTID_USERNAME', 'E2E_ENTRA_EXTID_PASSWORD']
 test('idp:entra-external-id', async ({ page, baseURL }) => {
   test.skip(missingEnv(REQUIRED_ENV).length > 0, skipReason(REQUIRED_ENV))
 
+  const direct = process.env.E2E_ENTRA_EXTID_DIRECT === 'true'
   const api: APIRequestContext = page.request
   const base = baseURL ?? 'https://localhost:443'
   const creds = {
@@ -50,36 +51,41 @@ test('idp:entra-external-id', async ({ page, baseURL }) => {
   // Sign in once — trex auto-provisions the first-time connector user and issues tokens directly
   // (resolve-user provisions on first sign-in; no pre-link).
   const connector = {
-    target: 'entra-external-id-alp',
+    target: direct ? 'entra_external' : 'entra-external-id-alp',
     // Matches the connector metadata name.en "Microsoft Entra External ID".
     connectorName: /Entra External ID/i,
     creds
   }
-  await resetLogtoConnectorUser(api, base, { target: 'entra-external-id-alp' })
+  if (!direct) await resetLogtoConnectorUser(api, base, { target: 'entra-external-id-alp' })
   await loginViaConnector(page, connector)
   const userToken = await readAccessToken(page)
 
   // Base claim contract (no group-derived roles for CIAM).
   const claims = assertClaimContract(userToken)
+  if (direct) {
+    expect(claims.idp_provider).toBe('entra_external')
+    expect(claims.idp_groups).toEqual([])
+  }
   // Mask the email so diagnostics don't leak PII.
   const email = String(claims.email ?? '').toLowerCase()
   const maskedEmail = email ? email.replace(/(.).*(@.*)/, '$1***$2') : '(none)'
   const sub = String(claims.sub)
   console.log(`[assert] iss=${claims.iss} sub=${sub} email=${maskedEmail}`)
 
-  await api.post(`${base}${USERMGMT}/user-group/list`, {
+  const sync = await api.post(`${base}${USERMGMT}/user-group/list`, {
     headers: authHeaders(userToken, base),
     data: { userId: sub, sync: true }
   })
 
+  expect(sync.ok()).toBeTruthy()
+  const expectedRole = process.env.E2E_ENTRA_EXTID_EXPECTED_ROLE
   let downstreamToken = userToken
   for (let attempt = 1; attempt <= 3; attempt++) {
-    if (rolesFromToken(downstreamToken).length > 0) break
+    if (!expectedRole || rolesFromToken(downstreamToken).includes(expectedRole)) break
     console.log(`[assert] attempt ${attempt}: token carries no roles yet, forcing a fresh token`)
     downstreamToken = await refreshPortalToken(page)
   }
 
-  const expectedRole = process.env.E2E_ENTRA_EXTID_EXPECTED_ROLE
   if (expectedRole) {
     const tokenRoles = rolesFromToken(downstreamToken)
     console.log(`[assert] token roles: ${JSON.stringify(tokenRoles)}`)
@@ -94,7 +100,7 @@ test('idp:entra-external-id', async ({ page, baseURL }) => {
   // merely share an email. Read as admin (the user's own token can't list users); poll, since
   // provisioning happened on this login.
   await resetSession(page)
-  await loginViaUI(page, ADMIN_USERNAME, ADMIN_PASSWORD)
+  await loginViaUI(page, ADMIN_USERNAME, ADMIN_PASSWORD, direct ? 'native' : 'logto')
   const adminHeaders = authHeaders(await readAccessToken(page), base)
 
   const linked = await assertLinkedBySub(api, base, adminHeaders, sub, { poll: true, label: maskedEmail })
