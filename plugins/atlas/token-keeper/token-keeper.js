@@ -25,8 +25,22 @@
   // (expiry timer + stale-token guard) onto one grant to avoid a revoked-token logout.
   var inFlight = null;
   function refresh() {
-    if (!inFlight) inFlight = doRefresh().finally(function () { inFlight = null; });
+    if (!inFlight) {
+      var seen = localStorage.getItem(RT_KEY);
+      inFlight = acrossTabs(function () {
+        // Another tab refreshed while this one waited.
+        if (localStorage.getItem(RT_KEY) !== seen) return localStorage.getItem(TOKEN_KEY);
+        return doRefresh();
+      }).finally(function () { inFlight = null; });
+    }
     return inFlight;
+  }
+
+  // Tabs share the refresh token, and background tabs wake on the same tick; a second
+  // tab sending the token just rotated signs the user out on every device.
+  function acrossTabs(fn) {
+    var locks = window.navigator && window.navigator.locks;
+    return locks ? locks.request("d2e-atlas-token-refresh", fn) : fn();
   }
 
   // Returns the new access token, or null if there's nothing to refresh with / it failed.
