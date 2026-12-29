@@ -92,6 +92,34 @@ const RESULTS = Array.from({ length: 57 }, (_, index) => ({
   queryText: `SELECT COUNT(*) FROM ${TABLES[index % 4]}`,
 }));
 
+function wideImage(): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = 3000;
+  canvas.height = 120;
+  const context = canvas.getContext('2d')!;
+  context.fillStyle = '#dedcda';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/png');
+}
+
+const DESCRIPTION = `# Heading 1
+## Heading 2
+### Heading 3
+A long paragraph with **bold**, *italic*, ~~strikethrough~~, \`code\` and a [link](https://example.com). ${'Lorem ipsum dolor sit amet, consectetur adipiscing elit. '.repeat(6)}
+
+> A quote
+
+- Bullet
+  - Nested bullet
+
+1. First
+2. Second
+
+- [ ] To do
+- [x] Done
+
+![Wide image](${wideImage()})`;
+
 const params = new URLSearchParams(window.location.search);
 const scenario = params.get('state') ?? 'COMPLETED';
 const delay = Number(params.get('delay') ?? 0);
@@ -113,6 +141,12 @@ window.fetch = (async (input: RequestInfo | URL) => {
   }
   if (String(input).includes('/overview')) {
     return json(scenario === 'empty' ? null : OVERVIEW);
+  }
+  if (String(input).includes('/system-portal/config/types')) {
+    return json({
+      'data-quality-description': DESCRIPTION,
+      'data-quality-description-display': params.get('description') === 'off' ? '0' : '1',
+    });
   }
   if (String(input).includes('/results')) {
     return json(scenario === 'empty' ? null : RESULTS);

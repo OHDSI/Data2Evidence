@@ -22,6 +22,8 @@ vi.mock('./api/dqd', () => ({
   LOAD_FAILED_MESSAGE: 'Unable to load data quality results. Please try again.',
 }));
 
+vi.mock('./api/description', () => ({ getDataQualityDescription: async () => '' }));
+
 /** Mirrors useDataQualityOverview's own constants, which it keeps private. */
 const POLL_MS = 10_000;
 const AUTH_RETRY_MS = 500;

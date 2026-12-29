@@ -1,4 +1,5 @@
-import { ref, type Ref } from 'vue';
+import { computed, ref, type Ref } from 'vue';
+import { getDataQualityDescription } from '../api/description';
 import {
   getDataQualityOverview,
   type FlowRunStateType,
@@ -17,6 +18,7 @@ import type { DataQualityStatus } from './useLatestFlowRun';
 export interface UseDataQualityOverview {
   status: Ref<DataQualityStatus>;
   overview: Ref<OverviewResults | null>;
+  description: Ref<string>;
   flowRunStateType: Ref<FlowRunStateType | undefined>;
   /** Only meaningful while `status` is 'error'. */
   errorMessage: Ref<string>;
@@ -34,10 +36,22 @@ export function useDataQualityOverview(
    */
   cohortDefinitionId: Ref<string | undefined> = ref(undefined),
 ): UseDataQualityOverview {
-  const run = useLatestFlowRun(datasetId, getToken, cohortDefinitionId, getDataQualityOverview);
+  const run = useLatestFlowRun(
+    datasetId,
+    getToken,
+    cohortDefinitionId,
+    async (flowRunId, sourceKey, token) => {
+      const [overview, description] = await Promise.all([
+        getDataQualityOverview(flowRunId, sourceKey, token),
+        cohortDefinitionId.value ? '' : getDataQualityDescription(token),
+      ]);
+      return overview && { overview, description };
+    },
+  );
   return {
     status: run.status,
-    overview: run.result,
+    overview: computed(() => run.result.value?.overview ?? null),
+    description: computed(() => run.result.value?.description ?? ''),
     flowRunStateType: run.flowRunStateType,
     errorMessage: run.errorMessage,
     retry: run.retry,
