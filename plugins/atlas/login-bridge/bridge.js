@@ -40,7 +40,8 @@
     var sub;
     try {
       var payload = accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-      sub = JSON.parse(atob(payload)).sub;
+      var claims = JSON.parse(atob(payload));
+      sub = claims.sub;
     } catch (e) {
       return;
     }
@@ -55,6 +56,7 @@
         signal: ctl.signal
       });
       if (!res.ok) console.warn("[login] usermgmt role sync returned " + res.status);
+      return res.ok && !!claims.idp_provider;
     } catch (e) {
       console.warn("[login] usermgmt role sync failed: " + e);
     } finally {
@@ -206,10 +208,26 @@
       fail((data && (data.error_description || data.error)) || ("token endpoint " + resp.status));
       return;
     }
+    // Federated roles can change during sync. Publish only the post-sync token.
+    if (await syncUserRoles(data.access_token)) {
+      if (!data.refresh_token) return fail("missing refresh token after role sync");
+      var refresh = new URLSearchParams({
+        grant_type: "refresh_token", client_id: cfg.clientId,
+        refresh_token: data.refresh_token, resource: cfg.resource
+      });
+      var renewed = await fetch(cfg.token, {
+        method: "POST", body: refresh, signal: AbortSignal.timeout(15000)
+      });
+      if (!renewed.ok) return fail("could not renew the session after role sync");
+      var tokens = await renewed.json();
+      if (!tokens.access_token) return fail("missing access token after role sync");
+      data.access_token = tokens.access_token;
+      data.refresh_token = tokens.refresh_token || data.refresh_token;
+      data.id_token = tokens.id_token || data.id_token;
+    }
     localStorage.setItem(TOKEN_KEY, data.access_token);
     if (data.id_token) localStorage.setItem(ID_TOKEN_KEY, data.id_token);
     else localStorage.removeItem(ID_TOKEN_KEY);
-    await syncUserRoles(data.access_token);
     // vue-mri matches the current user's own bookmarks and cohort definitions by
     // username, so this has to be the SAME STRING the services that store them
     // write: usermgmt's `username` column, which bookmark-svc reads from this

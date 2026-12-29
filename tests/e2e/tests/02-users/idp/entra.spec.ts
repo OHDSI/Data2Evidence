@@ -17,7 +17,6 @@ import { expect, test } from '../../fixtures'
 import {
   ADMIN_PASSWORD,
   ADMIN_USERNAME,
-  USERMGMT,
   assertClaimContract,
   assertLinkedBySub,
   authHeaders,
@@ -26,12 +25,10 @@ import {
   loginViaUI,
   missingEnv,
   readAccessToken,
-  refreshPortalToken,
   resetLogtoConnectorUser,
   resetSession,
   rolesFromToken,
   skipReason,
-  syncWebapiRoles,
   webapiUserId
 } from './_helpers'
 
@@ -71,25 +68,14 @@ test('idp:entra', async ({ page, baseURL }) => {
   const sub = String(claims.sub)
   console.log(`[assert] iss=${claims.iss} sub=${sub}`)
 
-  // D2E maps idp_groups during sync. A fresh token then carries the assigned role.
-  const sync = await api.post(`${base}${USERMGMT}/user-group/list`, {
-    headers: authHeaders(userToken, base),
-    data: { userId: sub, sync: true }
-  })
-
-  expect(sync.ok()).toBeTruthy()
-  let downstreamToken = userToken
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    if (rolesFromToken(downstreamToken).includes(expectedRole)) break
-    console.log(`[assert] attempt ${attempt}: expected role not in token yet, forcing a fresh token`)
-    downstreamToken = await refreshPortalToken(page)
-  }
+  // Observe the application's renewal without triggering sync or re-auth in the test.
+  await expect.poll(async () => rolesFromToken(await readAccessToken(page)), { timeout: 60000 }).toContain(expectedRole)
+  const downstreamToken = await readAccessToken(page)
   const tokenRoles = rolesFromToken(downstreamToken)
   console.log(`[assert] token roles: ${JSON.stringify(tokenRoles)}`)
   await expectContainsAll(tokenRoles, [expectedRole], 'Entra group-derived roles')
 
   // Prove WebAPI accepts the token downstream.
-  await syncWebapiRoles(api, base, downstreamToken)
   const webApiId = await webapiUserId(api, base, downstreamToken)
   console.log(`[assert] WebAPI accepted the token; user id ${webApiId}`)
 
