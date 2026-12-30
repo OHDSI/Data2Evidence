@@ -14,7 +14,7 @@
             :label="getText('MRI_PA_EXPLORATIONS_VIEW')"
             data-testid="explorations-view-toggle"
           />
-          <D2eSelect
+          <D2eDataSourceSelect
             v-if="isAtlasHosted"
             class="explorations-page__dataset"
             size="sm"
@@ -22,7 +22,6 @@
             :label="getText('MRI_PA_EXPLORATIONS_DATASOURCE')"
             :items="datasetItems"
             :model-value="datasetId"
-            prepend-icon="mdi-database-outline"
             hide-details
             data-testid="explorations-datasource"
             @update:model-value="onDataSourceSelect"
@@ -431,6 +430,7 @@
 import { computed, markRaw, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useStore } from 'vuex'
 import {
+  D2eDataSourceSelect,
   D2eButton,
   D2eCheckbox,
   D2eDialog,
@@ -440,7 +440,6 @@ import {
   D2eMenu,
   D2ePageHeader,
   D2eSearchField,
-  D2eSelect,
   D2eViewToggle,
   type D2eMenuItem,
 } from '@d2e/ui'
@@ -1500,23 +1499,11 @@ const onRowOpen = (card: ExplorationCard): void => {
 .explorations-page {
   @include page-shell;
 
-  /* 215px in the frame. Read-only until #2956 settles the nav contract: the
-     dataset arrives through customProps and nothing flows back. */
+  /* Read-only until #2956 settles the nav contract: the dataset arrives
+     through customProps and nothing flows back. */
   &__dataset {
-    flex: 0 0 215px;
-    min-width: 215px;
-
     // Read-only, not broken: keep it at full contrast rather than Vuetify's
-    // dimmed disabled treatment, and drop the empty details row whose rule
-    // renders as a stray line under the field.
-    :deep(.v-input__details) {
-      display: none;
-    }
-
-    :deep(.v-field) {
-      border-radius: var(--d2e-radius-sm);
-    }
-
+    // dimmed disabled treatment.
     :deep(.v-field--disabled) {
       opacity: 1;
     }

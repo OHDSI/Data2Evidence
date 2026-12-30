@@ -711,11 +711,6 @@
   left: auto;
 }
 
-.dataSource {
-  flex: 0 1 auto;
-  min-width: 208px;
-}
-
 .errorMessage {
   padding-left: 16px;
   color: var(--d2e-color-alarm, #d53939);

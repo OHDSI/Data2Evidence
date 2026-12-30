@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, shallowRef, watch } from "vue";
 import { storeToRefs } from "pinia";
+import { D2eDataSourceSelect } from "@d2e/ui";
 import { listAtlasSources, resolveAtlasSourceKey } from "../api/atlasSourceApi";
 import { fetchCdwConfig, type ConfigMeta } from "../config/cdwConfig";
 import { resolveWizardFormNote } from "../config/wizardDefinitions";
@@ -20,7 +21,7 @@ import {
   resolveWizardFormLayout,
 } from "../utils/wizardSections";
 import AnalyticsIcon from "./AnalyticsIcon.vue";
-import DataSourceField from "./DataSourceField.vue";
+import { ICON_DATABASE_OUTLINE } from "./icons";
 import type { TypeaheadState } from "./TypeaheadField.vue";
 import WizardDashboardModal from "./WizardDashboardModal.vue";
 import WizardField from "./WizardField.vue";
@@ -35,6 +36,7 @@ const { props: portalProps } = storeToRefs(usePortalPropsStore());
 
 const configMeta = shallowRef<ConfigMeta | null>(null);
 const atlasSourceName = shallowRef("");
+const atlasSourceLabel = computed(() => atlasSourceName.value || "Loading data source...");
 const displayValues: Record<string, string> = {};
 const typeaheadStates = new Map<string, TypeaheadState>();
 
@@ -308,9 +310,14 @@ const columnsClass = (columns = 2) =>
         </button>
         <h2>{{ selectedWizard.name }}</h2>
       </div>
-      <div v-if="isAtlas" :class="styles.dataSource">
-        <DataSourceField :source-name="atlasSourceName || 'Loading data source...'" />
-      </div>
+      <D2eDataSourceSelect
+        v-if="isAtlas"
+        :items="[{ label: atlasSourceLabel, value: atlasSourceLabel }]"
+        :model-value="atlasSourceLabel"
+        :prepend-icon="ICON_DATABASE_OUTLINE"
+        readonly
+        hide-details
+      />
     </div>
 
     <div v-if="selectedWizard.description" :class="styles.description">{{ selectedWizard.description }}</div>
