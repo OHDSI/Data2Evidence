@@ -40,6 +40,14 @@ for dir in "$ROOT_DIR"/plugins/functions/*/; do
 done
 
 echo ""
+echo "Generating deno.lock files for analyze_functions..."
+# These functions import their own copy of plugins/functions/_shared.
+deno run --allow-read --allow-write "$ROOT_DIR/plugins/analyze_functions/scripts/prepare.mjs"
+for dir in "$ROOT_DIR"/plugins/analyze_functions/*/; do
+    [[ -d "$dir" ]] && generate_lock "$dir"
+done
+
+echo ""
 echo "Generating deno.lock files for fhir_functions..."
 for dir in "$ROOT_DIR"/plugins/fhir_functions/*/; do
     [[ -d "$dir" ]] && generate_lock "$dir"

@@ -294,7 +294,7 @@ function median(xs) {
 function bootTables() {
   const services = new Set();
   for (const mode of MODES) for (const s of Object.keys(runs[mode].load?.boots ?? {})) services.add(s);
-  const d2e = [...services].filter((s) => s.includes("/d2e-functions/")).sort();
+  const d2e = [...services].filter((s) => /\/(d2e-functions|analyze)\//.test(s)).sort();
   if (d2e.length) {
     md.push("## Worker boot time (ms, median / max / boots)");
     md.push(`| function | ${MODES.join(" | ")} |`);
@@ -304,7 +304,7 @@ function bootTables() {
         const v = runs[m].load?.boots?.[s];
         return v?.length ? `${median(v)} / ${Math.max(...v)} / ${v.length}` : "";
       });
-      md.push(`| ${s.split("/d2e-functions/")[1]} | ${cells.join(" | ")} |`);
+      md.push(`| ${s.split(/\/(?:d2e-functions|analyze)\//)[1]} | ${cells.join(" | ")} |`);
     }
     md.push("");
   }
