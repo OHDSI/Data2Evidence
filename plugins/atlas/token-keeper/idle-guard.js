@@ -71,6 +71,8 @@
       '<button type="button" data-sign-in style="' + PRIMARY + '">Sign in again</button>');
     var signIn = ended.querySelector("[data-sign-in]");
     signIn.addEventListener("click", function () {
+      // Signed in again in another tab: the logout would end that new session too.
+      if (localStorage.getItem(REFRESH_TOKEN_KEY)) return location.reload();
       keepLogoutHint();
       location.assign(LOGOUT_URL);
     });
@@ -88,6 +90,8 @@
   window.addEventListener("d2e:session-ended", sessionEnded);
   window.addEventListener("storage", function (e) {
     if (e.key === ENDED_KEY && e.newValue) sessionEnded();
+    // The ended session's refresh token was removed, so a new one means a sign-in elsewhere.
+    else if (ended && e.key === REFRESH_TOKEN_KEY && e.newValue) location.reload();
   });
 
   function readLast() {
