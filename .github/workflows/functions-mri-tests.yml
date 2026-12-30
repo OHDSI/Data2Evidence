@@ -37,6 +37,7 @@ jobs:
               - "plugins/analyze_functions/mri-pa-config/**"
               - "plugins/analyze_functions/mri-pg-config/**"
               - "plugins/analyze_functions/query-gen-svc/**"
+              - "plugins/functions/_shared/**"
               - "services/mri-db/**"
               - ".github/workflows/functions-mri-tests.yml"
 
