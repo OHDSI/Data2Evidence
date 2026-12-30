@@ -1,5 +1,5 @@
 import { Request, Response, Router } from "express";
-import { param, validationResult } from "express-validator";
+import { param, query, validationResult } from "express-validator";
 import { decode, JwtPayload } from "jsonwebtoken";
 import multer from "multer";
 import {
@@ -24,7 +24,7 @@ export class DqdController {
   }
 
   private registerRoutes() {
-    // POST /data-quality/upload?datasetId=${datasetId}, multipart field "file".
+    // POST /data-quality/upload?datasetId=${datasetId}&uploadId=${uploadId}, multipart field "file".
     // Same permission as running data quality: the gateway needs jobplugins.dqd.execute.
     const receiveFile = multer({
       storage: multer.memoryStorage(),
@@ -33,6 +33,7 @@ export class DqdController {
     this.router.post(
       "/upload",
       validateDataQualityDatasetId(),
+      query("uploadId").optional().isUUID().withMessage("uploadId must be a valid UUID"),
       (req: Request, res: Response) => {
         const errors = validationResult(req);
         if (!errors.isEmpty()) {
@@ -46,6 +47,20 @@ export class DqdController {
           }
           await this.uploadDataQualityResult(req, res);
         });
+      }
+    );
+
+    // POST /data-quality/upload/:uploadId/cancellation?datasetId=${datasetId}
+    this.router.post(
+      "/upload/:uploadId/cancellation",
+      param("uploadId").isUUID().withMessage("uploadId must be a valid UUID"),
+      validateDataQualityDatasetId(),
+      async (req: Request, res: Response) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+          return res.status(400).json({ errors: errors.array() });
+        }
+        await this.cancelDataQualityUpload(req, res);
       }
     );
 
@@ -182,18 +197,40 @@ export class DqdController {
     );
   }
 
-  private async uploadDataQualityResult(req: Request, res: Response) {
+  private getUploader(req: Request) {
     const token = req.headers.authorization;
     const claims = token ? (decode(token.replace(/^bearer /i, "")) as JwtPayload | null) : null;
-    if (!token || !req.username || !claims?.sub) {
-      return res.status(401).send("Authorization required");
+    if (!token || !req.username || !claims?.sub) return undefined;
+    return { token, uploader: { username: req.username, id: claims.sub } };
+  }
+
+  private async cancelDataQualityUpload(req: Request, res: Response) {
+    const caller = this.getUploader(req);
+    if (!caller) return res.status(401).send("Authorization required");
+    try {
+      await this.dqdUploadService.cancel(
+        req.query.datasetId as string,
+        req.params.uploadId,
+        caller.uploader,
+        caller.token
+      );
+      res.status(204).send();
+    } catch (error) {
+      console.error(`Error cancelling DQD upload: ${error}`);
+      res.status(500).send("Error cancelling DQD upload");
     }
+  }
+
+  private async uploadDataQualityResult(req: Request, res: Response) {
+    const caller = this.getUploader(req);
+    if (!caller) return res.status(401).send("Authorization required");
     try {
       const flowRunId = await this.dqdUploadService.upload(
         req.query.datasetId as string,
         req.file,
-        { username: req.username, id: claims.sub },
-        token
+        caller.uploader,
+        caller.token,
+        req.query.uploadId as string | undefined
       );
       res.status(201).json({ flowRunId });
     } catch (error) {

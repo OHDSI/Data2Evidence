@@ -9,7 +9,8 @@ export const getFileSizeDisplay = memoize((fileSizeInBytes: number) => {
     fileSize = fileSize / 1024;
     i++;
   }
-  return `${fileSize.toFixed(0)} ${fileUnits[i]}`;
+  // One decimal from MB up, as in the design: 18.4 MB, but 25 MB and 900 KB.
+  return `${Number(fileSize.toFixed(i >= 2 ? 1 : 0))} ${fileUnits[i]}`;
 });
 
 export const getFileExtension = memoize((filename?: string) => {

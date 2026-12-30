@@ -17,6 +17,8 @@ interface ResultsImportDialogProps {
   importing: boolean;
   disabled: boolean;
   onImport: () => void;
+  /** Adds "Try again" next to Dismiss after an error. */
+  onRetry?: () => void;
   onClose: () => void;
 }
 
@@ -30,6 +32,7 @@ const ResultsImportDialog: FC<ResultsImportDialogProps> = ({
   importing,
   disabled,
   onImport,
+  onRetry,
   onClose,
 }) => {
   const { getText, i18nKeys } = useTranslation();
@@ -49,11 +52,18 @@ const ResultsImportDialog: FC<ResultsImportDialogProps> = ({
       onClose={onClose}
       banner={banner}
       actions={
-        // After an error the design offers only Dismiss.
+        // After an error the design offers only Dismiss, or also Try again when the upload failed.
         error ? (
-          <Button variant="secondary" block onClick={onClose}>
-            {getText(i18nKeys.DQD_IMPORT_DIALOG__DISMISS)}
-          </Button>
+          <>
+            <Button variant="secondary" block onClick={onClose}>
+              {getText(i18nKeys.DQD_IMPORT_DIALOG__DISMISS)}
+            </Button>
+            {onRetry && (
+              <Button variant="primary" block onClick={onRetry}>
+                {getText(i18nKeys.DQD_IMPORT_DIALOG__TRY_AGAIN)}
+              </Button>
+            )}
+          </>
         ) : (
           <>
             <Button variant="secondary" onClick={onClose}>
