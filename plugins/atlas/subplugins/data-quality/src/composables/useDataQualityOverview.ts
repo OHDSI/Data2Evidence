@@ -43,7 +43,7 @@ export function useDataQualityOverview(
     async (flowRunId, sourceKey, token) => {
       const [overview, description] = await Promise.all([
         getDataQualityOverview(flowRunId, sourceKey, token),
-        cohortDefinitionId.value ? '' : getDataQualityDescription(token),
+        getDataQualityDescription(token),
       ]);
       return overview && { overview, description };
     },
