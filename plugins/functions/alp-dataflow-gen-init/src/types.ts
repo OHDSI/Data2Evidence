@@ -66,7 +66,7 @@ export interface DBCredentials {
   credentials: Credentials[];
   vocab_schemas: string[];
   publications: any[];
-  db_extra: DbExtra;
+  db_extra: DbExtra & { Internal?: DbExtra };
   authentication_mode: AuthMode.JWT | AuthMode.PASSWORD;
 }
 
@@ -126,7 +126,8 @@ export function transformDBCredentials(
     // "Cannot read properties of undefined (reading 'encrypt')" and crash the
     // alp-dataflow-gen-init worker at module-eval (which would leave Prefect
     // unseeded and make DQD flow runs fail).
-    dbCredentials.db_extra = dbCredentials.db_extra ?? {};
+    // The portal saves the fields inside `Internal`; rows written through the API don't.
+    dbCredentials.db_extra = dbCredentials.db_extra?.Internal ?? dbCredentials.db_extra ?? {};
 
     // Extract read and admin credentials based on their type
     const readCredential = dbCredentials.credentials.find(
