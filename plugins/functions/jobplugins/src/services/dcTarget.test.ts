@@ -176,10 +176,9 @@ Deno.test("datasets without a WebAPI source have no cache to clear", () => {
 
 const DATAMART = {
   id: "dm1",
-  type: "omop",
+  type: "webapi_datamart",
   dialect: "postgres",
   resultsSchemaName: "cdm_results",
-  ownsWebApiSource: true,
 };
 
 Deno.test("a data mart stays on trex and writes into its registered results schema", () => {
@@ -210,8 +209,8 @@ Deno.test("a data mart's DC run clears the cache of its own WebAPI source", () =
   assertEquals(webapiCacheSourceKey(DATAMART), "dm1");
 });
 
-Deno.test("an omop row that owns no WebAPI source keeps the default handling", () => {
-  const row = { ...DATAMART, ownsWebApiSource: false };
+Deno.test("an omop row keeps the default handling", () => {
+  const row = { ...DATAMART, type: "omop" };
   assertEquals(resolveDcTarget(row, undefined), { useSourceConnection: false, resultsSchema: null });
   assertEquals(webapiCacheSourceKey(row), undefined);
 });
@@ -224,7 +223,6 @@ for (const c of DATAMART_CASES) {
       type: c.dataset.type,
       dialect: "postgres",
       resultsSchemaName: "cdm_results",
-      ownsWebApiSource: c.ownsWebApiSource,
     };
     const target = resolveDcTarget(dataset, undefined);
     const fixed = c.isDatamart || c.dataset.type === "webapi";

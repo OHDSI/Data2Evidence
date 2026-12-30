@@ -40,3 +40,11 @@ describe("webapi dataset type maps", () => {
     expect(DatasetMap["webapi"]).toEqual(["omop"]);
   });
 });
+
+describe("webapi_datamart dataset type maps", () => {
+  it("offers the same actions, info tabs and researcher features as omop", () => {
+    expect(ActionSelectorMap["webapi_datamart"]).toEqual(ActionSelectorMap["omop"]);
+    expect(InformationPageMap["webapi_datamart"]).toEqual(InformationPageMap["omop"]);
+    expect(ResearcherFeatureMap["webapi_datamart"]).toEqual(ResearcherFeatureMap["omop"]);
+  });
+});

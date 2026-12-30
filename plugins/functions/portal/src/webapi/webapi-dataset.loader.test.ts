@@ -7,14 +7,13 @@ import { DATAMART_CASES } from '../../../_shared/testing/webapi-datamart-cases.t
 
 type Row = Record<string, unknown>
 
-// Evaluates the subset of TypeORM find operators the loader uses (In, IsNull, Not).
+// Evaluates the subset of TypeORM find operators the loader uses (In, IsNull).
 function matches(row: Row, where: Row): boolean {
   return Object.entries(where).every(([key, cond]) => {
     const value = row[key] ?? null
     if (cond instanceof FindOperator) {
       if (cond.type === 'in') return (cond.value as unknown[]).includes(value)
       if (cond.type === 'isNull') return value === null
-      if (cond.type === 'not') return !matches({ [key]: value }, { [key]: cond.child ?? cond.value })
       throw new Error(`Unhandled operator ${cond.type}`)
     }
     return value === cond

@@ -1,5 +1,5 @@
 import { assertEquals } from '@std/assert'
-import { canonicalRoleNames, groupRoleAndScopes } from './roles.ts'
+import { canonicalRoleNames, datasetResearcherScopes, groupRoleAndScopes } from './roles.ts'
 
 Deno.test('canonicalRoleNames expands kebab scopes, source users and implied roles', () => {
   assertEquals(
@@ -40,4 +40,13 @@ Deno.test('groupRoleAndScopes scopes a researcher to the dataset code, with the 
 Deno.test('groupRoleAndScopes yields nothing for a researcher whose dataset has no code', () => {
   assertEquals(groupRoleAndScopes({ role: 'RESEARCHER', studyId: 'ds1' }, null), null)
   assertEquals(groupRoleAndScopes({ role: 'RESEARCHER', studyId: 'ds1' }, { tokenDatasetCode: null }), null)
+})
+
+Deno.test('datasetResearcherScopes grants the source user scope to webapi datasets and data marts only', () => {
+  const hasSourceUser = (type: string) =>
+    datasetResearcherScopes('role.researcher.DEMO', 'ds1', type).includes('source-user-ds1')
+  assertEquals(hasSourceUser('webapi'), true)
+  assertEquals(hasSourceUser('webapi_datamart'), true)
+  assertEquals(hasSourceUser('omop'), false)
+  assertEquals(hasSourceUser('hana__omop'), false)
 })

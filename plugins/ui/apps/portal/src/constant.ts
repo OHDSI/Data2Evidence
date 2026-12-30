@@ -51,21 +51,24 @@ export const DatasetMap: Record<SourceDatasetType | WebApiDatasetType, CacheData
 
 export const ResearcherFeatures = ["Notebooks", "Results", "Concepts", "Cohorts", "Analysis"];
 
+const OMOP_ACTIONS: ActionValue[] = [
+  "metadata", "manage-metadata",
+  "permissions",
+  "resources",
+  "delete",
+  "data-quality",
+  "data-characterization",
+  "setup-semantic-search",
+  "manage-dashboard",
+  "create-cache",
+];
+
 export const ActionSelectorMap: Record<DatasetType, ActionValue[]> = {
   source: ["info", "metadata", "manage-metadata", "delete", "transform-to-webapi"],
   fhir: ["info", "metadata", "manage-metadata", "delete"],
   non_omop: ["metadata", "manage-metadata", "permissions", "resources", "delete", "create-cache"],
-  omop: [
-    "metadata", "manage-metadata",
-    "permissions",
-    "resources",
-    "delete",
-    "data-quality",
-    "data-characterization",
-    "setup-semantic-search",
-    "manage-dashboard",
-    "create-cache",
-  ],
+  omop: OMOP_ACTIONS,
+  webapi_datamart: OMOP_ACTIONS,
   study: ["metadata", "manage-metadata", "permissions", "resources", "delete"],
   hana__omop: [
     "metadata", "manage-metadata",
@@ -101,6 +104,7 @@ export const InformationPageMap: Record<DatasetType, DatasetInfoTab[]> = {
   fhir: [],
   non_omop: [DatasetInfoTab.DatasetInfo],
   omop: [DatasetInfoTab.DatasetInfo, DatasetInfoTab.DataQuality, DatasetInfoTab.DataCharacterization],
+  webapi_datamart: [DatasetInfoTab.DatasetInfo, DatasetInfoTab.DataQuality, DatasetInfoTab.DataCharacterization],
   study: [DatasetInfoTab.DatasetInfo],
   hana__omop: [DatasetInfoTab.DatasetInfo, DatasetInfoTab.DataQuality, DatasetInfoTab.DataCharacterization],
   hana__non_omop: [DatasetInfoTab.DatasetInfo, DatasetInfoTab.DataQuality, DatasetInfoTab.DataCharacterization],
@@ -114,6 +118,7 @@ export const ResearcherFeatureMap: Record<DatasetType, (typeof ResearcherFeature
   fhir: [],
   non_omop: ["Cohorts", "Notebooks"],
   omop: ["Cohorts", "Notebooks", "Analysis", "Concepts"],
+  webapi_datamart: ["Cohorts", "Notebooks", "Analysis", "Concepts"],
   study: ["Cohorts", "Notebooks", "Results"],
   hana__omop: ["Cohorts", "Notebooks", "Concepts"],
   hana__non_omop: ["Cohorts", "Notebooks"],

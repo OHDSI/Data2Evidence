@@ -7,8 +7,7 @@ import {
   LOGTO_ROLES,
   LOGTO_ROLE_NAMES,
   LOGTO_TO_INTERNAL_ROLES,
-  datasetResearcherScopes,
-  roleDatasetType
+  datasetResearcherScopes
 } from '../const'
 import { UserGroup } from '../entities'
 import { UserGroupExt } from '../dtos'
@@ -440,7 +439,7 @@ export class UserGroupService {
         const name = `${logtoRole}.${dataset.tokenStudyCode}`
         return {
           role: name,
-          scopes: datasetResearcherScopes(name, datasetId, roleDatasetType(dataset))
+          scopes: datasetResearcherScopes(name, datasetId, dataset.type)
         }
       }
       this.logger.warn(`Dataset ${datasetId} has no token_dataset_code, skipping Logto sync`)

@@ -1,4 +1,5 @@
 import { describe, it } from '@std/testing/bdd'
+import { BadRequestException } from '@danet/core'
 import { assertEquals, assertRejects, assertThrows } from '@std/assert'
 import { DatasetCommandService, normalizeDatasetDetail } from './dataset-command.service.ts'
 import { sanitizeIdForCacheId } from '../entity/dataset.entity.ts'
@@ -247,6 +248,53 @@ describe('createDatasetSnapshot — cache dataset gets its own catalog', () => {
     await svc.createDatasetSnapshot(snapshotDto())
 
     assertEquals(inserted[0].cacheId, 'HANA_DB')
+  })
+})
+
+describe('createDatasetSnapshot — data mart of a webapi dataset', () => {
+  const snapshotDto = (type: string) =>
+    ({
+      id: SNAPSHOT_ID,
+      sourceDatasetId: SOURCE_ID,
+      newDatasetName: 'My Data Mart',
+      schemaName: 'cdm_copy',
+      timestamp: new Date(0),
+      type,
+    }) as any
+  const webApiParent = {
+    id: SOURCE_ID,
+    tenantId: 'tenant-1',
+    databaseCode: 'pg_db',
+    cacheId: '_parent',
+    dialect: 'postgres',
+    type: 'webapi',
+    vocabSchemaName: 'vocab',
+    resultsSchemaName: 'results',
+    tokenDatasetCode: 'tok_1',
+    paConfigId: 'pa-1',
+    dataModel: 'omop',
+    plugin: null,
+  }
+
+  it('creates the data mart with its own type and cache', async () => {
+    const { svc, inserted } = buildService(webApiParent)
+
+    await svc.createDatasetSnapshot(snapshotDto('webapi_datamart'))
+
+    assertEquals(inserted.length, 1)
+    assertEquals(inserted[0].type, 'webapi_datamart')
+    assertEquals(inserted[0].cacheId, sanitizeIdForCacheId(SNAPSHOT_ID))
+  })
+
+  it('refuses any other type for a copy of a webapi dataset', async () => {
+    const { svc, inserted } = buildService(webApiParent)
+
+    await assertRejects(
+      () => svc.createDatasetSnapshot(snapshotDto('omop')),
+      BadRequestException,
+      'must have the type webapi_datamart',
+    )
+    assertEquals(inserted.length, 0)
   })
 })
 

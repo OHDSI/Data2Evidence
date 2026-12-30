@@ -1,3 +1,5 @@
+import { WEBAPI_DATAMART_DATASET_TYPE } from '../dataset-types.ts'
+
 // Role naming shared by usermgmt (which writes roles as memberships change) and
 // the IdP migration (which writes them once for existing memberships). One copy,
 // so the two cannot drift.
@@ -47,11 +49,11 @@ export const sourceUserScopeName = (datasetId: string) => `source-user-${dataset
 // Cohort and concept-set scopes apply to every dataset type: those objects live in
 // WebAPI whatever the dataset's own type, so a researcher on a hana__omop or omop
 // dataset needs them to create a concept set as much as one on a webapi dataset.
-// Only the per-source "Source user" scope stays webapi-only, because the WebAPI
-// source role it maps to exists only for webapi-type datasets.
+// Only the per-source "Source user" scope is limited to webapi datasets and data
+// marts, because the WebAPI source role it maps to exists only for those.
 export const datasetResearcherScopes = (roleName: string, datasetId: string, type?: string): string[] => {
   const scopes = [roleName, `role.researcher.${datasetId}`]
-  if (type === 'webapi') {
+  if (type === 'webapi' || type === WEBAPI_DATAMART_DATASET_TYPE) {
     scopes.push(sourceUserScopeName(datasetId))
   }
   scopes.push(...WEBAPI_RESEARCHER_SCOPES)

@@ -549,6 +549,15 @@ Deno.test("snapshot of a WebAPI dataset stores the data mart's own vocab schema 
   assertEquals(row.resultsSchemaName, "demo_cdm_results");
 });
 
+for (const [name, type] of [["omop", "omop"], ["no type", undefined]] as const) {
+  Deno.test(`snapshot of a WebAPI dataset stores the row as a data mart when the request sends ${name}`, async () => {
+    const run = await postSnapshot({ type });
+
+    assertEquals(run.captured.statusCode, 200);
+    assertEquals(run.copied[0].type, "webapi_datamart");
+  });
+}
+
 Deno.test("snapshot starts the data-mart build without looking up a data model flow", async () => {
   const run = await postSnapshot({ dataModel: "omop5-4" });
 

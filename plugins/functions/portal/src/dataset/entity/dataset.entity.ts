@@ -1,4 +1,5 @@
 import { BeforeInsert, Column, Entity, OneToMany, OneToOne, PrimaryColumn } from 'npm:typeorm'
+import { WEBAPI_DATAMART_DATASET_TYPE } from '../../../../_shared/dataset-types.ts'
 import { CDM_SCHEMA_OPTION } from '../../common/const.ts'
 import { Audit } from '../../common/entity/audit.entity.ts'
 import { type CdmSchemaOption, type DatabaseDialect } from '../../types.d.ts'
@@ -19,25 +20,23 @@ export const SOURCE_DATASET_TYPE = 'source'
 
 // Dataset types registered as an OHDSI WebAPI source. HANA datasets are read by WebAPI
 // through trex's `<databaseCode>__srcdb` attach, so they qualify without a webapi transform.
-export const WEBAPI_SOURCE_DATASET_TYPES: readonly string[] = ['webapi', 'hana__omop']
+export const WEBAPI_SOURCE_DATASET_TYPES: readonly string[] = [
+  'webapi',
+  'hana__omop',
+  WEBAPI_DATAMART_DATASET_TYPE
+]
 
 type DatasetTypeInfo = { type?: string | null }
 
-// A data mart is an `omop` row cut from a `webapi` dataset. It is registered as its own
-// WebAPI source, but its cache is built by the data-mart flow, never by a WebAPI sync.
-// `parent` is the row named by the data mart's source_dataset_id, or null when there is none.
-export function isWebApiDatamart(dataset: DatasetTypeInfo, parent?: DatasetTypeInfo | null): boolean {
-  return dataset.type === 'omop' && parent?.type === 'webapi'
+// A data mart is cut from a `webapi` dataset. It is registered as its own WebAPI source,
+// but its cache is built by the data-mart flow, never by a WebAPI sync.
+export function isWebApiDatamart(dataset: DatasetTypeInfo): boolean {
+  return dataset.type === WEBAPI_DATAMART_DATASET_TYPE
 }
 
-// Pass the parent row for a dataset that has a source_dataset_id: without it a data mart
-// reads as not owning a source.
-export function ownsWebApiSource(
-  dataset: DatasetTypeInfo & { fhirDatasetId?: string | null },
-  parent?: DatasetTypeInfo | null
-): boolean {
+export function ownsWebApiSource(dataset: DatasetTypeInfo & { fhirDatasetId?: string | null }): boolean {
   if (dataset.fhirDatasetId || !dataset.type) return false
-  return WEBAPI_SOURCE_DATASET_TYPES.includes(dataset.type) || isWebApiDatamart(dataset, parent)
+  return WEBAPI_SOURCE_DATASET_TYPES.includes(dataset.type)
 }
 
 export interface CacheIdInput {

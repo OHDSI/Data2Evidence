@@ -18,6 +18,7 @@ import {
     type CdmSqlAuditContext,
 } from "../../utils/CdmSqlAuditLogger.ts";
 import { CohortIdSequenceDAO } from "../../dao/CohortIdSequenceDAO.ts";
+import { WEBAPI_DATAMART_DATASET_TYPE } from "../../../../_shared/dataset-types.ts";
 const logger = CreateLogger("analytics-log");
 
 declare const Trex: any;
@@ -65,18 +66,6 @@ function buildHanaConnectionUrl(dbCredential: any): string {
     return `${scheme}://${user}:${password}@${host}:${port}/${db}?${params.join("&")}`;
 }
 
-/**
- * A WebAPI data mart is an `omop` dataset built from a `webapi` parent.
- * Its `__srcdb` is the parent's live database, so its cohorts
- * must stay in its own cache. A `webapi` row itself is never a data mart.
- */
-export function isWebApiDatamart(
-    datasetType: string,
-    parentType: string | null | undefined
-): boolean {
-    return datasetType === "omop" && parentType === "webapi";
-}
-
 function extractSessionVars(dbCredential: any): Record<string, string> {
     const out: Record<string, string> = {};
     for (const key of Object.keys(dbCredential || {})) {
@@ -116,8 +105,7 @@ export class CohortEndpoint {
         public dialect: string,
         public databaseCode: string,
         public datasetType: string,
-        private sourceResultsSchemaName?: string,
-        private isDatamart: boolean = false
+        private sourceResultsSchemaName?: string
     ) {}
 
     // The HANA form, unless the regex translator runs: it turns
@@ -148,8 +136,7 @@ export class CohortEndpoint {
         authMode: string,
         databaseCode: string,
         datasetType: string,
-        sourceResultsSchemaName: string = "",
-        isDatamart: boolean = false
+        sourceResultsSchemaName: string = ""
     ): Promise<CohortEndpoint> {
         let cohortResultsSchemaName;
         if (dialect === ANALYTICS_DB_DIALECTS.HANA && authMode === "JWT") {
@@ -202,8 +189,7 @@ export class CohortEndpoint {
             dialect,
             databaseCode,
             datasetType,
-            sourceResultsSchemaName,
-            isDatamart
+            sourceResultsSchemaName
         );
     }
 
@@ -284,7 +270,10 @@ export class CohortEndpoint {
             }
 
             // A data mart's __srcdb is its parent's database: write only to the cache.
-            if (isWriteAction && !this.isDatamart) {
+            if (
+                isWriteAction &&
+                this.datasetType !== WEBAPI_DATAMART_DATASET_TYPE
+            ) {
                 // Additionally execute query on sourcedb
                 // Clone and manipulate query to execute on srcdb so that original query is unaffected
                 // Read from cache and insert into source in the same query execution

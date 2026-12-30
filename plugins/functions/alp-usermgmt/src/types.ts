@@ -148,6 +148,4 @@ export interface IPortalDataset {
   id: string
   tokenStudyCode: string
   type?: string
-  // Computed by the portal: true for webapi and hana__omop rows and for data marts.
-  ownsWebApiSource?: boolean
 }

@@ -98,6 +98,11 @@ Deno.test("create-file with cacheDatasetId equal to the dataset's own id copies 
   assertEquals(dto.resultsStructureOnly, false);
 });
 
+Deno.test("create-file never copies results onto a data mart, even when it is named as its own source", async () => {
+  const { dto } = await postCreateFile({ datasetId: DATAMART.id, cacheDatasetId: DATAMART.id });
+  assertEquals(dto.resultsStructureOnly, true);
+});
+
 Deno.test("create-file for the portal's own WebAPI refresh-cache call copies the results as before", async () => {
   const { dto, flowStarted } = await postCreateFile({ datasetId: WEBAPI_PARENT.id, cacheId: "_pinned_cache" });
   assertEquals(flowStarted, true);
@@ -105,7 +110,7 @@ Deno.test("create-file for the portal's own WebAPI refresh-cache call copies the
   assertEquals(dto.cacheId, "_pinned_cache");
 });
 
-for (const row of [DATAMART, DATAMART_CASES.find((c) => c.name.startsWith("orphan"))!.dataset]) {
+for (const row of [DATAMART, DATAMART_CASES.find((c) => c.isDatamart && !c.parent)!.dataset]) {
   Deno.test(`create-file refuses a dataset with a source dataset when no cacheDatasetId is sent (${row.id})`, async () => {
     const { captured, flowStarted } = await postCreateFile({ datasetId: row.id, cacheId: "_pinned_cache" });
     assertEquals(captured.statusCode, 400);

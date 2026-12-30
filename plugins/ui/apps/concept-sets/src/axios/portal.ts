@@ -5,8 +5,8 @@ const PORTAL_BASE_URL = "system-portal";
 export interface PortalDataset {
   id: string;
   type?: string;
-  fhirDatasetId?: string | null;
-  ownsWebApiSource?: boolean;
+  // The portal returns fhirDatasetId under this name.
+  fhirStudyId?: string | null;
 }
 
 export class Portal {

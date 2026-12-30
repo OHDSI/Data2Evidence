@@ -1,11 +1,12 @@
 import { describe, it } from '@std/testing/bdd'
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertRejects } from '@std/assert'
+import { BadRequestException } from '@danet/core'
 import { DatasetCommandService } from './dataset-command.service.ts'
 import { DATAMART_CASES } from '../../../../_shared/testing/webapi-datamart-cases.ts'
 
-// A data mart is an `omop` row cut from a `webapi` dataset. It is registered as
-// its own WebAPI source, but its cache is built only by the data-mart flow, so
-// no WebAPI sync may start a cache build for it.
+// A data mart is cut from a `webapi` dataset. It is registered as its own WebAPI
+// source, but its cache is built only by the data-mart flow, so no WebAPI sync
+// may start a cache build for it.
 
 // getDbCredentialsByCode reads the Trex runtime global once and caches it.
 ;(globalThis as any).Trex = {
@@ -35,6 +36,7 @@ function buildService(rows: Row[]) {
   const roles: unknown[][] = []
   const rowDeletes: string[] = []
   const rowShapeUpdates: unknown[] = []
+  const updates: Row[] = []
 
   const entityMgr = {
     count: (_cls: unknown, { where }: any) =>
@@ -62,7 +64,10 @@ function buildService(rows: Row[]) {
     { getTenant: () => ({ id: 'tenant-1' }) } as any,
     {
       getDataset: (id: string) => Promise.resolve(byId.get(id) ?? null),
-      updateDataset: () => Promise.resolve(undefined),
+      updateDataset: (_m: any, _id: string, entity: Row) => {
+        updates.push(entity)
+        return Promise.resolve(undefined)
+      },
       updateRowShape: (_m: any, id: string, fields: any) => {
         rowShapeUpdates.push({ id, ...fields })
         return Promise.resolve(undefined)
@@ -105,7 +110,7 @@ function buildService(rows: Row[]) {
   )
   ;(svc as any).logger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} }
 
-  return { svc, syncs, sourceDeletes, roles, rowDeletes, rowShapeUpdates, entityMgr }
+  return { svc, syncs, sourceDeletes, roles, rowDeletes, rowShapeUpdates, updates, entityMgr }
 }
 
 function rowsFor(c: (typeof DATAMART_CASES)[number]): Row[] {
@@ -121,7 +126,7 @@ describe('syncWebApiSource — data marts', () => {
 
       assertEquals(result, { id: c.dataset.id, synced: c.ownsWebApiSource })
       assertEquals(syncs, c.ownsWebApiSource ? [{ id: c.dataset.id, startCacheBuild: !c.isDatamart }] : [])
-      assertEquals(roles, c.isDatamart ? [[c.dataset.id, `tok_${c.dataset.id}`, 'webapi']] : [])
+      assertEquals(roles, c.isDatamart ? [[c.dataset.id, `tok_${c.dataset.id}`, 'webapi_datamart']] : [])
     })
   }
 
@@ -141,7 +146,7 @@ describe('syncWebApiSource — data marts', () => {
 
     await svc.updateDatasetDetailMetadata({
       id: c.dataset.id,
-      type: 'omop',
+      type: 'webapi_datamart',
       tokenDatasetCode: `tok_${c.dataset.id}`,
       visibilityStatus: 'DEFAULT',
       fhirDatasetId: null,
@@ -152,6 +157,53 @@ describe('syncWebApiSource — data marts', () => {
     } as any)
 
     assertEquals(syncs, [{ id: c.dataset.id, startCacheBuild: false }])
+  })
+})
+
+describe('updateDatasetDetailMetadata — the data mart type is fixed', () => {
+  const [datamartCase] = DATAMART_CASES
+  const edit = (id: string, fields: Row) =>
+    ({ id, detail: { name: 'DS' }, tags: [], attributes: [], ...fields }) as any
+
+  for (const type of ['omop', null, '']) {
+    it(`refuses to change a data mart to ${JSON.stringify(type)}`, async () => {
+      const { svc, updates } = buildService(rowsFor(datamartCase))
+
+      await assertRejects(
+        () => svc.updateDatasetDetailMetadata(edit(datamartCase.dataset.id, { type })),
+        BadRequestException,
+        'The dataset type cannot be changed',
+      )
+      assertEquals(updates, [])
+    })
+  }
+
+  it('refuses to turn another dataset into a data mart', async () => {
+    const { svc, updates } = buildService([{ id: 'plain', type: 'omop' }])
+
+    await assertRejects(
+      () => svc.updateDatasetDetailMetadata(edit('plain', { type: 'webapi_datamart' })),
+      BadRequestException,
+    )
+    assertEquals(updates, [])
+  })
+
+  for (const [name, fields] of [['the same type', { type: 'webapi_datamart' }], ['no type', {}]] as const) {
+    it(`saves an edit of a data mart that sends ${name}`, async () => {
+      const { svc, updates } = buildService(rowsFor(datamartCase))
+
+      await svc.updateDatasetDetailMetadata(edit(datamartCase.dataset.id, fields))
+
+      assertEquals(updates.map((u) => u.type), ['webapi_datamart'])
+    })
+  }
+
+  it('still changes the type between other values', async () => {
+    const { svc, updates } = buildService([{ id: 'plain', type: 'omop' }])
+
+    await svc.updateDatasetDetailMetadata(edit('plain', { type: 'non_omop' }))
+
+    assertEquals(updates.map((u) => u.type), ['non_omop'])
   })
 })
 
@@ -185,18 +237,8 @@ describe('offboardDataset — data marts', () => {
     assertEquals(sourceDeletes, [])
   })
 
-  it('deletes an orphaned data mart (parent row gone) and removes its WebAPI source', async () => {
-    const orphan = DATAMART_CASES.find((c) => c.name.startsWith('orphan'))!
-    const { svc, rowDeletes, sourceDeletes } = buildService(rowsFor(orphan))
-
-    await svc.offboardDataset(orphan.dataset.id)
-
-    assertEquals(rowDeletes, [orphan.dataset.id])
-    assertEquals(sourceDeletes, [orphan.dataset.id])
-  })
-
   it('removes the dataset role of a mart whose parent is gone', async () => {
-    const orphan = DATAMART_CASES.find((c) => c.name.startsWith('orphan'))!
+    const orphan = DATAMART_CASES.find((c) => c.isDatamart && !c.parent)!
     const { svc } = buildService(rowsFor(orphan))
     const roleDeletes: unknown[][] = []
     ;(svc as any).userMgmtService = {

@@ -141,7 +141,7 @@ def get_and_update_attributes(options: CreateCacheOptions, dataset: dict):
             )
 
             schema_version = "Not Available"
-            if dataset.get("type") == "omop" and dataset.get("plugin") in ("omop_cdm_plugin", "data_management_plugin"):
+            if dataset.get("type") in ("omop", "webapi_datamart") and dataset.get("plugin") in ("omop_cdm_plugin", "data_management_plugin"):
                 if cdm_version and check_valid_version(cdm_version):
                     schema_version = cdm_version
 

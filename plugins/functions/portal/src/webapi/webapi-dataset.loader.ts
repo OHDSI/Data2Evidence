@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@danet/core'
-import { In, IsNull, Not, type Repository } from 'npm:typeorm'
+import { In, IsNull } from 'npm:typeorm'
 import type { PostgresService } from '../database/postgres.service.ts'
 import { Dataset } from '../dataset/entity/index.ts'
 import { WEBAPI_SOURCE_DATASET_TYPES, isWebApiDatamart } from '../dataset/entity/dataset.entity.ts'
@@ -25,31 +25,19 @@ export class WebApiDatasetLoader {
 
   async listSyncTargets(): Promise<WebApiSyncTarget[]> {
     const manager = this.postgresService.getDataSource().manager
-    const repo = manager.getRepository(Dataset)
-    const datasets = await repo.find({
+    const datasets = await manager.getRepository(Dataset).find({
       where: { type: In([...WEBAPI_SOURCE_DATASET_TYPES]), fhirDatasetId: IsNull() },
     })
-    const datamarts = await this.listDatamarts(repo)
     const targets: WebApiSyncTarget[] = []
-    for (const dataset of [...datasets, ...datamarts]) {
+    for (const dataset of datasets) {
       const detail = await manager.getRepository(DatasetDetail).findOne({ where: { datasetId: dataset.id } })
       targets.push({
         dataset,
         detail: detail ?? ({ name: dataset.id } as DatasetDetail),
         credentials: getDbCredentialsByCode(dataset.databaseCode),
-        startCacheBuild: !datamarts.includes(dataset),
+        startCacheBuild: !isWebApiDatamart(dataset),
       })
     }
     return targets
-  }
-
-  private async listDatamarts(repo: Repository<Dataset>): Promise<Dataset[]> {
-    const children = await repo.find({
-      where: { type: 'omop', sourceDatasetId: Not(IsNull()), fhirDatasetId: IsNull() },
-    })
-    if (children.length === 0) return []
-    const parents = await repo.find({ where: { id: In([...new Set(children.map((c) => c.sourceDatasetId))]) } })
-    const parentById = new Map(parents.map((p) => [p.id, p]))
-    return children.filter((c) => isWebApiDatamart(c, parentById.get(c.sourceDatasetId)))
   }
 }

@@ -10,13 +10,15 @@
 // without a redeploy, for when that passthrough is fixed.
 // A WebAPI data mart is its own WebAPI source, backed by its own trex cache, so
 // it runs through trex and writes into its registered resultsSchemaName verbatim.
-// Its type is omop; the effective webapi type must never reach the source branch,
-// which would compute on the parent's database.
+// It must never be treated as a webapi dataset: the source branch would compute on
+// the parent's database.
 // webapi Databricks datasets run on the cache (Achilles on the warehouse takes
 // tens of minutes), writing the registered resultsSchemaName in the cache
 // catalog. Move "databricks" to SOURCE_DIALECTS to run them on the source.
 // Any other dataset runs through trex unless the caller explicitly asks for the
 // source connection.
+import { WEBAPI_DATAMART_DATASET_TYPE } from "../../../_shared/dataset-types.ts";
+
 const SOURCE_DIALECTS = new Set(["postgres", "bigquery"]);
 
 /** webapi dialects whose DC runs on the cache, writing the registered results schema. */
@@ -41,13 +43,10 @@ export interface DcTargetDataset {
   type?: string;
   dialect?: string;
   resultsSchemaName?: string;
-  // Portal flag: the row is registered as a WebAPI source in its own right.
-  ownsWebApiSource?: boolean;
 }
 
-/** An omop row registered as its own WebAPI source: a data mart of a webapi dataset. */
 function isWebApiDatamart(dataset: DcTargetDataset): boolean {
-  return dataset.type === "omop" && dataset.ownsWebApiSource === true;
+  return dataset.type === WEBAPI_DATAMART_DATASET_TYPE;
 }
 
 function requireResultsSchema(dataset: DcTargetDataset, label: string): string {
@@ -70,6 +69,13 @@ export function resolveDcTarget(
   requestedUseSourceConnection?: boolean,
   directDialectsUseTrex = false,
 ): { useSourceConnection: boolean; resultsSchema: string | null } {
+  if (isWebApiDatamart(dataset)) {
+    // The caller's connection choice is ignored: only trex holds the data mart's cache.
+    return {
+      useSourceConnection: false,
+      resultsSchema: requireResultsSchema(dataset, "data mart"),
+    };
+  }
   const dialect = dataset.dialect?.toLowerCase() ?? "";
   // A dialect trex cannot reach still runs on the source -- unless the Prefect
   // switch has been set, which puts it back on the passthrough everywhere.
@@ -77,13 +83,6 @@ export function resolveDcTarget(
   const onCache = CACHE_DIALECTS.has(dialect);
   const gated = dataset.type === "webapi" &&
     (SOURCE_DIALECTS.has(dialect) || onCache || directOnly);
-  if (!gated && isWebApiDatamart(dataset)) {
-    // The caller's connection choice is ignored: only trex holds the data mart's cache.
-    return {
-      useSourceConnection: false,
-      resultsSchema: requireResultsSchema(dataset, "data mart"),
-    };
-  }
   if (!gated) {
     // Precedence: an explicit request from the caller wins; otherwise dialects
     // that trex cannot reach default to the source connection, unless the

@@ -175,8 +175,9 @@ describe('Dataset.applyCacheIdDefault', () => {
 })
 
 describe('ownsWebApiSource', () => {
-  it('is true for webapi and hana__omop datasets', () => {
+  it('is true for webapi, hana__omop and data mart datasets', () => {
     assertEquals(ownsWebApiSource({ type: 'webapi' }), true)
+    assertEquals(ownsWebApiSource({ type: 'webapi_datamart' }), true)
     assertEquals(ownsWebApiSource({ type: 'hana__omop', fhirDatasetId: null }), true)
   })
 
@@ -195,20 +196,12 @@ describe('ownsWebApiSource', () => {
 describe('data mart predicate — shared case list', () => {
   for (const c of DATAMART_CASES) {
     it(`${c.name}: isWebApiDatamart=${c.isDatamart}, ownsWebApiSource=${c.ownsWebApiSource}`, () => {
-      assertEquals(isWebApiDatamart(c.dataset, c.parent), c.isDatamart)
-      assertEquals(ownsWebApiSource(c.dataset, c.parent), c.ownsWebApiSource)
+      assertEquals(isWebApiDatamart(c.dataset), c.isDatamart)
+      assertEquals(ownsWebApiSource(c.dataset), c.ownsWebApiSource)
     })
   }
 
-  it('a data mart read without its parent does not own a source', () => {
-    assertEquals(ownsWebApiSource({ type: 'omop' }, null), false)
-  })
-
   it('a FHIR-backed data mart does not own a source', () => {
-    assertEquals(ownsWebApiSource({ type: 'omop', fhirDatasetId: 'fhir-1' }, { type: 'webapi' }), false)
-  })
-
-  it('a webapi child of a webapi row is not a data mart', () => {
-    assertEquals(isWebApiDatamart({ type: 'webapi' }, { type: 'webapi' }), false)
+    assertEquals(ownsWebApiSource({ type: 'webapi_datamart', fhirDatasetId: 'fhir-1' }), false)
   })
 })

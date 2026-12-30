@@ -1,3 +1,4 @@
+import { WEBAPI_DATAMART_DATASET_TYPE } from "../_shared/dataset-types.ts";
 import { NO_CDM_RESPONSE } from "../_shared/no-cdm.ts";
 import express, { NextFunction, Request, Response } from "npm:express";
 import { Buffer } from "node:buffer";
@@ -10,7 +11,6 @@ import { FhirGatewayAPI } from "./api/FhirGatewayAPI.ts";
 import { JobPluginsAPI } from "./api/JobpluginsAPI.ts";
 import { PortalAPI } from "./api/PortalAPI.ts";
 import {
-  CacheDatasetType,
   CDMSchemaTypes,
   DbDialect,
   NON_WEBAPI_DATASET_TYPES,
@@ -458,7 +458,8 @@ export class DatasetRouter {
           vocabSchemaName: newSchemaName,
           resultsSchemaName,
           timestamp: new Date(),
-          type: CacheDatasetType.OMOP,
+          // Deliberately not the requested `omop`: services recognise a data mart by this type.
+          type: WEBAPI_DATAMART_DATASET_TYPE,
           flowParameters: snapshotCopyConfig
             ? { snapshotCopyConfig }
             : undefined,

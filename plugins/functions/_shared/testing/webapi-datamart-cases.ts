@@ -1,10 +1,7 @@
 /**
- * The one case list every "is this row a WebAPI data mart?" check is tested
- * against. The check is implemented in several services (portal, its WebAPI
- * resync loader, the idp migration SQL, usermgmt, jobplugins, analytics-svc),
- * and they must agree row for row.
- *
- * A data mart is an `omop` row whose source_dataset_id names a `webapi` row.
+ * Shared dataset rows for tests of code that treats WebAPI data marts differently.
+ * A data mart is a row of type `webapi_datamart`, whatever its parent is; the
+ * cases include parents so a test can show the parent does not change the answer.
  */
 export interface DatamartCaseRow {
   id: string;
@@ -19,8 +16,6 @@ export interface DatamartCase {
   parent: DatamartCaseRow | null;
   isDatamart: boolean;
   ownsWebApiSource: boolean;
-  // The dataset type the researcher role is built for.
-  roleType: string;
 }
 
 const WEBAPI_PARENT: DatamartCaseRow = { id: "parent-webapi", type: "webapi", sourceDatasetId: null };
@@ -29,11 +24,10 @@ const SOURCE_PARENT: DatamartCaseRow = { id: "parent-source", type: "source", so
 export const DATAMART_CASES: DatamartCase[] = [
   {
     name: "data mart under a webapi parent",
-    dataset: { id: "datamart", type: "omop", sourceDatasetId: WEBAPI_PARENT.id },
+    dataset: { id: "datamart", type: "webapi_datamart", sourceDatasetId: WEBAPI_PARENT.id },
     parent: WEBAPI_PARENT,
     isDatamart: true,
     ownsWebApiSource: true,
-    roleType: "webapi",
   },
   {
     name: "legacy child of a source parent",
@@ -41,7 +35,6 @@ export const DATAMART_CASES: DatamartCase[] = [
     parent: SOURCE_PARENT,
     isDatamart: false,
     ownsWebApiSource: false,
-    roleType: "omop",
   },
   {
     name: "webapi row",
@@ -49,14 +42,19 @@ export const DATAMART_CASES: DatamartCase[] = [
     parent: null,
     isDatamart: false,
     ownsWebApiSource: true,
-    roleType: "webapi",
   },
   {
-    name: "orphan whose parent row is gone",
-    dataset: { id: "orphan", type: "omop", sourceDatasetId: "deleted-parent" },
+    name: "data mart whose parent row is gone",
+    dataset: { id: "orphan", type: "webapi_datamart", sourceDatasetId: "deleted-parent" },
     parent: null,
+    isDatamart: true,
+    ownsWebApiSource: true,
+  },
+  {
+    name: "omop child of a webapi parent",
+    dataset: { id: "omop-child", type: "omop", sourceDatasetId: WEBAPI_PARENT.id },
+    parent: WEBAPI_PARENT,
     isDatamart: false,
     ownsWebApiSource: false,
-    roleType: "omop",
   },
 ];

@@ -1,4 +1,4 @@
-import { HttpException, Injectable, SCOPE } from "@danet/core";
+import { BadRequestException, HttpException, Injectable, SCOPE } from "@danet/core";
 import { EntityManager, In } from "npm:typeorm";
 import { v4 as uuidv4 } from "uuid";
 import { CDM_SCHEMA_OPTION } from "../../common/const.ts";
@@ -54,6 +54,15 @@ const SWAP_TO = {
 
 export const DATASET_NAME_MAX_LENGTH = 50;
 export const DATASET_SUMMARY_MAX_LENGTH = 200;
+
+// The transaction runner turns everything but a BadRequestException into a 500,
+// and Danet's BadRequestException takes no message of its own.
+class RejectedChange extends BadRequestException {
+  constructor(message: string) {
+    super();
+    this.message = message;
+  }
+}
 
 // Danet's @Body() ignores class-validator, so the DatasetDetailDto limits are
 // enforced here: trim name and summary, then reject values over the limit.
@@ -291,7 +300,6 @@ export class DatasetCommandService {
   async offboardDataset(id: string) {
     const dataset = await this.datasetRepo.getDataset(id);
     const tokenDatasetCode = dataset?.tokenDatasetCode;
-    const parent = await this.getParentDataset(dataset);
 
     const deleteDatasetFn = async (entityMgr: EntityManager, id: string) => {
       const result = await entityMgr.getRepository(Dataset).delete(id);
@@ -306,20 +314,7 @@ export class DatasetCommandService {
     const result = await this.transactionRunner.run(deleteDatasetFn, id);
 
     const authToken = this.requestContextService.getOriginalToken();
-    // An omop row whose parent row is gone cannot be told apart from a data mart,
-    // so its WebAPI source is removed too. Removing a source that was never
-    // registered is a no-op.
-    const orphanedChild =
-      !!dataset &&
-      dataset.type === "omop" &&
-      !dataset.fhirDatasetId &&
-      !!dataset.sourceDatasetId &&
-      !parent;
-    if (
-      authToken &&
-      dataset &&
-      (ownsWebApiSource(dataset, parent) || orphanedChild)
-    ) {
+    if (authToken && dataset && ownsWebApiSource(dataset)) {
       this.webApiSourceService
         .deleteSourceForDataset(id, authToken)
         .catch((err) =>
@@ -597,6 +592,13 @@ export class DatasetCommandService {
         throw new HttpException(
           400,
           `Dataset with id ${sourceDatasetId} not found`,
+        );
+      }
+
+      // Without this type no service would treat the copy as a data mart.
+      if (sourceDataset.type === "webapi" && !isWebApiDatamart({ type: newType })) {
+        throw new RejectedChange(
+          "A data mart of a WebAPI dataset must have the type webapi_datamart",
         );
       }
 
@@ -893,8 +895,7 @@ export class DatasetCommandService {
 
     // syncDatasetToWebApi skips anything that owns no WebAPI source; report
     // that back rather than letting a no-op look like a repair.
-    const parent = await this.getParentDataset(dataset);
-    const synced = ownsWebApiSource(dataset, parent);
+    const synced = ownsWebApiSource(dataset);
 
     await this.syncDatasetToWebApi(
       {
@@ -907,7 +908,6 @@ export class DatasetCommandService {
         cacheId: dataset.cacheId ?? null,
         type: dataset.type,
         fhirDatasetId: dataset.fhirDatasetId ?? null,
-        sourceDatasetId: dataset.sourceDatasetId ?? null,
       },
       detail,
     );
@@ -915,12 +915,12 @@ export class DatasetCommandService {
     // A data mart is created without a researcher role that grants its WebAPI
     // source; ensure it here, as with the role of a webapi dataset. A role
     // failure does not undo the registered source.
-    if (isWebApiDatamart(dataset, parent) && dataset.tokenDatasetCode) {
+    if (isWebApiDatamart(dataset) && dataset.tokenDatasetCode) {
       try {
         await this.userMgmtService.ensureDatasetRole(
           dataset.id,
           dataset.tokenDatasetCode,
-          "webapi",
+          dataset.type,
         );
       } catch (err) {
         this.logger.error(
@@ -956,6 +956,20 @@ export class DatasetCommandService {
     if (!currDataset) {
       throw new HttpException(400, `Dataset with id ${datasetId} not found`);
     }
+
+    // Services recognise a data mart only by its type. Changing it (null and ""
+    // included), for example from a page loaded before an upgrade, would let
+    // cohort writes reach the parent's database.
+    if (
+      type !== undefined &&
+      type !== currDataset.type &&
+      (isWebApiDatamart(currDataset) || isWebApiDatamart({ type }))
+    ) {
+      throw new RejectedChange(
+        "The dataset type cannot be changed. Reload the page and try again.",
+      );
+    }
+
     const dataset: Partial<Dataset> = {
       ...currDataset,
       tokenDatasetCode,
@@ -1438,13 +1452,11 @@ export class DatasetCommandService {
       cacheId: string | null;
       type?: string;
       fhirDatasetId: string | null;
-      sourceDatasetId?: string | null;
     },
     detail: DatasetDetail | { name: string },
     options: Pick<SyncSourceOptions, "startCacheOnSourceError"> = {},
   ): Promise<void> {
-    const parent = await this.getParentDataset(datasetInfo);
-    if (!ownsWebApiSource(datasetInfo, parent)) {
+    if (!ownsWebApiSource(datasetInfo)) {
       this.logger.info(
         `Skipping WebAPI sync for dataset ${datasetInfo.id} (type=${datasetInfo.type})`,
       );
@@ -1485,7 +1497,7 @@ export class DatasetCommandService {
         detailEntity,
         dbCredentials,
         authToken,
-        { ...options, startCacheBuild: !isWebApiDatamart(datasetInfo, parent) },
+        { ...options, startCacheBuild: !isWebApiDatamart(datasetInfo) },
       );
     } catch (err) {
       this.logger.error(`WebAPI sync failed for ${datasetInfo.id}: ${err}`);
@@ -1493,10 +1505,4 @@ export class DatasetCommandService {
     }
   }
 
-  private async getParentDataset(
-    dataset?: { sourceDatasetId?: string | null } | null,
-  ): Promise<Dataset | null> {
-    if (!dataset?.sourceDatasetId) return null;
-    return (await this.datasetRepo.getDataset(dataset.sourceDatasetId)) ?? null;
-  }
 }

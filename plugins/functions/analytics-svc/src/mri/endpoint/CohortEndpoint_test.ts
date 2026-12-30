@@ -1,7 +1,6 @@
 import * as assert from "@std/assert";
 import { QueryObject as qo } from "@alp/alp-base-utils";
-import { CohortEndpoint, isWebApiDatamart } from "./CohortEndpoint.ts";
-import { DATAMART_CASES } from "../../../../_shared/testing/webapi-datamart-cases.ts";
+import { CohortEndpoint } from "./CohortEndpoint.ts";
 import type { CohortDefinitionTableType } from "../../types.ts";
 import {
     translateHanaToDuckdb,
@@ -178,35 +177,20 @@ const createRecordingQuery = (queryString: string, ran: string[]) => {
 
 const INSERT_COHORT = "INSERT INTO $$COHORT_SCHEMA$$.COHORT VALUES (1)";
 
-const createTrexEndpoint = (isDatamart: boolean) =>
+const createTrexEndpoint = (datasetType: string) =>
     // deno-lint-ignore no-explicit-any
     new (CohortEndpoint as any)(
         new TrexConnection(),
         SCHEMA,
         "postgresql",
         "db-code",
-        "omop",
-        "PARENT_RESULTS",
-        isDatamart
+        datasetType,
+        "PARENT_RESULTS"
     );
-
-for (const c of DATAMART_CASES) {
-    Deno.test(`isWebApiDatamart: ${c.name} -> ${c.isDatamart}`, () => {
-        assert.assertEquals(
-            isWebApiDatamart(c.dataset.type, c.parent?.type),
-            c.isDatamart
-        );
-    });
-}
-
-Deno.test("isWebApiDatamart: a non-omop child of a webapi parent is not a data mart", () => {
-    assert.assertEquals(isWebApiDatamart("source", "webapi"), false);
-    assert.assertEquals(isWebApiDatamart("webapi", "webapi"), false);
-});
 
 Deno.test("a write on a data mart runs only against its own cache, never the parent's database", async () => {
     const ran: string[] = [];
-    const endpoint = createTrexEndpoint(true);
+    const endpoint = createTrexEndpoint("webapi_datamart");
 
     await endpoint.executeCohortQuery(
         createRecordingQuery(INSERT_COHORT, ran),
@@ -219,7 +203,7 @@ Deno.test("a write on a data mart runs only against its own cache, never the par
 
 Deno.test("a write on a non-data-mart dataset is also cloned to the source database", async () => {
     const ran: string[] = [];
-    const endpoint = createTrexEndpoint(false);
+    const endpoint = createTrexEndpoint("omop");
 
     await endpoint.executeCohortQuery(
         createRecordingQuery(INSERT_COHORT, ran),

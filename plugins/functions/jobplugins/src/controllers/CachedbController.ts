@@ -3,6 +3,7 @@ import { param, validationResult } from "express-validator";
 import { validateCreateCachedbFileFlowRunDto } from "../middlewares/CachedbValidatorMiddlewares.ts";
 import { CachedbService } from "../services/CachedbService.ts";
 import { PortalServerAPI } from "../api/PortalServerAPI.ts";
+import { WEBAPI_DATAMART_DATASET_TYPE } from "../../../_shared/dataset-types.ts";
 import { getSnapshotConfigError } from "../../../_shared/webapi-datamart-config.ts";
 import { resolveCacheWriteTarget } from "../utils/cacheWriteTarget.ts";
 
@@ -94,9 +95,7 @@ export class CachedbController {
       // Atlas, Data Characterization and Patient Analytics fill them, and a
       // rebuild must keep what they wrote.
       const resultsStructureOnly =
-        !!cacheDataset &&
-        cacheDataset.id !== dataset.id &&
-        dataset.type === "webapi";
+        cacheDataset?.type === WEBAPI_DATAMART_DATASET_TYPE;
 
       const configError = resultsStructureOnly
         ? getSnapshotConfigError(params.snapshotCopyConfig)
