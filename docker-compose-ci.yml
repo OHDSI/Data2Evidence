@@ -33,7 +33,7 @@ services:
       # copy at /usr/src/bundled-plugins/... (the `-d ./plugins/functions` checkout
       # mount is not what gets seeded), so without this overlay the unpatched
       # (Age-default) config is used. Single-file bind mount over the bundled seed.
-      - ./plugins/functions/mri-pg-config/src/db/seeds/03_Config.ts:/usr/src/bundled-plugins/d2e-functions/mri-pg-config/src/db/seeds/03_Config.ts
+      - ./plugins/analyze_functions/mri-pg-config/src/db/seeds/03_Config.ts:/usr/src/bundled-plugins/analyze/mri-pg-config/src/db/seeds/03_Config.ts
 
   # Logto's connector exchanges the auth code at the host mock's token endpoint.
   alp-logto:
