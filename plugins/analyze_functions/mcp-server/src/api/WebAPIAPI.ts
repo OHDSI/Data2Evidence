@@ -13,7 +13,7 @@ export class WebAPIAPI {
     this.token = "bearer";
     this.datasetId = "id";
     // @ts-ignore To ignore Cannot find name 'Trex'
-    this.channel = Trex.tokioChannel("d2e-functions/d2e-webapi");
+    this.channel = Trex.tokioChannel("analyze/d2e-webapi");
     this.baseURL = env.SERVICE_ROUTES["d2e-webapi"];
   }
 

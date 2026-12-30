@@ -17,7 +17,7 @@ export const d2eWebapiRequest = async (
     payload: null | any,
     datasetId?: string
 ): Promise<any> => {
-    const d2eWebapi = Trex.tokioChannel("d2e-functions/d2e-webapi");
+    const d2eWebapi = Trex.tokioChannel("analyze/d2e-webapi");
     log.addRequestCorrelationID(req);
     const reqCorrelationId: string = envVarUtils.isTestEnv()
         ? "DUMMY_REQ_CORRELATION_ID"

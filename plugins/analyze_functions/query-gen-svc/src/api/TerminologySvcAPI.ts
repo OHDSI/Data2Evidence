@@ -23,9 +23,9 @@ export default class TerminologySvcAPI {
             throw new Error("d2e-webapi Svc URL is not configured!");
         }
         this.terminologysvcapi = Trex.tokioChannel(
-            "d2e-functions/terminology-svc"
+            "analyze/terminology-svc"
         );
-        this.d2eWebapi = Trex.tokioChannel("d2e-functions/d2e-webapi");
+        this.d2eWebapi = Trex.tokioChannel("analyze/d2e-webapi");
     }
 
     private async getRequestConfig(token: string, datasetId?: string) {

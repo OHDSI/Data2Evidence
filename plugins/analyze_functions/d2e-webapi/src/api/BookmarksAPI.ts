@@ -22,7 +22,7 @@ export class BookmarksAPI {
     }
 
     // @ts-ignore To ignore Cannot find name 'Trex'
-    this.bookmarkapi = Trex.tokioChannel("d2e-functions/bookmark-svc");
+    this.bookmarkapi = Trex.tokioChannel("analyze/bookmark-svc");
   }
 
   async getAllBookmarks(datasetId: string): Promise<IBookmarks> {

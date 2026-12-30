@@ -19,7 +19,7 @@ export class AnalyticsSvcAPI {
     }
     if (services.analytics) {
       this.baseURL = services.analytics + this.endpoint;
-      this.channel = Trex.tokioChannel("d2e-functions/analytics-svc");
+      this.channel = Trex.tokioChannel("analyze/analytics-svc");
       // this.httpsAgent = new https.Agent({
       //   rejectUnauthorized: true,
       //   // ca: env.GATEWAY_CA_CERT

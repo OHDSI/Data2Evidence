@@ -14,7 +14,7 @@ export abstract class BaseAPI {
 
   constructor(pluginName: string, routeKey: string) {
     // @ts-ignore Trex global injected at runtime
-    this.channel = Trex.tokioChannel(`d2e-functions/${pluginName}`);
+    this.channel = Trex.tokioChannel(`analyze/${pluginName}`);
     this.baseURL = env.SERVICE_ROUTES[routeKey];
   }
 

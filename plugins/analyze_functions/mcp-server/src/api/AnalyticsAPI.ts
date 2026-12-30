@@ -23,7 +23,7 @@ export class AnalyticsAPI {
     }
     this.baseURL = env.SERVICE_ROUTES.analytics;
     // @ts-ignore Trex global injected by the host runtime
-    this.channel = Trex.tokioChannel("d2e-functions/analytics-svc");
+    this.channel = Trex.tokioChannel("analyze/analytics-svc");
   }
 
   /**

@@ -17,7 +17,7 @@ export const terminologyRequest = async (
     payload: null | any
 ): Promise<any> => {
     const terminologySvcApi = Trex.tokioChannel(
-        "d2e-functions/terminology-svc"
+        "analyze/terminology-svc"
     );
     log.addRequestCorrelationID(req);
     const reqCorrelationId: string = envVarUtils.isTestEnv()

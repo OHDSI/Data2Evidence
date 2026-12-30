@@ -29,7 +29,7 @@ export class TerminologySvcAPI {
       throw new Error("No url is set for TerminologySvcAPI");
     }
     // @ts-ignore To ignore Cannot find name 'Trex'
-    this.terminologysvcapi = Trex.tokioChannel("d2e-functions/terminology-svc");
+    this.terminologysvcapi = Trex.tokioChannel("analyze/terminology-svc");
   }
 
   async getConceptSet(

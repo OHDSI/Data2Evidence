@@ -10,7 +10,7 @@ export async function generateQuery(
     payload,
     path: string = ""
 ): Promise<QuerySvcResultType> {
-    const queryGenSvcApi = Trex.tokioChannel("d2e-functions/query-gen-svc");
+    const queryGenSvcApi = Trex.tokioChannel("analyze/query-gen-svc");
     log.addRequestCorrelationID(req);
     let reqCorrelationId: string = "DUMMY_REQ_CORRELATION_ID";
 

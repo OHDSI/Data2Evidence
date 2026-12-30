@@ -34,7 +34,7 @@ export class AnalyticsSvcAPI {
     }
 
     // @ts-ignore To ignore Cannot find name 'Trex'
-    this.analyticsapi = Trex.tokioChannel("d2e-functions/analytics-svc");
+    this.analyticsapi = Trex.tokioChannel("analyze/analytics-svc");
   }
 
   async getCohortDefinition(

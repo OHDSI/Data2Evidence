@@ -24,7 +24,7 @@ export class AnalyticsApi {
     this.jwt = this.requestContextService.getOriginalToken() || "";
     if (services.analytics) {
       this.url = services.analytics;
-      this.channel = Trex.tokioChannel("d2e-functions/analytics-svc");
+      this.channel = Trex.tokioChannel("analyze/analytics-svc");
       // this.httpsAgent = new Agent({
       //   rejectUnauthorized: true,
       //   ca: env.SSL_CA_CERT
