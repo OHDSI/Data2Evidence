@@ -3,6 +3,10 @@
  * the portal's idle timeout never fires while a user sits in Atlas. Shares the
  * portal's activity key so activity in either app counts for both, warns before
  * the timeout, then logs out through the portal.
+ *
+ * Once the server refuses the refresh token, asks the user to sign in again in place
+ * of Atlas3's expiry dialog, whose extend cannot work and whose logout keeps the D2E
+ * session.
  */
 (function () {
   "use strict";
@@ -21,6 +25,73 @@
   // Registered before Atlas3's own unsaved-changes prompts (e.g. Cohort Builder), which would hold the idle logout.
   window.addEventListener("beforeunload", function (e) {
     if (forcedLogout) e.stopImmediatePropagation();
+  });
+
+  // A portal tab timing out at the same moment clears localStorage before this tab's logout reads it.
+  function keepLogoutHint() {
+    try {
+      var hint = localStorage.getItem("atlas_id_token");
+      if (hint) sessionStorage.setItem(LOGOUT_HINT_KEY, hint);
+    } catch (e) { /* ignore */ }
+  }
+
+  // Mirrors the portal's ui-react Dialog (size "s") so both apps show the same warning.
+  var FONT = "'IBM Plex Sans Variable', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  var BUTTON = "flex:1;height:36px;padding:0 16px;border-radius:8px;font:500 14px/normal " + FONT + ";cursor:pointer;";
+  var PRIMARY = BUTTON + "border:0;background:#000080;color:#FAF8F8;box-shadow:0 3px 1px -2px rgba(0,0,0,.2),0 2px 2px 0 rgba(0,0,0,.14),0 1px 5px 0 rgba(0,0,0,.12)";
+  var SECONDARY = BUTTON + "border:1px solid rgba(0,0,128,.5);background:transparent;color:#000080";
+  var CLOSE = '<button type="button" data-close aria-label="Close" style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:5px;border:0;border-radius:50%;background:transparent;color:#000080;cursor:pointer">' +
+    '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>';
+
+  function renderDialog(id, title, message, close, buttons) {
+    var overlay = document.createElement("div");
+    overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:32px;background:rgba(0,0,0,.4)";
+    overlay.innerHTML =
+      '<div role="dialog" aria-modal="true" aria-labelledby="' + id + '-title" aria-describedby="' + id + '-message" style="display:flex;flex-direction:column;width:100%;max-width:540px;border-radius:16px;background:#fff;font-family:' + FONT + ';box-shadow:0 8px 10px -5px rgba(0,0,0,.2),0 16px 24px 2px rgba(0,0,0,.14),0 6px 30px 5px rgba(0,0,0,.12)">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:24px 24px 12px">' +
+      '<h2 id="' + id + '-title" style="margin:0;font-size:18px;font-weight:600;line-height:1.2;color:#000080">' + title + "</h2>" + (close ? CLOSE : "") + "</div>" +
+      '<div id="' + id + '-message" style="padding:24px;font-size:16px;line-height:1.5;color:#000">' + message + "</div>" +
+      '<div style="display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:16px 24px;border-top:1px solid #DEDCDA">' + buttons + "</div></div>";
+    return overlay;
+  }
+
+  var ENDED_KEY = "d2e.session.ended";
+  var ended = null;
+  var hideIdleWarning = function () {};
+
+  function sessionEnded() {
+    if (ended) return;
+    if (!document.body) return document.addEventListener("DOMContentLoaded", sessionEnded);
+    hideIdleWarning();
+    // Atlas3 opens its own expiry dialog a few minutes later, in its Vuetify overlay layer.
+    var style = document.createElement("style");
+    style.textContent = ".v-overlay-container { display: none !important; }";
+    document.head.appendChild(style);
+    ended = renderDialog("d2e-ended", "Your session has expired", "For your security, please sign in again.", false,
+      '<button type="button" data-sign-in style="' + PRIMARY + '">Sign in again</button>');
+    var signIn = ended.querySelector("[data-sign-in]");
+    signIn.addEventListener("click", function () {
+      // Signed in again in another tab: the logout would end that new session too.
+      if (localStorage.getItem(REFRESH_TOKEN_KEY)) return location.reload();
+      keepLogoutHint();
+      location.assign(LOGOUT_URL);
+    });
+    // Nothing to return to: the session cannot be renewed.
+    ended.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" || e.key === "Tab") e.preventDefault();
+    });
+    document.addEventListener("focusin", function (e) {
+      if (!ended.contains(e.target)) signIn.focus();
+    });
+    document.body.appendChild(ended);
+    signIn.focus();
+  }
+
+  window.addEventListener("d2e:session-ended", sessionEnded);
+  window.addEventListener("storage", function (e) {
+    if (e.key === ENDED_KEY && e.newValue) sessionEnded();
+    // The ended session's refresh token was removed, so a new one means a sign-in elsewhere.
+    else if (ended && e.key === REFRESH_TOKEN_KEY && e.newValue) location.reload();
   });
 
   function readLast() {
@@ -57,14 +128,6 @@
     var stay = null;
     var restoreFocus = null;
     var expired = false;
-
-    // A portal tab timing out at the same moment clears localStorage before this tab's logout reads it.
-    function keepLogoutHint() {
-      try {
-        var hint = localStorage.getItem("atlas_id_token");
-        if (hint) sessionStorage.setItem(LOGOUT_HINT_KEY, hint);
-      } catch (e) { /* ignore */ }
-    }
 
     function expire() {
       if (expired) return;
@@ -103,10 +166,7 @@
       if (restoreFocus && restoreFocus.focus && document.contains(restoreFocus)) restoreFocus.focus();
       restoreFocus = null;
     }
-
-    // Mirrors the portal's ui-react Dialog (size "s") so both apps show the same warning.
-    var FONT = "'IBM Plex Sans Variable', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    var BUTTON = "flex:1;height:36px;padding:0 16px;border-radius:8px;font:500 14px/normal " + FONT + ";cursor:pointer;";
+    hideIdleWarning = hide;
 
     function trapFocus(e) {
       if (e.key === "Escape") {
@@ -128,21 +188,12 @@
     }
 
     function show() {
-      if (dialog) return;
+      if (dialog || ended) return;
       restoreFocus = document.activeElement;
-      dialog = document.createElement("div");
-      dialog.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:32px;background:rgba(0,0,0,.4)";
-      dialog.innerHTML =
-        '<div role="dialog" aria-modal="true" aria-labelledby="d2e-idle-title" aria-describedby="d2e-idle-message" style="display:flex;flex-direction:column;width:100%;max-width:540px;border-radius:16px;background:#fff;font-family:' + FONT + ';box-shadow:0 8px 10px -5px rgba(0,0,0,.2),0 16px 24px 2px rgba(0,0,0,.14),0 6px 30px 5px rgba(0,0,0,.12)">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:24px 24px 12px">' +
-        '<h2 id="d2e-idle-title" style="margin:0;font-size:18px;font-weight:600;line-height:1.2;color:#000080">Your session is about to expire</h2>' +
-        '<button type="button" data-close aria-label="Close" style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:5px;border:0;border-radius:50%;background:transparent;color:#000080;cursor:pointer">' +
-        '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button></div>' +
-        '<div id="d2e-idle-message" style="padding:24px;font-size:16px;line-height:1.5;color:#000">You have been inactive for a while. For your security, you will be logged out in <span data-countdown></span>.</div>' +
-        '<div style="display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:16px 24px;border-top:1px solid #DEDCDA">' +
-        '<button type="button" data-logout style="' + BUTTON + 'border:1px solid rgba(0,0,128,.5);background:transparent;color:#000080">Log out</button>' +
-        '<button type="button" data-stay style="' + BUTTON + 'border:0;background:#000080;color:#FAF8F8;box-shadow:0 3px 1px -2px rgba(0,0,0,.2),0 2px 2px 0 rgba(0,0,0,.14),0 1px 5px 0 rgba(0,0,0,.12)">Stay logged in</button>' +
-        "</div></div>";
+      dialog = renderDialog("d2e-idle", "Your session is about to expire",
+        "You have been inactive for a while. For your security, you will be logged out in <span data-countdown></span>.", true,
+        '<button type="button" data-logout style="' + SECONDARY + '">Log out</button>' +
+        '<button type="button" data-stay style="' + PRIMARY + '">Stay logged in</button>');
       countdown = dialog.querySelector("[data-countdown]");
       stay = dialog.querySelector("[data-stay]");
       dialog.querySelector("[data-logout]").addEventListener("click", function () {
@@ -166,6 +217,7 @@
       if (remaining <= 0) return expire();
       if (remaining > warningMs) return hide();
       show();
+      if (!dialog) return;
       var s = Math.ceil(remaining / 1000);
       countdown.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
     }
