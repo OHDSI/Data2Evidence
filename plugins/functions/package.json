@@ -27,11 +27,6 @@
           "env": "jobplugins-init"
         },
         {
-          "function": "/mri-pg-config",
-          "imports": "/mri-pg-config/deno.json",
-          "env": "mri-pg-config"
-        },
-        {
           "function": "/files-manager-init",
           "imports": "/files-manager-init/deno.json",
           "env": "files-manager"
@@ -64,11 +59,6 @@
           "function": "/supabase-storage-init",
           "imports": "/supabase-storage-init/deno.json",
           "env": "supabase-storage"
-        },
-        {
-          "function": "/analytics-svc-init",
-          "imports": "/analytics-svc-init/deno.json",
-          "env": "analytics-svc-init"
         }
       ],
       "api": [
@@ -97,12 +87,6 @@
           "env": "dataset"
         },
         {
-          "source": "/analytics-svc/api/services/query",
-          "function": "/query-gen-svc",
-          "imports": "/query-gen-svc/deno.json",
-          "env": "query-gen-svc"
-        },
-        {
           "source": "/system-portal",
           "function": "/portal",
           "imports": "/portal/deno.json",
@@ -119,72 +103,6 @@
           "function": "/code-suggestion",
           "imports": "/code-suggestion/deno.json",
           "env": "code-suggestion"
-        },
-        {
-          "source": "/mcp",
-          "function": "/mcp-server",
-          "imports": "/mcp-server/deno.json",
-          "env": "mcp-server"
-        },
-        {
-          "source": "/analytics-svc/api/services/bookmark",
-          "function": "/bookmark-svc",
-          "imports": "/bookmark-svc/deno.json",
-          "env": "bookmark-svc"
-        },
-        {
-          "source": "/analytics-svc/api/services/public",
-          "function": "/analytics-svc",
-          "imports": "/analytics-svc/deno.json",
-          "env": "analytics-svc"
-        },
-        {
-          "source": "/analytics-svc/api/services",
-          "function": "/analytics-svc",
-          "imports": "/analytics-svc/deno.json",
-          "env": "analytics-svc"
-        },
-        {
-          "source": "/analytics-svc/pa/services",
-          "function": "/analytics-svc",
-          "imports": "/analytics-svc/deno.json",
-          "env": "analytics-svc"
-        },
-        {
-          "source": "/analytics-svc/pa/config",
-          "function": "/mri-pa-config",
-          "imports": "/mri-pa-config/deno.json",
-          "env": "mri-pa-config"
-        },
-        {
-          "source": "/terminology",
-          "function": "/terminology-svc",
-          "imports": "/terminology-svc/deno.json",
-          "env": "terminology-svc"
-        },
-        {
-          "source": "/pa-config-svc",
-          "function": "/mri-pa-config",
-          "imports": "/mri-pa-config/deno.json",
-          "env": "mri-pa-config"
-        },
-        {
-          "source": "/hc/hph/cdw/services",
-          "function": "/cdw-svc",
-          "imports": "/cdw-svc/deno.json",
-          "env": "cdw-svc"
-        },
-        {
-          "source": "/hc/hph/cdw/config/services",
-          "function": "/cdw-svc",
-          "imports": "/cdw-svc/deno.json",
-          "env": "cdw-svc"
-        },
-        {
-          "source": "/hc/hph/config/services",
-          "function": "/cdw-svc",
-          "imports": "/cdw-svc/deno.json",
-          "env": "cdw-svc"
         },
         {
           "source": "/index*",
@@ -230,12 +148,6 @@
           "env": "demo",
           "imports": "/demo/deno.json",
           "workerTimeoutMs": 10800000
-        },
-        {
-          "source": "/d2e-webapi",
-          "function": "/d2e-webapi",
-          "env": "d2e-webapi",
-          "imports": "/d2e-webapi/deno.json"
         },
         {
           "source": "/strategus",
@@ -290,43 +202,6 @@
         },
         "parquet-export": {
           "SQL_QUERY_TEMPLATES": "${SQL_QUERY_TEMPLATES:-}"
-        },
-        "analytics-svc": {
-          "ALP_GATEWAY_OAUTH__URL": "http://${PROJECT_NAME:-d2e}-trex.${TLS__INTERNAL__DOMAIN:-d2e.local}:33001/oauth/token",
-          "ALP__SYSTEM_ID": "${ALP__SYSTEM_ID:-alp-research}",
-          "ANALYTICS_SVC__PORT": 41102,
-          "SQL_RETURN_ON": "true",
-          "LOCAL_DEBUG": "false",
-          "USE_EXTENSION_FOR_COHORT_CREATION": "false",
-          "isTestEnv": "${isTestEnv}",
-          "local": "${local}",
-          "TESTSCHEMA": "${TESTSCHEMA}",
-          "ANALYTICS_PATIENT_LIST_BATCH_SIZE": "${ANALYTICS_PATIENT_LIST_BATCH_SIZE:-1000}",
-          "ANALYTICS_STREAMING_CHUNK_SIZE_BY_DIALECT": "${ANALYTICS_STREAMING_CHUNK_SIZE_BY_DIALECT:-{\"hana\": 10000}}",
-          "IS_AUDIT_LOG_ENABLED": "${IS_AUDIT_LOG_ENABLED:-false}",
-          "IS_CDM_SQL_AUDIT_LOG_ENABLED": "${IS_CDM_SQL_AUDIT_LOG_ENABLED:-false}",
-          "AUDIT_LOG_TO_CONSOLE": "${AUDIT_LOG_TO_CONSOLE:-false}",
-          "ANALYTICS_HANA_STREAMING_ENABLED": "${ANALYTICS_HANA_STREAMING_ENABLED:-false}",
-          "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
-          "PG_SCHEMA": "analytics",
-          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}",
-          "COHORT_CACHE_TTL_HOURS": "${COHORT_CACHE_TTL_HOURS:-24}"
-        },
-        "mri-pg-config": {
-          "PG_ADMIN_PASSWORD": "${PG_ADMIN_PASSWORD}",
-          "PG_ADMIN_USER": "${PG_ADMIN_USER:-alp_pg_admin_user}",
-          "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
-          "PG_SCHEMA": "cdw_config",
-          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}"
-        },
-        "query-gen-svc": {
-          "SQL_RETURN_ON": "true",
-          "isTestEnv": "${isTestEnv}",
-          "TESTSCHEMA": "${TESTSCHEMA}",
-          "NOT_EQ_CHECK_FILTERCARDS": "${NOT_EQ_CHECK_FILTERCARDS:-true}",
-          "USE_LIKE_SEARCH": "${USE_LIKE_SEARCH:-false}",
-          "OMOP_RELATIONSHIPS_FOR_DESCENDANTS": "${OMOP_RELATIONSHIPS_FOR_DESCENDANTS}",
-          "HANA_HINT": "${HANA_HINT:-USE_HEX_PLAN}"
         },
         "alp-usermgmt": {
           "ALP__SYSTEM_NAME": "${ALP__SYSTEM_NAME:-Research System}",
@@ -398,33 +273,6 @@
           "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
           "PG_SCHEMA": "storage"
         },
-        "bookmark-svc": {
-          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}",
-          "PG_PASSWORD": "${PG_WRITE_PASSWORD}"
-        },
-        "mri-pa-config": {
-          "PG_ADMIN_PASSWORD": "${PG_ADMIN_PASSWORD}",
-          "PG_ADMIN_USER": "${PG_ADMIN_USER:-alp_pg_admin_user}",
-          "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
-          "PG_SCHEMA": "cdw_config",
-          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}"
-        },
-        "cdw-svc": {
-          "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
-          "PG_SCHEMA": "cdw_config",
-          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}",
-          "PORT": 41114,
-          "PG__MAX_POOL": "10",
-          "isTestEnv": "${isTestEnv}"
-        },
-        "analytics-svc-init": {
-          "PG_ADMIN_PASSWORD": "${PG_ADMIN_PASSWORD}",
-          "PG_ADMIN_USER": "${PG_ADMIN_USER:-alp_pg_admin_user}",
-          "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
-          "PG_SCHEMA": "analytics",
-          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}",
-          "COHORT_CACHE_MAX_AGE_DAYS": "${COHORT_CACHE_MAX_AGE_DAYS:-30}"
-        },
         "jobplugins-init": {
           "PG_ADMIN_PASSWORD": "${PG_ADMIN_PASSWORD}",
           "PG_ADMIN_USER": "${PG_ADMIN_USER:-alp_pg_admin_user}",
@@ -495,16 +343,6 @@
           "PG_ADMIN_USER": "${PG_ADMIN_USER:-alp_pg_admin_user}",
           "PG_SCHEMA": "files_manager"
         },
-        "terminology-svc": {
-          "HANA_FTS_FUZZY": "${HANA_FTS_FUZZY:-0.8}",
-          "HANA_HYBRID_MODE": "${HANA_HYBRID_MODE:-rerank}",
-          "HANA_HYBRID_TOPK": "${HANA_HYBRID_TOPK:-1000}",
-          "TREX__SQL__HOST": "${TREX__SQL__HOST:-${PROJECT_NAME:-d2e}-trex}",
-          "TREX__SQL__PORT": "${TREX__SQL__PORT:-5433}",
-          "TREX__SQL__USER": "${TREX__SQL__USER:-postgres}",
-          "TREX__SQL__PASSWORD": "${TREX__SQL__PASSWORD}",
-          "TREX__SQL__DBNAME": "${TREX__SQL__DBNAME:-postgres}"
-        },
         "code-suggestion": {
           "OPENAI_API_KEY": "${OPENAI_API_KEY:-null}",
           "AZURE_OPENAI_API_KEY": "${AZURE_OPENAI_API_KEY:-null}",
@@ -529,7 +367,6 @@
           "IDP__INITIAL_USER__NAME": "${IDP__INITIAL_USER__NAME:-admin}",
           "IDP__INITIAL_USER__DOMAIN": "${IDP__INITIAL_USER__DOMAIN:-d2e.local}"
         },
-        "d2e-webapi": {},
         "alp-dataflow-gen-init": {
           "CACHE_TASK_TIMEOUT": "${CACHE_TASK_TIMEOUT:-10800}",
           "PREFECT_API_URL": "${PREFECT_API_URL:-https://${PROJECT_NAME:-d2e}-dataflow-gen-1.${TLS__INTERNAL__DOMAIN:-d2e.local}:41120/d2e/api}",
@@ -608,13 +445,9 @@
       "roles": {
         "MRI_SUPER_USER": [
           "PA.svc",
-          "PAConfig.svc/read",
-          "CDWConfig.svc/read",
           "PAConfig.ui",
-          "PAConfig.svc",
           "PSConfig.svc",
           "CDWConfig.ui",
-          "CDWConfig.svc",
           "ConfigAssignment.ui",
           "ConfigAssignment.svc"
         ],
@@ -643,12 +476,8 @@
         ],
         "ALP_SYSTEM_ADMIN": [
           "PAConfig.ui",
-          "PAConfig.svc",
-          "PAConfig.svc/read",
           "PSConfig.svc",
           "CDWConfig.ui",
-          "CDWConfig.svc",
-          "CDWConfig.svc/read",
           "ConfigAssignment.ui",
           "ConfigAssignment.svc",
           "jobplugins",
@@ -739,7 +568,6 @@
           "dbSvc.schema.versionInfo.read",
           "dbSvc.datamodels.read",
           "dbSvc.schema.cdmVersion.read",
-          "dbSvc.schema.exists.read",
           "dbSvc.vocabSchemas.read",
           "dbSvc.schema.vocabSchema.read",
           "dbSvc.schema.snapshot.metadata.read",
@@ -754,10 +582,6 @@
           "gateway.db.dataset.versionInfo.read",
           "gateway.db.schema.update",
           "gateway.db.database.test",
-          "gateway.terminology.concept.getStandardConcepts.read",
-          "gateway.terminology.concept.searchByName.read",
-          "gateway.terminology.concept.searchById.read",
-          "gateway.terminology.concept.searchByCode.read",
           "prefect.read",
           "prefect.delete",
           "prefect.post",
@@ -777,8 +601,7 @@
           "strategus.results.download",
           "strategus.results.delete",
           "strategus.results.admin.upload",
-          "strategus.results.admin.delete",
-          "d2e.webapi.admin"
+          "strategus.results.admin.delete"
         ],
         "ALP_DASHBOARD_VIEWER": [],
         "TENANT_VIEWER": [
@@ -804,15 +627,11 @@
           "portal.config.read",
           "portal.audit.log",
           "codesuggestion.tenantview.read",
-          "mcpchat.tenantview.read",
-          "d2e.webapi.public",
           "strategus.results.read",
           "strategus.results.download"
         ],
         "RESEARCHER": [
           "PA.svc",
-          "PAConfig.svc/read",
-          "CDWConfig.svc/read",
           "portal.dataset.paConfig.read",
           "portal.dataset.resource.read",
           "portal.dataset.read",
@@ -823,22 +642,7 @@
           "portal.notebook.update",
           "portal.notebook.delete",
           "portal.config.read",
-          "gateway.terminology.conceptSet.read",
-          "gateway.terminology.conceptSet.create",
-          "gateway.terminology.conceptSet.update",
-          "gateway.terminology.conceptSet.delete",
-          "gateway.terminology.concept.count.read",
-          "gateway.terminology.concept.ids.read",
-          "gateway.terminology.concept.filterOptions.read",
-          "gateway.terminology.concept.recommended.read",
-          "gateway.terminology.concept.hierarchy.read",
-          "gateway.terminology.concept.getStandardConcepts.read",
-          "gateway.terminology.concept.searchByName.read",
-          "gateway.terminology.concept.searchById.read",
-          "gateway.terminology.concept.searchByCode.read",
-          "gateway.terminology.fhir.read",
           "codesuggestion.read",
-          "mcpchat.read",
           "portal.userArtifact.bookmarks.read",
           "portal.userArtifact.bookmarks.write",
           "portal.userArtifact.bookmarks.delete",
@@ -850,7 +654,6 @@
           "portal.userArtifact.atlasCohortDefinitions.delete",
           "jobplugins.dqd.read",
           "jobplugins.dqd.execute",
-          "d2e.webapi",
           "usermgmt.me.jupyter",
           "gateway.dataset.shinylive.read",
           "gateway.dataset.dashboards.read"
@@ -1007,112 +810,6 @@
             "prefect.delete",
             "prefect.post",
             "prefect.update"
-          ]
-        },
-        {
-          "path": "^/analytics-svc/plugins/(.*)",
-          "scopes": [
-            "PA.svc"
-          ]
-        },
-        {
-          "path": "^/analytics-svc/api/services/alpdb/cdmversion",
-          "scopes": [
-            "dbSvc.schema.cdmVersion.read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
-          "path": "^/analytics-svc/api/services/alpdb/schema/exists",
-          "scopes": [
-            "dbSvc.schema.exists.read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
-          "path": "^/analytics-svc/api/services/(fhir|data|datastream|userStudies|population)/(?!schema)(.*)",
-          "scopes": [
-            "PA.svc"
-          ]
-        },
-        {
-          "_comment": "Intended for Service-to-service only, this scope exists solely to deny every browser caller, so it must NEVER be added to trex.functions.roles. This is required because of the catch-all PA.svc scope",
-          "path": "^/analytics-svc/api/services/cohort-cache/?$",
-          "scopes": [
-            "PA.cohortCache.write.serviceOnly.neverGrant"
-          ],
-          "httpMethods": [
-            "PUT"
-          ]
-        },
-        {
-          "path": "^/analytics-svc/api/services/((?!fhir)|data|datastream|userStudies|values)(.*)",
-          "scopes": [
-            "PA.svc"
-          ]
-        },
-        {
-          "path": "^/analytics-svc/pa/services(.*)",
-          "scopes": [
-            "PA.svc"
-          ]
-        },
-        {
-          "path": "^/pa-config-svc/enduser(.*)",
-          "scopes": [
-            "PAConfig.svc/read"
-          ]
-        },
-        {
-          "path": "^/pa-config-svc/services/(.*)",
-          "scopes": [
-            "PAConfig.svc"
-          ]
-        },
-        {
-          "path": "^/pa-config-svc/db/(.*)",
-          "scopes": [
-            "PAConfig.svc"
-          ]
-        },
-        {
-          "path": "^/pa-config-svc/wizards/config$",
-          "scopes": [
-            "PAConfig.svc/read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
-          "path": "^/hc/hph/cdw/config/services/config.xsjs(.*)",
-          "scopes": [
-            "CDWConfig.svc/read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
-          "path": "^/hc/hph/cdw/config/services/config.xsjs(.*)",
-          "scopes": [
-            "CDWConfig.svc"
-          ]
-        },
-        {
-          "path": "^/hc/hph/cdw/(.*)$",
-          "scopes": [
-            "CDWConfig.svc"
-          ]
-        },
-        {
-          "path": "^/hc/hph/config/services/(global|config).xsjs(.*)",
-          "scopes": [
-            "CDWConfig.svc"
           ]
         },
         {
@@ -2180,159 +1877,6 @@
           ]
         },
         {
-          "path": "^/terminology/concept-set$",
-          "scopes": [
-            "gateway.terminology.conceptSet.read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
-          "path": "^/terminology/concept-set$",
-          "scopes": [
-            "gateway.terminology.conceptSet.create"
-          ],
-          "httpMethods": [
-            "POST"
-          ]
-        },
-        {
-          "path": "^/terminology/concept-set/included-concepts$",
-          "scopes": [
-            "gateway.terminology.conceptSet.read"
-          ],
-          "httpMethods": [
-            "POST"
-          ]
-        },
-        {
-          "path": "^/terminology/concept-set/resolveConceptSetExpression$",
-          "scopes": [
-            "gateway.terminology.conceptSet.read"
-          ],
-          "httpMethods": [
-            "POST"
-          ]
-        },
-        {
-          "path": "^/terminology/concept-set/[0-9]+$",
-          "scopes": [
-            "gateway.terminology.conceptSet.read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
-          "path": "^/terminology/concept-set/[0-9]+$",
-          "scopes": [
-            "gateway.terminology.conceptSet.update"
-          ],
-          "httpMethods": [
-            "PUT"
-          ]
-        },
-        {
-          "path": "^/terminology/concept-set/[0-9]+$",
-          "scopes": [
-            "gateway.terminology.conceptSet.delete"
-          ],
-          "httpMethods": [
-            "DELETE"
-          ]
-        },
-        {
-          "path": "^/terminology/concept/count(.*)",
-          "scopes": [
-            "gateway.terminology.concept.count.read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
-          "path": "^/terminology/concept/ids(.*)",
-          "scopes": [
-            "gateway.terminology.concept.ids.read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
-          "path": "^/terminology/concept/filter-options(.*)",
-          "scopes": [
-            "gateway.terminology.concept.filterOptions.read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
-          "path": "^/terminology/concept/hierarchy(.*)",
-          "scopes": [
-            "gateway.terminology.concept.hierarchy.read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
-          "path": "^/terminology/concept/recommended/list$",
-          "scopes": [
-            "gateway.terminology.concept.recommended.read"
-          ],
-          "httpMethods": [
-            "POST"
-          ]
-        },
-        {
-          "path": "^/terminology/concept/getStandardConcepts$",
-          "scopes": [
-            "gateway.terminology.concept.getStandardConcepts.read"
-          ],
-          "httpMethods": [
-            "POST"
-          ]
-        },
-        {
-          "path": "^/terminology/concept/searchByName$",
-          "scopes": [
-            "gateway.terminology.concept.searchByName.read"
-          ],
-          "httpMethods": [
-            "POST"
-          ]
-        },
-        {
-          "path": "^/terminology/concept/searchById$",
-          "scopes": [
-            "gateway.terminology.concept.searchById.read"
-          ],
-          "httpMethods": [
-            "POST"
-          ]
-        },
-        {
-          "path": "^/terminology/concept/searchByCode$",
-          "scopes": [
-            "gateway.terminology.concept.searchByCode.read"
-          ],
-          "httpMethods": [
-            "POST"
-          ]
-        },
-        {
-          "path": "^/terminology/fhir/4_0_0/(.*)",
-          "scopes": [
-            "gateway.terminology.fhir.read"
-          ],
-          "httpMethods": [
-            "GET"
-          ]
-        },
-        {
           "path": "^/jobplugins/dataflow/(.*)",
           "scopes": [
             "dataflowmgmt.dataflow.read"
@@ -2959,16 +2503,6 @@
           ]
         },
         {
-          "path": "^/mcp/chat",
-          "scopes": [
-            "mcpchat.read",
-            "mcpchat.tenantview.read"
-          ],
-          "httpMethods": [
-            "POST"
-          ]
-        },
-        {
           "path": "^/demo",
           "scopes": [
             "demo.setup"
@@ -2976,24 +2510,6 @@
           "httpMethods": [
             "POST",
             "GET"
-          ]
-        },
-        {
-          "path": "^/d2e-webapi/migrate/cohortdefinition",
-          "scopes": [
-            "d2e.webapi.admin"
-          ]
-        },
-        {
-          "path": "^/d2e-webapi/(health|source|i18n|notifications)(.*)",
-          "scopes": [
-            "d2e.webapi.public"
-          ]
-        },
-        {
-          "path": "^/d2e-webapi(.*)",
-          "scopes": [
-            "d2e.webapi"
           ]
         },
         {
