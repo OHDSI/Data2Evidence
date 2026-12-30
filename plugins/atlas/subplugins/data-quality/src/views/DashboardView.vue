@@ -29,7 +29,7 @@
  * the checks view shares.
  */
 import { computed } from 'vue';
-import DataQualityDescription from '../components/DataQualityDescription.vue';
+import { D2eMarkdown } from '@d2e/ui';
 import OverviewSummary from '../components/OverviewSummary.vue';
 import RunState from '../components/RunState.vue';
 import OverviewTable from '../components/OverviewTable.vue';
@@ -65,7 +65,7 @@ const dqdVersion = computed(() => overview.value?.dqdVersion ?? '');
 
     <div v-else-if="overview" class="dq-dashboard" data-testid="dq-overview">
       <OverviewSummary :data="overview" />
-      <DataQualityDescription v-if="description" :content="description" />
+      <D2eMarkdown v-if="description" :content="description" data-testid="dq-description" />
       <div class="dq-dashboard__results">
         <OverviewTable :data="overview" />
         <div v-if="generatedOn || dqdVersion" class="dq-dashboard__footer">

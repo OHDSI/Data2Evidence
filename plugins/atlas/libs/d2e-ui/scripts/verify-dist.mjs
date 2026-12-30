@@ -31,6 +31,7 @@ const EXPECTED = [
   "D2eExplorationCard",
   "D2eExplorationCardStatus",
   "D2eIconButton",
+  "D2eMarkdown",
   "D2eMenu",
   "D2eStatusChip",
   "D2eTextField",
@@ -69,7 +70,7 @@ const specifiers = new Set(
   [...bundle.matchAll(/from ?"([^"]+)"/g)].map((m) => m[1]),
 );
 const unexpected = [...specifiers].filter(
-  (s) => s !== "vue" && !s.startsWith("vuetify"),
+  (s) => s !== "vue" && s !== "markdown-it" && !s.startsWith("vuetify"),
 );
 if (unexpected.length)
   problems.push(`unexpected runtime imports: ${unexpected.join(", ")}`);

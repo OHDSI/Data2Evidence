@@ -16,7 +16,7 @@ export default defineConfig({
     },
     rollupOptions: {
       // vue and vuetify are peer dependencies and must never be bundled.
-      external: ["vue", "vuetify", /^vuetify\//],
+      external: ["vue", "vuetify", /^vuetify\//, "markdown-it"],
     },
     cssCodeSplit: false,
     outDir: "dist",

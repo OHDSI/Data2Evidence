@@ -98,3 +98,5 @@ export { tokens } from "./tokens/tokens";
 export type { D2eTokens } from "./tokens/tokens";
 export { buildD2eVuetifyOptions } from "./tokens/theme";
 export { isTruncated, measureTruncation } from "./components/truncation";
+export { default as D2eMarkdown } from "./components/D2eMarkdown.vue";
+export type { D2eMarkdownSize } from "./components/markdown";
