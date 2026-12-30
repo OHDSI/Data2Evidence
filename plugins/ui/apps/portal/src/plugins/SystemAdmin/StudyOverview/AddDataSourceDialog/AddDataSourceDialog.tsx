@@ -14,7 +14,6 @@ import {
   NewStudyInput,
   SourceDatasetType,
   Study,
-  WebApiDatasetType,
 } from "../../../../types";
 import { filterCreatableDataModels, isWebApiManagedDataset, parseDatamodelOption } from "./datasetType";
 import { DataSourceCategory, DEFAULT_SCHEMA_OPTION } from "../dataSourceCategory";
@@ -651,23 +650,6 @@ const AddDataSourceDialog: FC<AddDataSourceDialogProps> = ({ open, onClose, load
         )}
 
         {isFhirCategory && <TextField disabled label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__TYPE)} value="fhir" />}
-        {isOmopCategory && formData.databaseCode && formData.dialect !== "hana" && (
-          <>
-            {/* WebAPI-managed is the only mode today, so the choice is fixed. */}
-            <Select
-              required
-              label="Management mode"
-              value="webapi-managed"
-              items={[{ label: "WebAPI - managed", value: "webapi-managed" }]}
-            />
-            <Select
-              disabled
-              label={getText(i18nKeys.ADD_DATA_SOURCE_DIALOG__TYPE)}
-              value={WebApiDatasetType.WEBAPI}
-              items={[{ label: "WebAPI", value: WebApiDatasetType.WEBAPI }]}
-            />
-          </>
-        )}
         {isOmopCategory && formData.dialect === "hana" && (
           <div>
             <Select
