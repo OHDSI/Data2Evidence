@@ -47,6 +47,9 @@ it("stops the upload and tells the server when closed during the import", async 
   const [, , uploadId, signal] = mockUpload.mock.calls[0];
   expect(signal.aborted).toBe(true);
   expect(mockCancel).toHaveBeenCalledWith("ds-1", uploadId);
+  await waitFor(() =>
+    expect(mockSetFeedback).toHaveBeenCalledWith(expect.objectContaining({ message: "DQD_IMPORT_DIALOG__CANCELLED" }))
+  );
 });
 
 it("cancels nothing when closed after the import", async () => {
