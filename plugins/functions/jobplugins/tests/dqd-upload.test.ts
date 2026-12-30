@@ -96,9 +96,13 @@ function fakePrefect(failAt?: string) {
       case "POST /flows/":
       case "POST /task_runs/":
         return Response.json({ id });
-      case "POST /flow_runs/":
-        runs.set(id, { tags: [], ...body, id, state_type: body.state.type, start_time: new Date().toISOString() });
-        return Response.json({ id });
+      case "POST /flow_runs/": {
+        // Like Prefect: a key that is already used returns its run unchanged.
+        const same = [...runs.values()].find((run) => run.idempotency_key && run.idempotency_key === body.idempotency_key);
+        const run = same ?? { tags: [], ...body, id, state_type: body.state.type, start_time: new Date().toISOString() };
+        runs.set(run.id, run);
+        return Response.json(run);
+      }
       case "POST /artifacts/":
         artifacts.push(body);
         return Response.json({ id });
@@ -115,7 +119,11 @@ function fakePrefect(failAt?: string) {
         return Response.json(artifacts.filter((artifact) => ids.includes(artifact.flow_run_id)));
       }
     }
-    const [, kind, target] = path.split("/");
+    const [, kind, target, action] = path.split("/");
+    if (init?.method === "POST" && action === "set_state") {
+      runs.get(target).state_type = body.state.type;
+      return Response.json({ status: "ACCEPT" });
+    }
     if (init?.method === "PATCH" && kind === "flow_runs") {
       Object.assign(runs.get(target), body);
       return new Response(null, { status: 204 });
@@ -133,7 +141,7 @@ function fakePrefect(failAt?: string) {
     }
     return Promise.resolve(response);
   }) as typeof fetch;
-  return { runs, visibleRunsComplete, [Symbol.dispose]: () => (globalThis.fetch = original) };
+  return { runs, artifacts, visibleRunsComplete, [Symbol.dispose]: () => (globalThis.fetch = original) };
 }
 
 const dataset = (schemaOption: string) => ({ id: DATASET, schemaOption, databaseCode: "db", schemaName: "cdm" });
@@ -193,4 +201,54 @@ Deno.test("a refused or failed upload leaves no run", async () => {
     else assertEquals(code, expected);
     assertEquals(prefect.runs.size, 0, expected);
   }
+});
+
+Deno.test("cancelling an upload works at every stage", async () => {
+  using _portal = stub(PortalServerAPI.prototype, "getDataset", () => Promise.resolve(dataset("no_cdm")));
+  const ID = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d";
+  const cancel = () => clean().cancel(DATASET, ID, UPLOADER, "t");
+  const states = (prefect: { runs: Map<string, { state_type: string }> }) =>
+    [...prefect.runs.values()].map((run) => run.state_type);
+
+  // While the file is checked: the check finishes, but nothing is stored.
+  {
+    using prefect = fakePrefect();
+    const cancelledDuringScan = new DqdUploadService(async () => {
+      await cancel();
+      return { status: "clean" };
+    });
+    await cancelledDuringScan.upload(DATASET, file(), UPLOADER, "t", ID);
+    assertEquals([states(prefect), prefect.artifacts.length], [["CANCELLED"], 0]);
+  }
+  // While it is stored: the save goes on, but its run stays cancelled.
+  {
+    using prefect = fakePrefect();
+    const send = globalThis.fetch;
+    globalThis.fetch = (async (input: string, init?: RequestInit) => {
+      if (input.endsWith("/artifacts/")) await cancel();
+      return await send(input, init);
+    }) as typeof fetch;
+    await clean().upload(DATASET, file(), UPLOADER, "t", ID);
+    assertEquals(states(prefect), ["CANCELLED"]);
+  }
+  // After it was stored: its run is cancelled, and the earlier result is the latest again.
+  {
+    using prefect = fakePrefect();
+    const earlier = await clean().upload(DATASET, file(), UPLOADER, "t");
+    await clean().upload(DATASET, file(), UPLOADER, "t", ID);
+    await cancel();
+    assertEquals(states(prefect), ["COMPLETED", "CANCELLED"]);
+    const shown = [...prefect.runs.values()].filter((run) => run.state_type !== "CANCELLED" && run.tags.length);
+    assertEquals(shown.map((run) => run.id), [earlier]);
+  }
+});
+
+Deno.test("sending the same upload again stores it once", async () => {
+  using _portal = stub(PortalServerAPI.prototype, "getDataset", () => Promise.resolve(dataset("no_cdm")));
+  using prefect = fakePrefect();
+  const ID = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d";
+
+  const first = await clean().upload(DATASET, file(), UPLOADER, "t", ID);
+  assertEquals(await clean().upload(DATASET, file(), UPLOADER, "t", ID), first);
+  assertEquals([prefect.runs.size, prefect.artifacts.length], [1, 1]);
 });

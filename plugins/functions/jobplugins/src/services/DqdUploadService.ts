@@ -119,6 +119,14 @@ function isDqdResult(data: any): boolean {
   );
 }
 
+// The browser makes the upload ID, so it can cancel before it knows the run.
+const uploadRun = (datasetId: string, uploadId: string | undefined, uploader: Uploader, fileName?: string) => ({
+  flowName: PrefectFlowName.DQD,
+  name: `DQD_upload_${datasetId}`,
+  idempotencyKey: uploadId && `dqd_upload:${datasetId}:${uploadId}`,
+  parameters: { options: { datasetId, uploadedBy: uploader.username, uploadedById: uploader.id, fileName } },
+});
+
 const scanError = (scan: ScanResult) =>
   scan.status === "infected" ? "blocked" : scan.status === "unavailable" ? "scan-unavailable" : undefined;
 
@@ -126,7 +134,13 @@ export class DqdUploadService {
   constructor(private scan: (bytes: Uint8Array) => Promise<ScanResult> = (bytes) => scanUpload(bytes)) {}
 
   /** Stores an uploaded DQD result as a completed run, so it is read like one. Returns the run id. */
-  async upload(datasetId: string, file: UploadedFile | undefined, uploader: Uploader, token: string) {
+  async upload(
+    datasetId: string,
+    file: UploadedFile | undefined,
+    uploader: Uploader,
+    token: string,
+    uploadId?: string,
+  ) {
     checkDqdFile(file);
     await this.assertNoCdmDataset(datasetId, token);
 
@@ -139,22 +153,23 @@ export class DqdUploadService {
     const text = parseDqdResult(file!.buffer);
 
     return await new PrefectAPI(token).createCompletedRunWithArtifact({
-      flowName: PrefectFlowName.DQD,
-      name: `DQD_upload_${datasetId}`,
+      ...uploadRun(datasetId, uploadId, uploader, file!.originalname),
       tags: [...PrefectTagNames.DQD, datasetIdTag(datasetId), DQD_UPLOAD_TAG],
-      parameters: {
-        options: {
-          datasetId,
-          uploadedBy: uploader.username,
-          uploadedById: uploader.id,
-          fileName: file!.originalname,
-        },
-      },
       taskName: "upload_dqd_results",
       artifactKeySuffix: "dqd-output",
       artifactData: text,
       artifactDescription: "Uploaded DQD output stored as JSON",
     });
+  }
+
+  /**
+   * Cancels an upload at any stage. Before its run exists, a cancelled run without
+   * a result takes its place, so an upload still being checked stores nothing.
+   */
+  async cancel(datasetId: string, uploadId: string, uploader: Uploader, token: string) {
+    const prefect = new PrefectAPI(token);
+    const run = await prefect.createRunInState(uploadRun(datasetId, uploadId, uploader), "CANCELLED");
+    if (run.state_type === "COMPLETED") await prefect.cancelFlowRun(run.id);
   }
 
   // Uploads are for No CDM only: CDM data sources run data quality themselves.

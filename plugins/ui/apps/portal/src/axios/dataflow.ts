@@ -119,16 +119,25 @@ export class Dataflow {
   }
 
   // Stores a DataQualityDashboard results JSON as the dataset's latest data quality result.
-  public uploadDataQuality(datasetId: string, file: File, signal?: AbortSignal) {
+  public uploadDataQuality(datasetId: string, file: File, uploadId: string, signal?: AbortSignal) {
     const data = new FormData();
     data.append("file", file);
     return requestNoCache<{ flowRunId: string }>({
       baseURL: JOBPLUGIN_URL,
       url: "dqd/data-quality/upload",
       method: "POST",
-      params: { datasetId },
+      params: { datasetId, uploadId },
       data,
       signal,
+    });
+  }
+
+  public cancelDataQualityUpload(datasetId: string, uploadId: string) {
+    return requestNoCache({
+      baseURL: JOBPLUGIN_URL,
+      url: `dqd/data-quality/upload/${uploadId}/cancellation`,
+      method: "POST",
+      params: { datasetId },
     });
   }
 

@@ -409,6 +409,7 @@
   "DQD_IMPORT_DIALOG__ERROR_INVALID": "Diese Datei enthält keine Datenqualitätsergebnisse. Laden Sie die aus dem Data Quality Dashboard exportierte Ergebnisdatei hoch.",
   "DQD_IMPORT_DIALOG__ERROR_BLOCKED": "Diese Datei ist blockiert. Es wurde eine mögliche Bedrohung gefunden, daher wurde die Datei nicht hochgeladen.",
   "DQD_IMPORT_DIALOG__ERROR_FAILED": "Die Datei konnte nicht hochgeladen werden. Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+  "DQD_IMPORT_DIALOG__CANCEL_FAILED": "Der Import konnte nicht abgebrochen werden. Die hochgeladenen Ergebnisse wurden möglicherweise trotzdem gespeichert.",
   "DATASET_SELECTOR__SELECT_STUDY": "Wählen Sie Studie",
   "DATA_CHARACTERIZATION_REPORTS__REPORT_SELECTOR_LABEL": "Wählen Sie Datencharakterisierungsbericht aus",
   "DATA_DENSITY_RECORDS_PER_PERSON_CHART__NO_DATA": "Datensätze pro Person",

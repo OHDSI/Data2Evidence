@@ -46,8 +46,26 @@ const DataQualityImportDialog: FC<DataQualityImportDialogProps> = ({ dataset, fi
   const [uploadConfig, loadingConfig] = useResourceUploadConfig();
   const [loading, setLoading] = useState(false);
   const [serverError, setServerError] = useState<ImportError>();
-  const request = useRef<AbortController>();
-  useEffect(() => () => request.current?.abort(), []);
+  // The browser makes the id, so an upload can be cancelled before the server answers.
+  const upload = useRef<{ id: string; controller: AbortController }>();
+
+  // Aborting alone is not enough: the server may already have the whole file.
+  const cancelUpload = async () => {
+    if (!upload.current) return;
+    const { id, controller } = upload.current;
+    upload.current = undefined;
+    controller.abort();
+    await api.dataflow.cancelDataQualityUpload(dataset.id, id);
+  };
+  // Closing the dialog before the import finishes cancels it.
+  useEffect(
+    () => () => {
+      cancelUpload().catch(() =>
+        setFeedback({ type: "error", variant: "alert", message: getText(i18nKeys.DQD_IMPORT_DIALOG__CANCEL_FAILED) })
+      );
+    },
+    []
+  );
 
   const maxFileSizeBytes = uploadConfig?.maxFileSizeBytes;
   const error = checkDataQualityFile(file, maxFileSizeBytes) ?? serverError;
@@ -64,10 +82,14 @@ const DataQualityImportDialog: FC<DataQualityImportDialogProps> = ({ dataset, fi
   };
 
   const handleImport = async () => {
-    const controller = (request.current = new AbortController());
+    const controller = new AbortController();
+    const id = crypto.randomUUID();
+    upload.current = { id, controller };
+    setServerError(undefined);
     setLoading(true);
     try {
-      await api.dataflow.uploadDataQuality(dataset.id, file, controller.signal);
+      await api.dataflow.uploadDataQuality(dataset.id, file, id, controller.signal);
+      upload.current = undefined;
       setFeedback({
         type: "success",
         variant: "alert",
@@ -80,7 +102,11 @@ const DataQualityImportDialog: FC<DataQualityImportDialogProps> = ({ dataset, fi
     } catch (err: any) {
       if (controller.signal.aborted) return;
       const code = err?.data?.code;
-      setServerError(SERVER_ERRORS.includes(code) ? code : "failed");
+      const refused = SERVER_ERRORS.includes(code);
+      // Without a clear refusal the server may still store the file.
+      if (refused) upload.current = undefined;
+      else cancelUpload().catch(() => undefined);
+      setServerError(refused ? code : "failed");
       setLoading(false);
     }
   };
