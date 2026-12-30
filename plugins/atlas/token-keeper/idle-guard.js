@@ -63,6 +63,10 @@
     if (ended) return;
     if (!document.body) return document.addEventListener("DOMContentLoaded", sessionEnded);
     hideIdleWarning();
+    // Atlas3 opens its own expiry dialog a few minutes later, in its Vuetify overlay layer.
+    var style = document.createElement("style");
+    style.textContent = ".v-overlay-container { display: none !important; }";
+    document.head.appendChild(style);
     ended = renderDialog("d2e-ended", "Your session has expired", "For your security, please sign in again.", false,
       '<button type="button" data-sign-in style="' + PRIMARY + '">Sign in again</button>');
     var signIn = ended.querySelector("[data-sign-in]");
