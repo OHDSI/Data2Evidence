@@ -117,6 +117,7 @@ const DataCharacterizationImportDialog: FC<DataCharacterizationImportDialogProps
 
   const handleImport = async () => {
     const { signal } = (request.current = new AbortController());
+    setServerError(undefined);
     setStep("uploading");
     let failure: ImportError = "failed";
     try {
@@ -158,6 +159,7 @@ const DataCharacterizationImportDialog: FC<DataCharacterizationImportDialogProps
       disabled={loadingConfig}
       onImport={handleImport}
       onClose={onClose}
+      onRetry={error === "failed" ? handleImport : undefined}
     />
   );
 };
