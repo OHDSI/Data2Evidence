@@ -60,8 +60,17 @@ const DataQualityImportDialog: FC<DataQualityImportDialogProps> = ({ dataset, fi
   // Closing the dialog before the import finishes cancels it.
   useEffect(
     () => () => {
-      cancelUpload().catch(() =>
-        setFeedback({ type: "error", variant: "alert", message: getText(i18nKeys.DQD_IMPORT_DIALOG__CANCEL_FAILED) })
+      if (!upload.current) return;
+      cancelUpload().then(
+        () =>
+          setFeedback({
+            type: "success",
+            variant: "alert",
+            autoClose: 5000,
+            message: getText(i18nKeys.DQD_IMPORT_DIALOG__CANCELLED),
+          }),
+        () =>
+          setFeedback({ type: "error", variant: "alert", message: getText(i18nKeys.DQD_IMPORT_DIALOG__CANCEL_FAILED) })
       );
     },
     []
