@@ -1,5 +1,12 @@
 // deno-lint-ignore-file no-explicit-any
-import { CDM_SCHEMA_OPTION } from "../portal/src/common/const.ts";
+
+export const CDM_SCHEMA_OPTION = {
+  CREATE_CDM: "create_cdm",
+  NO_CDM: "no_cdm",
+  CUSTOM_CDM: "custom_cdm",
+  EXISTING_CDM: "existing_cdm",
+  FHIR: "fhir",
+} as const;
 
 export const NO_CDM_RESPONSE = {
   code: "NO_CDM",

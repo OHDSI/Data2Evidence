@@ -33,7 +33,7 @@ export class PaConfigApi {
     if (services.paConfig) {
       this.jwt = this.requestContextService.getOriginalToken() || "";
       this.url = services.paConfig;
-      this.channel = Trex.tokioChannel("d2e-functions/mri-pa-config");
+      this.channel = Trex.tokioChannel("analyze/mri-pa-config");
       // this.httpsAgent = new Agent({
       //   rejectUnauthorized: true,
       //   ca: env.SSL_CA_CERT

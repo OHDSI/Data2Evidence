@@ -12,6 +12,7 @@ updates:
       - "/"
       - "/docs/website"
       - "/etl/functions"
+      - "/plugins/analyze_functions"
       - "/plugins/atlas"
       - "/plugins/atlas/libs/d2e-ui"
       - "/plugins/atlas/libs/d2e-ui/explorer"

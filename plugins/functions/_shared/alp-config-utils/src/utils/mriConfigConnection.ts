@@ -12,7 +12,7 @@ export default class MriConfigConnection {
     constructor(serverUrl: string) {
         this.serverUrl = serverUrl;
         this.agent = new http.Agent({ keepAlive: true })
-        this.paconfigapi = Trex.tokioChannel("d2e-functions/mri-pa-config");
+        this.paconfigapi = Trex.tokioChannel("analyze/mri-pa-config");
     }
 
     public async getMriConfig(req, payload) {

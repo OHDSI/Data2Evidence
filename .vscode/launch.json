@@ -15,6 +15,7 @@
       "resolveSourceMapLocations": [
         "${workspaceFolder}/service/trex**",
         "${workspaceFolder}/plugins/functions/**",
+        "${workspaceFolder}/plugins/analyze_functions/**",
         "!**/node_modules/**"
       ],
       "type": "node"

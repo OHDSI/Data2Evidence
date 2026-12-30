@@ -5,6 +5,7 @@ on:
     paths:
       - 'etl/**'
       - 'plugins/functions/**'
+      - 'plugins/analyze_functions/**'
       - 'plugins/fhir_functions/**'
       - 'plugins/atlas/d2e-login/**'
       - 'scripts/idp-mode-env.ts'
@@ -17,6 +18,7 @@ on:
     paths:
       - 'etl/**'
       - 'plugins/functions/**'
+      - 'plugins/analyze_functions/**'
       - 'plugins/fhir_functions/**'
       - 'plugins/atlas/d2e-login/**'
       - 'scripts/idp-mode-env.ts'
@@ -62,7 +64,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        plugin: [strategus-analysis, jobplugins, dataset, _shared/idp, alp-idp-migration-init, d2e-webapi]
+        plugin: [strategus-analysis, jobplugins, dataset, _shared/idp, alp-idp-migration-init]
     steps:
       - uses: actions/checkout@v4
       - uses: denoland/setup-deno@v2
@@ -72,6 +74,18 @@ jobs:
         working-directory: plugins/functions/${{ matrix.plugin }}
         run: deno task test
 
+  deno-test-d2e-webapi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: node plugins/analyze_functions/scripts/prepare.mjs
+      - name: d2e-webapi tests
+        working-directory: plugins/analyze_functions/d2e-webapi
+        run: deno task test
+
   deno-test-analytics-svc:
     runs-on: ubuntu-latest
     steps:
@@ -79,10 +93,11 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - run: node plugins/analyze_functions/scripts/prepare.mjs
       # Discover src tests. Legacy Jasmine specs need a separate runner.
       # File-based audit tests create temporary directories under /tmp.
       - name: analytics-svc tests
-        working-directory: plugins/functions/analytics-svc
+        working-directory: plugins/analyze_functions/analytics-svc
         run: deno task test:ci
 
   deno-test-query-gen-svc:
@@ -92,10 +107,11 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - run: node plugins/analyze_functions/scripts/prepare.mjs
       # Discover src and spec tests. The BDD preload supports describe/it.
       # Three specs still depend on Jasmine or the old SQL AST layout.
       - name: query-gen-svc tests
-        working-directory: plugins/functions/query-gen-svc
+        working-directory: plugins/analyze_functions/query-gen-svc
         run: deno task test:ci
 
   deno-test-cdw-svc:
@@ -105,8 +121,9 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - run: node plugins/analyze_functions/scripts/prepare.mjs
       - name: cdw-svc tests
-        working-directory: plugins/functions/cdw-svc
+        working-directory: plugins/analyze_functions/cdw-svc
         run: deno task test:ci
 
   deno-test-idp-misc:

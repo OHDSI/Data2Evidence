@@ -185,6 +185,7 @@ jobs:
               - "plugins/ui/**"
               - "plugins/atlas/**"
               - "plugins/functions/**"
+              - "plugins/analyze_functions/**"
               - "plugins/fhir_functions/**"
               - "plugins/sibyl_functions/**"
               - "plugins/notebook_git/**"
@@ -192,13 +193,12 @@ jobs:
               - ".github/workflows/docker-build-push.yaml"
             http_tests:
               - "etl/functions/**"
-              - "plugins/functions/_shared/alp-libs/nodejs/**"
-              - "plugins/functions/analytics-svc/**"
-              - "plugins/functions/bookmark-svc/**"
-              - "plugins/functions/cdw-svc/**"
-              - "plugins/functions/mri-pa-config/**"
-              - "plugins/functions/mri-pg-config/**"
-              - "plugins/functions/query-gen-svc/**"
+              - "plugins/analyze_functions/analytics-svc/**"
+              - "plugins/analyze_functions/bookmark-svc/**"
+              - "plugins/analyze_functions/cdw-svc/**"
+              - "plugins/analyze_functions/mri-pa-config/**"
+              - "plugins/analyze_functions/mri-pg-config/**"
+              - "plugins/analyze_functions/query-gen-svc/**"
               - "services/mri-db/**"
               - "services/alp-logto/**"
               - "services/trex/**"
@@ -593,6 +593,9 @@ jobs:
           - PKGPATH: ./plugins/functions/
             DESTPATH: /usr/src/data/plugins/@data2evidence/d2e-functions
             RUNNER: ubuntu-24.04
+          - PKGPATH: ./plugins/analyze_functions/
+            DESTPATH: /usr/src/data/plugins/@data2evidence/analyze
+            RUNNER: ubuntu-24.04
           - PKGPATH: ./plugins/fhir_functions/
             DESTPATH: /usr/src/data/plugins/@data2evidence/fhir
             RUNNER: ubuntu-24.04
@@ -641,8 +644,8 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Stage shared ETL dependencies
-        if: startsWith(matrix.PKGPATH, './etl/') && !startsWith(matrix.PKGPATH, './etl/flows/')
+      - name: Stage shared dependencies
+        if: (startsWith(matrix.PKGPATH, './etl/') && !startsWith(matrix.PKGPATH, './etl/flows/')) || matrix.PKGPATH == './plugins/analyze_functions/'
         working-directory: ${{ matrix.PKGPATH }}
         run: node scripts/prepare.mjs
       - name: Install dependencies

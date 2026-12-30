@@ -2,13 +2,13 @@ name: Cohort result parity
 on:
   pull_request:
     paths:
-      - plugins/functions/query-gen-svc/**
+      - plugins/analyze_functions/query-gen-svc/**
       - plugins/functions/_shared/**
       - .github/workflows/cohort-results.yml
   push:
     branches: [develop]
     paths:
-      - plugins/functions/query-gen-svc/**
+      - plugins/analyze_functions/query-gen-svc/**
       - plugins/functions/_shared/**
       - .github/workflows/cohort-results.yml
   workflow_dispatch:
@@ -26,6 +26,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install duckdb==1.4.4
+      - run: node plugins/analyze_functions/scripts/prepare.mjs
       - name: Verify IDs and counts with both translators
-        working-directory: plugins/functions/query-gen-svc
+        working-directory: plugins/analyze_functions/query-gen-svc
         run: python spec/qe/golden.py

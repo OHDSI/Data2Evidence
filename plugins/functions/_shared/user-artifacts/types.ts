@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { CohortExpression } from "../../d2e-webapi/src/types.ts";
+
+// TODO: ADD TYPE
+export const CohortExpression = z.record(z.string(), z.unknown());
+export type ICohortExpression = z.infer<typeof CohortExpression>;
 
 export const BookmarkArtifact = z.object({
   id: z.string(),

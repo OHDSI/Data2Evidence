@@ -1,0 +1,559 @@
+{
+  "name": "@data2evidence/analyze",
+  "version": "0.0.99",
+  "license": "Apache-2.0",
+  "scripts": {
+    "prebuild": "cp package.json package.org.json",
+    "build": "tbuild .",
+    "stage": "node scripts/prepare.mjs"
+  },
+  "devDependencies": {
+    "@trex/cli": "latest"
+  },
+  "trex": {
+    "functions": {
+      "init": [
+        {
+          "function": "/mri-pg-config",
+          "imports": "/mri-pg-config/deno.json",
+          "env": "mri-pg-config"
+        },
+        {
+          "function": "/analytics-svc-init",
+          "imports": "/analytics-svc-init/deno.json",
+          "env": "analytics-svc-init"
+        }
+      ],
+      "api": [
+        {
+          "source": "/analytics-svc/api/services/query",
+          "function": "/query-gen-svc",
+          "imports": "/query-gen-svc/deno.json",
+          "env": "query-gen-svc"
+        },
+        {
+          "source": "/mcp",
+          "function": "/mcp-server",
+          "imports": "/mcp-server/deno.json",
+          "env": "mcp-server"
+        },
+        {
+          "source": "/analytics-svc/api/services/bookmark",
+          "function": "/bookmark-svc",
+          "imports": "/bookmark-svc/deno.json",
+          "env": "bookmark-svc"
+        },
+        {
+          "source": "/analytics-svc/api/services/public",
+          "function": "/analytics-svc",
+          "imports": "/analytics-svc/deno.json",
+          "env": "analytics-svc"
+        },
+        {
+          "source": "/analytics-svc/api/services",
+          "function": "/analytics-svc",
+          "imports": "/analytics-svc/deno.json",
+          "env": "analytics-svc"
+        },
+        {
+          "source": "/analytics-svc/pa/services",
+          "function": "/analytics-svc",
+          "imports": "/analytics-svc/deno.json",
+          "env": "analytics-svc"
+        },
+        {
+          "source": "/analytics-svc/pa/config",
+          "function": "/mri-pa-config",
+          "imports": "/mri-pa-config/deno.json",
+          "env": "mri-pa-config"
+        },
+        {
+          "source": "/terminology",
+          "function": "/terminology-svc",
+          "imports": "/terminology-svc/deno.json",
+          "env": "terminology-svc"
+        },
+        {
+          "source": "/pa-config-svc",
+          "function": "/mri-pa-config",
+          "imports": "/mri-pa-config/deno.json",
+          "env": "mri-pa-config"
+        },
+        {
+          "source": "/hc/hph/cdw/services",
+          "function": "/cdw-svc",
+          "imports": "/cdw-svc/deno.json",
+          "env": "cdw-svc"
+        },
+        {
+          "source": "/hc/hph/cdw/config/services",
+          "function": "/cdw-svc",
+          "imports": "/cdw-svc/deno.json",
+          "env": "cdw-svc"
+        },
+        {
+          "source": "/hc/hph/config/services",
+          "function": "/cdw-svc",
+          "imports": "/cdw-svc/deno.json",
+          "env": "cdw-svc"
+        },
+        {
+          "source": "/d2e-webapi",
+          "function": "/d2e-webapi",
+          "env": "d2e-webapi",
+          "imports": "/d2e-webapi/deno.json"
+        }
+      ],
+      "env": {
+        "_shared": {
+          "DB_SVC__IDP_SUBJECT_PROP": "sub",
+          "DB_SVC__LOG_LEVEL": "info",
+          "DB_SVC__PATH": "/alpdb",
+          "DISABLE_SSL": "TRUE",
+          "HANA__READ_ROLE": "TENANT_READ_ROLE",
+          "LB__LOG_LEVEL": "${LB__LOG_LEVEL:-FINE}",
+          "PG__READ_ROLE": "postgres_tenant_read_role",
+          "SQL_TRANSLATOR": "${SQL_TRANSLATOR:-sqlrender-rs}",
+          "SQLRENDER_BACKEND": "${SQLRENDER_BACKEND:-auto}",
+          "IDP__ALP_SVC__CLIENT_ID": "${LOGTO__D2E_SVC__CLIENT_ID:-${LOGTO__ALP_SVC__CLIENT_ID}}",
+          "IDP__ALP_SVC__CLIENT_SECRET": "${LOGTO__D2E_SVC__CLIENT_SECRET:-${LOGTO__ALP_SVC__CLIENT_SECRET}}",
+          "IDP__SCOPE": "https://alp-default",
+          "IDP_SUBJECT_PROP": "sub",
+          "MINIO__ACCESS_KEY": "${MINIO__ACCESS_KEY:-root}",
+          "MINIO__ENDPOINT": "${MINIO__ENDPOINT:-${PROJECT_NAME:-d2e}-minerva-s3}",
+          "MINIO__PORT": "${MINIO__PORT:-9000}",
+          "MINIO__REGION": "${MINIO__REGION:-ap-southeast-1}",
+          "MINIO__SECRET_KEY": "${MINIO__SECRET_KEY}",
+          "MINIO__SSL": "${MINIO__SSL:-false}",
+          "NODE_ENV": "${NODE_ENV:-development}",
+          "PROJECT_NAME": "${PROJECT_NAME:-d2e}",
+          "PG__DB_NAME": "${PG_DB_NAME:-alp}",
+          "TREX__STRATEGUS_RESULTS_DB_NAME": "${TREX__STRATEGUS_RESULTS_DB_NAME:-strategus_results}",
+          "PG__DEBUG": "${PG_DEBUG:-1}",
+          "PG__HOST": "${PG_HOST:-${PROJECT_NAME:-d2e}-minerva-postgres-1}",
+          "PG__SSL": "${PG__SSL:-false}",
+          "PG__MAX_POOL": 10,
+          "PG__MIN_POOL": 0,
+          "PG__PORT": "${PG_PORT:-5432}",
+          "PG__IDLE_TIMEOUT_IN_MS": 1000,
+          "PG__DIALECT": "postgresql",
+          "LOCAL_DEBUG": "false",
+          "isHttpTestRun": "${isHttpTestRun}",
+          "HTTPTEST_DB_DIALECT": "${HTTPTEST_DB_DIALECT}",
+          "SQL_QUERY_TEMPLATES": "${SQL_QUERY_TEMPLATES:-}"
+        },
+        "analytics-svc": {
+          "ALP_GATEWAY_OAUTH__URL": "http://${PROJECT_NAME:-d2e}-trex.${TLS__INTERNAL__DOMAIN:-d2e.local}:33001/oauth/token",
+          "ALP__SYSTEM_ID": "${ALP__SYSTEM_ID:-alp-research}",
+          "ANALYTICS_SVC__PORT": 41102,
+          "SQL_RETURN_ON": "true",
+          "LOCAL_DEBUG": "false",
+          "USE_EXTENSION_FOR_COHORT_CREATION": "false",
+          "isTestEnv": "${isTestEnv}",
+          "local": "${local}",
+          "TESTSCHEMA": "${TESTSCHEMA}",
+          "ANALYTICS_PATIENT_LIST_BATCH_SIZE": "${ANALYTICS_PATIENT_LIST_BATCH_SIZE:-1000}",
+          "ANALYTICS_STREAMING_CHUNK_SIZE_BY_DIALECT": "${ANALYTICS_STREAMING_CHUNK_SIZE_BY_DIALECT:-{\"hana\": 10000}}",
+          "IS_AUDIT_LOG_ENABLED": "${IS_AUDIT_LOG_ENABLED:-false}",
+          "IS_CDM_SQL_AUDIT_LOG_ENABLED": "${IS_CDM_SQL_AUDIT_LOG_ENABLED:-false}",
+          "AUDIT_LOG_TO_CONSOLE": "${AUDIT_LOG_TO_CONSOLE:-false}",
+          "ANALYTICS_HANA_STREAMING_ENABLED": "${ANALYTICS_HANA_STREAMING_ENABLED:-false}",
+          "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
+          "PG_SCHEMA": "analytics",
+          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}",
+          "COHORT_CACHE_TTL_HOURS": "${COHORT_CACHE_TTL_HOURS:-24}"
+        },
+        "mri-pg-config": {
+          "PG_ADMIN_PASSWORD": "${PG_ADMIN_PASSWORD}",
+          "PG_ADMIN_USER": "${PG_ADMIN_USER:-alp_pg_admin_user}",
+          "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
+          "PG_SCHEMA": "cdw_config",
+          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}"
+        },
+        "query-gen-svc": {
+          "SQL_RETURN_ON": "true",
+          "isTestEnv": "${isTestEnv}",
+          "TESTSCHEMA": "${TESTSCHEMA}",
+          "NOT_EQ_CHECK_FILTERCARDS": "${NOT_EQ_CHECK_FILTERCARDS:-true}",
+          "USE_LIKE_SEARCH": "${USE_LIKE_SEARCH:-false}",
+          "OMOP_RELATIONSHIPS_FOR_DESCENDANTS": "${OMOP_RELATIONSHIPS_FOR_DESCENDANTS}",
+          "HANA_HINT": "${HANA_HINT:-USE_HEX_PLAN}"
+        },
+        "bookmark-svc": {
+          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}",
+          "PG_PASSWORD": "${PG_WRITE_PASSWORD}"
+        },
+        "mri-pa-config": {
+          "PG_ADMIN_PASSWORD": "${PG_ADMIN_PASSWORD}",
+          "PG_ADMIN_USER": "${PG_ADMIN_USER:-alp_pg_admin_user}",
+          "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
+          "PG_SCHEMA": "cdw_config",
+          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}"
+        },
+        "cdw-svc": {
+          "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
+          "PG_SCHEMA": "cdw_config",
+          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}",
+          "PORT": 41114,
+          "PG__MAX_POOL": "10",
+          "isTestEnv": "${isTestEnv}"
+        },
+        "analytics-svc-init": {
+          "PG_ADMIN_PASSWORD": "${PG_ADMIN_PASSWORD}",
+          "PG_ADMIN_USER": "${PG_ADMIN_USER:-alp_pg_admin_user}",
+          "PG_PASSWORD": "${PG_WRITE_PASSWORD}",
+          "PG_SCHEMA": "analytics",
+          "PG_USER": "${PG_WRITE_USER:-alp_pg_write_user}",
+          "COHORT_CACHE_MAX_AGE_DAYS": "${COHORT_CACHE_MAX_AGE_DAYS:-30}"
+        },
+        "terminology-svc": {
+          "HANA_FTS_FUZZY": "${HANA_FTS_FUZZY:-0.8}",
+          "HANA_HYBRID_MODE": "${HANA_HYBRID_MODE:-rerank}",
+          "HANA_HYBRID_TOPK": "${HANA_HYBRID_TOPK:-1000}",
+          "TREX__SQL__HOST": "${TREX__SQL__HOST:-${PROJECT_NAME:-d2e}-trex}",
+          "TREX__SQL__PORT": "${TREX__SQL__PORT:-5433}",
+          "TREX__SQL__USER": "${TREX__SQL__USER:-postgres}",
+          "TREX__SQL__PASSWORD": "${TREX__SQL__PASSWORD}",
+          "TREX__SQL__DBNAME": "${TREX__SQL__DBNAME:-postgres}"
+        },
+        "d2e-webapi": {}
+      },
+      "roles": {
+        "MRI_SUPER_USER": [
+          "PA.svc",
+          "PAConfig.svc/read",
+          "CDWConfig.svc/read",
+          "PAConfig.svc",
+          "CDWConfig.svc"
+        ],
+        "ALP_SYSTEM_ADMIN": [
+          "PAConfig.svc",
+          "PAConfig.svc/read",
+          "CDWConfig.svc",
+          "CDWConfig.svc/read",
+          "dbSvc.schema.cdmVersion.read",
+          "dbSvc.schema.exists.read",
+          "gateway.terminology.concept.getStandardConcepts.read",
+          "gateway.terminology.concept.searchByName.read",
+          "gateway.terminology.concept.searchById.read",
+          "gateway.terminology.concept.searchByCode.read",
+          "d2e.webapi.admin"
+        ],
+        "TENANT_VIEWER": [
+          "mcpchat.tenantview.read",
+          "d2e.webapi.public"
+        ],
+        "RESEARCHER": [
+          "PA.svc",
+          "PAConfig.svc/read",
+          "CDWConfig.svc/read",
+          "gateway.terminology.conceptSet.read",
+          "gateway.terminology.conceptSet.create",
+          "gateway.terminology.conceptSet.update",
+          "gateway.terminology.conceptSet.delete",
+          "gateway.terminology.concept.count.read",
+          "gateway.terminology.concept.ids.read",
+          "gateway.terminology.concept.filterOptions.read",
+          "gateway.terminology.concept.recommended.read",
+          "gateway.terminology.concept.hierarchy.read",
+          "gateway.terminology.concept.getStandardConcepts.read",
+          "gateway.terminology.concept.searchByName.read",
+          "gateway.terminology.concept.searchById.read",
+          "gateway.terminology.concept.searchByCode.read",
+          "gateway.terminology.fhir.read",
+          "mcpchat.read",
+          "d2e.webapi"
+        ]
+      },
+      "scopes": [
+        {
+          "path": "^/analytics-svc/plugins/(.*)",
+          "scopes": [
+            "PA.svc"
+          ]
+        },
+        {
+          "path": "^/analytics-svc/api/services/alpdb/cdmversion",
+          "scopes": [
+            "dbSvc.schema.cdmVersion.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/analytics-svc/api/services/alpdb/schema/exists",
+          "scopes": [
+            "dbSvc.schema.exists.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/analytics-svc/api/services/(fhir|data|datastream|userStudies|population)/(?!schema)(.*)",
+          "scopes": [
+            "PA.svc"
+          ]
+        },
+        {
+          "_comment": "Intended for Service-to-service only, this scope exists solely to deny every browser caller, so it must NEVER be added to trex.functions.roles. This is required because of the catch-all PA.svc scope",
+          "path": "^/analytics-svc/api/services/cohort-cache/?$",
+          "scopes": [
+            "PA.cohortCache.write.serviceOnly.neverGrant"
+          ],
+          "httpMethods": [
+            "PUT"
+          ]
+        },
+        {
+          "path": "^/analytics-svc/api/services/((?!fhir)|data|datastream|userStudies|values)(.*)",
+          "scopes": [
+            "PA.svc"
+          ]
+        },
+        {
+          "path": "^/analytics-svc/pa/services(.*)",
+          "scopes": [
+            "PA.svc"
+          ]
+        },
+        {
+          "path": "^/pa-config-svc/enduser(.*)",
+          "scopes": [
+            "PAConfig.svc/read"
+          ]
+        },
+        {
+          "path": "^/pa-config-svc/services/(.*)",
+          "scopes": [
+            "PAConfig.svc"
+          ]
+        },
+        {
+          "path": "^/pa-config-svc/db/(.*)",
+          "scopes": [
+            "PAConfig.svc"
+          ]
+        },
+        {
+          "path": "^/pa-config-svc/wizards/config$",
+          "scopes": [
+            "PAConfig.svc/read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/hc/hph/cdw/config/services/config.xsjs(.*)",
+          "scopes": [
+            "CDWConfig.svc/read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/hc/hph/cdw/config/services/config.xsjs(.*)",
+          "scopes": [
+            "CDWConfig.svc"
+          ]
+        },
+        {
+          "path": "^/hc/hph/cdw/(.*)$",
+          "scopes": [
+            "CDWConfig.svc"
+          ]
+        },
+        {
+          "path": "^/hc/hph/config/services/(global|config).xsjs(.*)",
+          "scopes": [
+            "CDWConfig.svc"
+          ]
+        },
+        {
+          "path": "^/terminology/concept-set$",
+          "scopes": [
+            "gateway.terminology.conceptSet.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/terminology/concept-set$",
+          "scopes": [
+            "gateway.terminology.conceptSet.create"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "path": "^/terminology/concept-set/included-concepts$",
+          "scopes": [
+            "gateway.terminology.conceptSet.read"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "path": "^/terminology/concept-set/resolveConceptSetExpression$",
+          "scopes": [
+            "gateway.terminology.conceptSet.read"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "path": "^/terminology/concept-set/[0-9]+$",
+          "scopes": [
+            "gateway.terminology.conceptSet.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/terminology/concept-set/[0-9]+$",
+          "scopes": [
+            "gateway.terminology.conceptSet.update"
+          ],
+          "httpMethods": [
+            "PUT"
+          ]
+        },
+        {
+          "path": "^/terminology/concept-set/[0-9]+$",
+          "scopes": [
+            "gateway.terminology.conceptSet.delete"
+          ],
+          "httpMethods": [
+            "DELETE"
+          ]
+        },
+        {
+          "path": "^/terminology/concept/count(.*)",
+          "scopes": [
+            "gateway.terminology.concept.count.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/terminology/concept/ids(.*)",
+          "scopes": [
+            "gateway.terminology.concept.ids.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/terminology/concept/filter-options(.*)",
+          "scopes": [
+            "gateway.terminology.concept.filterOptions.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/terminology/concept/hierarchy(.*)",
+          "scopes": [
+            "gateway.terminology.concept.hierarchy.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/terminology/concept/recommended/list$",
+          "scopes": [
+            "gateway.terminology.concept.recommended.read"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "path": "^/terminology/concept/getStandardConcepts$",
+          "scopes": [
+            "gateway.terminology.concept.getStandardConcepts.read"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "path": "^/terminology/concept/searchByName$",
+          "scopes": [
+            "gateway.terminology.concept.searchByName.read"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "path": "^/terminology/concept/searchById$",
+          "scopes": [
+            "gateway.terminology.concept.searchById.read"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "path": "^/terminology/concept/searchByCode$",
+          "scopes": [
+            "gateway.terminology.concept.searchByCode.read"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "path": "^/terminology/fhir/4_0_0/(.*)",
+          "scopes": [
+            "gateway.terminology.fhir.read"
+          ],
+          "httpMethods": [
+            "GET"
+          ]
+        },
+        {
+          "path": "^/mcp/chat",
+          "scopes": [
+            "mcpchat.read",
+            "mcpchat.tenantview.read"
+          ],
+          "httpMethods": [
+            "POST"
+          ]
+        },
+        {
+          "path": "^/d2e-webapi/migrate/cohortdefinition",
+          "scopes": [
+            "d2e.webapi.admin"
+          ]
+        },
+        {
+          "path": "^/d2e-webapi/(health|source|i18n|notifications)(.*)",
+          "scopes": [
+            "d2e.webapi.public"
+          ]
+        },
+        {
+          "path": "^/d2e-webapi(.*)",
+          "scopes": [
+            "d2e.webapi"
+          ]
+        }
+      ]
+    }
+  }
+}
