@@ -71,6 +71,13 @@
     });
   }
 
+  // idle-guard.js asks the user to sign in again: this tab through the event, the others through storage.
+  var ENDED_KEY = "d2e.session.ended";
+  function sessionEnded() {
+    localStorage.setItem(ENDED_KEY, String(Date.now()));
+    try { window.dispatchEvent(new CustomEvent("d2e:session-ended")); } catch (e) { /* ignore */ }
+  }
+
   // Returns the new access token, or null if there's nothing to refresh with / it failed.
   async function doRefresh() {
     var rt = localStorage.getItem(RT_KEY);
@@ -97,8 +104,11 @@
       // A logout or another user's sign-in replaced the session meanwhile; this answer belongs to the old one.
       if (localStorage.getItem(RT_KEY) !== rt) return null;
       if (!resp.ok) {
-        // Refresh token invalid/expired — drop it so the user is re-prompted to log in.
-        localStorage.removeItem(RT_KEY);
+        // Refused: the session has ended (max lifetime, logout elsewhere). Anything else may pass, so retry next tick.
+        if (resp.status === 400 || resp.status === 401) {
+          localStorage.removeItem(RT_KEY);
+          sessionEnded();
+        }
         return null;
       }
       var data = await resp.json();

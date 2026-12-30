@@ -51,9 +51,10 @@ function browser({ lag = 0 } = {}) {
     const grant = queue.shift();
     if (grant) { held = true; grant(); }
   }
-  const server = { valid: "rt-0", grants: 0, refused: 0 };
+  const server = { valid: "rt-0", grants: 0, refused: 0, status: 0 };
   async function fetch(_url, { body }) {
     await new Promise((r) => setTimeout(r, 5));
+    if (server.status) return Response.json({}, { status: server.status });
     const rt = new URLSearchParams(body).get("refresh_token");
     if (rt !== server.valid) {
       server.refused++;
@@ -68,17 +69,18 @@ function browser({ lag = 0 } = {}) {
 
 function openTab(b, { withLocks = true } = {}) {
   const tab = b.storage();
+  const events = [];
   const window = {
-    dispatchEvent() {},
+    dispatchEvent: (e) => events.push(e.type),
     addEventListener: (_t, fn) => tab.listeners.add(fn),
     removeEventListener: (_t, fn) => tab.listeners.delete(fn),
     navigator: withLocks ? { locks: b.locks } : {},
   };
   vm.runInNewContext(source, {
-    window, localStorage: tab.localStorage, fetch: b.fetch, URLSearchParams, StorageEvent: class {}, atob,
+    window, localStorage: tab.localStorage, fetch: b.fetch, URLSearchParams, StorageEvent: class {}, CustomEvent: class { constructor(type) { this.type = type; } }, atob,
     setInterval: () => 0, setTimeout, clearTimeout, Date, JSON, Math, Promise,
   });
-  return { keeper: window.__atlasTokenKeeper, tab };
+  return { keeper: window.__atlasTokenKeeper, tab, events };
 }
 
 const stored = (tab, k) => tab.localStorage.getItem(k);
@@ -116,4 +118,29 @@ test("a tab that sees the other tab's write late still does not send the old tok
   assert.equal(b.server.refused, 0);
   assert.equal(tokens[0], tokens[1]);
   for (const t of tabs) assert.equal(stored(t.tab, "atlas_refresh_token"), "rt-1");
+});
+
+test("a refused refresh drops the token and tells every tab the session ended", async () => {
+  const b = browser();
+  const [first, second] = [openTab(b), openTab(b)];
+  b.server.status = 400;
+  assert.equal(await first.keeper.refresh(), null);
+  assert.deepEqual(first.events, ["d2e:session-ended"]);
+  for (const t of [first, second]) {
+    assert.equal(stored(t.tab, "atlas_refresh_token"), null);
+    assert.ok(stored(t.tab, "d2e.session.ended"));
+  }
+});
+
+test("a server error keeps the refresh token for the next try", async () => {
+  const b = browser();
+  const tab = openTab(b);
+  b.server.status = 502;
+  assert.equal(await tab.keeper.refresh(), null);
+  assert.equal(stored(tab.tab, "atlas_refresh_token"), "rt-0");
+  assert.equal(stored(tab.tab, "d2e.session.ended"), null);
+  assert.deepEqual(tab.events, []);
+  b.server.status = 0;
+  assert.ok(await tab.keeper.refresh());
+  assert.equal(b.server.grants, 1);
 });
