@@ -481,7 +481,6 @@ export class PrefectAPI {
     const flowRun = await this.post("/flow_runs/", {
       flow_id: flow.id,
       name: run.name,
-      tags: run.tags,
       parameters: run.parameters,
       state: completed,
     });
@@ -493,7 +492,6 @@ export class PrefectAPI {
         dynamic_key: flowRun.id,
         state: completed,
       });
-      // Last step, so a failure never leaves an artifact behind.
       await this.post("/artifacts/", {
         key: `${flowRun.id}-${run.artifactKeySuffix}`,
         type: "markdown",
@@ -502,6 +500,9 @@ export class PrefectAPI {
         flow_run_id: flowRun.id,
         task_run_id: taskRun.id,
       });
+      // Tags go last: readers find the run by tag, so never without its artifact.
+      const tagged = await fetch(`${this.baseURL}/flow_runs/${flowRun.id}`, this.createOptions("PATCH", { tags: run.tags }));
+      if (!tagged.ok) throw new Error(`Prefect tagging of run ${flowRun.id} failed: ${tagged.status}`);
       return flowRun.id;
     } catch (error) {
       // Also deletes the task run.

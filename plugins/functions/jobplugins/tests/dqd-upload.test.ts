@@ -77,25 +77,27 @@ Deno.test("content checks tell a corrupted file from one that isn't DQD output",
 });
 
 // An in-memory Prefect: stores what the upload creates and answers the filters the DQ reads use.
-// `failAt` makes that create path answer 500.
+// `failAt` makes that request ("METHOD /path", ids as ":id") answer 500.
 function fakePrefect(failAt?: string) {
   // deno-lint-ignore no-explicit-any
   const runs = new Map<string, any>();
   // deno-lint-ignore no-explicit-any
   const artifacts: any[] = [];
+  // For each request made while a run carries tags: does every such run have its artifact?
+  const visibleRunsComplete: boolean[] = [];
   let next = 0;
   const original = globalThis.fetch;
   const answer = (input: string | URL | Request, init?: RequestInit): Response => {
     const path = String(input).replace("http://prefect.test", "");
     const body = init?.body ? JSON.parse(String(init.body)) : {};
-    if (path === failAt) return new Response("boom", { status: 500 });
+    if (`${init?.method} ${path.replace(/id-\d+/, ":id")}` === failAt) return new Response("boom", { status: 500 });
     const id = `id-${++next}`;
     switch (`${init?.method} ${path}`) {
       case "POST /flows/":
       case "POST /task_runs/":
         return Response.json({ id });
       case "POST /flow_runs/":
-        runs.set(id, { ...body, id, state_type: body.state.type, start_time: new Date().toISOString() });
+        runs.set(id, { tags: [], ...body, id, state_type: body.state.type, start_time: new Date().toISOString() });
         return Response.json({ id });
       case "POST /artifacts/":
         artifacts.push(body);
@@ -113,14 +115,25 @@ function fakePrefect(failAt?: string) {
         return Response.json(artifacts.filter((artifact) => ids.includes(artifact.flow_run_id)));
       }
     }
-    if (init?.method === "DELETE" && path.startsWith("/flow_runs/")) {
-      runs.delete(path.split("/")[2]);
+    const [, kind, target] = path.split("/");
+    if (init?.method === "PATCH" && kind === "flow_runs") {
+      Object.assign(runs.get(target), body);
+      return new Response(null, { status: 204 });
+    }
+    if (init?.method === "DELETE" && kind === "flow_runs") {
+      runs.delete(target);
       return new Response(null, { status: 204 });
     }
     return new Response(`unexpected ${init?.method} ${path}`, { status: 500 });
   };
-  globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => Promise.resolve(answer(input, init))) as typeof fetch;
-  return { runs, [Symbol.dispose]: () => (globalThis.fetch = original) };
+  globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+    const response = answer(input, init);
+    for (const run of runs.values()) {
+      if (run.tags.length) visibleRunsComplete.push(artifacts.some((artifact) => artifact.flow_run_id === run.id));
+    }
+    return Promise.resolve(response);
+  }) as typeof fetch;
+  return { runs, visibleRunsComplete, [Symbol.dispose]: () => (globalThis.fetch = original) };
 }
 
 const dataset = (schemaOption: string) => ({ id: DATASET, schemaOption, databaseCode: "db", schemaName: "cdm" });
@@ -143,7 +156,18 @@ Deno.test("an uploaded result reads back through the DQ endpoints like a real ru
   assertEquals(await dqd.getDataQualityHistory(DATASET, token), [{ cdmReleaseDate: "2019-05-25", failed: 1 }]);
 });
 
-Deno.test("a refused or failed upload stores nothing", async () => {
+Deno.test("an upload can't be found before its result is stored", async () => {
+  using _portal = stub(PortalServerAPI.prototype, "getDataset", () => Promise.resolve(dataset("no_cdm")));
+  using prefect = fakePrefect();
+
+  await clean().upload(DATASET, file(), UPLOADER, "t");
+
+  // Atlas stops polling at a completed run, so it must never find one without a result.
+  assertEquals(prefect.visibleRunsComplete.length > 0, true);
+  assertEquals(prefect.visibleRunsComplete.every(Boolean), true);
+});
+
+Deno.test("a refused or failed upload leaves no run", async () => {
   let current = dataset("no_cdm");
   using _portal = stub(PortalServerAPI.prototype, "getDataset", () =>
     current ? Promise.resolve(current) : Promise.reject(Object.assign(new Error("Not Found"), { response: { status: 404 } })));
@@ -158,7 +182,8 @@ Deno.test("a refused or failed upload stores nothing", async () => {
     ["invalid", () => clean().upload(DATASET, file("{}"), UPLOADER, "t")],
     ["blocked", () => scanned("infected").upload(DATASET, file(), UPLOADER, "t")],
     ["scan-unavailable", () => scanned("unavailable").upload(DATASET, file(), UPLOADER, "t")],
-    ["prefect error", () => clean().upload(DATASET, file(), UPLOADER, "t"), "/artifacts/"],
+    ["artifact error", () => clean().upload(DATASET, file(), UPLOADER, "t"), "POST /artifacts/"],
+    ["tag error", () => clean().upload(DATASET, file(), UPLOADER, "t"), "PATCH /flow_runs/:id"],
   ];
   for (const [expected, upload, failAt] of cases) {
     if (expected !== "not-no-cdm" && expected !== "dataset-not-found") current = dataset("no_cdm");
