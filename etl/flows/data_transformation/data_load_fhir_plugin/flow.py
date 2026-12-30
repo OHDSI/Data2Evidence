@@ -176,6 +176,9 @@ def get_unique_resource_types_from_file(json_file: FileType) -> list[str]:
     resource_types: list[str] = []
 
     def add(rtype: str):
+        # A non-text value would only fail at truncate time, after other tables are emptied
+        if not isinstance(rtype, str):
+            raise ValueError(f"resourceType must be a string, got {rtype!r} in file '{json_file.path}'")
         if rtype not in resource_types:
             resource_types.append(rtype)
 

@@ -171,6 +171,21 @@ def test_invalid_file_does_not_truncate_or_load_anything(tmp_path, mocks):
     mocks.load.assert_not_called()
 
 
+@pytest.mark.parametrize("bad_item", [
+    {"resourceType": ["Observation"]},
+    {"resourceType": 5},
+    {"resourceType": "Bundle", "entry": [{"resource": {"resourceType": ["Observation"]}}]},
+])
+def test_non_string_resource_type_does_not_truncate_or_load(tmp_path, mocks, bad_item):
+    f = write_json(tmp_path, "bad.json", [PATIENT, bad_item])
+
+    with pytest.raises(ValueError, match="resourceType must be a string"):
+        run_flow([f])
+
+    mocks.truncate.assert_not_called()
+    mocks.load.assert_not_called()
+
+
 def test_missing_file_does_not_truncate(tmp_path, mocks):
     with pytest.raises(FileNotFoundError):
         run_flow([FileType(path=str(tmp_path / "missing.json"))])
