@@ -120,11 +120,18 @@ const DataQualityImportDialog: FC<DataQualityImportDialogProps> = ({ dataset, fi
       onClose={onClose}
       banner={error && { severity: "error", message: messages[error] }}
       actions={
-        // After an error the design offers only Dismiss.
+        // After an error the design offers only Dismiss, or also Try again when the upload failed.
         error ? (
-          <Button variant="secondary" block onClick={onClose}>
-            {getText(i18nKeys.DQD_IMPORT_DIALOG__DISMISS)}
-          </Button>
+          <>
+            <Button variant="secondary" block onClick={onClose}>
+              {getText(i18nKeys.DQD_IMPORT_DIALOG__DISMISS)}
+            </Button>
+            {error === "failed" && (
+              <Button variant="primary" block onClick={handleImport}>
+                {getText(i18nKeys.DQD_IMPORT_DIALOG__TRY_AGAIN)}
+              </Button>
+            )}
+          </>
         ) : (
           <>
             <Button variant="secondary" onClick={onClose}>

@@ -1170,6 +1170,7 @@ export const i18nDefault = {
       "This file doesn't contain data quality results. Upload the results file exported from the Data Quality Dashboard.",
     DQD_IMPORT_DIALOG__ERROR_BLOCKED: "This file is blocked. A possible threat was found, so the file wasn't uploaded.",
     DQD_IMPORT_DIALOG__ERROR_FAILED: "The file couldn't be uploaded. Check your connection and try again.",
+    DQD_IMPORT_DIALOG__TRY_AGAIN: "Try again",
     DQD_IMPORT_DIALOG__CANCEL_FAILED: "The import couldn't be cancelled. The uploaded results may still be saved.",
     STUDY_OVERVIEW__SEARCH: "Search",
     STUDY_OVERVIEW__FILTERS: "Filters",

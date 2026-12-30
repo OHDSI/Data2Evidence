@@ -57,3 +57,16 @@ it("cancels nothing when closed after the import", async () => {
   unmount();
   expect(mockCancel).not.toHaveBeenCalled();
 });
+
+it("cancels a failed upload, then sends the same file as a new one", async () => {
+  mockUpload.mockRejectedValueOnce("Network Error").mockResolvedValueOnce({ flowRunId: "run-1" });
+  mockCancel.mockResolvedValue({});
+  const onClose = jest.fn();
+  startImport(onClose);
+  fireEvent.click(await screen.findByRole("button", { name: "DQD_IMPORT_DIALOG__TRY_AGAIN" }));
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  const [first, second] = mockUpload.mock.calls;
+  expect(second[1]).toBe(first[1]);
+  expect(second[2]).not.toBe(first[2]);
+  expect(mockCancel.mock.calls).toEqual([["ds-1", first[2]]]);
+});
