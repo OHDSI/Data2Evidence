@@ -1,6 +1,6 @@
 // Mirror of the backend conceptSetRef parser.
 // SOURCES OF TRUTH:
-//   1. plugins/functions/d2e-webapi/src/utils/conceptSetRef.ts (backend, canonical)
+//   1. plugins/analyze_functions/d2e-webapi/src/utils/conceptSetRef.ts (backend, canonical)
 //   2. plugins/ui/apps/concept-sets/src/utils/conceptSetRef.ts (concept-sets frontend mirror)
 //
 // This is the THIRD mirror (Patient Analytics). Keep all

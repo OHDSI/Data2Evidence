@@ -28,7 +28,8 @@ To compare the two backends locally, build a trusted Trex checkout with
 ```sh
 preload=/path/to/trex/plugins/sqlrender/tests/preload.ts
 deno run --no-config --allow-read --allow-env --allow-ffi --preload "$preload" .github/sql-translator/native-parity.ts
-cd plugins/functions/analytics-svc
+(cd plugins/analyze_functions && npm run stage)
+cd plugins/analyze_functions/analytics-svc
 SQLRENDER_BACKEND=native deno test --allow-ffi --preload "$preload" $(node -p "require('./deno.json').tasks['test:ci'].slice(10)")
 ```
 

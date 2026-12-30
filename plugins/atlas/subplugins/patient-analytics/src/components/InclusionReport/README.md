@@ -50,12 +50,12 @@ PA config (mri-pg-config DB)
 
 | Concern | File |
 |---|---|
-| Schema (both `boolean`, `strict: false`) | `plugins/functions/mri-pa-config/src/config/configDefinition.ts` |
-| Defaults (`false` / `false`) | `plugins/functions/mri-pa-config/cfg/pa/configDefaultValues.ts` |
-| Passed through to the frontend config | `plugins/functions/mri-pa-config/src/config/formatter.ts` |
+| Schema (both `boolean`, `strict: false`) | `plugins/analyze_functions/mri-pa-config/src/config/configDefinition.ts` |
+| Defaults (`false` / `false`) | `plugins/analyze_functions/mri-pa-config/cfg/pa/configDefaultValues.ts` |
+| Passed through to the frontend config | `plugins/analyze_functions/mri-pa-config/src/config/formatter.ts` |
 | Admin UI switches: *"Enable Attrition Plot"* and *"Enable Intersect View in Attrition Plot"* (the second appears only while the first is on) | `plugins/ui/apps/portal/src/plugins/mri/PatientAnalyticsConfig/ui5/views/AppSettingsTab.view.xml` (labels in `ui5/i18n/text_en_GB.properties`, `MRI_PA_CFG_*INCLUSION_REPORT*`) |
 | Kept when a PA config is regenerated from its CDM config | `.../PatientAnalyticsConfig/ui5/views/DetailsTab.controller.js` |
-| Seeded values | `plugins/functions/mri-pg-config/src/db/seeds/03_Config.ts`. Only the `paConfigDuckdb` seed ships `inclusionReport: true`. Every other seed, and `configs/fhirConfigDuckdb.ts`, ships both flags as `false`. |
+| Seeded values | `plugins/analyze_functions/mri-pg-config/src/db/seeds/03_Config.ts`. Only the `paConfigDuckdb` seed ships `inclusionReport: true`. Every other seed, and `configs/fhirConfigDuckdb.ts`, ships both flags as `false`. |
 
 **To turn it on locally:** open the PA config in the portal admin, go to the App Settings tab,
 switch on *Enable Attrition Plot*, then save and activate the config. Then reload PA and load a
@@ -92,9 +92,9 @@ for a real dataset.
 
 ### Backend
 
-- Route: `plugins/functions/analytics-svc/src/api/controllers/population.ts`, `case "inclusionreport"`
+- Route: `plugins/analyze_functions/analytics-svc/src/api/controllers/population.ts`, `case "inclusionreport"`
   and `case "selectiveinclusionreport"`.
-- Logic: `plugins/functions/analytics-svc/src/mri/endpoint/InclusionReportEndpoint.ts`
+- Logic: `plugins/analyze_functions/analytics-svc/src/mri/endpoint/InclusionReportEndpoint.ts`
   - `getInclusionReportFiltercards` turns the mriquery's filter cards into rules (see the
     invariant below).
   - `processRequestForSelectiveInclusionReport` builds cumulative masks (`'1'`, `'11'`, `'110'`, …),
@@ -108,7 +108,7 @@ for a real dataset.
       below `minCohortSize`.
   - `processRequest` runs the full 2ⁿ bitmask set for the treemap.
 - `query-gen-svc` handles Basic Data specially for these queries
-  (`plugins/functions/query-gen-svc/src/utils/inclusionReport.ts`).
+  (`plugins/analyze_functions/query-gen-svc/src/utils/inclusionReport.ts`).
 
 ---
 
@@ -259,14 +259,15 @@ npx vitest run src/components/InclusionReport src/utils/__tests__/filterCardUtil
 `filterCardUtils.test.ts` covers Basic Data under a translated card name and card names that
 contain the word `OR`.
 
-**Backend:** `plugins/functions/analytics-svc/src/mri/endpoint/InclusionReportEndpoint_test.ts`
+**Backend:** `plugins/analyze_functions/analytics-svc/src/mri/endpoint/InclusionReportEndpoint_test.ts`
 (added in #3526) checks that Basic Data is split per attribute whatever its card is called, and
 that a non-patient card is never treated as Basic Data. CI runs only the files listed in the
 `test:ci` task of `analytics-svc/deno.json`, so add any new test file there. The host has no Deno.
-Run the tests inside `d2e-trex`, where `plugins/functions` is mounted at `/usr/src/plugins/d2ef`:
+Run the tests inside `d2e-trex`, where `plugins/analyze_functions` is mounted at
+`/usr/src/bundled-plugins/analyze`:
 
 ```bash
-docker exec -w /usr/src/plugins/d2ef/analytics-svc d2e-trex deno test --allow-read --allow-env --no-check src/mri/endpoint/InclusionReportEndpoint_test.ts
+docker exec -w /usr/src/bundled-plugins/analyze/analytics-svc d2e-trex deno test --allow-read --allow-env --no-check src/mri/endpoint/InclusionReportEndpoint_test.ts
 ```
 
 Keep `--no-check`. `deno check` reports type errors in `_shared/alp-base-utils` and other code these

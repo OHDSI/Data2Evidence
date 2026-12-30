@@ -10,7 +10,7 @@ import { alternateQueries, rankValues, MAX_ALTERNATE_QUERIES, type ValueRow } fr
 //
 // The vectors live here for now because that resolver is not in this branch. When it
 // lands, MOVE this table to
-// plugins/functions/mcp-server/src/lib/__fixtures__/value-resolution-vectors.json
+// plugins/analyze_functions/mcp-server/src/lib/__fixtures__/value-resolution-vectors.json
 // and have both suites read it: while the rules exist in only one suite, a ranking
 // change can improve one surface and silently leave the other behind — which is
 // exactly what had happened (the backend resolved "ER visit" and these tools did not).

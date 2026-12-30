@@ -217,6 +217,8 @@ npm install
 npm run build        # runs `tbuild .`; prebuild copies package.json to package.org.json
 ```
 
+In `plugins/analyze_functions`, run `npm run stage` first. It copies `plugins/functions/_shared`.
+
 ### Flow
 
 `package.json` `files` is an allowlist (`flows`, `_shared_flow_utils`,
@@ -274,7 +276,7 @@ Use directory names under `plugins/functions`, even when the HTTP route has a
 different name. Set `D2E_FUNCTION_WATCH=true` for all D2E functions or omit it
 to keep watching off. Watched functions also reload after changes to `_shared`
 or their import map. A reload resets in-memory state. Changes to route
-registrations still require a restart.
+registrations still require a restart. `plugins/analyze_functions` has no hot reload.
 
 **Flow.**
 - Unit test the flow code first with `pytest`. Existing tests sit next to each

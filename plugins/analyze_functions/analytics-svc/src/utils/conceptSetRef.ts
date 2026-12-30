@@ -1,5 +1,5 @@
 // Mirror of the non-Zod runtime surface from
-// plugins/functions/d2e-webapi/src/utils/conceptSetRef.ts.
+// plugins/analyze_functions/d2e-webapi/src/utils/conceptSetRef.ts.
 //
 // SOURCE OF TRUTH: d2e-webapi/src/utils/conceptSetRef.ts. Keep the parsing
 // rules, regex, and offset boundary in lockstep across services. No

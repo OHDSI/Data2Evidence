@@ -117,7 +117,7 @@ export class HanaHDBDao {
     if (missing.length > 0) {
       throw new Error(
         `HANA hybrid search requires the following env vars: ${missing.join(", ")}. ` +
-          `Add them to the terminology-svc env block in plugins/functions/package.json.`,
+          `Add them to the terminology-svc env block in plugins/analyze_functions/package.json.`,
       );
     }
     const client = new pg.Client({

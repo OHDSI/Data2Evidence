@@ -22,9 +22,10 @@ The enablement flags and output destinations are unchanged:
 - Otherwise, events are appended to `/var/log/d2e/audit/patient-access.ndjson`
   and `/var/log/d2e/audit/cdm-sql-access.ndjson` respectively.
 
-Run the focused regression tests from `plugins/functions/analytics-svc`:
+Run the focused regression tests from `plugins/analyze_functions/analytics-svc`:
 
 ```sh
+(cd .. && npm run stage)
 deno test --no-check --allow-env --allow-read --allow-write \
   src/utils/AuditEventWriter_test.ts src/utils/AuditLogger_test.ts \
   src/utils/CdmSqlAuditLogger_test.ts src/utils/AuditLogFormat_test.ts
@@ -36,7 +37,8 @@ lockfile allows Deno to prune stale entries without modifying the checkout:
 ```sh
 docker run --rm --entrypoint sh \
   -v "$PWD:/workspace" -v d2e-audit-deno-cache:/deno-dir \
-  -w /workspace/plugins/functions/analytics-svc \
+  -v "$PWD/plugins/functions/_shared:/workspace/plugins/analyze_functions/_shared:ro" \
+  -w /workspace/plugins/analyze_functions/analytics-svc \
   ghcr.io/ohdsi/d2e-trex:develop-devx -c '
     cp deno.lock /tmp/audit-deno.lock &&
     deno test --lock=/tmp/audit-deno.lock --frozen=false --no-check \
