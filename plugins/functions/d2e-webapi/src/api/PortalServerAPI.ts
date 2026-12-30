@@ -1,5 +1,5 @@
 import { env } from "../env.ts";
-import { CDM_SCHEMA_OPTION } from "../../../portal/src/common/const.ts";
+import { CDM_SCHEMA_OPTION } from "../../../_shared/no-cdm.ts";
 import { UserArtifactServiceNames } from "../types.ts";
 import { PortalUserArtifacts, IDataset } from "./types.ts";
 import { IUserArtifactAtlasCohortDefinitionDto } from "../dto/cohortdefinition.ts";

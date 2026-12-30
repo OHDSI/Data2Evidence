@@ -23,9 +23,10 @@ export const ConceptSetExpression = z.object({
   includeMapped: z.boolean(),
 });
 
-// TODO: ADD TYPE
-export const CohortExpression = z.record(z.string(), z.unknown());
-export type ICohortExpression = z.infer<typeof CohortExpression>;
+export {
+  CohortExpression,
+  type ICohortExpression,
+} from "../../_shared/user-artifacts/types.ts";
 // TODO: ADD TYPE
 export const CohortExpressionQueryOptions = z.unknown();
 

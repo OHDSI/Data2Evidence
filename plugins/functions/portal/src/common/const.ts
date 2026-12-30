@@ -1,15 +1,11 @@
+import { CDM_SCHEMA_OPTION } from "../../../_shared/no-cdm.ts";
+
 export const DATASET_QUERY_ROLES = ["researcher", "systemAdmin"] as const;
 export const DATASET_RESEARCHER_ROLE = "researcher";
 export const DATASET_SYSTEM_ADMIN_ROLE = "systemAdmin";
 export const VISIBILITY_STATUS = ["HIDDEN", "PUBLIC", "DEFAULT"];
 export const DATABASE_DIALECTS = ["postgres", "hana", "duckdb", "snowflake", "databricks"];
-export const CDM_SCHEMA_OPTION = {
-  CREATE_CDM: "create_cdm",
-  NO_CDM: "no_cdm",
-  CUSTOM_CDM: "custom_cdm",
-  EXISTING_CDM: "existing_cdm",
-  FHIR: "fhir",
-} as const;
+export { CDM_SCHEMA_OPTION };
 export const CDM_SCHEMA_OPTIONS: string[] = Object.values(CDM_SCHEMA_OPTION);
 
 export enum DomainRequirement {
