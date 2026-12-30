@@ -18,13 +18,8 @@ test(TEST_NAME, async ({ page, target }) => {
   await page.getByRole('option', { name: 'OMOP', exact: true }).click()
   await page.getByRole('radio', { name: 'Create new schema' }).check()
   await selectDemoDatabase(page)
-  // WebAPI-managed is the only management mode; source/cache can't be chosen (#3688).
-  const managementMode = page.getByRole('combobox', { name: 'Management mode' })
-  if (target.managementMode) {
-    await expect(managementMode).toHaveText(target.managementMode)
-  } else {
-    await expect(managementMode).toHaveCount(0)
-  }
+  // Source/cache can't be chosen (#3688), so there is no management mode to pick.
+  await expect(page.getByRole('combobox', { name: 'Management mode' })).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'Cache data source name' })).toHaveCount(0)
   await page.getByRole('combobox', { name: 'Data model option', exact: true }).click()
   const options = page.getByRole('option')
