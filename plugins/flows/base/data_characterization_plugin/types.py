@@ -20,7 +20,7 @@ class DCOptionsType(BaseModel):
     webapiSourceKey: Optional[str] = None
     # Set by jobplugins when the results schema is a fixed one that Atlas also
     # writes to (a webapi dataset's or a WebAPI data mart's). The run then clears
-    # only the tables DC produces, never drops the schema, and assigns no roles.
+    # only the tables DC produces and never drops the schema.
     preserveResultsSchema: Optional[bool] = False
 
     @property
@@ -34,7 +34,8 @@ class DCOptionsType(BaseModel):
     def owns_results_schema(self) -> bool:
         """
         Whether the results schema belongs to this run alone, so the run may clear
-        every results table, drop the schema on failure and assign roles on it.
+        every results table and drop the schema on failure. Role assignment
+        follows `use_trex_connection` instead (and does nothing on trex).
         A run owns it only if it is on trex, the dataset is not a WebAPI source
         (`webapiSourceKey` set, Atlas shares the schema) and the schema is not a
         fixed one (`preserveResultsSchema`). Source-connection runs never own it.
