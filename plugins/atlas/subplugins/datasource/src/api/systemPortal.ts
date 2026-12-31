@@ -31,6 +31,14 @@ export function getDataset(sourceKey: string, token: string | null): Promise<Dat
   return apiFetch<Dataset>(`/system-portal/dataset?datasetId=${encodeURIComponent(sourceKey)}`, { token })
 }
 
+// Signed out: the detail endpoint needs sign-in, so a public dataset comes from the public list.
+export async function getPublicDataset(sourceKey: string): Promise<Dataset> {
+  const list = await apiFetch<Dataset[]>('/system-portal/dataset/public/list', { token: null })
+  const dataset = Array.isArray(list) ? list.find(d => d.id === sourceKey) : undefined
+  if (!dataset) throw new Error('Dataset not found')
+  return dataset
+}
+
 // --- Catalog (overview) additions -------------------------------------------
 // The list/catalog screen needs richer fields than the single-dataset detail
 // call above. These are additive and do not affect getDataset / the detail page.

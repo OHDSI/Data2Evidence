@@ -66,17 +66,26 @@
   var flags = fetchFlags(activeToken);
   gatePluginManifest(flags, usePortalDisclaimer(activeToken));
 
-  if (!activeToken) {
-    var last = parseInt(sessionStorage.getItem(GUARD_TS) || "0", 10);
-    if (Date.now() - last > LOOP_GUARD_MS) {
-      sessionStorage.setItem(GUARD_TS, String(Date.now()));
-      // Strip the broken welcome token; return to a sane route after re-auth.
-      // landing-redirect.js owns the landing route; the literal is the pre-existing
-      // fallback, used only if that script is ever not injected.
-      var landing = window.D2E_ATLAS_LANDING_HASH || "#/cohorts";
-      var ret = onBrokenWelcome || !hash ? landing : hash;
-      location.replace("/atlas-login/?redirectUrl=" + encodeURIComponent(ret));
-    }
+  if (!activeToken && onPublicPage()) {
+    // Signed out, the data source catalogue and public datasets' pages are the only
+    // public pages: sign in when no dataset is public, or this one is not. Atlas
+    // changes pages without reloading, so reload when the user leaves them: this
+    // guard then runs again and sends them to sign-in.
+    fetch("/d2e/system-portal/dataset/public/list")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (list) {
+        if (!Array.isArray(list)) return; // no answer: the page shows its own error
+        var id = datasetId();
+        if (list.length === 0 || (id && !list.some(function (d) { return d.id === id; }))) signIn();
+      })
+      .catch(function () { /* no answer: the page shows its own error */ });
+    ["hashchange", "popstate", "single-spa:routing-event"].forEach(function (event) {
+      window.addEventListener(event, function () {
+        if (!onPublicPage()) location.reload();
+      });
+    });
+  } else if (!activeToken) {
+    signIn();
   } else {
     // The bounce worked, so the next sign-in (another user, seconds later) may bounce again.
     sessionStorage.removeItem(GUARD_TS);
@@ -121,6 +130,29 @@
         });
       })
       .catch(function () { /* no answer: leave the user where they are */ });
+  }
+
+  function signIn() {
+    var last = parseInt(sessionStorage.getItem(GUARD_TS) || "0", 10);
+    if (Date.now() - last > LOOP_GUARD_MS) {
+      sessionStorage.setItem(GUARD_TS, String(Date.now()));
+      // Strip the broken welcome token; return to a sane route after re-auth.
+      // landing-redirect.js owns the landing route; the literal is the pre-existing
+      // fallback, used only if that script is ever not injected.
+      var landing = window.D2E_ATLAS_LANDING_HASH || "#/cohorts";
+      var ret = onBrokenWelcome || !hash ? landing : hash;
+      location.replace("/atlas-login/?redirectUrl=" + encodeURIComponent(ret));
+    }
+  }
+
+  // The catalogue (also the bare /atlas/, which Atlas3 sends there) or a dataset's page.
+  function onPublicPage() {
+    return /^(#\/?|#\/plugins\/datasources(\/[^/?#]+)?\/?)?$/.test(location.hash);
+  }
+
+  function datasetId() {
+    var m = location.hash.match(/^#\/plugins\/datasources\/([^/?#]+)/);
+    return m ? decodeURIComponent(m[1]) : null;
   }
 
   function onAccountPage() {
