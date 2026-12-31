@@ -21,6 +21,10 @@ import { generateDatasetSchema } from "./GenerateDatasetSchema.ts";
 import { ShinyLiveService } from "./services/shinylive.service.ts";
 import { getDatamartCreationError } from "./utils.ts";
 
+// Any value the portal's uuid column accepts, whatever its UUID version.
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 interface DashboardCode {
   id: number;
   datasetId: string;
@@ -431,6 +435,14 @@ export class DatasetRouter {
       if (parent.schemaOption === CDMSchemaTypes.NoCDM) {
         return res.status(400).send(NO_CDM_RESPONSE.message);
       }
+      // Without one, the copy takes the parent's configuration.
+      const paConfigId = req.body.paConfigId ?? undefined;
+      if (
+        paConfigId !== undefined &&
+        (typeof paConfigId !== "string" || !UUID_PATTERN.test(paConfigId))
+      ) {
+        return res.status(400).send("paConfigId must be a UUID");
+      }
       const datamartError = getDatamartCreationError(
         parent,
         snapshotCopyConfig,
@@ -463,6 +475,7 @@ export class DatasetRouter {
           flowParameters: snapshotCopyConfig
             ? { snapshotCopyConfig }
             : undefined,
+          paConfigId,
         };
 
         this.logger.info("Copying dataset in Portal");

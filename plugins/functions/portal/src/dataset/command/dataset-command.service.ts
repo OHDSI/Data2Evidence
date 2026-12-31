@@ -64,6 +64,10 @@ class RejectedChange extends BadRequestException {
   }
 }
 
+// Any value the uuid column accepts, whatever its UUID version.
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // Danet's @Body() ignores class-validator, so the DatasetDetailDto limits are
 // enforced here: trim name and summary, then reject values over the limit.
 export function normalizeDatasetDetail<T extends { name?: string; summary?: string }>(detail: T): T {
@@ -586,6 +590,7 @@ export class DatasetCommandService {
         timestamp,
         type: newType,
         flowParameters,
+        paConfigId: newPaConfigId,
       } = snapshotDto;
       const sourceDataset = await this.datasetRepo.getDataset(sourceDatasetId);
       if (!sourceDataset) {
@@ -602,13 +607,21 @@ export class DatasetCommandService {
         );
       }
 
+      // Checked here because Danet's @Body() ignores the DTO's decorators.
+      if (
+        newPaConfigId != null &&
+        (typeof newPaConfigId !== "string" || !UUID_PATTERN.test(newPaConfigId))
+      ) {
+        throw new RejectedChange("paConfigId must be a UUID");
+      }
+
       const {
         tenantId,
         databaseCode,
         vocabSchemaName: sourceVocabSchemaName,
         resultsSchemaName: sourceResultsSchemaName,
         tokenDatasetCode,
-        paConfigId,
+        paConfigId: sourcePaConfigId,
         dataModel,
         dialect,
         plugin,
@@ -662,7 +675,7 @@ export class DatasetCommandService {
         vocabSchemaName: finalVocabSchemaName,
         resultsSchemaName: finalResultsSchemaName,
         tokenDatasetCode: newTokenDatasetCode,
-        paConfigId,
+        paConfigId: newPaConfigId ?? sourcePaConfigId,
         dataModel,
         plugin,
         sourceDatasetId,

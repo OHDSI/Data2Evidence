@@ -700,3 +700,35 @@ Deno.test("snapshot answers 400 and copies nothing for a dataset without a CDM",
     copyStub.restore();
   }
 });
+
+const PICKED_PA_CONFIG_ID = "33333333-3333-3333-3333-333333333333";
+
+Deno.test("snapshot sends the picked data exploration configuration to the portal", async () => {
+  const run = await postSnapshot({ paConfigId: PICKED_PA_CONFIG_ID });
+
+  assertEquals(run.captured.statusCode, 200);
+  assertEquals(run.copied[0].paConfigId, PICKED_PA_CONFIG_ID);
+});
+
+for (const [name, body] of [
+  ["no paConfigId", {}],
+  ["a null paConfigId", { paConfigId: null }],
+] as const) {
+  Deno.test(`snapshot with ${name} leaves the configuration to the portal`, async () => {
+    const run = await postSnapshot(body);
+
+    assertEquals(run.captured.statusCode, 200);
+    assertEquals(run.copied[0].paConfigId, undefined);
+  });
+}
+
+for (const paConfigId of ["", "pa-1", 5, ["33333333-3333-3333-3333-333333333333"]]) {
+  Deno.test(`snapshot refuses the paConfigId ${JSON.stringify(paConfigId)} without writing a row`, async () => {
+    const run = await postSnapshot({ paConfigId });
+
+    assertEquals(run.captured.statusCode, 400);
+    assertEquals(run.captured.body, "paConfigId must be a UUID");
+    assertEquals(run.copied.length, 0);
+    assertEquals(run.flowStarts.length, 0);
+  });
+}

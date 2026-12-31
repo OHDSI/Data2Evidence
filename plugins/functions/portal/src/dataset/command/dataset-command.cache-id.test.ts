@@ -286,6 +286,36 @@ describe('createDatasetSnapshot — data mart of a webapi dataset', () => {
     assertEquals(inserted[0].cacheId, sanitizeIdForCacheId(SNAPSHOT_ID))
   })
 
+  it('stores the picked data exploration configuration', async () => {
+    const { svc, inserted } = buildService(webApiParent)
+    const picked = '33333333-3333-3333-3333-333333333333'
+
+    await svc.createDatasetSnapshot({ ...snapshotDto('webapi_datamart'), paConfigId: picked })
+
+    assertEquals(inserted[0].paConfigId, picked)
+  })
+
+  it("keeps the parent's data exploration configuration when none is picked", async () => {
+    const { svc, inserted } = buildService(webApiParent)
+
+    await svc.createDatasetSnapshot(snapshotDto('webapi_datamart'))
+
+    assertEquals(inserted[0].paConfigId, 'pa-1')
+  })
+
+  it('refuses a data exploration configuration that is not a UUID', async () => {
+    for (const paConfigId of ['', 'pa-2', 5]) {
+      const { svc, inserted } = buildService(webApiParent)
+
+      await assertRejects(
+        () => svc.createDatasetSnapshot({ ...snapshotDto('webapi_datamart'), paConfigId }),
+        BadRequestException,
+        'paConfigId must be a UUID',
+      )
+      assertEquals(inserted.length, 0)
+    }
+  })
+
   it('refuses any other type for a copy of a webapi dataset', async () => {
     const { svc, inserted } = buildService(webApiParent)
 

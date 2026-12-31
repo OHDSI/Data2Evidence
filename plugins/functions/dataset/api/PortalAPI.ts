@@ -43,6 +43,7 @@ interface CopyDatasetInput {
   timestamp: Date;
   type: string;
   flowParameters?: Record<string, unknown>;
+  paConfigId?: string;
 }
 
 export class PortalAPI {
