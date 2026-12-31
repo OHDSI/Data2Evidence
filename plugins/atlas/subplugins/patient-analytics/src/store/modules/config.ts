@@ -21,7 +21,7 @@ const STUDY_RESEARCHER_ROLE = 'STUDY_RESEARCHER'
 
 const getResearcherDatasetIds = (roles: unknown): Set<string> => {
   const datasetRoles = (roles as { datasetRoles?: unknown } | null)?.datasetRoles
-  if (!Array.isArray(datasetRoles)) return new Set()
+  if (!Array.isArray(datasetRoles)) throw new Error('User management returned invalid user roles')
   return new Set(
     datasetRoles
       .filter(datasetRole => datasetRole?.role === STUDY_RESEARCHER_ROLE)
@@ -48,7 +48,7 @@ const state = {
   configStatus: 'pending' as ConfigStatus,
   selectedDatasetId: {},
   selectedDatasetVersion: '',
-  // The data sources this user can read, from /d2e-webapi/source/sources. Held
+  // The data sources this user can read, from /WebAPI/source/sources. Held
   // to turn a dataset id into a name for display: `setDataset` commits
   // `{ id }` and nothing else, so the id is all the app otherwise knows.
   dataSources: [],
@@ -74,11 +74,12 @@ const getters = {
   getNoDataSourceAvailable: state =>
     state.configStatus === 'noConfig' ||
     state.configStatus === 'noAccess' ||
-    (state.configStatus === 'noDataset' && state.dataSourcesStatus === 'loaded' && state.dataSources.length === 0),
+    (state.dataSourcesStatus === 'loaded' && state.dataSources.length === 0),
   getSelectedPAConfigId: state => state.mriconfig.meta.configId,
   getSelectedDataset: state => state.selectedDataset,
   getSelectedDatasetVersion: state => state.selectedDatasetVersion,
   getDataSources: state => state.dataSources,
+  getDataSourcesLoadFailed: state => state.dataSourcesStatus === 'error',
   /**
    * The active data source's display name, or its id when the name is not
    * known yet.
@@ -222,31 +223,25 @@ const actions = {
     commit(types.SET_SELECTED_DATASET_RELEASE_ID, releaseId)
   },
   /**
-   * Fetch the data sources, so a dataset id can be shown as its name.
+   * Fetch the data sources the user can read in WebAPI and has the researcher role for.
    *
-   * `/d2e-webapi` rather than `/WebAPI`. Both return the same
-   * `sourceKey` to `sourceName` mapping, and `sourceKey` is the dataset id
-   * this app already holds, but `/d2e-webapi` is the base every live call in
-   * this application already uses, so its auth is proven in both the portal
-   * and the Atlas mount. `/WebAPI` is called nowhere outside deprecated code,
-   * and it answers an unauthorised request with `200 []` rather than a 401 —
-   * a silent empty list is a worse failure for a name lookup than a loud one.
-   *
-   * Failure is not surfaced to the user unless there is no dataset. The getter falls back to the id.
+   * `/WebAPI` answers a request without a token with `200 []`. The roles request
+   * answers it with a 401, so an expired session fails here and does not look like
+   * an empty list.
    */
   async fireGetDataSources({ state, commit, dispatch, rootGetters }) {
     commit(types.SET_DATA_SOURCES, [])
     commit(types.SET_DATA_SOURCES_STATUS, 'loading')
     try {
       const [sourcesResponse, rolesResponse] = await Promise.all([
-        dispatch('ajaxAuth', { method: 'get', url: '/d2e-webapi/source/sources' }),
+        dispatch('ajaxAuth', { method: 'get', url: '/WebAPI/source/sources' }),
         dispatch('ajaxAuth', { method: 'get', url: '/usermgmt/api/me/roles' }),
       ])
-      const sources = Array.isArray(sourcesResponse?.data) ? sourcesResponse.data : []
+      if (!Array.isArray(sourcesResponse?.data)) throw new Error('WebAPI returned an invalid data source list')
       const researcherDatasetIds = getResearcherDatasetIds(rolesResponse?.data)
       commit(
         types.SET_DATA_SOURCES,
-        sources.filter(source => researcherDatasetIds.has(source?.sourceKey))
+        sourcesResponse.data.filter(source => researcherDatasetIds.has(source?.sourceKey))
       )
       commit(types.SET_DATA_SOURCES_STATUS, 'loaded')
     } catch (error) {

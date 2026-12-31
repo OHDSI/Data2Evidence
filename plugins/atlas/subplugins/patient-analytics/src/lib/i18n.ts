@@ -799,6 +799,7 @@ export const i18n = {
     MRI_PA_NO_DATASOURCE_BODY:
       'To start exploring, you need access to at least one data source that is assigned to a Data Exploration configuration. Browse data sources to request access.',
     MRI_PA_BROWSE_DATASOURCES: 'Browse data sources',
+    MRI_PA_DATASOURCES_LOAD_FAILED: "Couldn't load the data sources. Please try again later.",
     MRI_PA_CONFIG_LOAD_FAILED: "Couldn't load the data exploration configuration. Please try again later.",
     MRI_PA_CONFIG_ERROR_MISSING_APPLICATION_PRIVILEGE:
       "You don't have the necessary privileges to perform the specified action.",
@@ -1981,6 +1982,7 @@ export const i18n = {
     MRI_PA_NO_DATASOURCE_BODY:
       'Um mit der Erkundung zu beginnen, benötigen Sie Zugriff auf mindestens eine Datenquelle, der eine Konfiguration für die Datenerkundung zugewiesen ist. Durchsuchen Sie die Datenquellen, um Zugriff anzufordern.',
     MRI_PA_BROWSE_DATASOURCES: 'Datenquellen durchsuchen',
+    MRI_PA_DATASOURCES_LOAD_FAILED: 'Die Datenquellen konnten nicht geladen werden. Bitte versuchen Sie es später erneut.',
     MRI_PA_CONFIG_LOAD_FAILED:
       'Die Konfiguration der Datenexploration konnte nicht geladen werden. Bitte versuchen Sie es später erneut.',
     MRI_PA_CONFIG_ERROR_MISSING_APPLICATION_PRIVILEGE:
@@ -3095,6 +3097,7 @@ export const i18n = {
     MRI_PA_NO_DATASOURCE_TITLE: '没有可用于数据探索的数据源',
     MRI_PA_NO_DATASOURCE_BODY: '要开始探索，您需要至少访问一个已分配数据探索配置的数据源。浏览数据源以申请访问权限。',
     MRI_PA_BROWSE_DATASOURCES: '浏览数据源',
+    MRI_PA_DATASOURCES_LOAD_FAILED: '无法加载数据源。请稍后重试。',
     MRI_PA_CONFIG_LOAD_FAILED: '无法加载数据探索配置。请稍后重试。',
     MRI_PA_CONFIG_ERROR_MISSING_APPLICATION_PRIVILEGE: '您没有执行指定操作所需的权限。',
     MRI_PA_PATIENT_INSPECTOR_TITLE: '病患摘要',

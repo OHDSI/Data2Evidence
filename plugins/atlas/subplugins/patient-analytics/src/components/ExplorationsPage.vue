@@ -22,8 +22,9 @@
             :label="getText('MRI_PA_EXPLORATIONS_DATASOURCE')"
             :items="datasetItems"
             :model-value="datasetId"
+            :error-messages="dataSourcesError"
             prepend-icon="mdi-database-outline"
-            hide-details
+            :hide-details="!dataSourcesError"
             data-testid="explorations-datasource"
             @update:model-value="onDataSourceSelect"
           />
@@ -623,6 +624,9 @@ const datasetName = computed(() => store.getters.getSelectedDatasetName || datas
  * `portalContext.datasetId`, so setting that is the whole switch.
  */
 const isAtlasHosted = import.meta.env.VITE_ATLAS_HOSTED === 'true'
+const dataSourcesError = computed(() =>
+  store.getters.getDataSourcesLoadFailed ? getText('MRI_PA_DATASOURCES_LOAD_FAILED') : undefined
+)
 const canSwitchDataSource = computed(() => isAtlasHosted && dataSourceItems.value.length > 1)
 
 /** Every source the user can read, for the switcher. */
@@ -1509,8 +1513,24 @@ const onRowOpen = (card: ExplorationCard): void => {
     // Read-only, not broken: keep it at full contrast rather than Vuetify's
     // dimmed disabled treatment, and drop the empty details row whose rule
     // renders as a stray line under the field.
-    :deep(.v-input__details) {
+    &:not(.v-input--error) :deep(.v-input__details) {
       display: none;
+    }
+
+    &.v-input--error {
+      position: relative;
+
+      :deep(.v-input__details) {
+        position: absolute;
+        top: 100%;
+        padding-inline: 0;
+        overflow: visible;
+        opacity: 1;
+      }
+
+      :deep(.v-messages__message) {
+        line-height: 16px;
+      }
     }
 
     :deep(.v-field) {
