@@ -474,6 +474,7 @@ import { clampPage, pageSlice } from './helpers/explorationPaging'
 import { fallbackDatasetId } from './helpers/dataSourceSelection'
 import { sortByLabel } from './helpers/sortByLabel'
 import { chartQueryFor } from './helpers/explorationSqlQuery'
+import { isSameExploration, shouldRestoreOnLeave, type SummaryOwner } from './helpers/filterSummaryRestore'
 import { deleteExploration, type DeleteExplorationDeps } from './helpers/deleteExploration'
 import { canDeleteAll, runBulkDelete } from './helpers/bulkDeleteExplorations'
 import { cardStatus } from './helpers/explorationCardStatus'
@@ -567,7 +568,10 @@ const analyzeLoading = ref(false)
  * `null` means there was nothing loaded.
  */
 const restoreTarget = ref<Record<string, unknown> | null>(null)
-let summaryOwner: unknown = null
+let summaryOwner: SummaryOwner = null
+let loadedSummaryFilters: string | null = null
+
+const currentFilters = (): string => JSON.stringify(store.getters.getBookmarkFromIFR)
 
 const loading = computed(() => store.getters.getBookmarksLoading)
 const loadError = computed(() => store.getters.getBookmarksLoadError)
@@ -1041,11 +1045,15 @@ const closeFilterSummary = async (): Promise<void> => {
   filterSummaryOpen.value = false
   filterSummaryBmkId.value = null
   const snapshot = restoreTarget.value
+  const owner = summaryOwner
   restoreTarget.value = null
+  summaryOwner = null
+  loadedSummaryFilters = null
   try {
     // The response belongs to the exploration we just showed, never to the one
     // we are restoring; the builder refetches when its chart mounts.
     await store.dispatch('clearResponse')
+    if (!isSameExploration(owner, store.getters.getActiveBookmark)) return
     if (snapshot) {
       await store.dispatch('_loadParsedBookmarkToState', {
         parsedBookmark: snapshot,
@@ -1132,8 +1140,15 @@ const dqRun = useDataQualityRun({
 })
 onBeforeUnmount(() => {
   dqRun.dispose()
-  const sameExplorationIsOpen = summaryOwner !== null && store.getters.getActiveBookmark === summaryOwner
-  if (filterSummaryOpen.value && sameExplorationIsOpen) void closeFilterSummary()
+  const restore =
+    filterSummaryOpen.value &&
+    shouldRestoreOnLeave({
+      owner: summaryOwner,
+      active: store.getters.getActiveBookmark,
+      loadedFilters: loadedSummaryFilters,
+      currentFilters: currentFilters(),
+    })
+  if (restore) void closeFilterSummary()
   else unsavedChanges.releaseDirtyState()
 })
 
@@ -1228,6 +1243,7 @@ const openFilterSummary = async (card: {
   }
 
   unsavedChanges.holdDirtyState()
+  loadedSummaryFilters = null
   filterSummaryName.value = card.name
   filterSummaryBmkId.value = bmkId
   filterSummaryOpen.value = true
@@ -1249,6 +1265,7 @@ const openFilterSummary = async (card: {
       // The chart lives on the other page; we fire our own query below.
       skipFireRequest: true,
     })
+    loadedSummaryFilters = currentFilters()
     // The card's own chart type, never `getActiveChart`. The restore only
     // calls `setActiveChart` when `chartType` is truthy, so in exactly the
     // case where the bookmark has none, the getter still holds whatever was
