@@ -130,6 +130,7 @@ def data_characterization_plugin(options: DCOptionsType):
         dbdao,
         logger,
         is_hana=is_hana,
+        use_trex_connection=use_trex_connection,
         owns_results_schema=owns_results_schema,
     )
 
@@ -282,6 +283,7 @@ def create_results_schema(
     dbdao,
     logger,
     is_hana: bool = False,
+    use_trex_connection: bool = True,
     owns_results_schema: bool = True,
 ):
     try:
@@ -337,18 +339,19 @@ def create_results_schema(
 
             enable_audit_policies_wo(dbdao, results_schema)
 
-        if owns_results_schema:
+        # create_and_assign_roles_task does nothing for dialect 'trex', so no roles are assigned here.
+        if use_trex_connection:
             create_and_assign_roles_wo = with_drop_schema_on_failure(
                 create_and_assign_roles_task, dbdao, results_schema, owns_results_schema
             )
 
             create_and_assign_roles_wo(dbdao, results_schema)
         else:
-            # A source-connection run targets the customer's own database, and a
-            # shared results schema is not this run's to grant on.
+            # Source-connection mode targets the customer's own database; DC must not
+            # create roles/users there or grant on their live Results schema.
             logger.info(
-                "Skipping create_and_assign_roles: "
-                f"'{results_schema}' is a results schema shared with Atlas "
+                "Skipping create_and_assign_roles for source-connection run: "
+                f"'{results_schema}' is a customer-managed WebAPI Results schema "
                 f"(dialect={dbdao.dialect})."
             )
 

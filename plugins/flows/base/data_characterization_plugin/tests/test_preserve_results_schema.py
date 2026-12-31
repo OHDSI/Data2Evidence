@@ -248,7 +248,9 @@ class _Dao:
         self.dropped.append(table)
 
 
-def _run_create_results_schema(flow_module, monkeypatch, tmp_path, owns_results_schema):
+def _run_create_results_schema(
+    flow_module, monkeypatch, tmp_path, owns_results_schema, use_trex_connection=True
+):
     migration = tmp_path / "flows" / "data_characterization_plugin" / "db" / "migrations" / "trex"
     migration.mkdir(parents=True)
     (migration / "concept_hierarchy.sql").write_text("SELECT 1;")
@@ -263,12 +265,13 @@ def _run_create_results_schema(flow_module, monkeypatch, tmp_path, owns_results_
     dao = _Dao(RESULTS_SCHEMA_TABLES)
     flow_module.create_results_schema(
         "cdm_results", "cache.cdm", dao, logging.getLogger("test"),
+        use_trex_connection=use_trex_connection,
         owns_results_schema=owns_results_schema,
     )
     return dao, tables, roles
 
 
-def test_a_shared_schema_run_keeps_atlas_tables_attaches_no_hook_and_skips_roles(
+def test_a_shared_schema_run_keeps_atlas_tables_and_attaches_no_hook(
     flow_module, monkeypatch, tmp_path
 ):
     opts = _options()
@@ -277,7 +280,7 @@ def test_a_shared_schema_run_keeps_atlas_tables_attaches_no_hook_and_skips_roles
     )
     assert set(dao.dropped) == DC_OWNED
     assert [on_failure for _, on_failure in tables.calls] == [None]
-    assert roles.calls == []
+    assert [on_failure for _, on_failure in roles.calls] == [None]
 
 
 def test_a_trex_run_without_the_option_is_unchanged(flow_module, monkeypatch, tmp_path):
@@ -288,6 +291,17 @@ def test_a_trex_run_without_the_option_is_unchanged(flow_module, monkeypatch, tm
     assert dao.dropped == RESULTS_SCHEMA_TABLES
     assert len(tables.calls) == 1 and tables.calls[0][1] is not None
     assert len(roles.calls) == 1 and roles.calls[0][1] is not None
+
+
+@pytest.mark.parametrize("use_trex_connection", [True, False])
+@pytest.mark.parametrize("owns_results_schema", [True, False])
+def test_the_role_step_follows_the_connection_not_schema_ownership(
+    flow_module, monkeypatch, tmp_path, use_trex_connection, owns_results_schema
+):
+    _, _, roles = _run_create_results_schema(
+        flow_module, monkeypatch, tmp_path, owns_results_schema, use_trex_connection
+    )
+    assert len(roles.calls) == int(use_trex_connection)
 
 
 def test_no_drop_schema_hook_for_a_shared_schema(flow_module):
