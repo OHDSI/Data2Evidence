@@ -19,3 +19,7 @@ export const leaveBuilderEntry = (history: HistoryLike): boolean => {
   history.back()
   return true
 }
+
+/** The page of a URL: path and hash route, without the query and the trailing slash. */
+export const routeOf = ({ pathname, hash }: Pick<Location, 'pathname' | 'hash'>): string =>
+  `${pathname}${hash.split('?')[0]}`.replace(/\/+$/, '')

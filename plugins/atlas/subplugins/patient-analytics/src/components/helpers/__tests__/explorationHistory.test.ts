@@ -5,6 +5,7 @@ import {
   isSyntheticPopState,
   leaveBuilderEntry,
   pushBuilderEntry,
+  routeOf,
 } from '../explorationHistory'
 
 const fakeHistory = (state: unknown) => {
@@ -78,5 +79,12 @@ describe('explorationHistory', () => {
   it('treats a browser Back or Forward popstate as real', () => {
     expect(isSyntheticPopState(new PopStateEvent('popstate', { state: { [BUILDER_ENTRY_KEY]: true } }))).toBe(false)
     expect(isSyntheticPopState(Object.assign(new PopStateEvent('popstate'), { singleSpa: 'yes' }))).toBe(false)
+  })
+
+  it('compares routes without the query and the trailing slash', () => {
+    const route = (url: string) => routeOf(new URL(url, 'https://atlas.example'))
+
+    expect(route('/atlas/#/plugins/patient-analytics/?datasetId=1')).toBe(route('/atlas/#/plugins/patient-analytics'))
+    expect(route('/atlas/#/concepts')).not.toBe(route('/atlas/#/plugins/patient-analytics/'))
   })
 })

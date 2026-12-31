@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { nextTick } from 'vue'
+import type { Store } from 'vuex'
 import { MRI_APP_NAME } from '../../shared/unsavedChangesRegistry'
 
 const mockStore = {
@@ -102,6 +103,18 @@ describe('useUnsavedChanges', () => {
     const { isDirty } = useUnsavedChanges()
 
     expect(isDirty.value).toBe(false)
+  })
+
+  it('follows the store of the latest mount', async () => {
+    const storeWith = (hasChanges: boolean) =>
+      ({
+        getters: { getActiveBookmark: { isNew: true }, getCurrentBookmarkHasChanges: hasChanges },
+        commit: vi.fn(),
+      }) as unknown as Store<unknown>
+    const { useUnsavedChanges } = await import('../useUnsavedChanges')
+
+    expect(useUnsavedChanges(storeWith(false)).isDirty.value).toBe(false)
+    expect(useUnsavedChanges(storeWith(true)).isDirty.value).toBe(true)
   })
 
   it('install registers with the global unsaved-changes registry', async () => {

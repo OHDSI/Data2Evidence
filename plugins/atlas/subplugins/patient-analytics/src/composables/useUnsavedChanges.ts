@@ -1,4 +1,4 @@
-import { ref, computed, ComputedRef, Ref } from 'vue'
+import { ref, shallowRef, computed, ComputedRef, Ref } from 'vue'
 import { useStore, Store } from 'vuex'
 import { MRI_APP_NAME, unsavedChangesRegistry } from '../shared/unsavedChangesRegistry'
 import * as types from '../store/mutation-types'
@@ -7,18 +7,19 @@ type PendingAction = () => void
 
 const showDialog = ref(false)
 const pendingAction = ref<PendingAction | null>(null)
-let cachedStore: Store<unknown> | null = null
+// A ref, so that `isDirty` follows the new store when the app mounts again.
+const cachedStore = shallowRef<Store<unknown> | null>(null)
 let installed = false
 
 const getStore = (): Store<unknown> => {
-  if (!cachedStore) {
-    cachedStore = useStore()
+  if (!cachedStore.value) {
+    cachedStore.value = useStore()
   }
-  return cachedStore
+  return cachedStore.value as Store<unknown>
 }
 
 const setStore = (store: Store<unknown>): void => {
-  cachedStore = store
+  cachedStore.value = store
 }
 
 const isRestoring = (): boolean => {

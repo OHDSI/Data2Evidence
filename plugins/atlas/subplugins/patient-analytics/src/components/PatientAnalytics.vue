@@ -142,7 +142,13 @@ import { publishPaTools } from '@/ai/paToolBridge'
 import icon from '../lib/ui/app-icon.vue'
 import appIcon from '../lib/ui/app-icon.vue'
 import ExplorationsPage from './ExplorationsPage.vue'
-import { isBuilderEntry, isSyntheticPopState, leaveBuilderEntry, pushBuilderEntry } from './helpers/explorationHistory'
+import {
+  isBuilderEntry,
+  isSyntheticPopState,
+  leaveBuilderEntry,
+  pushBuilderEntry,
+  routeOf,
+} from './helpers/explorationHistory'
 import { lazyComponent } from '../utils/lazyComponent'
 import ChartToolbar from './ChartToolbar.vue'
 import FilterCardSummary from './FilterCardSummary.vue'
@@ -187,6 +193,8 @@ export default {
   data() {
     return {
       displayCohorts: true,
+      ownRoute: routeOf(window.location),
+      leftOwnRoute: false,
       displayFilterCardSummary: false,
       displayFilterCards: false,
       querystring: {
@@ -303,6 +311,7 @@ export default {
       if (val) {
         this.completeInitialLoad()
         this.loadDefaultFilters()
+        void this.retakeEmptyBaseline()
         this.loadValuesForAttributePath({
           attributePathUid: 'conceptSets',
           searchQuery: '',
@@ -474,6 +483,14 @@ export default {
         this[types.SET_ACTIVE_BOOKMARK_BASELINE](this.$store.getters.getBookmarksData)
       })
     },
+    async retakeEmptyBaseline() {
+      // A new exploration opened while the config is not assigned has an empty baseline,
+      // and would show as changed for good. The default filters are in place now.
+      const baseline = this.$store.state.bookmark?.activeBookmarkBaseline
+      if (!baseline || Object.keys(baseline).length > 0) return
+      await this.$nextTick()
+      this[types.SET_ACTIVE_BOOKMARK_BASELINE](this.$store.getters.getBookmarksData)
+    },
     loadExploration(bmkId, chartType = null) {
       // Reopening the exploration that is
       // already active must not re-load it, or an in-progress edit is discarded
@@ -513,8 +530,19 @@ export default {
     },
     onHistoryPop(event) {
       if (isSyntheticPopState(event)) return
+      // The host asks before it leaves this page, and can put the URL back. Neither move is ours.
+      const onOwnRoute = routeOf(window.location) === this.ownRoute
+      const returned = onOwnRoute && this.leftOwnRoute
+      this.leftOwnRoute = !onOwnRoute
+      if (!onOwnRoute || returned) return
       const toBuilder = isBuilderEntry(event.state)
       if (!toBuilder && !this.displayCohorts) {
+        if (this.unsavedChanges.isDirty.value) {
+          // The browser has already left the builder entry. Put it back, then ask as the list tab does.
+          pushBuilderEntry(window.history)
+          this.showExplorationList()
+          return
+        }
         this.toggleCohorts(true, true)
       } else if (toBuilder && this.displayCohorts && this.hasActiveBookmark) {
         this.toggleCohorts(false, true)

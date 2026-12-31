@@ -97,7 +97,7 @@ test(TEST_NAME, async ({ page }) => {
       await page.getByRole('button', { name: 'admin', exact: true }).click()
       await page.getByTestId('account-menu-plugin:account:my-account').click()
       await page
-        .getByRole('button', { name: 'Leave without saving' })
+        .getByRole('button', { name: /Leave without saving|Discard changes/ })
         .click({ timeout: 3000 })
         .catch(() => {})
       await page.getByRole('button', { name: 'Go to admin portal' }).click()
