@@ -1,6 +1,6 @@
 <template>
   <transition name="modal">
-    <div v-bind:class="['modal-mask', { 'modal-mask-dim': dim }]">
+    <div v-bind:class="['modal-mask', { 'modal-mask-dim': dim, 'modal-mask-hover': onMouseLeaveClose }]">
       <div class="modal-wrapper" @click.self="$emit('close')" @keyup="keymonitor" tabindex="0" data-testid="pa-modal-wrapper">
         <div ref="dialogBody" class="modal-container" v-bind:style="dialogStyle" @mouseleave="onMouseLeave()">
           <loadingAnimation v-if="busy"></loadingAnimation>

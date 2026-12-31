@@ -510,15 +510,16 @@ export default {
         await this.loadbookmarkToState({ bmkId, chartType })
         return true
       } catch {
-        // The saved filter does not fit the active config; without a
-        // message the click looks dead.
-        this.notifications.setAlertMessage({
-          message: this.getText('MRI_PA_BMK_COMPATIBLE_ERROR'),
-          messageType: 'error',
-          title: this.getText('MRI_PA_NOTIFICATION_ERROR'),
-        })
+        this.showIncompatibleFiltersError()
         return false
       }
+    },
+    showIncompatibleFiltersError() {
+      this.notifications.setAlertMessage({
+        message: this.getText('MRI_PA_BMK_COMPATIBLE_ERROR'),
+        messageType: 'error',
+        title: this.getText('MRI_PA_NOTIFICATION_ERROR'),
+      })
     },
     toggleCohorts(isDisplayCohort, fromHistory = false) {
       if (!isDisplayCohort && this.displayCohorts && !fromHistory) {

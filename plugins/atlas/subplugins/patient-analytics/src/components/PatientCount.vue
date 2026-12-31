@@ -1,6 +1,6 @@
 <template>
   <div class="patientcount-wrapper">
-    <div class="patientCount" ref="patientCount" @mousemove="openPatientPopover">
+    <div class="patientCount" ref="patientCount" @mouseenter="openPatientPopover">
       <span class="patientIcon" style="font-family: app-icons"></span>
       <span class="patientCountTotalText">{{ patientCount }} / {{ totalPatientCount }}</span>
       <span class="icon" style="font-family: app-icons"></span>
