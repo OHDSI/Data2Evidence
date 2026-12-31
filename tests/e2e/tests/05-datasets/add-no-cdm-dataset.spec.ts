@@ -65,11 +65,17 @@ test(TEST_NAME, async ({ page }) => {
   await expect(noCdmRow).toBeVisible({ timeout: MINUTE_2 })
   await expect(noCdmRow).toContainText(datasetCode)
 
-  // Only metadata actions are offered, no CDM operations
+  // The designed No CDM actions, in order, and no CDM operations
   await noCdmRow.getByRole('button', { name: 'Actions' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Edit data source' })).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: 'Update permissions' })).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: 'Delete data source' })).toBeVisible()
+  await expect(page.getByRole('menuitem')).toHaveText([
+    'Upload data quality',
+    'Update data source',
+    'View source info',
+    'Update permissions',
+    'View resources',
+    'Manage dashboard',
+    'Delete data source',
+  ])
   await expect(page.getByRole('menuitem', { name: 'Run data quality' })).toHaveCount(0)
   await expect(page.getByRole('menuitem', { name: 'Update cache' })).toHaveCount(0)
 

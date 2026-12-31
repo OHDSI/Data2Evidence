@@ -1,10 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { IconButton, Menu, type MenuItem } from "ui-react";
 import { Study, ActionValue } from "../../../../types";
 import { useTranslation, useUser } from "../../../../contexts";
 import { useDataSourceController } from "../useDataSourceController";
-import { getAllowedDataSourceActions } from "./dataSourceActions";
+import { getAllowedDataSourceActions, isNoCdmDataSource, NO_CDM_ACTIONS } from "./dataSourceActions";
+import DataQualityImportDialog from "./DataQualityImportDialog";
 
 interface DataSourceRowMenuProps {
   dataset: Study;
@@ -15,6 +16,8 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
   const { getText, i18nKeys } = useTranslation();
   const { user } = useUser();
   const isUserAdmin = user.isUserAdmin;
+  const filePicker = useRef<HTMLInputElement>(null);
+  const [qualityFile, setQualityFile] = useState<File>();
   const isSchemaUpdatable = ctrl.checkIfStudyIsUpdatable(dataset);
 
   const isDisabled = (actionVal: string) => {
@@ -57,6 +60,26 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
     [getText, i18nKeys]
   );
 
+  // The No CDM design has its own order and labels.
+  const isNoCdm = isNoCdmDataSource(dataset);
+  const noCdmItems: MenuItem[] = useMemo(() => {
+    const labels: Partial<Record<ActionValue, string>> = {
+      "upload-data-quality": getText(i18nKeys.ACTION_SELECTOR__UPLOAD_DATA_QUALITY),
+      metadata: getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_UPDATE_DATA_SOURCE),
+      info: getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_VIEW_SOURCE_INFO),
+      permissions: getText(i18nKeys.ACTION_SELECTOR__PERMISSIONS),
+      resources: getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_VIEW_RESOURCES),
+      "manage-dashboard": getText(i18nKeys.ACTION_SELECTOR__MANAGE_DASHBOARD),
+      delete: getText(i18nKeys.ACTION_SELECTOR__DELETE_DATASET),
+    };
+    return NO_CDM_ACTIONS.map((value) => ({
+      label: labels[value] ?? value,
+      value,
+      disabled: isDisabled(value),
+      danger: value === "delete",
+    }));
+  }, [dataset, isUserAdmin, getText, i18nKeys]);
+
   const items: MenuItem[] = useMemo(() => {
     const allowed = getAllowedDataSourceActions(dataset);
     const toItems = (group: { value: ActionValue; label: string }[]): MenuItem[] =>
@@ -98,6 +121,8 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
         return ctrl.handleRelease(dataset);
       case "data-quality":
         return ctrl.handleDataQuality(dataset);
+      case "upload-data-quality":
+        return filePicker.current?.click();
       case "data-characterization":
         return ctrl.handleDataCharacterization(dataset);
       case "create-cache":
@@ -116,19 +141,38 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
   };
 
   return (
-    <Menu
-      items={items}
-      width={260}
-      onSelect={handleSelect}
-      activator={({ open }) => (
-        <IconButton
-          category="no-stroke"
-          icon={<MoreVertIcon />}
-          ariaLabel={getText(i18nKeys.STUDY_OVERVIEW__ACTIONS)}
-          onClick={open}
+    <>
+      {/* The design opens the device's file browser, limited to JSON, straight from the menu. */}
+      {isNoCdm && (
+        <input
+          ref={filePicker}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          data-testid="dqd-import-file-picker"
+          onChange={(event) => {
+            setQualityFile(event.target.files?.[0]);
+            event.target.value = "";
+          }}
         />
       )}
-    />
+      {qualityFile && (
+        <DataQualityImportDialog dataset={dataset} file={qualityFile} onClose={() => setQualityFile(undefined)} />
+      )}
+      <Menu
+        items={isNoCdm ? noCdmItems : items}
+        width={260}
+        onSelect={handleSelect}
+        activator={({ open }) => (
+          <IconButton
+            category="no-stroke"
+            icon={<MoreVertIcon />}
+            ariaLabel={getText(i18nKeys.STUDY_OVERVIEW__ACTIONS)}
+            onClick={open}
+          />
+        )}
+      />
+    </>
   );
 }
 

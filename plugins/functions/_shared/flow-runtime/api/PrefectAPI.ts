@@ -461,6 +461,75 @@ export class PrefectAPI {
     };
   }
 
+  /**
+   * Stores a result made outside Prefect as a completed run with one completed
+   * task and its artifact, the same shape a real run leaves, so every reader
+   * finds it. Nothing executes. On failure, removes what was created.
+   * Stores nothing if the key's run is already cancelled or complete.
+   */
+  async createCompletedRunWithArtifact(run: {
+    flowName: string;
+    name: string;
+    idempotencyKey?: string;
+    tags: string[];
+    parameters: object;
+    taskName: string;
+    artifactKeySuffix: string;
+    artifactData: string;
+    artifactDescription: string;
+  }): Promise<string> {
+    const flowRun = await this.createRunInState(run, "COMPLETED");
+    if (flowRun.state_type === "CANCELLED" || flowRun.tags?.length) return flowRun.id;
+    try {
+      const taskRun = await this.post("/task_runs/", {
+        flow_run_id: flowRun.id,
+        name: run.taskName,
+        task_key: run.taskName,
+        dynamic_key: flowRun.id,
+        state: { type: "COMPLETED" },
+      });
+      await this.post("/artifacts/", {
+        key: `${flowRun.id}-${run.artifactKeySuffix}`,
+        type: "markdown",
+        data: run.artifactData,
+        description: run.artifactDescription,
+        flow_run_id: flowRun.id,
+        task_run_id: taskRun.id,
+      });
+      // Tags go last: readers find the run by tag, so never without its artifact.
+      const tagged = await fetch(`${this.baseURL}/flow_runs/${flowRun.id}`, this.createOptions("PATCH", { tags: run.tags }));
+      if (!tagged.ok) throw new Error(`Prefect tagging of run ${flowRun.id} failed: ${tagged.status}`);
+      return flowRun.id;
+    } catch (error) {
+      // Also deletes the task run.
+      await fetch(`${this.baseURL}/flow_runs/${flowRun.id}`, this.createOptions("DELETE")).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  /** Creates a run already in `state`, or returns the flow's existing run with this key. */
+  async createRunInState(
+    run: { flowName: string; name: string; idempotencyKey?: string; parameters: object },
+    state: "COMPLETED" | "CANCELLED",
+  ) {
+    const flow = await this.post("/flows/", { name: run.flowName });
+    return await this.post("/flow_runs/", {
+      flow_id: flow.id,
+      name: run.name,
+      idempotency_key: run.idempotencyKey,
+      parameters: run.parameters,
+      state: { type: state },
+    });
+  }
+
+  private async post(path: string, data: object) {
+    const response = await fetch(`${this.baseURL}${path}`, this.createOptions("POST", data));
+    if (!response.ok) {
+      throw new Error(`Prefect POST ${path} failed: ${response.status} ${await response.text()}`);
+    }
+    return await response.json();
+  }
+
   private createOptions(method: string, data?: object): RequestInit {
     const headers: Record<string, string> = {
       Authorization: this.token,

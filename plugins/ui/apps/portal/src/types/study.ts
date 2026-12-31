@@ -38,6 +38,7 @@ export type ActionValue =
   | "permissions"
   | "resources"
   | "data-quality"
+  | "upload-data-quality"
   | "data-characterization"
   | "setup-semantic-search"
   | "update"

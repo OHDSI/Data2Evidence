@@ -1,21 +1,69 @@
 import { Request, Response, Router } from "express";
-import { param, validationResult } from "express-validator";
+import { param, query, validationResult } from "express-validator";
+import { decode, JwtPayload } from "jsonwebtoken";
+import multer from "multer";
 import {
   validateDataQualityDatasetId,
   validateDataQualityFlowRunDto,
 } from "../middlewares/DqdRequestValidatorMiddlewares.ts";
 import { DqdService } from "../services/DqdService.ts";
+import {
+  DQD_UPLOAD_ERRORS,
+  DqdUploadError,
+  DqdUploadService,
+  maxDqdUploadBytes,
+} from "../services/DqdUploadService.ts";
 
 export class DqdController {
   private dqdService: DqdService;
   public router = Router();
 
-  constructor() {
+  constructor(private dqdUploadService = new DqdUploadService()) {
     this.registerRoutes();
     this.dqdService = new DqdService();
   }
 
   private registerRoutes() {
+    // POST /data-quality/upload?datasetId=${datasetId}&uploadId=${uploadId}, multipart field "file".
+    // Same permission as running data quality: the gateway needs jobplugins.dqd.execute.
+    const receiveFile = multer({
+      storage: multer.memoryStorage(),
+      limits: { fileSize: maxDqdUploadBytes, files: 1 },
+    }).single("file");
+    this.router.post(
+      "/upload",
+      validateDataQualityDatasetId(),
+      query("uploadId").optional().isUUID().withMessage("uploadId must be a valid UUID"),
+      (req: Request, res: Response) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+          return res.status(400).json({ errors: errors.array() });
+        }
+        receiveFile(req, res, async (error: unknown) => {
+          if (error) {
+            // deno-lint-ignore no-explicit-any
+            const code = (error as any)?.code === "LIMIT_FILE_SIZE" ? "size" : "type";
+            return this.sendUploadError(res, new DqdUploadError(code));
+          }
+          await this.uploadDataQualityResult(req, res);
+        });
+      }
+    );
+
+    // POST /data-quality/upload/:uploadId/cancellation?datasetId=${datasetId}
+    this.router.post(
+      "/upload/:uploadId/cancellation",
+      param("uploadId").isUUID().withMessage("uploadId must be a valid UUID"),
+      validateDataQualityDatasetId(),
+      async (req: Request, res: Response) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+          return res.status(400).json({ errors: errors.array() });
+        }
+        await this.cancelDataQualityUpload(req, res);
+      }
+    );
+
     // GET /data-quality/flow-run/:flowRunId/results
     this.router.get(
       "/flow-run/:flowRunId/results",
@@ -147,6 +195,53 @@ export class DqdController {
         await this.getDatasetDomainContinuity(req, res);
       }
     );
+  }
+
+  private getUploader(req: Request) {
+    const token = req.headers.authorization;
+    const claims = token ? (decode(token.replace(/^bearer /i, "")) as JwtPayload | null) : null;
+    if (!token || !req.username || !claims?.sub) return undefined;
+    return { token, uploader: { username: req.username, id: claims.sub } };
+  }
+
+  private async cancelDataQualityUpload(req: Request, res: Response) {
+    const caller = this.getUploader(req);
+    if (!caller) return res.status(401).send("Authorization required");
+    try {
+      await this.dqdUploadService.cancel(
+        req.query.datasetId as string,
+        req.params.uploadId,
+        caller.uploader,
+        caller.token
+      );
+      res.status(204).send();
+    } catch (error) {
+      console.error(`Error cancelling DQD upload: ${error}`);
+      res.status(500).send("Error cancelling DQD upload");
+    }
+  }
+
+  private async uploadDataQualityResult(req: Request, res: Response) {
+    const caller = this.getUploader(req);
+    if (!caller) return res.status(401).send("Authorization required");
+    try {
+      const flowRunId = await this.dqdUploadService.upload(
+        req.query.datasetId as string,
+        req.file,
+        caller.uploader,
+        caller.token,
+        req.query.uploadId as string | undefined
+      );
+      res.status(201).json({ flowRunId });
+    } catch (error) {
+      if (error instanceof DqdUploadError) return this.sendUploadError(res, error);
+      console.error(`Error uploading DQD result: ${error}`);
+      res.status(500).send("Error uploading DQD result");
+    }
+  }
+
+  private sendUploadError(res: Response, error: DqdUploadError) {
+    return res.status(error.status).json({ code: error.code, message: DQD_UPLOAD_ERRORS[error.code] });
   }
 
   private async getDataQualityResults(req: Request, res: Response) {
