@@ -31,9 +31,9 @@ test(TEST_NAME, async ({ page, target }) => {
   await expect(dialog.getByText('Cohort filter')).toBeVisible()
   await expect(dialog.getByText('Date filter')).toBeVisible()
 
-  // The only offered data mart type is OMOP.
-  await dialog.getByRole('combobox', { name: 'omop' }).click()
+  // The only offered data mart type is webapi_datamart, the type the row is stored with.
+  await dialog.getByRole('combobox', { name: 'webapi_datamart' }).click()
   const options = page.getByRole('option')
   await expect(options).toHaveCount(1)
-  await expect(options.first()).toHaveText('omop')
+  await expect(options.first()).toHaveText('webapi_datamart')
 })
