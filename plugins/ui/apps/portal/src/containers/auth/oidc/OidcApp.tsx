@@ -9,6 +9,7 @@ import { Redirect } from "../Redirect";
 import { hasIdTokenHint } from "../auth";
 import { PrivateApp, RedirectToAtlas } from "../../../apps/PrivateApp";
 import { api } from "../../../axios/api";
+import { Study } from "../../../types";
 import { AppProvider, usePostLoginRedirectUri, useTranslation } from "../../../contexts";
 import { i18nKeys } from "../../../contexts/app-context/states";
 import { isValidRedirectUrl } from "../../../utils";
@@ -33,6 +34,12 @@ try {
   console.error(`Error when reading ${env.REACT_APP_IDP_OIDC_CONFIG}`);
 }
 
+// Atlas's datasource plugin (isOverviewDataset) shows only these dataset types.
+const shownInAtlasCatalogue = (d: Study) => {
+  const type = String(d.type ?? "");
+  return type === "webapi" || type.startsWith("hana") || d.schemaOption === "no_cdm";
+};
+
 // Signed out on the portal root (where sign-out lands): Atlas's public data
 // source catalogue if any dataset is public, otherwise sign-in.
 const SignedOutRoot: FC = () => {
@@ -41,7 +48,7 @@ const SignedOutRoot: FC = () => {
   useEffect(() => {
     api.systemPortal
       .getPublicDatasets()
-      .then((datasets) => setHasPublic(datasets.length > 0))
+      .then((datasets) => setHasPublic(datasets.some(shownInAtlasCatalogue)))
       .catch(() => setHasPublic(false));
   }, []);
 

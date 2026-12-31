@@ -75,13 +75,17 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (list) {
         if (!Array.isArray(list)) return; // no answer: the page shows its own error
+        var shown = list.filter(shownInCatalogue);
         var id = datasetId();
-        if (list.length === 0 || (id && !list.some(function (d) { return d.id === id; }))) signIn();
+        if (shown.length === 0 || (id && !shown.some(function (d) { return d.id === id; }))) signIn();
       })
       .catch(function () { /* no answer: the page shows its own error */ });
+    // Another dataset needs the public check again, so reload for that too.
+    var loadedId = datasetId();
     ["hashchange", "popstate", "single-spa:routing-event"].forEach(function (event) {
       window.addEventListener(event, function () {
-        if (!onPublicPage()) location.reload();
+        var id = datasetId();
+        if (!onPublicPage() || (id && id !== loadedId)) location.reload();
       });
     });
   } else if (!activeToken) {
@@ -148,6 +152,11 @@
   // The catalogue (also the bare /atlas/, which Atlas3 sends there) or a dataset's page.
   function onPublicPage() {
     return /^(#\/?|#\/plugins\/datasources(\/[^/?#]+)?\/?)?$/.test(location.hash);
+  }
+
+  // The datasource plugin's isOverviewDataset: the catalogue shows only these types.
+  function shownInCatalogue(d) {
+    return d.type === "webapi" || (d.type || "").indexOf("hana") === 0 || d.schemaOption === "no_cdm";
   }
 
   function datasetId() {

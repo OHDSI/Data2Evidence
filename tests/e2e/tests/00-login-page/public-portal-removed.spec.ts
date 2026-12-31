@@ -21,8 +21,12 @@ async function open(page: Page, path: string) {
 test('signed out, the portal root goes to the Atlas catalogue, or to sign-in when nothing is public', async ({
   page,
 }) => {
+  // Counts only the dataset types Atlas's catalogue shows.
   const response = await page.request.get('/d2e/system-portal/dataset/public/list')
-  const hasPublic = ((await response.json()) as unknown[]).length > 0
+  const datasets = (await response.json()) as { type?: string; schemaOption?: string }[]
+  const hasPublic = datasets.some(
+    d => d.type === 'webapi' || (d.type ?? '').startsWith('hana') || d.schemaOption === 'no_cdm'
+  )
   await open(page, '/d2e/portal/')
   if (hasPublic) {
     await expect(page).toHaveURL(/\/atlas\/#\/plugins\/datasources\/?$/)
