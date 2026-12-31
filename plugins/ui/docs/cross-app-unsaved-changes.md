@@ -144,7 +144,9 @@ The Patient Analytics app wires all of this in
   `beforeunload` listener (called from `App.vue` `onMounted`).
 - `uninstall()` reverses it (`onBeforeUnmount`).
 - `guard(action)` covers in-app flows (dataset switch, deep-link, Atlas load).
-- Dirty state comes from the Vuex getter `getCurrentBookmarkHasChanges`.
+- Dirty state (`isDirty`) comes from the Vuex getter `getCurrentBookmarkHasChanges`
+  and from an unsaved sharing choice. It is held while a filter summary borrows
+  the store.
 
 The portal side lives in
 `apps/portal/src/components/NavigationGuardRouter/` (the history-wrapping router)

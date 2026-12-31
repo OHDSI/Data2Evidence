@@ -415,7 +415,13 @@ describe('FiltersFooter saveBookmark', () => {
 
   it('counts the sharing choice as saved before the cohort list refresh resolves', async () => {
     const loadAll = createDeferred<unknown>()
-    const activeBookmark = { bmkId: 'bmk-9', bookmarkname: COHORT_NAME, bookmark: '{}', user_id: USERNAME, shared: false }
+    const activeBookmark = {
+      bmkId: 'bmk-9',
+      bookmarkname: COHORT_NAME,
+      bookmark: '{}',
+      user_id: USERNAME,
+      shared: false,
+    }
     const { context } = createContext(loadAll.promise, { activeBookmark })
     context.canShare = true
     context.shareBookmark = true
@@ -432,7 +438,13 @@ describe('FiltersFooter saveBookmark', () => {
   })
 
   it('keeps the sharing choice unsaved when the write fails', async () => {
-    const activeBookmark = { bmkId: 'bmk-9', bookmarkname: COHORT_NAME, bookmark: '{}', user_id: USERNAME, shared: false }
+    const activeBookmark = {
+      bmkId: 'bmk-9',
+      bookmarkname: COHORT_NAME,
+      bookmark: '{}',
+      user_id: USERNAME,
+      shared: false,
+    }
     const { context } = createContext(Promise.resolve({}), { writeSucceeds: false, activeBookmark })
     context.canShare = true
     context.shareBookmark = true
