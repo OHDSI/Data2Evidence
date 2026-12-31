@@ -30,6 +30,8 @@ export class PublicDatasetQueryService {
       })
       .select([
         "dataset.id",
+        // Atlas's data source catalogue shows only some dataset types.
+        "dataset.type",
         "dataset.tokenDatasetCode",
         "dataset.databaseCode",
         "dataset.schemaName",
