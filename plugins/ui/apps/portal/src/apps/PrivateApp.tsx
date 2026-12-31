@@ -42,7 +42,7 @@ const PortalUnavailable: FC = () => {
 
 // Atlas is served outside the portal basename (/d2e/portal), so react-router's
 // Navigate cannot reach it — a full-page replace is required.
-const RedirectToAtlas: FC = () => {
+export const RedirectToAtlas: FC = () => {
   useEffect(() => {
     window.location.replace(`${window.location.origin}/atlas/`);
   }, []);
@@ -107,8 +107,6 @@ export const PrivateApp: FC = () => {
             <Route path={config.ROUTES.notFound} element={<NotFound />} />
             <Route path="/atlas" element={<RedirectToAtlas />} />
             <Route path="/" element={<Navigate to={defaultRoute} />}>
-              {/* Every public page, not just /public: signed-in users go home rather than to "not found". */}
-              <Route path="public/*" element={<Navigate to={defaultRoute} />} />
               <Route path="login" element={<Navigate to={defaultRoute} />} />
             </Route>
             {/* Unknown path, or a section this user may not open: "Page not found", never a blank page. */}

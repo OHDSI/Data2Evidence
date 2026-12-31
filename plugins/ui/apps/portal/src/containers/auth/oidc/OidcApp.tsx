@@ -3,11 +3,12 @@ import { useLocation } from "react-router-dom";
 import { OidcProvider, useOidc } from "@axa-fr/react-oidc";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
-import { Feedback, Snackbar } from "@portal/components";
+import { Feedback, Loader, Snackbar } from "@portal/components";
 import { Login } from "../Login";
 import { Redirect } from "../Redirect";
 import { hasIdTokenHint } from "../auth";
-import { PrivateApp } from "../../../apps/PrivateApp";
+import { PrivateApp, RedirectToAtlas } from "../../../apps/PrivateApp";
+import { api } from "../../../axios/api";
 import { AppProvider, usePostLoginRedirectUri, useTranslation } from "../../../contexts";
 import { i18nKeys } from "../../../contexts/app-context/states";
 import { isValidRedirectUrl } from "../../../utils";
@@ -31,6 +32,22 @@ try {
 } catch (err) {
   console.error(`Error when reading ${env.REACT_APP_IDP_OIDC_CONFIG}`);
 }
+
+// Signed out on the portal root (where sign-out lands): Atlas's public data
+// source catalogue if any dataset is public, otherwise sign-in.
+const SignedOutRoot: FC = () => {
+  const [hasPublic, setHasPublic] = useState<boolean>();
+
+  useEffect(() => {
+    api.systemPortal
+      .getPublicDatasets()
+      .then((datasets) => setHasPublic(datasets.length > 0))
+      .catch(() => setHasPublic(false));
+  }, []);
+
+  if (hasPublic === undefined) return <Loader />;
+  return hasPublic ? <RedirectToAtlas /> : <Login />;
+};
 
 const idleTimeoutMs = parseIdleTimeoutMs(env.REACT_APP_SESSION_IDLE_TIMEOUT_MINUTES);
 
@@ -67,8 +84,10 @@ const OidcAppInternal: FC = () => {
   }
 
   if (!isAuthenticated) {
-    // No public portal: signed-out users always go to login.
-    return hasIdTokenHint() ? <Redirect /> : <Login />;
+    // Silent sign-in with ?id_token_hint; root → SignedOutRoot; else login.
+    if (hasIdTokenHint()) return <Redirect />;
+    if (location.pathname === "/") return <SignedOutRoot />;
+    return <Login />;
   }
 
   return (

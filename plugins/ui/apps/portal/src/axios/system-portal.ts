@@ -34,6 +34,15 @@ export class SystemPortal {
     });
   }
 
+  // Anonymous: Atlas's public data source catalogue lists these.
+  public getPublicDatasets() {
+    return request<Study[]>({
+      baseURL: SYSTEM_PORTAL_URL,
+      url: "dataset/public/list",
+      method: "GET",
+    });
+  }
+
   public getTenants() {
     return request<Tenant[]>({
       baseURL: SYSTEM_PORTAL_URL,
