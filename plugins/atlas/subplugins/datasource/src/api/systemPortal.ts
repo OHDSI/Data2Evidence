@@ -62,8 +62,8 @@ export function isNoCdmDataset(d: DatasetListItem): boolean {
   return d.schemaOption === 'no_cdm'
 }
 
-// Dataset types the portal registers as their own OHDSI WebAPI source, unless
-// the dataset is FHIR-backed.
+// Mirrors the portal's ownsWebApiSource: dataset types the portal registers as
+// their own OHDSI WebAPI source, unless the dataset is FHIR-backed.
 const WEBAPI_SOURCE_DATASET_TYPES = ['webapi', 'hana__omop', 'webapi_datamart']
 
 function isWebApiSourceDataset(d: DatasetListItem): boolean {

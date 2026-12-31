@@ -239,8 +239,8 @@ const TerminologyList: FC<TerminologyListProps> = ({
     setPage(0);
   }, []);
 
-// Dataset types the portal registers as their own OHDSI WebAPI source, unless
-// the dataset is FHIR-backed. Any other dataset has no source row, so WebAPI
+// Mirrors the portal's ownsWebApiSource: dataset types the portal registers as
+// their own OHDSI WebAPI source, unless the dataset is FHIR-backed. Any other dataset has no source row, so WebAPI
 // search and record counts cannot resolve it and it uses d2e-native search.
 const WEBAPI_SOURCE_DATASET_TYPES = ["webapi", "hana__omop", "webapi_datamart"];
 

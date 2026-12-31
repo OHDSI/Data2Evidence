@@ -70,6 +70,8 @@ def data_characterization_plugin(options: DCOptionsType):
     # HANA-aware SQL (SYS.* catalogs, upper-case identifiers) instead of DuckDB's.
     dbdao.is_hana = is_hana
     use_trex_connection = options.use_trex_connection
+    # A webapi dataset's results schema holds WebAPI's cohorts, also in the cache
+    # (databricks): DC drops only its own tables there, never the schema.
     owns_results_schema = options.owns_results_schema
 
     cdm_source = get_cdm_source(
