@@ -1,3 +1,4 @@
+import { WEBAPI_DATAMART_DATASET_TYPE } from "../_shared/dataset-types.ts";
 import { NO_CDM_RESPONSE } from "../_shared/no-cdm.ts";
 import express, { NextFunction, Request, Response } from "npm:express";
 import { Buffer } from "node:buffer";
@@ -18,6 +19,11 @@ import {
 import { env } from "./env.ts";
 import { generateDatasetSchema } from "./GenerateDatasetSchema.ts";
 import { ShinyLiveService } from "./services/shinylive.service.ts";
+import { getDatamartCreationError } from "./utils.ts";
+
+// Any value the portal's uuid column accepts, whatever its UUID version.
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface DashboardCode {
   id: number;
@@ -411,95 +417,100 @@ export class DatasetRouter {
 
       const {
         sourceStudyId,
-        sourceType,
         newStudyName,
-        snapshotLocation,
-        snapshotCopyConfig,
-        dataModel,
         type,
-        cdmSchemaValue,
-        vocabSchemaValue,
-        resultsSchemaValue,
       } = req.body;
-      const {
-        type: sourceDatasetType,
-        dialect,
-        databaseCode,
-        schemaName,
-        vocabSchemaName,
-        resultsSchemaName,
-        tokenStudyCode,
-        schemaOption,
-      } = await portalAPI.getDataset(sourceStudyId);
+      // null means "no config", as a missing field does.
+      const snapshotCopyConfig = req.body.snapshotCopyConfig ?? undefined;
+      const parent = await portalAPI.getDataset(sourceStudyId);
+      const { dialect, schemaName, resultsSchemaName } = parent;
 
-      if (sourceDatasetType === SourceDatasetType.SOURCE) {
+      if (parent.type === SourceDatasetType.SOURCE) {
         return res
           .status(400)
           .send("Creating new versions of source datasets is no longer supported");
       }
-      if (schemaOption === CDMSchemaTypes.NoCDM) {
+      // Checked first: such a dataset has no type, so the data mart check below
+      // would refuse it with a less helpful message.
+      if (parent.schemaOption === CDMSchemaTypes.NoCDM) {
         return res.status(400).send(NO_CDM_RESPONSE.message);
       }
+      // Without one, the copy takes the parent's configuration.
+      const paConfigId = req.body.paConfigId ?? undefined;
+      if (
+        paConfigId !== undefined &&
+        (typeof paConfigId !== "string" || !UUID_PATTERN.test(paConfigId))
+      ) {
+        return res.status(400).send("paConfigId must be a UUID");
+      }
+      const datamartError = getDatamartCreationError(
+        parent,
+        snapshotCopyConfig,
+        type,
+      );
+      if (datamartError) {
+        return res.status(400).send(datamartError);
+      }
 
-      const sourceHasSchema = schemaName.trim() !== "";
       const id = uuidv4();
-
-      // Use parent schema names if provided, otherwise generate new ones
-      const newSchemaName = `CDM${id}`.replace(/-/g, "");
-      const newVocabSchemaName = vocabSchemaValue || vocabSchemaName;
-      const newResultsSchemaName = resultsSchemaValue || resultsSchemaName;
-
-      const parsedNewSchemaName = this.schemaCase(
-        newSchemaName,
+      const newSchemaName = this.schemaCase(
+        `CDM${id}`.replace(/-/g, ""),
         dialect as DbDialect,
       );
 
       try {
+        // The data-mart flow writes the vocabulary into the new CDM schema and
+        // keeps the parent's results schema name, so the row must say the same
+        // whatever the request sent: WebAPI's daimons are built from it.
         const snapshotRequest = {
           id,
           sourceDatasetId: sourceStudyId,
           newDatasetName: newStudyName,
-          schemaName: parsedNewSchemaName,
-          vocabSchemaName: newVocabSchemaName,
-          resultsSchemaName: newResultsSchemaName,
+          schemaName: newSchemaName,
+          vocabSchemaName: newSchemaName,
+          resultsSchemaName,
           timestamp: new Date(),
-          type,
+          // Set here, not copied from the request, which may omit it: services recognise a data mart by this type.
+          type: WEBAPI_DATAMART_DATASET_TYPE,
           flowParameters: snapshotCopyConfig
             ? { snapshotCopyConfig }
             : undefined,
+          paConfigId,
         };
 
         this.logger.info("Copying dataset in Portal");
         const newDataset = await portalAPI.copyDataset(snapshotRequest);
+
+        this.logger.info(
+          `Copy CDM schema from ${schemaName} to ${newSchemaName} with config: (${JSON.stringify(
+            snapshotCopyConfig,
+          )})`,
+        );
         let flowRunId: string | undefined;
-
-        // Copy schema if it exist
-        if (sourceHasSchema) {
-          this.logger.info(
-            `Copy CDM schema from ${schemaName} to ${newSchemaName} with config: (${JSON.stringify(
+        try {
+          const datamartResult =
+            await jobpluginsAPI.createDatamartCacheFlowRun(
+              sourceStudyId,
+              newDataset.id,
               snapshotCopyConfig,
-            )})`,
-          );
-
-          try {
-            const dataModels = await jobpluginsAPI.getDatamodels();
-            const dataModelInfo = dataModels.find(
-              (model) => model.datamodel === dataModel,
+              undefined,
+              `datamart-snapshot-${schemaName}`,
             );
+          flowRunId = datamartResult?.flowRunId;
+        } catch (error) {
+          this.logger.error(`Error copying CDM schema! ${error}`);
+          throw new Error(`Error copying CDM schema! ${error}`);
+        }
 
-            const datamartResult =
-              await jobpluginsAPI.createDatamartCacheFlowRun(
-                sourceStudyId,
-                newDataset.id,
-                snapshotCopyConfig,
-                dataModelInfo.flowId,
-                `datamart-snapshot-${schemaName}`,
-              );
-            flowRunId = datamartResult?.flowRunId;
-          } catch (error) {
-            this.logger.error(`Error copying CDM schema! ${error}`);
-            throw new Error(`Error copying CDM schema! ${error}`);
-          }
+        // Registered only after the build has started, so a failed start
+        // leaves no WebAPI source behind. A failed registration does not fail
+        // the request: the data mart exists and its build is running.
+        const registration = await portalAPI.syncWebApiSource(newDataset.id);
+        if (!registration.synced) {
+          this.logger.error(
+            `Data mart ${newDataset.id} was created, but its WebAPI source was not registered: ${registration.reason}. ` +
+              `Retry with POST /system-portal/dataset/${newDataset.id}/sync-webapi-source`,
+          );
         }
 
         return res.status(200).json({ ...newDataset, flowRunId });

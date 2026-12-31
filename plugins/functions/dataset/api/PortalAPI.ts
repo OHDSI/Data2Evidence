@@ -43,6 +43,7 @@ interface CopyDatasetInput {
   timestamp: Date;
   type: string;
   flowParameters?: Record<string, unknown>;
+  paConfigId?: string;
 }
 
 export class PortalAPI {
@@ -163,6 +164,29 @@ export class PortalAPI {
     } catch (error) {
       this.logger.error(`Error copying dataset. ${error}`);
       throw new Error("Error copying dataset");
+    }
+  }
+
+  // Registers the dataset as its own WebAPI source. Never throws: a non-2xx
+  // answer, or synced: false (the dataset owns no WebAPI source), comes back as
+  // { synced: false } with the reason.
+  async syncWebApiSource(
+    datasetId: string,
+  ): Promise<{ synced: boolean; reason?: string }> {
+    try {
+      const options = await this.getRequestConfig();
+      const url = `${this.baseURL}/dataset/${datasetId}/sync-webapi-source`;
+      const result = await this.channel.post(url, {}, options);
+      const status = result?.status;
+      if (typeof status === "number" && (status < 200 || status >= 300)) {
+        return { synced: false, reason: `HTTP ${status}` };
+      }
+      if (result?.data?.synced !== true) {
+        return { synced: false, reason: "the portal answered synced: false" };
+      }
+      return { synced: true };
+    } catch (error) {
+      return { synced: false, reason: `${error}` };
     }
   }
 

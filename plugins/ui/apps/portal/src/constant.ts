@@ -1,4 +1,4 @@
-import { ActionValue, CacheDatasetType, DatasetInfoTab, DatasetType, SourceDatasetType } from "./types";
+import { ActionValue, CacheDatasetType, DatasetInfoTab, DatasetType, SourceDatasetType, WebApiDatasetType } from "./types";
 
 export const I2B2_PLUGIN = "i2b2_plugin";
 
@@ -37,7 +37,7 @@ export enum ConfigTypes {
 
 export const PUB_SLOT_NAME = "data2evidence";
 
-export const DatasetMap: Record<SourceDatasetType, CacheDatasetType[]> = {
+export const DatasetMap: Record<SourceDatasetType | WebApiDatasetType, CacheDatasetType[]> = {
   [SourceDatasetType.SOURCE]: [
     CacheDatasetType.OMOP,
     CacheDatasetType.STUDY,
@@ -46,25 +46,29 @@ export const DatasetMap: Record<SourceDatasetType, CacheDatasetType[]> = {
   ],
   [SourceDatasetType.FHIR]: [CacheDatasetType.NON_OMOP],
   [SourceDatasetType.STRATEGUS_ANALYSIS]: [CacheDatasetType.NON_OMOP],
+  [WebApiDatasetType.WEBAPI]: [CacheDatasetType.WEBAPI_DATAMART],
 };
 
 export const ResearcherFeatures = ["Notebooks", "Results", "Concepts", "Cohorts", "Analysis"];
+
+const OMOP_ACTIONS: ActionValue[] = [
+  "metadata", "manage-metadata",
+  "permissions",
+  "resources",
+  "delete",
+  "data-quality",
+  "data-characterization",
+  "setup-semantic-search",
+  "manage-dashboard",
+  "create-cache",
+];
 
 export const ActionSelectorMap: Record<DatasetType, ActionValue[]> = {
   source: ["info", "metadata", "manage-metadata", "delete", "transform-to-webapi"],
   fhir: ["info", "metadata", "manage-metadata", "delete"],
   non_omop: ["metadata", "manage-metadata", "permissions", "resources", "delete", "create-cache"],
-  omop: [
-    "metadata", "manage-metadata",
-    "permissions",
-    "resources",
-    "delete",
-    "data-quality",
-    "data-characterization",
-    "setup-semantic-search",
-    "manage-dashboard",
-    "create-cache",
-  ],
+  omop: OMOP_ACTIONS,
+  webapi_datamart: OMOP_ACTIONS,
   study: ["metadata", "manage-metadata", "permissions", "resources", "delete"],
   hana__omop: [
     "metadata", "manage-metadata",
@@ -82,6 +86,7 @@ export const ActionSelectorMap: Record<DatasetType, ActionValue[]> = {
   webapi: [
     "info",
     "metadata", "manage-metadata",
+    "version",
     "permissions",
     "resources",
     "delete",
@@ -99,6 +104,7 @@ export const InformationPageMap: Record<DatasetType, DatasetInfoTab[]> = {
   fhir: [],
   non_omop: [DatasetInfoTab.DatasetInfo],
   omop: [DatasetInfoTab.DatasetInfo, DatasetInfoTab.DataQuality, DatasetInfoTab.DataCharacterization],
+  webapi_datamart: [DatasetInfoTab.DatasetInfo, DatasetInfoTab.DataQuality, DatasetInfoTab.DataCharacterization],
   study: [DatasetInfoTab.DatasetInfo],
   hana__omop: [DatasetInfoTab.DatasetInfo, DatasetInfoTab.DataQuality, DatasetInfoTab.DataCharacterization],
   hana__non_omop: [DatasetInfoTab.DatasetInfo, DatasetInfoTab.DataQuality, DatasetInfoTab.DataCharacterization],
@@ -112,6 +118,7 @@ export const ResearcherFeatureMap: Record<DatasetType, (typeof ResearcherFeature
   fhir: [],
   non_omop: ["Cohorts", "Notebooks"],
   omop: ["Cohorts", "Notebooks", "Analysis", "Concepts"],
+  webapi_datamart: ["Cohorts", "Notebooks", "Analysis", "Concepts"],
   study: ["Cohorts", "Notebooks", "Results"],
   hana__omop: ["Cohorts", "Notebooks", "Concepts"],
   hana__non_omop: ["Cohorts", "Notebooks"],

@@ -16,6 +16,8 @@ library(Achilles)
 #' @param set_trex_env_string R code string to set TREX environment
 #' @param setDBDriverEnv R code string to set DB driver environment
 #' @param connectionDetailsString R code string to set connection details
+#' @param stopOnFailedUse If TRUE, a failed USE of the cache catalog stops the run
+#'   instead of carrying on in the default catalog
 #' @return None
 
 execute_achilles <- function(
@@ -35,7 +37,8 @@ execute_achilles <- function(
         createIndices,
         cacheId = NULL,
         translateDialect = NULL,
-        tempEmulationSchema = NULL) {
+        tempEmulationSchema = NULL,
+        stopOnFailedUse = FALSE) {
 
     # Set TREX and DB driver environment variables and create connection details
     eval(parse(text = set_trex_env_string))
@@ -94,7 +97,12 @@ execute_achilles <- function(
                         reportOverallTime = FALSE
                     ),
                     error = function(e) {
-                        message(sprintf("[execute_achilles] USE \"%s\" failed: %s", cacheId, conditionMessage(e)))
+                        .msg <- sprintf("[execute_achilles] USE \"%s\" failed: %s", cacheId, conditionMessage(e))
+                        if (isTRUE(stopOnFailedUse)) {
+                            try(DatabaseConnector::disconnect(conn), silent = TRUE)
+                            stop(.msg, call. = FALSE)
+                        }
+                        message(.msg)
                     }
                 )
             }

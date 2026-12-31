@@ -44,6 +44,8 @@ export interface DatasetListItem {
   id: string
   schemaOption?: string | null
   type: string | null
+  // The portal returns fhirDatasetId under this name.
+  fhirStudyId?: string | null
   visibilityStatus: string
   dataModel: string | null
   studyDetail?: {
@@ -60,10 +62,18 @@ export function isNoCdmDataset(d: DatasetListItem): boolean {
   return d.schemaOption === 'no_cdm'
 }
 
-// The Data Sources overview shows only WebAPI ("webapi"), HANA
-// ("hana__omop" / "hana__non_omop") and No CDM datasets — not source/fhir/study/etc.
+// Dataset types the portal registers as their own OHDSI WebAPI source, unless
+// the dataset is FHIR-backed.
+const WEBAPI_SOURCE_DATASET_TYPES = ['webapi', 'hana__omop', 'webapi_datamart']
+
+function isWebApiSourceDataset(d: DatasetListItem): boolean {
+  return !d.fhirStudyId && WEBAPI_SOURCE_DATASET_TYPES.includes(d.type ?? '')
+}
+
+// The Data Sources overview shows datasets that are their own WebAPI source,
+// HANA datasets and No CDM datasets — not source/fhir/study/etc.
 export function isOverviewDataset(d: DatasetListItem): boolean {
-  return d.type === 'webapi' || (d.type?.startsWith('hana') ?? false) || isNoCdmDataset(d)
+  return isWebApiSourceDataset(d) || (d.type?.startsWith('hana') ?? false) || isNoCdmDataset(d)
 }
 
 function onlyOverviewDatasets(list: DatasetListItem[]): DatasetListItem[] {

@@ -239,11 +239,12 @@ const TerminologyList: FC<TerminologyListProps> = ({
     setPage(0);
   }, []);
 
-// Mirrors the portal's ownsWebApiSource: only these dataset types are registered
-// as an OHDSI WebAPI source. Any other dataset has no source row, so WebAPI
+// Dataset types the portal registers as their own OHDSI WebAPI source, unless
+// the dataset is FHIR-backed. Any other dataset has no source row, so WebAPI
 // search and record counts cannot resolve it and it uses d2e-native search.
+const WEBAPI_SOURCE_DATASET_TYPES = ["webapi", "hana__omop", "webapi_datamart"];
+
 // Cached per dataset id: a dataset's type cannot change within a session.
-const WEBAPI_SOURCE_DATASET_TYPES = new Set(["webapi", "hana__omop"]);
 const webapiDatasetCache = new Map<string, boolean>();
 
 const isWebapiDataset = async (datasetId: string): Promise<boolean> => {
@@ -254,8 +255,8 @@ const isWebapiDataset = async (datasetId: string): Promise<boolean> => {
   try {
     const dataset = await api.portal.getDataset(datasetId);
     const isWebapi =
-      !dataset?.fhirDatasetId &&
-      WEBAPI_SOURCE_DATASET_TYPES.has(dataset?.type ?? "");
+      !dataset?.fhirStudyId &&
+      WEBAPI_SOURCE_DATASET_TYPES.includes(dataset?.type ?? "");
     webapiDatasetCache.set(datasetId, isWebapi);
     return isWebapi;
   } catch (e) {

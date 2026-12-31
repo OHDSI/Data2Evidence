@@ -19,6 +19,8 @@ export interface Target {
   dataSourceType: string
   /** "Management mode" shown in the Add data source dialog; null when the dialog hides the field. */
   managementMode: string | null
+  /** Whether the demo dataset offers "Create data mart"; data marts cannot be made from HANA. */
+  canCreateDataMart: boolean
 }
 
 const TARGETS: Record<TargetName, Target> = {
@@ -31,7 +33,8 @@ const TARGETS: Record<TargetName, Target> = {
     cdmPlugin: 'omop_cdm_plugin',
     cdmVersion: '5.4',
     dataSourceType: 'omop5-4',
-    managementMode: 'WebAPI - managed'
+    managementMode: 'WebAPI - managed',
+    canCreateDataMart: true
   },
   hana: {
     name: 'hana',
@@ -42,7 +45,8 @@ const TARGETS: Record<TargetName, Target> = {
     cdmPlugin: 'hana_load_plugin',
     cdmVersion: '5.3',
     dataSourceType: 'omop5-3',
-    managementMode: null
+    managementMode: null,
+    canCreateDataMart: false
   }
 }
 

@@ -87,6 +87,8 @@ export interface IDatasetSnapshotDto {
   timestamp: Date;
   type: string;
   flowParameters?: DatasetFlowParameters | null;
+  // Left out, the copy takes the source dataset's configuration.
+  paConfigId?: string;
 }
 
 interface IDatasetDetailBaseDto {

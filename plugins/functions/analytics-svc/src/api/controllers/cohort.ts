@@ -12,6 +12,7 @@ import { Logger, getUser, User } from "@alp/alp-base-utils";
 import CreateLogger = Logger.CreateLogger;
 let logger = CreateLogger("analytics-log");
 import { CohortEndpoint } from "../../mri/endpoint/CohortEndpoint";
+import { WEBAPI_DATAMART_DATASET_TYPE } from "../../../../_shared/dataset-types.ts";
 import { generateQuery } from "../../utils/QueryGenSvcProxy";
 import { createEndpointFromRequest } from "../../mri/endpoint/CreatePluginEndpoint";
 import PortalServerAPI from "../PortalServerAPI";
@@ -39,7 +40,12 @@ Returns cache results schema name and source results schema name
 const _getResultsSchemaNames = async (
     studyDbMetadata: StudyDbMetadata
 ): Promise<[string, string]> => {
-    if (studyDbMetadata.type === "webapi") {
+    // Neither writes cohorts into another dataset's results schema, so there is
+    // no source schema to look up.
+    if (
+        studyDbMetadata.type === "webapi" ||
+        studyDbMetadata.type === WEBAPI_DATAMART_DATASET_TYPE
+    ) {
         return [studyDbMetadata.resultsSchemaName, ""];
     } else {
         const sourceDatasetResultsSchema =

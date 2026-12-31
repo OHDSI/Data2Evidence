@@ -935,24 +935,42 @@ describe("TerminologyList", () => {
       expect(mockGetConceptRecordCounts).not.toHaveBeenCalled();
     });
 
-    it("uses d2e-native search for FHIR-backed datasets", async () => {
-      mockGetDataset.mockResolvedValue({
-        type: "webapi",
-        fhirDatasetId: "fhir-1",
-      });
+    it("uses WebAPI search for a WebAPI data mart", async () => {
+      mockGetDataset.mockResolvedValue({ type: "webapi_datamart" });
 
       await act(async () => {
         render(
-          <TerminologyList {...conceptsPageProps} datasetId="fhir-dataset" />,
+          <TerminologyList {...conceptsPageProps} datasetId="datamart" />,
         );
       });
 
       await waitFor(() => {
-        expect(mockGetNativeTerminologies).toHaveBeenCalled();
+        expect(mockGetTerminologies).toHaveBeenCalled();
       });
-      await flushEffects();
-      expect(mockGetTerminologies).not.toHaveBeenCalled();
+      expect(mockGetNativeTerminologies).not.toHaveBeenCalled();
     });
+
+    it.each(["webapi", "hana__omop", "webapi_datamart"])(
+      "uses d2e-native search for a FHIR-backed %s dataset",
+      async (type) => {
+        mockGetDataset.mockResolvedValue({ type, fhirStudyId: "fhir-1" });
+
+        await act(async () => {
+          render(
+            <TerminologyList
+              {...conceptsPageProps}
+              datasetId={`fhir-${type}`}
+            />,
+          );
+        });
+
+        await waitFor(() => {
+          expect(mockGetNativeTerminologies).toHaveBeenCalled();
+        });
+        await flushEffects();
+        expect(mockGetTerminologies).not.toHaveBeenCalled();
+      },
+    );
   });
 
   // ==========================================

@@ -13,6 +13,7 @@ export enum CacheDatasetType {
   HANA__OMOP = "hana__omop",
   HANA__NON_OMOP = "hana__non_omop",
   NON_OMOP = "non_omop",
+  WEBAPI_DATAMART = "webapi_datamart",
 }
 
 export enum WebApiDatasetType {
