@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@danet/core'
 import { In, IsNull } from 'npm:typeorm'
 import type { PostgresService } from '../database/postgres.service.ts'
 import { Dataset } from '../dataset/entity/index.ts'
-import { WEBAPI_SOURCE_DATASET_TYPES } from '../dataset/entity/dataset.entity.ts'
+import { WEBAPI_SOURCE_DATASET_TYPES, isWebApiDatamart } from '../dataset/entity/dataset.entity.ts'
 import { DatasetDetail } from '../dataset/entity/dataset-detail.entity.ts'
 import { getDbCredentialsByCode } from '../env.ts'
 import { IDbCredentials } from './types.ts'
@@ -11,6 +11,8 @@ export interface WebApiSyncTarget {
   dataset: Dataset
   detail: DatasetDetail
   credentials: IDbCredentials | null
+  // False for a data mart, whose cache only the data-mart flow builds.
+  startCacheBuild: boolean
 }
 
 // The datasets that own a WebAPI source, chosen the way
@@ -33,6 +35,7 @@ export class WebApiDatasetLoader {
         dataset,
         detail: detail ?? ({ name: dataset.id } as DatasetDetail),
         credentials: getDbCredentialsByCode(dataset.databaseCode),
+        startCacheBuild: !isWebApiDatamart(dataset),
       })
     }
     return targets

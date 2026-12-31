@@ -28,4 +28,8 @@ export class DatasetSnapshotDto implements IDatasetSnapshotDto {
   @IsOptional()
   @IsObject()
   flowParameters?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsUUID()
+  paConfigId?: string;
 }

@@ -158,6 +158,86 @@ Deno.test("updateCohortDefinitionToDb with updateInitiationDate sets COHORT_INIT
     ]);
 });
 
+// The endpoint only routes writes for a trex connection, which it detects by
+// the connection's class name.
+class TrexConnection {}
+
+// A query whose execution records the SQL it would run.
+const createRecordingQuery = (queryString: string, ran: string[]) => {
+    class RecordingQuery {
+        queryString = queryString;
+        // deno-lint-ignore require-await
+        async executeQueryOnWriteConnection() {
+            ran.push(this.queryString);
+            return {};
+        }
+    }
+    return new RecordingQuery();
+};
+
+const INSERT_COHORT = "INSERT INTO $$COHORT_SCHEMA$$.COHORT VALUES (1)";
+
+const createTrexEndpoint = (datasetType: string) =>
+    // deno-lint-ignore no-explicit-any
+    new (CohortEndpoint as any)(
+        new TrexConnection(),
+        SCHEMA,
+        "postgresql",
+        "db-code",
+        datasetType,
+        "PARENT_RESULTS"
+    );
+
+Deno.test("a write on a data mart runs only against its own cache, never the parent's database", async () => {
+    const ran: string[] = [];
+    const endpoint = createTrexEndpoint("webapi_datamart");
+
+    await endpoint.executeCohortQuery(
+        createRecordingQuery(INSERT_COHORT, ran),
+        true
+    );
+
+    assert.assertEquals(ran, [`INSERT INTO ${SCHEMA}.COHORT VALUES (1)`]);
+    assert.assertFalse(ran.some((sql) => sql.includes("__srcdb")));
+});
+
+Deno.test("a write on a non-data-mart dataset is also cloned to the source database", async () => {
+    const ran: string[] = [];
+    const endpoint = createTrexEndpoint("omop");
+
+    await endpoint.executeCohortQuery(
+        createRecordingQuery(INSERT_COHORT, ran),
+        true
+    );
+
+    assert.assertEquals(ran, [
+        "INSERT INTO db-code__srcdb.PARENT_RESULTS.COHORT VALUES (1)",
+        `INSERT INTO ${SCHEMA}.COHORT VALUES (1)`,
+    ]);
+});
+
+Deno.test("a write on a webapi dataset still goes only to the source database", async () => {
+    const ran: string[] = [];
+    // deno-lint-ignore no-explicit-any
+    const endpoint = new (CohortEndpoint as any)(
+        new TrexConnection(),
+        SCHEMA,
+        "postgresql",
+        "db-code",
+        "webapi",
+        ""
+    );
+
+    await endpoint.executeCohortQuery(
+        createRecordingQuery(INSERT_COHORT, ran),
+        true
+    );
+
+    assert.assertEquals(ran, [
+        `INSERT INTO db-code__srcdb.${SCHEMA}.COHORT VALUES (1)`,
+    ]);
+});
+
 // ---- TO_NVARCHAR/TO_DATE vs ANSI casts, by SQL_TRANSLATOR -------------------------------------
 
 async function withTranslator(mode: string | undefined, body: () => Promise<void>) {

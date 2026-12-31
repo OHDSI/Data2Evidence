@@ -1,4 +1,10 @@
-import { ActionSelectorMap, InformationPageMap, ResearcherFeatureMap, I2B2_PLUGIN } from "./constant";
+import {
+  ActionSelectorMap,
+  DatasetMap,
+  InformationPageMap,
+  ResearcherFeatureMap,
+  I2B2_PLUGIN,
+} from "./constant";
 
 describe("i2b2 dataset type maps", () => {
   it("exposes the i2b2 plugin identifier", () => {
@@ -22,5 +28,23 @@ describe("hana__omop dataset type maps", () => {
   it("offers transform-to-webapi on OMOP HANA datasets only", () => {
     expect(ActionSelectorMap["hana__omop"]).toContain("transform-to-webapi");
     expect(ActionSelectorMap["hana__non_omop"]).not.toContain("transform-to-webapi");
+  });
+});
+
+describe("webapi dataset type maps", () => {
+  it("offers create data mart on webapi datasets", () => {
+    expect(ActionSelectorMap["webapi"]).toContain("version");
+  });
+
+  it("only lists webapi_datamart as the data mart type of a webapi parent", () => {
+    expect(DatasetMap["webapi"]).toEqual(["webapi_datamart"]);
+  });
+});
+
+describe("webapi_datamart dataset type maps", () => {
+  it("offers the same actions, info tabs and researcher features as omop", () => {
+    expect(ActionSelectorMap["webapi_datamart"]).toEqual(ActionSelectorMap["omop"]);
+    expect(InformationPageMap["webapi_datamart"]).toEqual(InformationPageMap["omop"]);
+    expect(ResearcherFeatureMap["webapi_datamart"]).toEqual(ResearcherFeatureMap["omop"]);
   });
 });

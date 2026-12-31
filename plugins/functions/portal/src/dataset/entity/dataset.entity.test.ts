@@ -1,6 +1,7 @@
 import { describe, it } from '@std/testing/bdd'
 import { assertEquals } from '@std/assert'
-import { Dataset, ownsWebApiSource, resolveCacheId, sanitizeIdForCacheId } from './dataset.entity.ts'
+import { Dataset, isWebApiDatamart, ownsWebApiSource, resolveCacheId, sanitizeIdForCacheId } from './dataset.entity.ts'
+import { DATAMART_CASES } from '../../../../_shared/testing/webapi-datamart-cases.ts'
 
 // Issue #2877: a non-HANA `source` dataset was given cache_id = sanitizeIdForCacheId(id),
 // naming a DuckDB catalog that is never built. The HANA rule (databaseCode) must survive
@@ -174,8 +175,9 @@ describe('Dataset.applyCacheIdDefault', () => {
 })
 
 describe('ownsWebApiSource', () => {
-  it('is true for webapi and hana__omop datasets', () => {
+  it('is true for webapi, hana__omop and data mart datasets', () => {
     assertEquals(ownsWebApiSource({ type: 'webapi' }), true)
+    assertEquals(ownsWebApiSource({ type: 'webapi_datamart' }), true)
     assertEquals(ownsWebApiSource({ type: 'hana__omop', fhirDatasetId: null }), true)
   })
 
@@ -188,5 +190,18 @@ describe('ownsWebApiSource', () => {
   it('is false for FHIR-backed datasets', () => {
     assertEquals(ownsWebApiSource({ type: 'webapi', fhirDatasetId: 'fhir-1' }), false)
     assertEquals(ownsWebApiSource({ type: 'hana__omop', fhirDatasetId: 'fhir-1' }), false)
+  })
+})
+
+describe('data mart predicate — shared case list', () => {
+  for (const c of DATAMART_CASES) {
+    it(`${c.name}: isWebApiDatamart=${c.isDatamart}, ownsWebApiSource=${c.ownsWebApiSource}`, () => {
+      assertEquals(isWebApiDatamart(c.dataset), c.isDatamart)
+      assertEquals(ownsWebApiSource(c.dataset), c.ownsWebApiSource)
+    })
+  }
+
+  it('a FHIR-backed data mart does not own a source', () => {
+    assertEquals(ownsWebApiSource({ type: 'webapi_datamart', fhirDatasetId: 'fhir-1' }), false)
   })
 })

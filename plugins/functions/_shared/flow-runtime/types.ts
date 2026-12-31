@@ -374,6 +374,7 @@ export interface ICreateCachedbFileFlowRunDto {
   resultsSchemaName?: string;
   snapshotCopyConfig?: object;
   vocabSchemaName: string;
+  resultsStructureOnly?: boolean;
 }
 
 export interface ICreateWhiteRabbitFlowRunDto {

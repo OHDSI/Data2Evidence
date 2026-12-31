@@ -70,6 +70,14 @@ it('does not infer No CDM from a missing type or an unrelated source type', () =
   expect(systemPortal.isOverviewDataset({ ...base, type: 'source' })).toBe(false)
 })
 
+it.each(['webapi', 'hana__omop', 'webapi_datamart'])('lists a %s dataset', type => {
+  expect(systemPortal.isOverviewDataset({ ...base, type })).toBe(true)
+})
+
+it.each(['webapi', 'webapi_datamart'])('does not list a FHIR-backed %s dataset', type => {
+  expect(systemPortal.isOverviewDataset({ ...base, type, fhirStudyId: 'fhir-1' })).toBe(false)
+})
+
 describe('sortCards / filterCards', () => {
   const mk = (id: string, name: string, access: DataSourceCardVM['access']) => ({ id, name, access } as DataSourceCardVM)
   it('access order: approved, pending, no-access, restricted, then name', () => {

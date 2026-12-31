@@ -74,7 +74,11 @@ export class DatasetQueryService {
     id?: string;
     tokenDatasetCode?: string;
   }): Promise<IDataset> {
-    const baseColumns = this.getDatasetBaseColumns();
+    // The Atlas UIs need fhirDatasetId to tell FHIR-backed datasets apart.
+    const baseColumns = [
+      ...this.getDatasetBaseColumns(),
+      "dataset.fhirDatasetId",
+    ];
     const lookupValue = id ?? tokenDatasetCode;
 
     if (!lookupValue) {
@@ -122,7 +126,7 @@ export class DatasetQueryService {
 
     const tenant = this.tenantService.getTenant();
     const swapped = this.swapVariables(
-      await this.buildDatasetResponseDto(dataset, tenant),
+      this.buildDatasetResponseDto(dataset, tenant),
       SWAP_TO.STUDY,
     );
     return swapped as IDataset;
@@ -199,7 +203,7 @@ export class DatasetQueryService {
     const datasetDtos = await datasets.reduce<Promise<IDatasetResponseDto[]>>(
       async (accP, dataset) => {
         const acc = await accP;
-        const datasetDto = await this.buildDatasetResponseDto(dataset, tenant);
+        const datasetDto = this.buildDatasetResponseDto(dataset, tenant);
 
         const { databaseCode, schemaName, dataModel, ...rest } = datasetDto;
         const formattedDataModel = dataModel?.replace(/\s*\[.*?\]/, "").trim();
@@ -291,12 +295,12 @@ export class DatasetQueryService {
     const baseColumns = [
       ...this.getDatasetBaseColumns(),
       "dataset.tokenDatasetCode",
+      "dataset.fhirDatasetId", // the Atlas UIs tell FHIR-backed datasets apart by it
     ];
     if (role === "systemAdmin") {
       return baseColumns.concat([
         "dataset.type",
         "dataset.visibilityStatus",
-        "dataset.fhirDatasetId",
       ]);
     }
     return baseColumns;

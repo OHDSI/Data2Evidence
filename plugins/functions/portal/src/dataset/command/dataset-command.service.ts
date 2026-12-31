@@ -1,4 +1,4 @@
-import { HttpException, Injectable, SCOPE } from "@danet/core";
+import { BadRequestException, HttpException, Injectable, SCOPE } from "@danet/core";
 import { EntityManager, In } from "npm:typeorm";
 import { v4 as uuidv4 } from "uuid";
 import { CDM_SCHEMA_OPTION } from "../../common/const.ts";
@@ -18,8 +18,16 @@ import {
   IDatasetSnapshotDto,
 } from "../../types.d.ts";
 import { UserMgmtService } from "../../user-mgmt/user-mgmt.service.ts";
-import { WebApiSourceService } from "../../webapi/webapi-source.service.ts";
-import { ownsWebApiSource, resolveCacheId, sanitizeIdForCacheId } from "../entity/dataset.entity.ts";
+import {
+  type SyncSourceOptions,
+  WebApiSourceService,
+} from "../../webapi/webapi-source.service.ts";
+import {
+  isWebApiDatamart,
+  ownsWebApiSource,
+  resolveCacheId,
+  sanitizeIdForCacheId,
+} from "../entity/dataset.entity.ts";
 import {
   Dataset,
   DatasetAttribute,
@@ -46,6 +54,19 @@ const SWAP_TO = {
 
 export const DATASET_NAME_MAX_LENGTH = 50;
 export const DATASET_SUMMARY_MAX_LENGTH = 200;
+
+// The transaction runner turns everything but a BadRequestException into a 500,
+// and Danet's BadRequestException takes no message of its own.
+class RejectedChange extends BadRequestException {
+  constructor(message: string) {
+    super();
+    this.message = message;
+  }
+}
+
+// Any value the uuid column accepts, whatever its UUID version.
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Danet's @Body() ignores class-validator, so the DatasetDetailDto limits are
 // enforced here: trim name and summary, then reject values over the limit.
@@ -369,7 +390,9 @@ export class DatasetCommandService {
       const snapshots = await entityMgr.find(Dataset, {
         where: { sourceDatasetId: sourceId },
       });
-      if (snapshots.length === 0) {
+      // A webapi dataset's children are its data marts, not a cache snapshot
+      // to merge into it, so it takes the same no-op path as one without any.
+      if (snapshots.length === 0 || source.type === "webapi") {
         if (source.type === "webapi" && source.cacheId !== webApiCacheId) {
           await this.datasetRepo.updateRowShape(entityMgr, sourceId, {
             cacheId: webApiCacheId,
@@ -544,8 +567,9 @@ export class DatasetCommandService {
   }
 
   async createDatasetSnapshot(snapshotDto: IDatasetSnapshotDto) {
-    // Cache/snapshot datasets do NOT create WebAPI sources - they use the source dataset's WebAPI source
-    // The TrexSQL cache is created for the source dataset, not for snapshots
+    // No WebAPI source is created here. A data mart of a webapi dataset is
+    // registered afterwards through syncWebApiSource, once its cache build has
+    // started; other snapshots get no WebAPI source.
 
     // Captured inside the transaction so the attach after it uses exactly the
     // value persisted to cache_id, and the source connection the cache reads from.
@@ -566,6 +590,7 @@ export class DatasetCommandService {
         timestamp,
         type: newType,
         flowParameters,
+        paConfigId: newPaConfigId,
       } = snapshotDto;
       const sourceDataset = await this.datasetRepo.getDataset(sourceDatasetId);
       if (!sourceDataset) {
@@ -575,13 +600,28 @@ export class DatasetCommandService {
         );
       }
 
+      // Without this type no service would treat the copy as a data mart.
+      if (sourceDataset.type === "webapi" && !isWebApiDatamart({ type: newType })) {
+        throw new RejectedChange(
+          "A data mart of a WebAPI dataset must have the type webapi_datamart",
+        );
+      }
+
+      // Checked here because Danet's @Body() ignores the DTO's decorators.
+      if (
+        newPaConfigId != null &&
+        (typeof newPaConfigId !== "string" || !UUID_PATTERN.test(newPaConfigId))
+      ) {
+        throw new RejectedChange("paConfigId must be a UUID");
+      }
+
       const {
         tenantId,
         databaseCode,
         vocabSchemaName: sourceVocabSchemaName,
         resultsSchemaName: sourceResultsSchemaName,
         tokenDatasetCode,
-        paConfigId,
+        paConfigId: sourcePaConfigId,
         dataModel,
         dialect,
         plugin,
@@ -635,7 +675,7 @@ export class DatasetCommandService {
         vocabSchemaName: finalVocabSchemaName,
         resultsSchemaName: finalResultsSchemaName,
         tokenDatasetCode: newTokenDatasetCode,
-        paConfigId,
+        paConfigId: newPaConfigId ?? sourcePaConfigId,
         dataModel,
         plugin,
         sourceDatasetId,
@@ -885,6 +925,23 @@ export class DatasetCommandService {
       detail,
     );
 
+    // A data mart is created without a researcher role that grants its WebAPI
+    // source; ensure it here, as with the role of a webapi dataset. A role
+    // failure does not undo the registered source.
+    if (isWebApiDatamart(dataset) && dataset.tokenDatasetCode) {
+      try {
+        await this.userMgmtService.ensureDatasetRole(
+          dataset.id,
+          dataset.tokenDatasetCode,
+          dataset.type,
+        );
+      } catch (err) {
+        this.logger.error(
+          `Logto dataset-role sync failed for ${dataset.id}: ${err}`,
+        );
+      }
+    }
+
     return { id: datasetId, synced };
   }
 
@@ -912,6 +969,20 @@ export class DatasetCommandService {
     if (!currDataset) {
       throw new HttpException(400, `Dataset with id ${datasetId} not found`);
     }
+
+    // Services recognise a data mart only by its type. Changing it (null and ""
+    // included), for example from a page loaded before an upgrade, would let
+    // cohort writes reach the parent's database.
+    if (
+      type !== undefined &&
+      type !== currDataset.type &&
+      (isWebApiDatamart(currDataset) || isWebApiDatamart({ type }))
+    ) {
+      throw new RejectedChange(
+        "The dataset type cannot be changed. Reload the page and try again.",
+      );
+    }
+
     const dataset: Partial<Dataset> = {
       ...currDataset,
       tokenDatasetCode,
@@ -1396,7 +1467,7 @@ export class DatasetCommandService {
       fhirDatasetId: string | null;
     },
     detail: DatasetDetail | { name: string },
-    options: { startCacheOnSourceError?: boolean } = {},
+    options: Pick<SyncSourceOptions, "startCacheOnSourceError"> = {},
   ): Promise<void> {
     if (!ownsWebApiSource(datasetInfo)) {
       this.logger.info(
@@ -1439,11 +1510,12 @@ export class DatasetCommandService {
         detailEntity,
         dbCredentials,
         authToken,
-        options,
+        { ...options, startCacheBuild: !isWebApiDatamart(datasetInfo) },
       );
     } catch (err) {
       this.logger.error(`WebAPI sync failed for ${datasetInfo.id}: ${err}`);
       throw new HttpException(502, `Failed to create WebAPI source: ${err}`);
     }
   }
+
 }

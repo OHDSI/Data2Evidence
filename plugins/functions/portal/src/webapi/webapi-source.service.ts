@@ -39,6 +39,15 @@ const HANA_SOURCE_CATALOG_SUFFIX = '__srcdb'
 
 type RefreshCacheResult = { success: boolean; databaseCode: string; flowRunId?: string; error?: string }
 
+export type SyncSourceOptions = {
+  // False for a data mart: its cache is built only by the data-mart flow
+  // (Create data mart, Create cache), never by a WebAPI sync.
+  startCacheBuild?: boolean
+  // Creation deletes the dataset when registration fails, so it turns this off to
+  // avoid starting a cache build for a row that is about to be removed.
+  startCacheOnSourceError?: boolean
+}
+
 @Injectable()
 export class WebApiSourceService {
   private readonly logger = createLogger(this.constructor.name)
@@ -60,12 +69,12 @@ export class WebApiSourceService {
     if (!this.datasetLoader) throw new Error('No dataset loader configured for WebAPI resync')
     const synced: string[] = []
     const failed: { id: string; error: string }[] = []
-    for (const { dataset, detail, credentials } of await this.datasetLoader.listSyncTargets()) {
+    for (const { dataset, detail, credentials, startCacheBuild } of await this.datasetLoader.listSyncTargets()) {
       try {
         if (!credentials) {
           throw new Error(`No database credentials found for ${dataset.databaseCode}`)
         }
-        await this.syncSourceForDataset(dataset, detail, credentials, authToken)
+        await this.syncSourceForDataset(dataset, detail, credentials, authToken, { startCacheBuild })
         synced.push(dataset.id)
       } catch (error) {
         failed.push({ id: dataset.id, error: error instanceof Error ? error.message : String(error) })
@@ -79,9 +88,10 @@ export class WebApiSourceService {
     datasetDetail: DatasetDetail,
     dbCredentials: IDbCredentials,
     authToken?: string,
-    // Creation deletes the dataset when registration fails, so it turns this off to
-    // avoid starting a cache build for a row that is about to be removed.
-    { startCacheOnSourceError = true }: { startCacheOnSourceError?: boolean } = {}
+    {
+      startCacheBuild = true,
+      startCacheOnSourceError = true,
+    }: SyncSourceOptions = {}
   ): Promise<void> {
     const sourceDialect = this.mapDialect(dataset.dialect)
     const isHana = sourceDialect === 'hana'
@@ -89,7 +99,7 @@ export class WebApiSourceService {
     const dialect = usesTrexsql ? 'trexdb' : sourceDialect
     if (!WEBAPI_SUPPORTED_DIALECTS.has(dialect)) {
       await this.warnUnsupportedDialect(dataset.id, dialect, authToken)
-      await this.startCacheBuild(dataset, isHana, authToken)
+      if (startCacheBuild) await this.startCacheBuild(dataset, isHana, authToken)
       return
     }
 
@@ -114,7 +124,7 @@ export class WebApiSourceService {
     }
 
     if (sourceError && !startCacheOnSourceError) throw sourceError
-    await this.startCacheBuild(dataset, isHana, authToken)
+    if (startCacheBuild) await this.startCacheBuild(dataset, isHana, authToken)
     if (sourceError) throw sourceError
   }
 

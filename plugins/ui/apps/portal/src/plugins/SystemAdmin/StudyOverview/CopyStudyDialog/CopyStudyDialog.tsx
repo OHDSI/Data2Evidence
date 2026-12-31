@@ -19,6 +19,7 @@ import {
   CohortMapping,
   CloseDialogType,
   SourceDatasetType,
+  WebApiDatasetType,
   CacheDatasetType,
 } from "../../../../types";
 import webComponentWrapper from "../../../../webcomponents/webComponentWrapper";
@@ -91,7 +92,12 @@ const CopyStudyDialog: FC<CopyStudyDialogProps> = ({ study, open, onClose, loadi
     snapshotLocation: "",
     copyStudySchemaMetadata: [],
     cohortDefinitionId: "",
-    type: study?.type === SourceDatasetType.FHIR ? CacheDatasetType.NON_OMOP : CacheDatasetType.OMOP,
+    type:
+      study?.type === SourceDatasetType.FHIR
+        ? CacheDatasetType.NON_OMOP
+        : study?.type === WebApiDatasetType.WEBAPI
+        ? CacheDatasetType.WEBAPI_DATAMART
+        : CacheDatasetType.OMOP,
     paConfigId: "",
   });
 
@@ -474,7 +480,9 @@ const CopyStudyDialog: FC<CopyStudyDialogProps> = ({ study, open, onClose, loadi
           )}
           <div className="snapshotmetadata__filtergroup">
             <FormControl sx={styles} className="select" variant="standard" fullWidth>
-              <InputLabel htmlFor="cache-dataset-option">{getText(i18nKeys.COPY_STUDY_DIALOG__CACHE_DATASET_TYPE)}</InputLabel>
+              <InputLabel htmlFor="cache-dataset-option">
+                {getText(i18nKeys.COPY_STUDY_DIALOG__CACHE_DATASET_TYPE)}
+              </InputLabel>
               <Select
                 sx={styles}
                 value={formData.type}
@@ -486,7 +494,7 @@ const CopyStudyDialog: FC<CopyStudyDialogProps> = ({ study, open, onClose, loadi
                   id: "cache-dataset-option",
                 }}
               >
-                {DatasetMap[study?.type as SourceDatasetType]?.map((type) => (
+                {DatasetMap[study?.type as SourceDatasetType | WebApiDatasetType]?.map((type) => (
                   <MenuItem sx={styles} key={type} value={type}>
                     {type}
                   </MenuItem>

@@ -386,6 +386,7 @@ export function useDataSourceController() {
         type === "hana__omop" ||
         type === "hana__non_omop" ||
         type === "webapi" ||
+        type === "webapi_datamart" ||
         type === "i2b2"
       ) {
         const sourceIdAttribute = dataset.attributes?.find((attr) => attr.attributeId === "source_dataset_id");

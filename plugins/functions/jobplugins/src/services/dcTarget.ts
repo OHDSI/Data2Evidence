@@ -8,11 +8,17 @@
 // get_cdm_source with `Table with name cdm_source does not exist` before it
 // reaches the database. The Prefect variable below switches them back to trex
 // without a redeploy, for when that passthrough is fixed.
+// A WebAPI data mart is its own WebAPI source, backed by its own trex cache, so
+// it runs through trex and writes into its registered resultsSchemaName verbatim.
+// It must never be treated as a webapi dataset: the source branch would compute on
+// the parent's database.
 // webapi Databricks datasets run on the cache (Achilles on the warehouse takes
 // tens of minutes), writing the registered resultsSchemaName in the cache
 // catalog. Move "databricks" to SOURCE_DIALECTS to run them on the source.
 // Any other dataset runs through trex unless the caller explicitly asks for the
 // source connection.
+import { WEBAPI_DATAMART_DATASET_TYPE } from "../../../_shared/dataset-types.ts";
+
 const SOURCE_DIALECTS = new Set(["postgres", "bigquery"]);
 
 /** webapi dialects whose DC runs on the cache, writing the registered results schema. */
@@ -39,12 +45,37 @@ export interface DcTargetDataset {
   resultsSchemaName?: string;
 }
 
+function isWebApiDatamart(dataset: DcTargetDataset): boolean {
+  return dataset.type === WEBAPI_DATAMART_DATASET_TYPE;
+}
+
+function requireResultsSchema(dataset: DcTargetDataset, label: string): string {
+  if (!dataset.resultsSchemaName) {
+    // A misconfigured dataset is a client error, not a server fault. Tag the
+    // error with statusCode so the controller answers 400 — the same convention
+    // DataTransformation/StrategusResults already use in this service.
+    const error = new Error(
+      `${label} ${dataset.id} has no results schema configured`,
+    ) as Error & { statusCode?: number };
+    error.statusCode = 400;
+    throw error;
+  }
+  return dataset.resultsSchemaName;
+}
+
 export function resolveDcTarget(
   dataset: DcTargetDataset,
   _overrideResultsSchema: string | undefined,
   requestedUseSourceConnection?: boolean,
   directDialectsUseTrex = false,
 ): { useSourceConnection: boolean; resultsSchema: string | null } {
+  if (isWebApiDatamart(dataset)) {
+    // The caller's connection choice is ignored: only trex holds the data mart's cache.
+    return {
+      useSourceConnection: false,
+      resultsSchema: requireResultsSchema(dataset, "data mart"),
+    };
+  }
   const dialect = dataset.dialect?.toLowerCase() ?? "";
   // A dialect trex cannot reach still runs on the source -- unless the Prefect
   // switch has been set, which puts it back on the passthrough everywhere.
@@ -62,18 +93,11 @@ export function resolveDcTarget(
     const useSourceConnection = requestedUseSourceConnection ?? directOnly;
     return { useSourceConnection, resultsSchema: null };
   }
-  if (!dataset.resultsSchemaName) {
-    // A misconfigured dataset is a client error, not a server fault. Tag the
-    // error with statusCode so the controller answers 400 — the same convention
-    // DataTransformation/StrategusResults already use in this service.
-    const error = new Error(
-      `webapi dataset ${dataset.id} has no results schema configured`,
-    ) as Error & { statusCode?: number };
-    error.statusCode = 400;
-    throw error;
-  }
   // The DTO override is deliberately ignored for webapi datasets.
-  return { useSourceConnection: !onCache, resultsSchema: dataset.resultsSchemaName };
+  return {
+    useSourceConnection: !onCache,
+    resultsSchema: requireResultsSchema(dataset, "webapi dataset"),
+  };
 }
 
 /**
@@ -82,9 +106,11 @@ export function resolveDcTarget(
  * WebAPI keeps every report (dashboard, person, data density, ...) per source in
  * `webapi.achilles_cache` with no expiry. A webapi dataset is registered as a
  * source under its own id, so any DC run for one can leave Atlas serving reports
- * computed before it -- whichever connection the run used. Other datasets have
- * no WebAPI source to clear.
+ * computed before it -- whichever connection the run used. A data mart is
+ * registered under its own id the same way. Other datasets have no WebAPI source
+ * to clear.
  */
 export function webapiCacheSourceKey(dataset: DcTargetDataset): string | undefined {
-  return dataset.type === "webapi" && dataset.id ? dataset.id : undefined;
+  const ownSource = dataset.type === "webapi" || isWebApiDatamart(dataset);
+  return ownSource && dataset.id ? dataset.id : undefined;
 }

@@ -224,23 +224,45 @@ RESULTS_SCHEMA_TABLES = [
 ]
 
 
-def tables_to_drop(use_trex_connection: bool) -> list[str]:
+def tables_to_drop(owns_results_schema: bool) -> list[str]:
     """
     Tables to drop before a DC run writes into `results_schema`.
 
     Legacy (trex) runs own a throwaway results schema, so everything is cleared.
-    Source-connection runs write into the customer's LIVE WebAPI "Results" daimon
-    schema: the cohort/ir_analysis/pathway/heracles/cc_results tables are Atlas
-    artifacts that must survive, so only the tables DC itself produces are dropped
-    (the achilles_* tables plus concept_hierarchy).
+    Every other run writes into a results schema Atlas also uses (a webapi
+    dataset's live WebAPI "Results" daimon schema, or a data mart's): the
+    cohort/ir_analysis/pathway/heracles/cc_results tables are Atlas artifacts
+    that must survive, so only the tables DC itself produces are dropped (the
+    achilles_* tables plus concept_hierarchy).
     """
-    if use_trex_connection:
+    if owns_results_schema:
         return list(RESULTS_SCHEMA_TABLES)
     return [
         table
         for table in RESULTS_SCHEMA_TABLES
         if table.startswith("achilles_") or table == "concept_hierarchy"
     ]
+
+
+def assert_cache_catalog(dbdao, cache_id: str) -> None:
+    """
+    Fail unless a fresh trex connection is on the `cache_id` catalog.
+
+    The trex connection issues `USE <cache_id>` per connection and only prints a
+    failure, carrying on in trex's default catalog. Checked on one connection,
+    because `USE` is per session; `current_database()` is read rather than
+    trusting that a `USE` which returned OK took effect.
+    """
+    with dbdao._get_connection() as con:
+        with con.cursor() as cur:
+            cur.execute("SELECT current_database()")
+            current = cur.fetchone()[0]
+    if current != cache_id:
+        raise RuntimeError(
+            f"Data characterization stopped: the trex connection is on catalog "
+            f"'{current}', not the dataset's cache '{cache_id}'. Results would be "
+            "written to the wrong catalog."
+        )
 
 
 def webapi_cache_source_key(

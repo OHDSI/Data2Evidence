@@ -18,6 +18,7 @@ import {
     type CdmSqlAuditContext,
 } from "../../utils/CdmSqlAuditLogger.ts";
 import { CohortIdSequenceDAO } from "../../dao/CohortIdSequenceDAO.ts";
+import { WEBAPI_DATAMART_DATASET_TYPE } from "../../../../_shared/dataset-types.ts";
 const logger = CreateLogger("analytics-log");
 
 declare const Trex: any;
@@ -268,7 +269,11 @@ export class CohortEndpoint {
                 );
             }
 
-            if (isWriteAction) {
+            // A data mart's __srcdb is its parent's database: write only to the cache.
+            if (
+                isWriteAction &&
+                this.datasetType !== WEBAPI_DATAMART_DATASET_TYPE
+            ) {
                 // Additionally execute query on sourcedb
                 // Clone and manipulate query to execute on srcdb so that original query is unaffected
                 // Read from cache and insert into source in the same query execution
