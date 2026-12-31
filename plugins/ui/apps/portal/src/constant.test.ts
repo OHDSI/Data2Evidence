@@ -36,8 +36,8 @@ describe("webapi dataset type maps", () => {
     expect(ActionSelectorMap["webapi"]).toContain("version");
   });
 
-  it("only lists omop as the data mart type of a webapi parent", () => {
-    expect(DatasetMap["webapi"]).toEqual(["omop"]);
+  it("only lists webapi_datamart as the data mart type of a webapi parent", () => {
+    expect(DatasetMap["webapi"]).toEqual(["webapi_datamart"]);
   });
 });
 

@@ -454,7 +454,7 @@ async function postSnapshot(
   ];
   try {
     const req = createMockRequest({
-      body: { sourceStudyId: WEBAPI_PARENT.id, newStudyName: "mart", type: "omop", ...body },
+      body: { sourceStudyId: WEBAPI_PARENT.id, newStudyName: "mart", type: "webapi_datamart", ...body },
       headers: AUTH,
     });
     const { res, captured } = createMockResponse();
@@ -528,13 +528,15 @@ for (const [name, config] of [
   });
 }
 
-Deno.test("snapshot of a WebAPI dataset refuses a type other than omop without writing a row", async () => {
-  const run = await postSnapshot({ type: "source" });
+for (const type of ["source", "omop"]) {
+  Deno.test(`snapshot of a WebAPI dataset refuses the type ${type} without writing a row`, async () => {
+    const run = await postSnapshot({ type });
 
-  assertEquals(run.captured.statusCode, 400);
-  assertEquals(run.captured.body, "A data mart of a WebAPI dataset must be an OMOP dataset");
-  assertEquals(run.copied.length, 0);
-});
+    assertEquals(run.captured.statusCode, 400);
+    assertEquals(run.captured.body, "A data mart of a WebAPI dataset must have the type webapi_datamart");
+    assertEquals(run.copied.length, 0);
+  });
+}
 
 Deno.test("snapshot of a WebAPI dataset stores the data mart's own vocab schema and the parent's results schema, whatever the request sends", async () => {
   const run = await postSnapshot({
@@ -549,7 +551,7 @@ Deno.test("snapshot of a WebAPI dataset stores the data mart's own vocab schema 
   assertEquals(row.resultsSchemaName, "demo_cdm_results");
 });
 
-for (const [name, type] of [["omop", "omop"], ["no type", undefined]] as const) {
+for (const [name, type] of [["webapi_datamart", "webapi_datamart"], ["no type", undefined]] as const) {
   Deno.test(`snapshot of a WebAPI dataset stores the row as a data mart when the request sends ${name}`, async () => {
     const run = await postSnapshot({ type });
 

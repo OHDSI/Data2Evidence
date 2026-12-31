@@ -1,4 +1,5 @@
 import { DbDialect } from "./const.ts";
+import { WEBAPI_DATAMART_DATASET_TYPE } from "../_shared/dataset-types.ts";
 import { getSnapshotConfigError } from "../_shared/webapi-datamart-config.ts";
 
 // Why a data mart cannot be created from this parent, or null when it can.
@@ -30,8 +31,8 @@ export function getDatamartCreationError(
   ) {
     return "The dataset needs a results schema that differs from its CDM schema";
   }
-  if (requestedType != null && requestedType !== "omop") {
-    return "A data mart of a WebAPI dataset must be an OMOP dataset";
+  if (requestedType != null && requestedType !== WEBAPI_DATAMART_DATASET_TYPE) {
+    return `A data mart of a WebAPI dataset must have the type ${WEBAPI_DATAMART_DATASET_TYPE}`;
   }
   return getSnapshotConfigError(snapshotCopyConfig);
 }

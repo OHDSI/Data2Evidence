@@ -470,7 +470,7 @@ export class DatasetRouter {
           vocabSchemaName: newSchemaName,
           resultsSchemaName,
           timestamp: new Date(),
-          // Deliberately not the requested `omop`: services recognise a data mart by this type.
+          // Set here, not copied from the request, which may omit it: services recognise a data mart by this type.
           type: WEBAPI_DATAMART_DATASET_TYPE,
           flowParameters: snapshotCopyConfig
             ? { snapshotCopyConfig }

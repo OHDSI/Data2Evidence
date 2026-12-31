@@ -92,7 +92,12 @@ const CopyStudyDialog: FC<CopyStudyDialogProps> = ({ study, open, onClose, loadi
     snapshotLocation: "",
     copyStudySchemaMetadata: [],
     cohortDefinitionId: "",
-    type: study?.type === SourceDatasetType.FHIR ? CacheDatasetType.NON_OMOP : CacheDatasetType.OMOP,
+    type:
+      study?.type === SourceDatasetType.FHIR
+        ? CacheDatasetType.NON_OMOP
+        : study?.type === WebApiDatasetType.WEBAPI
+        ? CacheDatasetType.WEBAPI_DATAMART
+        : CacheDatasetType.OMOP,
     paConfigId: "",
   });
 

@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import CopyStudyDialog from "./CopyStudyDialog";
 
 jest.mock("../../../../contexts", () => ({
@@ -8,12 +8,19 @@ jest.mock("../../../../contexts", () => ({
     i18nKeys: new Proxy({}, { get: (_target, prop) => prop }),
   }),
 }));
-jest.mock("../../../../hooks", () => ({ usePaConfigs: () => [[]] }));
+jest.mock("../../../../hooks", () => ({
+  usePaConfigs: () => [[{ configId: "pa-1", configName: "PA 1" }]],
+}));
+const mockCopyDataset = jest.fn();
 jest.mock("../../../../axios/gateway", () => ({
-  Gateway: jest.fn().mockImplementation(() => ({
-    getCdmSchemaSnapshotMetadata: jest.fn().mockResolvedValue({ schemaTablesMetadata: [] }),
-    getAllCohorts: jest.fn().mockResolvedValue({ data: [] }),
-  })),
+  // Plain functions: the test runner resets every jest.fn() implementation before each test.
+  Gateway: function () {
+    return {
+      getCdmSchemaSnapshotMetadata: () => Promise.resolve({ schemaTablesMetadata: [] }),
+      getAllCohorts: () => Promise.resolve({ data: [] }),
+      copyDataset: (input: unknown) => mockCopyDataset(input),
+    };
+  },
 }));
 jest.mock("../../../../webcomponents/webComponentWrapper", () => ({
   __esModule: true,
@@ -54,5 +61,23 @@ describe("CopyStudyDialog filters", () => {
     expect(screen.getByText("COPY_STUDY_DIALOG__TABLE_FILTER")).toBeTruthy();
     expect(screen.getByText("COPY_STUDY_DIALOG__COHORT_FILTER")).toBeTruthy();
     expect(screen.getByText("COPY_STUDY_DIALOG__DATE_FILTER")).toBeTruthy();
+  });
+});
+
+describe("CopyStudyDialog data mart type", () => {
+  it.each([
+    ["webapi", "webapi_datamart"],
+    ["source", "omop"],
+    ["fhir", "non_omop"],
+  ])("shows and sends the default type for a %s parent", async (parentType, expectedType) => {
+    const { container } = renderDialog(parentType);
+    expect(screen.getByText(expectedType)).toBeTruthy();
+
+    const paConfigSelect = container.querySelectorAll(".MuiSelect-select")[1];
+    fireEvent.mouseDown(paConfigSelect);
+    fireEvent.click(screen.getByRole("option", { name: "PA 1" }));
+    fireEvent.submit(container.querySelector("form")!);
+
+    await waitFor(() => expect(mockCopyDataset).toHaveBeenCalledWith(expect.objectContaining({ type: expectedType })));
   });
 });

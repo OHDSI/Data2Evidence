@@ -46,7 +46,7 @@ export const DatasetMap: Record<SourceDatasetType | WebApiDatasetType, CacheData
   ],
   [SourceDatasetType.FHIR]: [CacheDatasetType.NON_OMOP],
   [SourceDatasetType.STRATEGUS_ANALYSIS]: [CacheDatasetType.NON_OMOP],
-  [WebApiDatasetType.WEBAPI]: [CacheDatasetType.OMOP],
+  [WebApiDatasetType.WEBAPI]: [CacheDatasetType.WEBAPI_DATAMART],
 };
 
 export const ResearcherFeatures = ["Notebooks", "Results", "Concepts", "Cohorts", "Analysis"];
