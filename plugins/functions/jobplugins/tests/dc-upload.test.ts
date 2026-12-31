@@ -62,6 +62,9 @@ function fakes(over: Record<string, (...args: Any[]) => Any> = {}) {
     getFlowRunsByDataset: () => [{ state_type: "COMPLETED" }],
     createFlowRun: () => "run-1",
     createInputAuthToken: () => ({}),
+    getFlowRunState: () => ({ state_type: "SCHEDULED" }),
+    createRunInState: () => ({ id: "run-1", state_type: "CANCELLED" }),
+    cancelFlowRun: () => ({}),
   };
   const portal = ["getDataset", "prepareUploadedDcResults", "uploadFile", "deleteFile"];
   const stubs = Object.keys(defaults).map((name) =>
@@ -130,6 +133,41 @@ test("a refused or failed upload leaves nothing behind", async () => {
   using down = fakes({ createFlowRun: () => Promise.reject(new Error("prefect down")) });
   await assertRejects(() => service().upload(DATASET, files(), "a", "t"), Error, "prefect down");
   assertEquals(down.named("deleteFile").map(([, file]) => file), ["1.csv", "2.csv", "3.csv"]);
+});
+
+test("cancelling an upload works at every stage", async () => {
+  const ID = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d";
+  const inState = (state_type: string) => ({ createRunInState: () => ({
+      id: "run-1", state_type, parameters: { options: { upload: { nodeId: "n", files: ["1.csv"] } } },
+    }),
+  });
+  {
+    // Before the flow started: Prefect returns the cancelled run, and the stored files go.
+    using f = fakes({ getFlowRunState: () => ({ state_type: "CANCELLED" }) });
+    await assertRejects(() => service().upload(DATASET, files(), "a", "t", ID), Error, "cancelled");
+    assertEquals(f.named("deleteFile").length, 3);
+    await service().cancel(DATASET, ID, "t");
+    // Both must use the same key, or Prefect doesn't connect them.
+    assertEquals(f.named("createFlowRun")[0][6], f.named("createRunInState")[0][0].idempotencyKey);
+    assertEquals(f.named("cancelFlowRun"), []);
+  }
+  {
+    // The flow never starts, so it can't delete the stored files.
+    using f = fakes(inState("SCHEDULED"));
+    await service().cancel(DATASET, ID, "t");
+    assertEquals(f.named("cancelFlowRun"), [["run-1"]]);
+    assertEquals(f.named("deleteFile"), [["n", "1.csv"]]);
+  }
+  {
+    using f = fakes(inState("RUNNING"));
+    await service().cancel(DATASET, ID, "t");
+    assertEquals(f.named("cancelFlowRun"), [["run-1"]]);
+  }
+  {
+    // The flow is replacing the old results, so the user must hear that it was too late.
+    using _f = fakes({ ...inState("RUNNING"), getFlowRunState: () => ({ labels: { "d2e.saving": true } }) });
+    await assertRejects(() => service().cancel(DATASET, ID, "t"), Error, "already saved");
+  }
 });
 
 test("content checks accept R's CSVs and tell damaged, wrong and incomplete files apart", async () => {

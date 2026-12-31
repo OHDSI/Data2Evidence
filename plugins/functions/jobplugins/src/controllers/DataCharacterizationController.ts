@@ -16,7 +16,7 @@ export class DataCharacterizationController {
   }
 
   private registerRoutes() {
-    // POST /data-characterization/upload?datasetId=${datasetId}, multipart field "files".
+    // POST /data-characterization/upload?datasetId=${datasetId}&uploadId=${uploadId}, multipart field "files".
     // System admins only: the gateway's ^/jobplugins(.*) rule needs the jobplugins scope.
     const receiveFiles = multer({
       storage: multer.memoryStorage(),
@@ -24,7 +24,7 @@ export class DataCharacterizationController {
     }).array("files");
     this.router.post(
       "/upload",
-      query("datasetId").isUUID(),
+      [query("datasetId").isUUID(), query("uploadId").optional().isUUID()],
       (req: Request, res: Response) => {
         const errors = validationResult(req);
         if (!errors.isEmpty()) {
@@ -37,8 +37,21 @@ export class DataCharacterizationController {
             return this.sendUploadError(res, new DcUploadError(code));
           }
           await this.runUpload(req, res, (datasetId, token) =>
-            this.dcUploadService.upload(datasetId, req.files, req.username, token));
+            this.dcUploadService.upload(datasetId, req.files, req.username, token, req.query.uploadId));
         });
+      }
+    );
+
+    // POST /data-characterization/upload/:uploadId/cancellation?datasetId=${datasetId}
+    this.router.post(
+      "/upload/:uploadId/cancellation",
+      [param("uploadId").isUUID(), query("datasetId").isUUID()],
+      async (req: Request, res: Response) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) {
+          return res.status(400).json({ errors: errors.array() });
+        }
+        await this.cancelUpload(req, res);
       }
     );
 
@@ -150,6 +163,18 @@ export class DataCharacterizationController {
       if (error instanceof DcUploadError) return this.sendUploadError(res, error);
       console.error(`Error uploading DC results: ${error}`);
       res.status(500).send("Error uploading DC results");
+    }
+  }
+
+  private async cancelUpload(req: Request, res: Response) {
+    const token = req.headers.authorization;
+    if (!token) return res.status(401).send("Authorization required");
+    try {
+      await this.dcUploadService.cancel(req.query.datasetId as string, req.params.uploadId, token);
+      res.status(204).send();
+    } catch (error) {
+      console.error(`Error cancelling DC upload: ${error}`);
+      res.status(500).send("Error cancelling DC upload");
     }
   }
 

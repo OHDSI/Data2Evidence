@@ -1,4 +1,4 @@
-import React, { FC, useEffect, useRef, useState } from "react";
+import React, { FC, useState } from "react";
 import { api } from "../../../../axios/api";
 import { useFeedback, useTranslation } from "../../../../contexts";
 import { useResourceUploadConfig } from "../../../../hooks";
@@ -6,7 +6,7 @@ import { Study } from "../../../../types";
 import { getFileExtension } from "../../../../utils";
 import { formatMaxFileSize } from "../../../../utils/resourceUpload";
 import { withNames } from "../../../../utils/withNames";
-import ResultsImportDialog, { RESULTS_FILE_NAME } from "./ResultsImportDialog";
+import ResultsImportDialog, { RESULTS_FILE_NAME, useCancellableUpload } from "./ResultsImportDialog";
 
 const SERVER_ERRORS = [
   "type",
@@ -88,11 +88,10 @@ const DataCharacterizationImportDialog: FC<DataCharacterizationImportDialogProps
   const { getText, i18nKeys } = useTranslation();
   const { setFeedback } = useFeedback();
   const [uploadConfig, loadingConfig] = useResourceUploadConfig();
-  const [step, setStep] = useState<"idle" | "uploading" | "loading">("idle");
+  const [loading, setLoading] = useState(false);
   const [serverError, setServerError] = useState<ImportError>();
   const [missingTables, setMissingTables] = useState<string[]>([]);
-  const request = useRef<AbortController>();
-  useEffect(() => () => request.current?.abort(), []);
+  const upload = useCancellableUpload((id) => api.dataflow.cancelDataCharacterizationUpload(dataset.id, id));
 
   const maxFileSizeBytes = uploadConfig?.maxFileSizeBytes;
   const error = checkDataCharacterizationFiles(files, maxFileSizeBytes) ?? serverError;
@@ -113,20 +112,18 @@ const DataCharacterizationImportDialog: FC<DataCharacterizationImportDialogProps
     failed: getText(i18nKeys.DQD_IMPORT_DIALOG__ERROR_FAILED),
     "load-failed": getText(i18nKeys.DC_IMPORT_DIALOG__ERROR_LOAD_FAILED),
   };
-  const info = step === "loading" ? getText(i18nKeys.DC_IMPORT_DIALOG__LOADING) : undefined;
 
   const handleImport = async () => {
-    const { signal } = (request.current = new AbortController());
+    const { id, signal } = upload.start();
     setServerError(undefined);
-    setStep("uploading");
+    setLoading(true);
     let failure: ImportError = "failed";
     try {
-      const { flowRunId } = await api.dataflow.uploadDataCharacterization(dataset.id, files, signal);
-      if (signal.aborted) return;
+      const { flowRunId } = await api.dataflow.uploadDataCharacterization(dataset.id, files, id, signal);
       failure = "load-failed";
-      setStep("loading");
       const loaded = await waitForLoad(flowRunId, signal);
       if (signal.aborted) return;
+      upload.finish();
       if (!loaded) {
         setServerError(failure);
         return;
@@ -143,8 +140,12 @@ const DataCharacterizationImportDialog: FC<DataCharacterizationImportDialogProps
     } catch (err: any) {
       if (signal.aborted) return;
       const code = err?.data?.code;
+      const refused = SERVER_ERRORS.includes(code);
+      // Without a clear refusal the server may still load the files.
+      if (refused) upload.finish();
+      else upload.cancel().catch(() => undefined);
       setMissingTables(err?.data?.missing ?? []);
-      setServerError(SERVER_ERRORS.includes(code) ? code : failure);
+      setServerError(refused ? code : failure);
     }
   };
 
@@ -154,8 +155,7 @@ const DataCharacterizationImportDialog: FC<DataCharacterizationImportDialogProps
       files={files}
       fileTestId="dc-import-file"
       error={error && messages[error]}
-      info={info}
-      importing={step !== "idle"}
+      importing={loading}
       disabled={loadingConfig}
       onImport={handleImport}
       onClose={onClose}

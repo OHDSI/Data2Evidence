@@ -1,19 +1,63 @@
-import React, { FC } from "react";
+import React, { FC, useEffect, useRef } from "react";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
-import { Button, Dialog, type DialogBanner } from "ui-react";
-import { useTranslation } from "../../../../contexts";
+import { Button, Dialog } from "ui-react";
+import { useFeedback, useTranslation } from "../../../../contexts";
 import { getFileExtension, getFileSizeDisplay } from "../../../../utils";
 // Same file field as the resource upload dialog, as in the design.
 import "../DatasetResourcesDialog/DatasetResourceUploadConfirmDialog/DatasetResourceUploadConfirmDialog.scss";
 
 export const RESULTS_FILE_NAME = /^[A-Za-z0-9 ._-]+$/;
 
+/** An upload that is cancelled at any stage when its dialog closes before `finish`. */
+export const useCancellableUpload = (cancelOnServer: (uploadId: string) => Promise<unknown>) => {
+  const { getText, i18nKeys } = useTranslation();
+  const { setFeedback } = useFeedback();
+  // The browser makes the id, so an upload can be cancelled before the server answers.
+  const upload = useRef<{ id: string; controller: AbortController }>();
+
+  const start = () => {
+    const controller = new AbortController();
+    const id = crypto.randomUUID();
+    upload.current = { id, controller };
+    return { id, signal: controller.signal };
+  };
+  const finish = () => {
+    upload.current = undefined;
+  };
+  // Aborting alone is not enough: the server may already have the whole file.
+  const cancel = async () => {
+    if (!upload.current) return;
+    const { id, controller } = upload.current;
+    finish();
+    controller.abort();
+    await cancelOnServer(id);
+  };
+  useEffect(
+    () => () => {
+      if (!upload.current) return;
+      cancel().then(
+        () =>
+          setFeedback({
+            type: "success",
+            variant: "alert",
+            autoClose: 5000,
+            message: getText(i18nKeys.DQD_IMPORT_DIALOG__CANCELLED),
+          }),
+        () =>
+          setFeedback({ type: "error", variant: "alert", message: getText(i18nKeys.DQD_IMPORT_DIALOG__CANCEL_FAILED) })
+      );
+    },
+    []
+  );
+
+  return { start, finish, cancel };
+};
+
 interface ResultsImportDialogProps {
   title: string;
   files: File[];
   fileTestId: string;
   error?: string;
-  info?: string;
   importing: boolean;
   disabled: boolean;
   onImport: () => void;
@@ -28,7 +72,6 @@ const ResultsImportDialog: FC<ResultsImportDialogProps> = ({
   files,
   fileTestId,
   error,
-  info,
   importing,
   disabled,
   onImport,
@@ -37,12 +80,6 @@ const ResultsImportDialog: FC<ResultsImportDialogProps> = ({
 }) => {
   const { getText, i18nKeys } = useTranslation();
 
-  const banner: DialogBanner | undefined = error
-    ? { severity: "error", message: error }
-    : info
-    ? { severity: "info", message: info }
-    : undefined;
-
   return (
     <Dialog
       className="dataset-resource-upload-confirm-dialog"
@@ -50,7 +87,7 @@ const ResultsImportDialog: FC<ResultsImportDialogProps> = ({
       title={title}
       open
       onClose={onClose}
-      banner={banner}
+      banner={error ? { severity: "error", message: error } : undefined}
       actions={
         // After an error the design offers only Dismiss, or also Try again when the upload failed.
         error ? (

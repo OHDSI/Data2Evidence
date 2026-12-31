@@ -553,7 +553,6 @@
   "DOWNLOAD_DATA_BUTTONS__VIOLATEDROWS": "违规行数",
   "DC_IMPORT_DIALOG__TITLE": "导入数据特征化",
   "DC_IMPORT_DIALOG__SUCCESS": "已成功导入 {0} 的数据特征化结果",
-  "DC_IMPORT_DIALOG__LOADING": "文件已上传，正在加载。您可以关闭此窗口，加载将在后台继续。",
   "DC_IMPORT_DIALOG__ERROR_TYPE": "不支持此文件类型。只能添加以下文件类型：ZIP 和 CSV。请选择一个 ZIP 文件，或最多三个 CSV 文件。",
   "DC_IMPORT_DIALOG__ERROR_UNPACKED_SIZE": "此 ZIP 文件的内容过大。",
   "DC_IMPORT_DIALOG__ERROR_EMPTY": "此文件为空。请选择包含数据特征化结果的文件。",

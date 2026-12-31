@@ -1158,8 +1158,6 @@ export const i18nDefault = {
     STUDY_OVERVIEW__NO_CDM_VIEW_RESOURCES: "View resources",
     DC_IMPORT_DIALOG__TITLE: "Import data characterization",
     DC_IMPORT_DIALOG__SUCCESS: "Data characterization results imported successfully for {0}",
-    DC_IMPORT_DIALOG__LOADING:
-      "The files were uploaded and are being loaded. You can close this window, loading continues in the background.",
     DC_IMPORT_DIALOG__ERROR_TYPE:
       "This file type isn't supported. Only these file types can be added: ZIP and CSV. Choose one ZIP file, or up to three CSV files.",
     DC_IMPORT_DIALOG__ERROR_UNPACKED_SIZE: "The content of this ZIP file is too large.",

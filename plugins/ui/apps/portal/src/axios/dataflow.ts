@@ -133,16 +133,25 @@ export class Dataflow {
   }
 
   // Starts loading Achilles results: one zip, or the CSV of each of the three tables.
-  public uploadDataCharacterization(datasetId: string, files: File[], signal?: AbortSignal) {
+  public uploadDataCharacterization(datasetId: string, files: File[], uploadId: string, signal?: AbortSignal) {
     const data = new FormData();
     files.forEach((file) => data.append("files", file));
     return requestNoCache<{ flowRunId: string }>({
       baseURL: JOBPLUGIN_URL,
       url: "dqd/data-characterization/upload",
       method: "POST",
-      params: { datasetId },
+      params: { datasetId, uploadId },
       data,
       signal,
+    });
+  }
+
+  public cancelDataCharacterizationUpload(datasetId: string, uploadId: string) {
+    return requestNoCache({
+      baseURL: JOBPLUGIN_URL,
+      url: `dqd/data-characterization/upload/${uploadId}/cancellation`,
+      method: "POST",
+      params: { datasetId },
     });
   }
 

@@ -553,7 +553,6 @@
   "DOWNLOAD_DATA_BUTTONS__VIOLATEDROWS": "%VIOLATEDROWS",
   "DC_IMPORT_DIALOG__TITLE": "Datencharakterisierung importieren",
   "DC_IMPORT_DIALOG__SUCCESS": "Ergebnisse der Datencharakterisierung für {0} erfolgreich importiert",
-  "DC_IMPORT_DIALOG__LOADING": "Die Dateien wurden hochgeladen und werden jetzt geladen. Sie können dieses Fenster schließen, das Laden läuft im Hintergrund weiter.",
   "DC_IMPORT_DIALOG__ERROR_TYPE": "Dieser Dateityp wird nicht unterstützt. Nur diese Dateitypen können hinzugefügt werden: ZIP und CSV. Wählen Sie eine ZIP-Datei oder bis zu drei CSV-Dateien aus.",
   "DC_IMPORT_DIALOG__ERROR_UNPACKED_SIZE": "Der Inhalt dieser ZIP-Datei ist zu groß.",
   "DC_IMPORT_DIALOG__ERROR_EMPTY": "Diese Datei ist leer. Wählen Sie eine Datei aus, die Ergebnisse der Datencharakterisierung enthält.",
