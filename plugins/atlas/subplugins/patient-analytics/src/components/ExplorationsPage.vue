@@ -1059,6 +1059,8 @@ const closeFilterSummary = async (): Promise<void> => {
     }
   } catch (error) {
     console.error('[ExplorationsPage] could not restore the previous filter state', error)
+  } finally {
+    if (!filterSummaryOpen.value) unsavedChanges.releaseDirtyState()
   }
 }
 
@@ -1114,7 +1116,10 @@ const dqRun = useDataQualityRun({
     })
   },
 })
-onBeforeUnmount(() => dqRun.dispose())
+onBeforeUnmount(() => {
+  dqRun.dispose()
+  unsavedChanges.releaseDirtyState()
+})
 
 type DataQualityCard = { cohortDefinitionId: string | number | null }
 const dataQualityPhase = (card: DataQualityCard) =>
@@ -1205,6 +1210,7 @@ const openFilterSummary = async (card: {
     restoreTarget.value = live && Object.keys(live).length > 0 ? structuredClone(live) : null
   }
 
+  unsavedChanges.holdDirtyState()
   filterSummaryName.value = card.name
   filterSummaryBmkId.value = bmkId
   filterSummaryOpen.value = true

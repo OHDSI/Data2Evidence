@@ -412,4 +412,33 @@ describe('FiltersFooter saveBookmark', () => {
       expect(context.cohortName).toBe('')
     })
   })
+
+  it('counts the sharing choice as saved before the cohort list refresh resolves', async () => {
+    const loadAll = createDeferred<unknown>()
+    const activeBookmark = { bmkId: 'bmk-9', bookmarkname: COHORT_NAME, bookmark: '{}', user_id: USERNAME, shared: false }
+    const { context } = createContext(loadAll.promise, { activeBookmark })
+    context.canShare = true
+    context.shareBookmark = true
+    context.savedShareBookmark = false
+    const shareChanged = () => filtersFooter.computed.shareChanged.call(context)
+    expect(shareChanged()).toBe(true)
+
+    const saving = saveBookmark(context)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(shareChanged()).toBe(false)
+
+    loadAll.resolve({})
+    await saving
+  })
+
+  it('keeps the sharing choice unsaved when the write fails', async () => {
+    const activeBookmark = { bmkId: 'bmk-9', bookmarkname: COHORT_NAME, bookmark: '{}', user_id: USERNAME, shared: false }
+    const { context } = createContext(Promise.resolve({}), { writeSucceeds: false, activeBookmark })
+    context.canShare = true
+    context.shareBookmark = true
+    context.savedShareBookmark = false
+
+    await saveBookmark(context)
+    expect(filtersFooter.computed.shareChanged.call(context)).toBe(true)
+  })
 })

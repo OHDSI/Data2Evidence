@@ -20,6 +20,20 @@ export const leaveBuilderEntry = (history: HistoryLike): boolean => {
   return true
 }
 
-/** The page of a URL: path and hash route, without the query and the trailing slash. */
-export const routeOf = ({ pathname, hash }: Pick<Location, 'pathname' | 'hash'>): string =>
+type PageLocation = Pick<Location, 'pathname' | 'hash'>
+
+export const routeOf = ({ pathname, hash }: PageLocation): string =>
   `${pathname}${hash.split('?')[0]}`.replace(/\/+$/, '')
+
+export const createOwnRouteTracker = (readLocation: () => PageLocation) => {
+  const ownRoute = routeOf(readLocation())
+  let hostMovedAway = false
+  return {
+    isMoveInsideOwnRoute(): boolean {
+      const onOwnRoute = routeOf(readLocation()) === ownRoute
+      const hostMovedBack = onOwnRoute && hostMovedAway
+      hostMovedAway = !onOwnRoute
+      return onOwnRoute && !hostMovedBack
+    },
+  }
+}

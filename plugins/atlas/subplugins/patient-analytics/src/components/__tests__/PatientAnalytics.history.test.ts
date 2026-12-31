@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PatientAnalytics from '../PatientAnalytics.vue'
-import { BUILDER_ENTRY_KEY, isBuilderEntry, routeOf } from '../helpers/explorationHistory'
+import { BUILDER_ENTRY_KEY, createOwnRouteTracker, isBuilderEntry } from '../helpers/explorationHistory'
 
 type Context = {
-  ownRoute: string
-  leftOwnRoute: boolean
+  ownRouteTracker: ReturnType<typeof createOwnRouteTracker>
   displayCohorts: boolean
   hasActiveBookmark: boolean
   unsavedChanges: { isDirty: { value: boolean } }
@@ -18,8 +17,7 @@ const { onHistoryPop } = (PatientAnalytics as unknown as { methods: { onHistoryP
 const context = (overrides: Partial<Context> & { dirty: boolean }): Context => {
   const { dirty, ...rest } = overrides
   return {
-    ownRoute: routeOf(window.location),
-    leftOwnRoute: false,
+    ownRouteTracker: createOwnRouteTracker(() => window.location),
     displayCohorts: false,
     hasActiveBookmark: true,
     unsavedChanges: { isDirty: { value: dirty } },

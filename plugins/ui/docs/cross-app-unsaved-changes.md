@@ -20,10 +20,28 @@ provides layer 3.
    it shows the shared dialog instead of navigating; on "Leave" it calls
    `clearAll()` and proceeds.
 
-> **Not covered:** the browser **Back/Forward** button. This cannot be reliably
+> **Not covered in the portal:** the browser **Back/Forward** button. This cannot be reliably
 > blocked in the current single-spa + declarative-React-Router setup — see
 > `UNSAVED_CHANGES_BACK_BUTTON_LIMITATION.md`. Destructive exits (reload/close)
 > are still covered by layer 1.
+
+## In Atlas
+
+The portal guard (layer 3) does not run in Atlas. Atlas3 has its own guard for
+plugins. A plugin sends its state on the host message bus, now and on each change:
+
+```ts
+props.messageBus.send('navigation:setDirty', { dirty: true })
+```
+
+While the state is dirty, Atlas3 asks before a navbar click, Back, Forward or a
+typed URL leaves the plugin, and before the tab closes. Patient Analytics does
+this in `src/atlas-parcel/unsavedChangesReporter.ts`.
+
+- Do not send the message from a synchronous watcher. A dirty getter that reads a
+  half-finished store mutation can throw, and the mutation is then lost.
+- Atlas3 does not guard a move inside the plugin. Patient Analytics guards its own
+  Back from the builder to the list in `PatientAnalytics.vue` (`onHistoryPop`).
 
 ## The registry contract
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   BUILDER_ENTRY_KEY,
+  createOwnRouteTracker,
   isBuilderEntry,
   isSyntheticPopState,
   leaveBuilderEntry,
@@ -86,5 +87,19 @@ describe('explorationHistory', () => {
 
     expect(route('/atlas/#/plugins/patient-analytics/?datasetId=1')).toBe(route('/atlas/#/plugins/patient-analytics'))
     expect(route('/atlas/#/concepts')).not.toBe(route('/atlas/#/plugins/patient-analytics/'))
+  })
+
+  it('ignores a move to another page, and the move that the host makes back from it', () => {
+    let url = new URL('https://atlas.example/atlas/#/plugins/patient-analytics/')
+    const tracker = createOwnRouteTracker(() => url)
+    const moveTo = (hash: string) => {
+      url = new URL(hash, url)
+      return tracker.isMoveInsideOwnRoute()
+    }
+
+    expect(moveTo('#/plugins/patient-analytics/?datasetId=1')).toBe(true)
+    expect(moveTo('#/concepts')).toBe(false)
+    expect(moveTo('#/plugins/patient-analytics')).toBe(false)
+    expect(moveTo('#/plugins/patient-analytics/')).toBe(true)
   })
 })

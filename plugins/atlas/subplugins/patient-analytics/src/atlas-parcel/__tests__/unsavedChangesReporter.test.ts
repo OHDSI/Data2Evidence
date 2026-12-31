@@ -22,10 +22,9 @@ describe('reportUnsavedChanges', () => {
     expect(dirtyStates(send)).toEqual([false, true, false])
   })
 
-  it('does not read the state in the middle of a mutation', async () => {
+  it('does not read the state in the middle of a mutation, when the getter can throw', async () => {
     const send = vi.fn()
     const model = reactive({ ids: [] as string[], cards: {} as Record<string, { props: { dirty: boolean } }> })
-    // Like the store getters: throws while an id has no card yet.
     reportUnsavedChanges(
       { send },
       computed(() => model.ids.some(id => model.cards[id].props.dirty))

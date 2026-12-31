@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, reactive } from 'vue'
 import type { Store } from 'vuex'
 import { MRI_APP_NAME } from '../../shared/unsavedChangesRegistry'
 
@@ -292,5 +292,32 @@ describe('useUnsavedChanges', () => {
     eventListeners.beforeunload[0](event)
 
     expect(event.defaultPrevented).toBe(false)
+  })
+
+  it('keeps the dirty state that was there before a filter summary borrowed the store', async () => {
+    mockStore.getters = reactive({ ...mockStore.getters, getActiveBookmark: { isNew: false } })
+    const { useUnsavedChanges } = await import('../useUnsavedChanges')
+    const { isDirty, holdDirtyState, releaseDirtyState } = useUnsavedChanges()
+
+    holdDirtyState()
+    mockStore.getters.getCurrentBookmarkHasChanges = true
+    expect(isDirty.value).toBe(false)
+    holdDirtyState()
+    expect(isDirty.value).toBe(false)
+
+    releaseDirtyState()
+    expect(isDirty.value).toBe(true)
+  })
+
+  it('counts a sharing choice that is not saved, only while an exploration is open', async () => {
+    mockStore.getters = reactive({ ...mockStore.getters, getActiveBookmark: { isNew: false } })
+    const { useUnsavedChanges } = await import('../useUnsavedChanges')
+    const { isDirty, setUnsavedSharing } = useUnsavedChanges()
+
+    setUnsavedSharing(true)
+    expect(isDirty.value).toBe(true)
+
+    mockStore.getters.getActiveBookmark = null
+    expect(isDirty.value).toBe(false)
   })
 })

@@ -1,29 +1,42 @@
 import { describe, expect, it, vi } from 'vitest'
 import PatientAnalytics from '../PatientAnalytics.vue'
 
-type RetakeBaseline = () => Promise<void>
+type FinishEarlyOpen = () => Promise<void>
 
-const { retakeEmptyBaseline } = (PatientAnalytics as unknown as { methods: { retakeEmptyBaseline: RetakeBaseline } })
-  .methods
-const defaults = { filter: { cards: {} }, chartType: 'stacked' }
+const { finishEarlyOpen } = (PatientAnalytics as unknown as { methods: { finishEarlyOpen: FinishEarlyOpen } }).methods
 
-const run = async (activeBookmarkBaseline: unknown) => {
-  const setBaseline = vi.fn()
-  await retakeEmptyBaseline.call({
-    $store: { state: { bookmark: { activeBookmarkBaseline } }, getters: { getBookmarksData: defaults } },
-    $nextTick: () => Promise.resolve(),
-    SET_ACTIVE_BOOKMARK_BASELINE: setBaseline,
+const run = async (getActiveBookmarkBaseline: unknown, getActiveBookmark: unknown) => {
+  const captureBaseline = vi.fn()
+  const loadSavedExploration = vi.fn()
+  await finishEarlyOpen.call({
+    $store: { getters: { getActiveBookmarkBaseline, getBookmarkById: () => ({ chartType: 'km' }) } },
+    getActiveBookmark,
+    captureBaseline,
+    loadSavedExploration,
   } as unknown as void)
-  return setBaseline
+  return { captureBaseline, loadSavedExploration }
 }
 
-describe('PatientAnalytics: a new exploration opened before the config is ready', () => {
-  it('takes the baseline again when the first one was empty', async () => {
-    expect(await run({})).toHaveBeenCalledWith(defaults)
+describe('PatientAnalytics: an exploration opened before the config is ready', () => {
+  it('takes the baseline of a new exploration again', async () => {
+    const { captureBaseline, loadSavedExploration } = await run({}, { isNew: true })
+    expect(captureBaseline).toHaveBeenCalledTimes(1)
+    expect(loadSavedExploration).not.toHaveBeenCalled()
   })
 
-  it('keeps a baseline that has content, and does not make one where there is none', async () => {
-    expect(await run({ filter: {}, chartType: 'km' })).not.toHaveBeenCalled()
-    expect(await run(null)).not.toHaveBeenCalled()
+  it('loads a saved exploration again, because the default filters replaced its own', async () => {
+    const { captureBaseline, loadSavedExploration } = await run({}, { isNew: false, bmkId: 'bmk-1' })
+    expect(loadSavedExploration).toHaveBeenCalledWith('bmk-1', 'km')
+    expect(captureBaseline).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['has a complete baseline', { filter: {} }, { isNew: true }],
+    ['has no baseline', null, { isNew: true }],
+    ['is not open', {}, null],
+  ])('does nothing when the exploration %s', async (_state, baseline, active) => {
+    const { captureBaseline, loadSavedExploration } = await run(baseline, active)
+    expect(captureBaseline).not.toHaveBeenCalled()
+    expect(loadSavedExploration).not.toHaveBeenCalled()
   })
 })

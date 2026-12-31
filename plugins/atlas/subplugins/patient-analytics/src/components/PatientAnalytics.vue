@@ -143,11 +143,11 @@ import icon from '../lib/ui/app-icon.vue'
 import appIcon from '../lib/ui/app-icon.vue'
 import ExplorationsPage from './ExplorationsPage.vue'
 import {
+  createOwnRouteTracker,
   isBuilderEntry,
   isSyntheticPopState,
   leaveBuilderEntry,
   pushBuilderEntry,
-  routeOf,
 } from './helpers/explorationHistory'
 import { lazyComponent } from '../utils/lazyComponent'
 import ChartToolbar from './ChartToolbar.vue'
@@ -188,13 +188,12 @@ export default {
       portalContext: usePortalContext(),
       notifications: useNotificationStore(),
       explorations: useExplorationsStore(),
+      ownRouteTracker: createOwnRouteTracker(() => window.location),
     }
   },
   data() {
     return {
       displayCohorts: true,
-      ownRoute: routeOf(window.location),
-      leftOwnRoute: false,
       displayFilterCardSummary: false,
       displayFilterCards: false,
       querystring: {
@@ -311,7 +310,7 @@ export default {
       if (val) {
         this.completeInitialLoad()
         this.loadDefaultFilters()
-        void this.retakeEmptyBaseline()
+        void this.finishEarlyOpen()
         this.loadValuesForAttributePath({
           attributePathUid: 'conceptSets',
           searchQuery: '',
@@ -479,15 +478,18 @@ export default {
         // Let chart defaults that are applied reactively after resetChart (axes /
         // auto-default colorAxis via onChartDataReady) flush before snapshotting the
         // baseline; otherwise it captures the previous cohort's not-yet-reset state.
-        await this.$nextTick()
-        this[types.SET_ACTIVE_BOOKMARK_BASELINE](this.$store.getters.getBookmarksData)
+        await this.captureBaseline()
       })
     },
-    async retakeEmptyBaseline() {
-      // A new exploration opened while the config is not assigned has an empty baseline,
-      // and would show as changed for good. The default filters are in place now.
-      const baseline = this.$store.state.bookmark?.activeBookmarkBaseline
-      if (!baseline || Object.keys(baseline).length > 0) return
+    async finishEarlyOpen() {
+      const baseline = this.$store.getters.getActiveBookmarkBaseline
+      const openedBeforeConfig = Boolean(baseline) && Object.keys(baseline).length === 0
+      if (!openedBeforeConfig || !this.getActiveBookmark) return
+      const { isNew, bmkId } = this.getActiveBookmark
+      if (isNew) await this.captureBaseline()
+      else if (bmkId) await this.loadSavedExploration(bmkId, this.$store.getters.getBookmarkById(bmkId).chartType)
+    },
+    async captureBaseline() {
       await this.$nextTick()
       this[types.SET_ACTIVE_BOOKMARK_BASELINE](this.$store.getters.getBookmarksData)
     },
@@ -499,19 +501,24 @@ export default {
         this.toggleCohorts(false)
         return
       }
-      this.unsavedChanges.guard(() => {
-        this.loadbookmarkToState({ bmkId, chartType })
-          .then(() => this.toggleCohorts(false))
-          .catch(() => {
-            // The saved filter does not fit the active config; without a
-            // message the click looks dead.
-            this.notifications.setAlertMessage({
-              message: this.getText('MRI_PA_BMK_COMPATIBLE_ERROR'),
-              messageType: 'error',
-              title: this.getText('MRI_PA_NOTIFICATION_ERROR'),
-            })
-          })
+      this.unsavedChanges.guard(async () => {
+        if (await this.loadSavedExploration(bmkId, chartType)) this.toggleCohorts(false)
       })
+    },
+    async loadSavedExploration(bmkId, chartType) {
+      try {
+        await this.loadbookmarkToState({ bmkId, chartType })
+        return true
+      } catch {
+        // The saved filter does not fit the active config; without a
+        // message the click looks dead.
+        this.notifications.setAlertMessage({
+          message: this.getText('MRI_PA_BMK_COMPATIBLE_ERROR'),
+          messageType: 'error',
+          title: this.getText('MRI_PA_NOTIFICATION_ERROR'),
+        })
+        return false
+      }
     },
     toggleCohorts(isDisplayCohort, fromHistory = false) {
       if (!isDisplayCohort && this.displayCohorts && !fromHistory) {
@@ -530,15 +537,10 @@ export default {
     },
     onHistoryPop(event) {
       if (isSyntheticPopState(event)) return
-      // The host asks before it leaves this page, and can put the URL back. Neither move is ours.
-      const onOwnRoute = routeOf(window.location) === this.ownRoute
-      const returned = onOwnRoute && this.leftOwnRoute
-      this.leftOwnRoute = !onOwnRoute
-      if (!onOwnRoute || returned) return
+      if (!this.ownRouteTracker.isMoveInsideOwnRoute()) return
       const toBuilder = isBuilderEntry(event.state)
       if (!toBuilder && !this.displayCohorts) {
         if (this.unsavedChanges.isDirty.value) {
-          // The browser has already left the builder entry. Put it back, then ask as the list tab does.
           pushBuilderEntry(window.history)
           this.showExplorationList()
           return

@@ -162,6 +162,7 @@ import { usePortalContext } from '../composables/usePortalContext'
 import { useNotificationStore } from '../stores/notifications'
 import { isBookmarkSaveSuccess } from '@/utils/BookmarkUtils'
 import { useUserRole } from '../composables/useUserRole'
+import { useUnsavedChanges } from '../composables/useUnsavedChanges'
 
 export default {
   name: 'filtersFooter',
@@ -176,12 +177,13 @@ export default {
     const store = useStore()
     const portalContext = usePortalContext()
     const { canShare } = useUserRole()
-    return { canShare, portalContext }
+    return { canShare, portalContext, unsavedChanges: useUnsavedChanges() }
   },
   data() {
     return {
       showSaveBookmark: false,
       shareBookmark: false,
+      savedShareBookmark: false,
       showResetDialog: false,
       saveDialogWidth: 260,
       cohortNameValidationState: 'valid' as 'invalid' | 'valid' | 'empty',
@@ -201,6 +203,9 @@ export default {
       console.error('FilterFooter mounted error:', error)
     }
   },
+  beforeUnmount() {
+    this.unsavedChanges.setUnsavedSharing(false)
+  },
   computed: {
     ...mapGetters([
       'getFilterCardMenu',
@@ -217,8 +222,10 @@ export default {
     ]),
     hasChanges() {
       // For regular D2E bookmarks, use existing logic with null checks
-      const shareChanged = this.canShare && this.shareBookmark !== !!this.getActiveBookmark?.shared
-      return this.getActiveBookmark?.isNew || this.getCurrentBookmarkHasChanges || shareChanged
+      return this.getActiveBookmark?.isNew || this.getCurrentBookmarkHasChanges || this.shareChanged
+    },
+    shareChanged(): boolean {
+      return this.canShare && this.shareBookmark !== this.savedShareBookmark
     },
     isNewCohort() {
       return this.getActiveBookmark?.isNew
@@ -259,7 +266,14 @@ export default {
   watch: {
     getActiveBookmark: {
       handler(newVal) {
-        this.shareBookmark = !!newVal.shared
+        this.shareBookmark = !!newVal?.shared
+        this.savedShareBookmark = this.shareBookmark
+      },
+      immediate: true,
+    },
+    shareChanged: {
+      handler(changed: boolean) {
+        this.unsavedChanges.setUnsavedSharing(changed)
       },
       immediate: true,
     },
@@ -327,6 +341,7 @@ export default {
 
         this.isSavingBookmark = true
         this.latestSaveId += 1
+        const writtenShare = this.shareBookmark
         const saveId = this.latestSaveId
         let isDialogReleased = false
 
@@ -379,6 +394,7 @@ export default {
           // Baseline the payload that was written, before the cohort list refresh: waiting
           // for that refresh is what left a saved cohort reporting dirty (#3341).
           this[types.SET_ACTIVE_BOOKMARK_BASELINE](bookmark)
+          this.savedShareBookmark = writtenShare
 
           const successMessage = isInsert
             ? this.getText('MRI_PA_SAVE_BMK_SUCCESS')
