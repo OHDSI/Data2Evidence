@@ -41,11 +41,6 @@ ACHILLES_TABLES = {
 # Older Achilles versions don't export these.
 OPTIONAL_COLUMNS = {"is_default", "category"}
 
-# With the tables built from them: kept from the last upload until the new ones are published.
-REPORT_TABLES = [*ACHILLES_TABLES, "concept_hierarchy", "achilles_result_concept_count"]
-
-STAGING_SUFFIX = "_upload"
-PREVIOUS_SUFFIX = "_previous"
 CHUNK_ROWS = 10_000
 
 ACTIVE_STATES = [StateType.SCHEDULED, StateType.PENDING, StateType.RUNNING, StateType.PAUSED]
@@ -54,10 +49,25 @@ WAIT_POLL_SECONDS = 10
 WAIT_TIMEOUT_SECONDS = 10 * 60
 # A run whose worker was killed stays RUNNING. jobplugins' DcUploadService uses the same limit.
 DEAD_AFTER = timedelta(hours=2)
-# For the steps between the swap and showing the results in Atlas.
+# For registering the results in Atlas and clearing its saved reports.
 MIN_TOKEN_SECONDS = 2 * 60
 # jobplugins reads it, as the run's parameters only have the vocabularies to try.
 VOCABULARY_LABEL = "d2e.vocabSchemaName"
+# Tells jobplugins that a cancel comes too late.
+SAVING_LABEL = "d2e.saving"
+
+
+class UploadCancelled(Exception):
+    pass
+
+
+def last_chance_to_cancel(flow_run_id: str):
+    client = get_client(sync_client=True)
+    # The label first: a cancel is then either seen here, or sees the label.
+    client.update_flow_run_labels(flow_run_id, {SAVING_LABEL: True})
+    # Prefect doesn't stop a run that was set to cancelled.
+    if client.read_flow_run(flow_run_id).state.is_cancelled():
+        raise UploadCancelled("The upload was cancelled")
 
 
 def wait_for_earlier_loads(flow_run_id: str, dataset_id: str, logger):
@@ -84,7 +94,7 @@ def is_dead(run) -> bool:
 
 
 def check_token_lasts():
-    """Stop while the old results are still there: Atlas can't be updated without a valid token."""
+    """Stop before the old results are replaced: Atlas can't be updated without a valid token."""
     if GetAuthTokens.auth_token is None:  # development
         return
     token = GetAuthTokens.auth_token.get_secret_value().split()[-1]
@@ -185,85 +195,50 @@ def insert_rows(dbdao, schema: str, table: str, types: dict, rows: list[tuple]):
     )
 
 
-def existing_tables(dbdao, schema: str, suffix: str = "") -> list[str]:
-    return [t for t in REPORT_TABLES if dbdao.check_table_exists(schema, f"{t}{suffix}")]
-
-
-def execute_together(dbdao, statements: list[str]):
-    with dbdao._get_connection(autocommit=False) as connection:
-        for statement in statements:
-            dbdao.execute_sql(statement, con=connection)
-
-
-def publish_staging_tables(dbdao, schema: str):
-    """Put the loaded tables in place and set the previous results aside."""
-    execute_together(dbdao, [
-        *(f"ALTER TABLE {schema}.{table} RENAME TO {table}{PREVIOUS_SUFFIX}"
-          for table in existing_tables(dbdao, schema)),
-        *(f"ALTER TABLE {schema}.{table}{STAGING_SUFFIX} RENAME TO {table}"
-          for table in ACHILLES_TABLES),
-    ])
-
-
-def restore_previous_results(dbdao, schema: str):
-    """Undo publish_staging_tables, also after a killed run. Does nothing if none are set aside."""
-    previous = existing_tables(dbdao, schema, PREVIOUS_SUFFIX)
-    if not previous:
-        return
-    execute_together(dbdao, [
-        *(f"DROP TABLE {schema}.{table}" for table in existing_tables(dbdao, schema)),
-        *(f"ALTER TABLE {schema}.{table}{PREVIOUS_SUFFIX} RENAME TO {table}"
-          for table in previous),
-    ])
-
-
 @contextmanager
-def previous_results_kept(dbdao, schema: str):
-    """Drops the previous results when the steps in here succeed, and restores them otherwise."""
+def staging_schema(dbdao, schema: str, flow_run_id: str):
+    """A schema to build the new results in: Atlas shows the old ones until publish_results."""
+    if not is_safe_schema_name(schema):
+        raise ValueError(f"Unsafe schema name: {schema}")
+    # One per run, because a cancelled run may still be stopping when the next one starts.
+    staging = f"{schema}_{str(flow_run_id).replace('-', '_')}"
+    dbdao.create_schema(staging)
     try:
-        yield
-        execute_together(dbdao, [
-            f"DROP TABLE {schema}.{table}{PREVIOUS_SUFFIX}"
-            for table in existing_tables(dbdao, schema, PREVIOUS_SUFFIX)
-        ])
-    except Exception:
-        restore_previous_results(dbdao, schema)
-        raise
+        yield staging
+    finally:
+        dbdao.drop_schema(staging, cascade=True)
 
 
-def drop_staging_tables(dbdao, schema: str):
-    for table in ACHILLES_TABLES:
-        staging = f"{table}{STAGING_SUFFIX}"
-        if dbdao.check_table_exists(schema, staging):
-            dbdao.drop_table(schema, staging)
+def publish_results(dbdao, staging: str, schema: str):
+    """Replace all results at once, so that Atlas never sees a part of them."""
+    tables = dbdao.execute_sql(
+        "SELECT table_name FROM information_schema.tables "
+        f"WHERE table_catalog = current_database() AND table_schema = '{staging}'",
+        fetch=True,
+    )
+    with dbdao._get_connection(autocommit=False) as connection:
+        for (table,) in tables:
+            copy_table(dbdao, staging, schema, table, connection)
+
+
+def copy_table(dbdao, source: str, target: str, table: str, connection=None):
+    dbdao.execute_sql(
+        f"CREATE OR REPLACE TABLE {target}.{table} AS SELECT * FROM {source}.{table}",
+        con=connection,
+    )
 
 
 def load_achilles_tables(
     dbdao, schema: str, folder: str, tables: dict[str, AchillesTableLocation], logger
 ):
-    """
-    Load the CSVs into staging tables and swap them in only when all are complete,
-    so a failed load leaves the results Atlas shows as they were.
-    """
-    if not is_safe_schema_name(schema):
-        raise ValueError(f"Unsafe schema name: {schema}")
-    drop_staging_tables(dbdao, schema)
-    restore_previous_results(dbdao, schema)
-    try:
-        for table in ACHILLES_TABLES:
-            staging = f"{table}{STAGING_SUFFIX}"
-            dbdao.create_table(schema, staging, column_types(table))
-            count = 0
-            with open_table(folder, tables[table]) as source:
-                for rows in read_chunks(source, table):
-                    insert_rows(dbdao, schema, staging, column_types(table), rows)
-                    count += len(rows)
-            logger.info(f"Loaded {count} rows for {schema}.{table}")
-        check_token_lasts()
-        publish_staging_tables(dbdao, schema)
-    except Exception:
-        drop_staging_tables(dbdao, schema)
-        raise
+    for table in ACHILLES_TABLES:
+        dbdao.create_table(schema, table, column_types(table))
+        count = 0
+        with open_table(folder, tables[table]) as source:
+            for rows in read_chunks(source, table):
+                insert_rows(dbdao, schema, table, column_types(table), rows)
+                count += len(rows)
+        logger.info(f"Loaded {count} rows for {schema}.{table}")
 
 
 @contextmanager

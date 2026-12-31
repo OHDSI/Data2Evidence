@@ -8,7 +8,8 @@ from data_characterization_plugin.types import AchillesTableLocation
 from data_characterization_plugin.upload import (
     ACHILLES_TABLES,
     load_achilles_tables,
-    previous_results_kept,
+    publish_results,
+    staging_schema,
 )
 
 logger = logging.getLogger(__name__)
@@ -50,8 +51,11 @@ class DuckDao:
         body = ", ".join(f"{name} {type_}" for name, type_ in columns.items())
         self.con.execute(f"CREATE TABLE {schema}.{table} ({body})")
 
-    def drop_table(self, schema, table):
-        self.con.execute(f"DROP TABLE {schema}.{table}")
+    def create_schema(self, schema):
+        self.con.execute(f"CREATE SCHEMA {schema}")
+
+    def drop_schema(self, schema, cascade=False):
+        self.con.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
 
     def execute_sql(self, statement, fetch=False, con=None):
         result = (con or self.con).execute(statement)
@@ -78,11 +82,6 @@ def dao():
     return DuckDao()
 
 
-def tables_in(dao):
-    names = [t for t in ACHILLES_TABLES] + [f"{t}_upload" for t in ACHILLES_TABLES]
-    return [name for name in names if dao.check_table_exists(SCHEMA, name)]
-
-
 def test_loads_r_and_plain_csvs(dao, tmp_path):
     write_files(tmp_path)
     load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
@@ -94,41 +93,28 @@ def test_loads_r_and_plain_csvs(dao, tmp_path):
     assert dao.query("SELECT analysis_name, is_default, category FROM achilles_analysis") == [
         ("Number of persons", None, None)
     ]
-    assert tables_in(dao) == list(ACHILLES_TABLES)
 
 
-def test_a_failed_upload_keeps_the_old_results(dao, tmp_path):
-    write_files(tmp_path)
-    load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
-    (tmp_path / "achilles_analysis.csv").write_text("analysis_id\n1\n")
-    (tmp_path / "achilles_results.csv").write_text(RESULTS.replace("1e+05", "7"))
-    with pytest.raises(ValueError, match="achilles_analysis has no column"):
-        load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
-    assert dao.query("SELECT count_value FROM achilles_results WHERE analysis_id = 1") == [(100000,)]
-    assert tables_in(dao) == list(ACHILLES_TABLES)
-
-
-def test_a_failure_after_the_load_restores_the_old_results(dao, tmp_path):
-    write_files(tmp_path)
-    load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
-    dao.query("CREATE TABLE concept_hierarchy AS SELECT 'old' AS source")
-    (tmp_path / "achilles_results.csv").write_text(RESULTS.replace("1e+05", "7"))
-
-    def publish(fail):
-        load_achilles_tables(dao, SCHEMA, str(tmp_path), TABLES, logger)
-        with previous_results_kept(dao, SCHEMA):
-            dao.query("CREATE TABLE concept_hierarchy AS SELECT 'new' AS source")
+def test_the_old_results_stay_until_all_new_ones_are_built(dao, tmp_path):
+    def run(count, fail=False):
+        write_files(tmp_path, RESULTS.replace("1e+05", count))
+        with staging_schema(dao, SCHEMA, "run-1") as staging:
+            load_achilles_tables(dao, staging, str(tmp_path), TABLES, logger)
+            dao.query(f"CREATE TABLE {staging}.concept_hierarchy AS SELECT '{count}' AS source")
             if fail:
+                assert shown() == [(5, "5")]
                 raise RuntimeError("Atlas can't be reached")
+            publish_results(dao, staging, SCHEMA)
 
     def shown():
-        assert not dao.query("SELECT 1 FROM information_schema.tables WHERE table_name LIKE '%_previous'")
         return dao.query(
             "SELECT count_value, source FROM achilles_results, concept_hierarchy WHERE analysis_id = 1"
         )
 
+    run("5")
     with pytest.raises(RuntimeError):
-        publish(fail=True)
-    assert shown() == [(100000, "old")]
-    publish(fail=False)
-    assert shown() == [(7, "new")]
+        run("7", fail=True)
+    assert shown() == [(5, "5")]
+    run("7")
+    assert shown() == [(7, "7")]
+    assert not dao.query("SELECT 1 FROM information_schema.schemata WHERE schema_name LIKE '%run_1'")
