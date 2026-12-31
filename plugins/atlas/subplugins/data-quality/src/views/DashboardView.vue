@@ -29,6 +29,7 @@
  * the checks view shares.
  */
 import { computed } from 'vue';
+import DataQualityDescription from '../components/DataQualityDescription.vue';
 import OverviewSummary from '../components/OverviewSummary.vue';
 import RunState from '../components/RunState.vue';
 import OverviewTable from '../components/OverviewTable.vue';
@@ -37,11 +38,8 @@ import { useHostContext } from '../composables/useHostContext';
 import { formatDuration, formatRunTimestamp } from '../utils/format';
 
 const ctx = useHostContext();
-const { status, overview, flowRunStateType, errorMessage, retry } = useDataQualityOverview(
-  ctx.datasetId,
-  ctx.getToken,
-  ctx.cohortDefinitionId,
-);
+const { status, overview, description, flowRunStateType, errorMessage, retry } =
+  useDataQualityOverview(ctx.datasetId, ctx.getToken, ctx.cohortDefinitionId);
 
 
 // Run metadata is optional: artifacts written before jobplugins started emitting
@@ -67,6 +65,7 @@ const dqdVersion = computed(() => overview.value?.dqdVersion ?? '');
 
     <div v-else-if="overview" class="dq-dashboard" data-testid="dq-overview">
       <OverviewSummary :data="overview" />
+      <DataQualityDescription v-if="description" :content="description" />
       <div class="dq-dashboard__results">
         <OverviewTable :data="overview" />
         <div v-if="generatedOn || dqdVersion" class="dq-dashboard__footer">
