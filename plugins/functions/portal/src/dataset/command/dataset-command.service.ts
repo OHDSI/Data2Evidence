@@ -38,6 +38,7 @@ import {
   DatasetTagRepository,
 } from "../repository/index.ts";
 import { TrexApiService } from "../trex-api.service.ts";
+import { UploadedDcResultsService } from "../uploaded-dc-results.service.ts";
 
 const SWAP_TO = {
   STUDY: ["dataset", "study"],
@@ -82,6 +83,7 @@ export class DatasetCommandService {
     private readonly webApiSourceService: WebApiSourceService,
     private readonly trexApiService: TrexApiService,
     private readonly userMgmtService: UserMgmtService,
+    private readonly uploadedDcResultsService: UploadedDcResultsService,
   ) {
     this.userId = this.requestContextService.getAuthToken()?.sub;
   }
@@ -300,8 +302,16 @@ export class DatasetCommandService {
     if (authToken && dataset && ownsWebApiSource(dataset)) {
       this.webApiSourceService
         .deleteSourceForDataset(id, authToken)
+        .then(() => this.uploadedDcResultsService.replaceMissingVocabulary())
         .catch((err) =>
           this.logger.error(`WebAPI delete failed for ${id}: ${err}`),
+        );
+    }
+    if (authToken && dataset?.schemaOption === CDM_SCHEMA_OPTION.NO_CDM) {
+      this.uploadedDcResultsService
+        .remove(id)
+        .catch((err) =>
+          this.logger.error(`Uploaded results delete failed for ${id}: ${err}`),
         );
     }
 

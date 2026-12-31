@@ -13,6 +13,7 @@
     "npm:dotenv@^16.3.1": "16.6.1",
     "npm:express-validator@^7.2.0": "7.2.1",
     "npm:express@4.22.3": "4.22.3",
+    "npm:fflate@~0.8.2": "0.8.4",
     "npm:isomorphic-git@1.27.1": "1.27.1",
     "npm:jsonwebtoken@^9.0.2": "9.0.3",
     "npm:multer@2.5.0": "2.5.0",
@@ -418,6 +419,9 @@
     },
     "fecha@4.2.3": {
       "integrity": "sha512-OP2IUU6HeYKJi3i0z4A19kHMQoLVs4Hc+DPqqxI2h/DPZHTm/vjsfC6P0b4jCMy14XizLBqvndQ+UilD7707Jw=="
+    },
+    "fflate@0.8.4": {
+      "integrity": "sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ=="
     },
     "finalhandler@1.3.2": {
       "integrity": "sha512-aA4RyPcd3badbdABGDuTXCMTtOneUCAYH/gxoYRTZlIJdF0YPWuGqiAsIrhNnnqdXGswYk6dGujem4w80UJFhg==",
@@ -1233,6 +1237,7 @@
       "npm:dotenv@^16.3.1",
       "npm:express-validator@^7.2.0",
       "npm:express@4.22.3",
+      "npm:fflate@~0.8.2",
       "npm:isomorphic-git@1.27.1",
       "npm:jsonwebtoken@^9.0.2",
       "npm:multer@2.5.0",

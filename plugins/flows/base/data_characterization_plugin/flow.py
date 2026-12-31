@@ -4,21 +4,39 @@ import traceback
 
 from string import Template
 from functools import partial
+from contextlib import nullcontext
 
 from rpy2 import robjects
 from rpy2.rinterface_lib.embedded import RRuntimeError
 
 from prefect import runtime
 from prefect import flow, task
+from prefect.states import Cancelled
 from prefect.variables import Variable
 from prefect.logging import get_run_logger
 from prefect.artifacts import create_markdown_artifact
 
 from .utils import *
-from .types import DCOptionsType, AchillesParams
+from .types import DCOptionsType, DCUploadOptionsType, AchillesParams
+from .upload import (
+    ACHILLES_TABLES,
+    UploadCancelled,
+    check_token_lasts,
+    copy_table,
+    downloaded_files,
+    find_vocabulary,
+    last_chance_to_cancel,
+    load_achilles_tables,
+    publish_results,
+    save_used_vocabulary,
+    staging_schema,
+    wait_for_earlier_loads,
+)
 from .output import achilles_output, prune_failed_output, retain_output
 
 from _shared_flow_utils.api.WebAPI import WebAPI
+from _shared_flow_utils.api.PortalServerAPI import PortalServerAPI
+from _shared_flow_utils.api.SupabaseStorageAPI import SupabaseStorageAPI
 from _shared_flow_utils.api.PrefectAPI import preload_auth_tokens
 from _shared_flow_utils.dao.DBDao import DBDao
 from _shared_flow_utils.create_dataset_tasks import *
@@ -30,9 +48,16 @@ os.environ["plugin_name"] = "data_characterization_plugin"
 
 
 @flow(log_prints=True)
-def data_characterization_plugin(options: DCOptionsType):
+def data_characterization_plugin(options: DCOptionsType | DCUploadOptionsType):
     logger = get_run_logger()
     logger.info(f"Flow parameters received: {options.json()}")
+
+    if isinstance(options, DCUploadOptionsType):
+        try:
+            load_uploaded_results(options, runtime.flow_run.id, logger)
+        except UploadCancelled as e:
+            return Cancelled(message=str(e))
+        return
 
     threads = int(Variable.get("achilles_thread_count", 1))
     logger.info(f"Using {threads} threads for Achilles execution")
@@ -201,7 +226,56 @@ def data_characterization_plugin(options: DCOptionsType):
                 )
 
 
-def clear_webapi_results_cache(options: DCOptionsType, flow_run_id: str, logger):
+def load_uploaded_results(options: DCUploadOptionsType, flow_run_id: str, logger):
+    # A dataset without a CDM has no database, only its cache.
+    dbdao = TrexDao(database_code="", cache_id=options.cacheId)
+    schema = options.resultsSchema
+    upload = options.upload
+
+    # Everything is in here, so that the stored files are also deleted when a step fails.
+    with (
+        downloaded_files(SupabaseStorageAPI(), upload.nodeId, upload.files, logger)
+        if upload else nullcontext()
+    ) as folder:
+        preload_auth_tokens(flow_run_id)
+        wait_for_earlier_loads(flow_run_id, options.datasetId, logger)
+        # Before the load, so that a missing vocabulary is found early.
+        vocab_schema = find_vocabulary(
+            dbdao, [options.vocabSchemaName, *options.fallbackVocabSchemas], logger
+        )
+        save_used_vocabulary(flow_run_id, vocab_schema)
+        if not dbdao.check_schema_exists(schema):
+            create_schema_task(dbdao, schema)
+
+        with staging_schema(dbdao, schema, flow_run_id) as staging:
+            if upload:
+                load_uploaded_tables(dbdao, staging, folder, upload.tables)
+            else:  # only the vocabulary has changed
+                for table in ACHILLES_TABLES:
+                    copy_table(dbdao, schema, staging, table)
+            # Not owned, so that it keeps the tables from above.
+            create_results_schema(
+                staging,
+                vocab_schema,
+                dbdao,
+                logger,
+                use_trex_connection=True,
+                owns_results_schema=False,
+            )
+            execute_concept_record_count(staging, vocab_schema, dbdao, logger)
+            check_token_lasts()
+            last_chance_to_cancel(flow_run_id)
+            PortalServerAPI().register_uploaded_dc_results(options.datasetId, vocab_schema)
+            publish_results(dbdao, staging, schema)
+    clear_webapi_results_cache(options, flow_run_id, logger)
+
+
+@task(log_prints=True, task_run_name="load_uploaded_tables_{schema}")
+def load_uploaded_tables(dbdao, schema: str, folder: str, tables: dict):
+    load_achilles_tables(dbdao, schema, folder, tables, get_run_logger())
+
+
+def clear_webapi_results_cache(options: DCOptionsType | DCUploadOptionsType, flow_run_id: str, logger):
     """
     Drop the CDM results reports WebAPI cached for this dataset's source.
 

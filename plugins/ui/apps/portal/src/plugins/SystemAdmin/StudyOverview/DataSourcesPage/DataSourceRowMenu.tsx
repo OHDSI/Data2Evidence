@@ -5,6 +5,7 @@ import { Study, ActionValue } from "../../../../types";
 import { useTranslation, useUser } from "../../../../contexts";
 import { useDataSourceController } from "../useDataSourceController";
 import { getAllowedDataSourceActions, isNoCdmDataSource, NO_CDM_ACTIONS } from "./dataSourceActions";
+import DataCharacterizationImportDialog from "./DataCharacterizationImportDialog";
 import DataQualityImportDialog from "./DataQualityImportDialog";
 
 interface DataSourceRowMenuProps {
@@ -18,6 +19,8 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
   const isUserAdmin = user.isUserAdmin;
   const filePicker = useRef<HTMLInputElement>(null);
   const [qualityFile, setQualityFile] = useState<File>();
+  const characterizationPicker = useRef<HTMLInputElement>(null);
+  const [characterizationFiles, setCharacterizationFiles] = useState<File[]>([]);
   const isSchemaUpdatable = ctrl.checkIfStudyIsUpdatable(dataset);
 
   const isDisabled = (actionVal: string) => {
@@ -65,6 +68,7 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
   const noCdmItems: MenuItem[] = useMemo(() => {
     const labels: Partial<Record<ActionValue, string>> = {
       "upload-data-quality": getText(i18nKeys.ACTION_SELECTOR__UPLOAD_DATA_QUALITY),
+      "upload-data-characterization": getText(i18nKeys.ACTION_SELECTOR__UPLOAD_DATA_CHARACTERIZATION),
       metadata: getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_UPDATE_DATA_SOURCE),
       info: getText(i18nKeys.STUDY_OVERVIEW__NO_CDM_VIEW_SOURCE_INFO),
       permissions: getText(i18nKeys.ACTION_SELECTOR__PERMISSIONS),
@@ -123,6 +127,8 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
         return ctrl.handleDataQuality(dataset);
       case "upload-data-quality":
         return filePicker.current?.click();
+      case "upload-data-characterization":
+        return characterizationPicker.current?.click();
       case "data-characterization":
         return ctrl.handleDataCharacterization(dataset);
       case "create-cache":
@@ -158,6 +164,27 @@ export function DataSourceRowMenu({ dataset, ctrl }: DataSourceRowMenuProps) {
       )}
       {qualityFile && (
         <DataQualityImportDialog dataset={dataset} file={qualityFile} onClose={() => setQualityFile(undefined)} />
+      )}
+      {isNoCdm && (
+        <input
+          ref={characterizationPicker}
+          type="file"
+          accept=".zip,.csv"
+          multiple
+          hidden
+          data-testid="dc-import-file-picker"
+          onChange={(event) => {
+            setCharacterizationFiles(Array.from(event.target.files ?? []));
+            event.target.value = "";
+          }}
+        />
+      )}
+      {characterizationFiles.length > 0 && (
+        <DataCharacterizationImportDialog
+          dataset={dataset}
+          files={characterizationFiles}
+          onClose={() => setCharacterizationFiles([])}
+        />
       )}
       <Menu
         items={isNoCdm ? noCdmItems : items}

@@ -31,6 +31,7 @@
     "fs": "node:fs",
     "path": "node:path",
     "multer": "npm:multer@2.5.0",
+    "fflate": "npm:fflate@^0.8.2",
     "winston": "npm:winston",
     "async": "npm:async",
     "bcryptjs": "npm:bcryptjs",

@@ -74,6 +74,13 @@ export class JobPluginsApi {
     return await res.json()
   }
 
+  /** Rebuilds a No CDM dataset's concept hierarchy from the current shared vocabulary. */
+  async rebuildDcVocabulary(datasetId: string, authToken?: string): Promise<void> {
+    const url = `${this.baseUrl}/dqd/data-characterization/upload/vocabulary?datasetId=${datasetId}`
+    const res = await fetch(url, { method: 'POST', headers: this.headers(authToken) })
+    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`)
+  }
+
   // Prefer an in-flight writer, including one still cancelling. Otherwise use
   // the latest run or null if none exist. A failed lookup is UNKNOWN.
   async getLatestCacheFlowRun(datasetId: string, authToken?: string): Promise<CacheFlowRun | null> {

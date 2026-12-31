@@ -30,6 +30,14 @@ const getResearcherDatasetIds = (roles: unknown): Set<string> => {
   )
 }
 
+// A No CDM dataset with uploaded Achilles results names its results schema as CDM too.
+// Atlas' no-cdm-sources.js corrects this for fetch, but not for axios.
+const hasCdm = (source: any): boolean => {
+  const qualifier = (type: string) => source?.daimons?.find(daimon => daimon.daimonType === type)?.tableQualifier
+  const cdm = qualifier('CDM')
+  return !(cdm?.endsWith('.dc_results') && cdm === qualifier('Results'))
+}
+
 // initial state
 const state = {
   mriFrontendConfigInstance: null,
@@ -246,7 +254,7 @@ const actions = {
       const researcherDatasetIds = getResearcherDatasetIds(rolesResponse?.data)
       commit(
         types.SET_DATA_SOURCES,
-        sources.filter(source => researcherDatasetIds.has(source?.sourceKey))
+        sources.filter(source => hasCdm(source) && researcherDatasetIds.has(source?.sourceKey))
       )
       commit(types.SET_DATA_SOURCES_STATUS, 'loaded')
     } catch (error) {

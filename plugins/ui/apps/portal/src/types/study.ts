@@ -39,6 +39,7 @@ export type ActionValue =
   | "resources"
   | "data-quality"
   | "upload-data-quality"
+  | "upload-data-characterization"
   | "data-characterization"
   | "setup-semantic-search"
   | "update"

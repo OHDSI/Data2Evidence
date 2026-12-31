@@ -63,6 +63,14 @@ describe('toCardVM', () => {
     expect(systemPortal.isOverviewDataset(noCdm)).toBe(true)
     expect(toCardVM(noCdm, 'approved')).toMatchObject({ access: 'approved', canViewReports: false })
   })
+
+  it('says a No CDM dataset has no characterization results only when that is known', () => {
+    const noCdm = { ...base, type: null, schemaOption: 'no_cdm' }
+    const missing = (keys?: Set<string>) => toCardVM(noCdm, 'approved', true, keys).noCharacterizationResults
+    expect(missing(new Set())).toBe(true)
+    expect(missing(new Set([noCdm.id]))).toBe(false)
+    expect(missing(undefined)).toBe(false)
+  })
 })
 
 it('does not infer No CDM from a missing type or an unrelated source type', () => {

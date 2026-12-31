@@ -48,6 +48,13 @@
             @select="onSelect"
           />
         </div>
+        <AtlasAlert
+          v-if="activeReport === DESCRIPTION_REPORT && current?.noCharacterizationResults"
+          severity="info"
+          data-testid="d2e-datasource-no-characterization"
+        >
+          No data characterization results yet. Reports appear here after an administrator uploads them.
+        </AtlasAlert>
         <AtlasCard padding="md">
           <DataQualityParcel
             v-if="activeReport !== DESCRIPTION_REPORT"
@@ -67,7 +74,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AtlasCard, AtlasList, AtlasListItem, AtlasPageShell } from 'atlas3-ui'
+import { AtlasAlert, AtlasCard, AtlasList, AtlasListItem, AtlasPageShell } from 'atlas3-ui'
 import DataSourceDescription from './DataSourceDescription.vue'
 import DataSourcePicker from '../components/DataSourcePicker.vue'
 import DataQualityParcel from '../components/DataQualityParcel.vue'

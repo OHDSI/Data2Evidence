@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import ClassVar, Optional
 from pydantic import BaseModel
 
 
@@ -25,6 +25,35 @@ class DCOptionsType(BaseModel):
         Whether to use the TREX sql connection or direct database connection.
         """
         return not self.useSourceConnection
+
+
+class AchillesTableLocation(BaseModel):
+    file: str
+    # The CSV inside the file, when that is a zip.
+    entry: Optional[str] = None
+
+
+class DCUploadType(BaseModel):
+    # Storage folder of the uploaded files; jobplugins has scanned and checked them.
+    nodeId: str
+    files: list[str]
+    tables: dict[str, AchillesTableLocation]
+
+
+class DCUploadOptionsType(BaseModel):
+    """Load uploaded Achilles results of a No CDM dataset into its cache."""
+
+    # None only rebuilds what depends on the vocabulary, after that has moved.
+    upload: Optional[DCUploadType]
+    datasetId: str
+    resultsSchema: str
+    # "<catalog>.<schema>" of another dataset, as this one has no vocabulary.
+    vocabSchemaName: str
+    # Used in this order when that one can't be read.
+    fallbackVocabSchemas: list[str] = []
+    cacheId: str
+    webapiSourceKey: str
+    use_trex_connection: ClassVar[bool] = True
 
 
 class AchillesParams(DCOptionsType):

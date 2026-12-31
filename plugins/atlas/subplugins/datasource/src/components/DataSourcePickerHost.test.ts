@@ -27,6 +27,7 @@ const source = (id: string, access: DataSourceCardVM['access']): DataSourceCardV
   access,
   canViewReports: access === 'approved',
   canViewDataQuality: false,
+  noCharacterizationResults: false,
 })
 
 function mountHost(currentKey: string) {

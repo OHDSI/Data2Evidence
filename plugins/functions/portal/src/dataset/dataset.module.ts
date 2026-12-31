@@ -9,6 +9,8 @@ import { WebApiModule } from '../webapi/webapi.module.ts'
 import { DatasetCommandService } from './command/dataset-command.service.ts'
 import { DatasetFilterService } from './dataset-filter.service.ts'
 import { DatasetController } from './dataset.controller.ts'
+import { UploadedDcResultsController } from './uploaded-dc-results.controller.ts'
+import { UploadedDcResultsService } from './uploaded-dc-results.service.ts'
 import { MetadataConfigModule } from './metadata-config/metadata-config.module.ts'
 import { DatasetPaConfigModule } from './pa-config/dataset-pa-config.module.ts'
 import { PublicDatasetModule } from './public/public-dataset.module.ts'
@@ -42,6 +44,7 @@ const imports: Array<any> = [
 const injectables = [
   DatasetQueryService,
   DatasetCommandService,
+  UploadedDcResultsService,
   DatasetFilterService,
   DatasetRepository,
   DatasetDetailRepository,
@@ -59,7 +62,7 @@ const injectables = [
 ]
 @Module({
   imports,
-  controllers: [DatasetController],
+  controllers: [DatasetController, UploadedDcResultsController],
   injectables
 })
 export class DatasetModule { }

@@ -5,6 +5,7 @@ import { DataSourceCategory, getDataSourceCategory } from "../dataSourceCategory
 // In menu order, as designed for the No CDM tab.
 export const NO_CDM_ACTIONS: ActionValue[] = [
   "upload-data-quality",
+  "upload-data-characterization",
   "metadata",
   "info",
   "permissions",
