@@ -25,8 +25,57 @@
   // (expiry timer + stale-token guard) onto one grant to avoid a revoked-token logout.
   var inFlight = null;
   function refresh() {
-    if (!inFlight) inFlight = doRefresh().finally(function () { inFlight = null; });
+    if (!inFlight) {
+      var seen = { rt: localStorage.getItem(RT_KEY), token: localStorage.getItem(TOKEN_KEY) };
+      inFlight = acrossTabs(function (waited) {
+        return (waited ? rotatedElsewhere(seen) : Promise.resolve(false)).then(function (rotated) {
+          // Another tab refreshed while this one waited.
+          if (rotated) return localStorage.getItem(TOKEN_KEY);
+          return doRefresh();
+        });
+      }).finally(function () { inFlight = null; });
+    }
     return inFlight;
+  }
+
+  // Tabs share the refresh token, and background tabs wake on the same tick; a second
+  // tab sending the token just rotated signs the user out on every device.
+  var LOCK = "d2e-atlas-token-refresh";
+  function acrossTabs(fn) {
+    var locks = window.navigator && window.navigator.locks;
+    if (!locks) return fn(false);
+    return locks.request(LOCK, { ifAvailable: true }, function (lock) {
+      return lock ? fn(false) : locks.request(LOCK, function () { return fn(true); });
+    });
+  }
+
+  // Another tab's localStorage writes can reach this tab after its lock is released.
+  var PROPAGATE_MS = 1000;
+  function rotatedElsewhere(seen) {
+    // A failed refresh in the other tab only removes the refresh token.
+    function settled() {
+      var rt = localStorage.getItem(RT_KEY);
+      if (rt === seen.rt) return false;
+      return rt === null || localStorage.getItem(TOKEN_KEY) !== seen.token;
+    }
+    return new Promise(function (resolve) {
+      if (settled()) return resolve(true);
+      var timer = setTimeout(done, PROPAGATE_MS);
+      function onStorage() { if (settled()) done(); }
+      function done() {
+        window.removeEventListener("storage", onStorage);
+        clearTimeout(timer);
+        resolve(localStorage.getItem(RT_KEY) !== seen.rt);
+      }
+      window.addEventListener("storage", onStorage);
+    });
+  }
+
+  // idle-guard.js asks the user to sign in again: this tab through the event, the others through storage.
+  var ENDED_KEY = "d2e.session.ended";
+  function sessionEnded() {
+    localStorage.setItem(ENDED_KEY, String(Date.now()));
+    try { window.dispatchEvent(new CustomEvent("d2e:session-ended")); } catch (e) { /* ignore */ }
   }
 
   // Returns the new access token, or null if there's nothing to refresh with / it failed.
@@ -55,8 +104,11 @@
       // A logout or another user's sign-in replaced the session meanwhile; this answer belongs to the old one.
       if (localStorage.getItem(RT_KEY) !== rt) return null;
       if (!resp.ok) {
-        // Refresh token invalid/expired — drop it so the user is re-prompted to log in.
-        localStorage.removeItem(RT_KEY);
+        // Refused: the session has ended (max lifetime, logout elsewhere). Anything else may pass, so retry next tick.
+        if (resp.status === 400 || resp.status === 401) {
+          localStorage.removeItem(RT_KEY);
+          sessionEnded();
+        }
         return null;
       }
       var data = await resp.json();
