@@ -25,3 +25,5 @@ if (!(globalThis as unknown as { visualViewport?: unknown }).visualViewport) {
     (window as unknown as { visualViewport: unknown }).visualViewport = visualViewportStub;
   }
 }
+
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();

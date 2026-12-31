@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from "vue";
 import { storeToRefs } from "pinia";
-import { D2eSearchField, D2eSelect, D2eViewToggle, type D2eViewToggleOption } from "@d2e/ui";
+import { D2eDataSourceSelect, D2eSearchField, D2eViewToggle, type D2eViewToggleOption } from "@d2e/ui";
 import { getWizardDefinitions, isWizardVisibleOnSurface } from "../config/wizardDefinitions";
 import {
   listAtlasSources,
@@ -52,8 +52,8 @@ const sourcePlaceholder = computed(() => {
   return sources.value.length > 0 ? "Select a data source" : "No data sources available";
 });
 
-function selectSource(sourceKey: string | string[] | null) {
-  if (typeof sourceKey !== "string" || !sourceKey || sourceKey === datasetId.value) return;
+function selectSource(sourceKey: string | null) {
+  if (!sourceKey || sourceKey === datasetId.value) return;
   publishAtlasSourceSelection(portalProps.value.appId, sourceKey);
 }
 
@@ -160,16 +160,16 @@ async function handleWizardSelect(wizardId: string) {
       <div :class="$style.toolbarActions">
         <D2eViewToggle v-model="viewMode" :options="VIEW_OPTIONS" label="Wizard view" />
         <div v-if="isAtlas" :class="$style.sourceField">
-          <D2eSelect
+          <D2eDataSourceSelect
             label="Data source"
             aria-label="Data source"
+            size="md"
             :items="sourceItems"
             :model-value="selectedSourceKey"
             :placeholder="sourcePlaceholder"
             :disabled="sourcesLoading || sources.length === 0"
             :prepend-icon="ICON_DATABASE_OUTLINE"
             :menu-icon="ICON_MENU_DOWN"
-            persistent-placeholder
             hide-details
             @update:model-value="selectSource"
           />
@@ -307,7 +307,6 @@ async function handleWizardSelect(wizardId: string) {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 272px;
 }
 
 .sourceField :global(.d2e-select.v-input .v-field:not(.v-field--focused):not(.v-field--error) .v-field-label) {

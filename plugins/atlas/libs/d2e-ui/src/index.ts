@@ -23,6 +23,7 @@ export { EMPTY_STATE_ICON_SIZE } from "./components/emptyState";
 export type { D2eEmptyStateSize } from "./components/emptyState";
 export { default as D2eExplorationCard } from "./components/D2eExplorationCard.vue";
 export { default as D2eSelect } from "./components/D2eSelect.vue";
+export { default as D2eDataSourceSelect } from "./components/D2eDataSourceSelect.vue";
 export { default as D2eCheckbox } from "./components/D2eCheckbox.vue";
 export { default as D2eDatePicker } from "./components/D2eDatePicker.vue";
 export { default as D2eDateTimePicker } from "./components/D2eDateTimePicker.vue";
