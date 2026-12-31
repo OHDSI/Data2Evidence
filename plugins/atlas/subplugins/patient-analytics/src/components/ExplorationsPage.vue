@@ -126,7 +126,7 @@
           </template>
         </D2eMenu>
 
-        <D2eButton prepend-icon="mdi-plus" data-testid="explorations-new-btn" @click="$emit('start-new-exploration')">
+        <D2eButton prepend-icon="mdi-plus" data-testid="explorations-new-btn" @click="startNewExploration">
           {{ getText('MRI_PA_BUTTON_NEW_EXPLORATION') }}
         </D2eButton>
       </div>
@@ -567,6 +567,7 @@ const analyzeLoading = ref(false)
  * `null` means there was nothing loaded.
  */
 const restoreTarget = ref<Record<string, unknown> | null>(null)
+let summaryOwner: unknown = null
 
 const loading = computed(() => store.getters.getBookmarksLoading)
 const loadError = computed(() => store.getters.getBookmarksLoadError)
@@ -1051,6 +1052,9 @@ const closeFilterSummary = async (): Promise<void> => {
         chartType: snapshot.chartType,
         skipFireRequest: true,
       })
+      if (store.getters.getActiveBookmark && !unsavedChanges.isDirty.value) {
+        store.commit(types.SET_ACTIVE_BOOKMARK_BASELINE, store.getters.getBookmarksData)
+      }
     } else {
       // Nothing was loaded before, so leave the store as the builder expects to
       // find it. This is what FiltersFooter's own reset does.
@@ -1064,13 +1068,23 @@ const closeFilterSummary = async (): Promise<void> => {
   }
 }
 
+const openExploration = async (bmkId: string, chartType: string | null): Promise<void> => {
+  if (filterSummaryOpen.value) await closeFilterSummary()
+  emit('open-exploration', bmkId, chartType)
+}
+
+const startNewExploration = async (): Promise<void> => {
+  if (filterSummaryOpen.value) await closeFilterSummary()
+  emit('start-new-exploration')
+}
+
 const onCardClick = (card: { bmkId: string | null; chartType: string | null }, event: MouseEvent): void => {
   if (!card.bmkId) return
   const target = event.target as HTMLElement | null
   if (target?.closest(IGNORED_CLICK_TARGETS)) return
   // Allows highlighting text on the card without opening it.
   if ((window.getSelection()?.toString().length ?? 0) > 0) return
-  emit('open-exploration', card.bmkId, card.chartType)
+  void openExploration(card.bmkId, card.chartType)
 }
 
 /* ---- card actions ---------------------------------------------------- */
@@ -1118,7 +1132,9 @@ const dqRun = useDataQualityRun({
 })
 onBeforeUnmount(() => {
   dqRun.dispose()
-  unsavedChanges.releaseDirtyState()
+  const sameExplorationIsOpen = summaryOwner !== null && store.getters.getActiveBookmark === summaryOwner
+  if (filterSummaryOpen.value && sameExplorationIsOpen) void closeFilterSummary()
+  else unsavedChanges.releaseDirtyState()
 })
 
 type DataQualityCard = { cohortDefinitionId: string | number | null }
@@ -1208,6 +1224,7 @@ const openFilterSummary = async (card: {
   if (restoreTarget.value === null && !filterSummaryOpen.value) {
     const live = store.getters.getBookmarksData
     restoreTarget.value = live && Object.keys(live).length > 0 ? structuredClone(live) : null
+    summaryOwner = store.getters.getActiveBookmark
   }
 
   unsavedChanges.holdDirtyState()
@@ -1494,7 +1511,7 @@ const onRowMenuSelect = (card: ExplorationCard, value: string): void => {
 const onRowOpen = (card: ExplorationCard): void => {
   if (!card.bmkId) return
   if ((window.getSelection()?.toString().length ?? 0) > 0) return
-  emit('open-exploration', card.bmkId, card.chartType)
+  void openExploration(card.bmkId, card.chartType)
 }
 </script>
 
