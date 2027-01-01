@@ -12,9 +12,8 @@
 
 This page lets you configure the platform's header image, overview text and legal documents. The following sections are available:
 
-- **Header image** - Upload a custom banner image (PNG or JPEG, max 1MB, recommended 320 x 214 px) shown on the overview page. Use **Upload image** to set one, or **Restore default** to revert to the built-in illustration. A live preview is shown above the buttons.
-- **Overview description** - The introductory text displayed on the overview/landing page.
-- **Data quality description** - Text describing the data quality of the platform.
+- **Header image** - Upload a custom banner image (PNG or JPEG, max 1MB, recommended 320 x 214 px) shown in the banner of the Atlas data source catalogue. Use **Upload image** to set one, or **Restore default** to revert to the built-in illustration. A live preview is shown above the buttons.
+- **Overview description** - The introductory text shown in the banner of the Atlas data source catalogue.
 - **Terms of use** - Your terms of use document.
 - **Privacy policy** - Your privacy policy document.
 - **Imprint** - Your imprint / legal notice.
@@ -23,7 +22,7 @@ This page lets you configure the platform's header image, overview text and lega
 Steps:
 
 - Enter the text for each section in the respective editor using markdown format.
-- For the **Data quality description**, **Terms of use**, **Privacy policy** and **Imprint** sections, check the respective **Display** checkbox for that page to be displayed in the Account page.
+- For the **Terms of use**, **Privacy policy** and **Imprint** sections, check the respective **Display** checkbox for that page to be displayed in the Account page.
 - Under **Disclaimer**, choose the source:
   - **Use ATLAS License Agreement (default)** shows the standard Atlas licence terms, including SNOMED CT and other vocabulary licences, when users open Atlas.
   - **Use custom disclaimer** replaces the content of the Atlas License Agreement with your own text. Enter it in the editor that appears. Atlas still shows the **License Agreement** dialog, with your text as its content. Users can **Accept** it, or **Reject** it to sign out. The D2E portal shows the same text. Acceptance lasts for the current tab session and is shared between them. If the text is blank, Atlas uses its own license settings.

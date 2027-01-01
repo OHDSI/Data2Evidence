@@ -2,11 +2,10 @@ import React, { FC, useCallback, useMemo } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { IPlugin, NavLink, Plugins } from "../../types";
 import MenuTab from "./MenuTab/MenuTab";
-import PublicStudyOverviewNav from "./PublicStudyOverviewNav/PublicStudyOverviewNav";
 import MenuNav, { MenuType } from "./MenuNav/MenuNav";
 import { isAuthenticated } from "../../containers/auth";
 import { AccountMenu } from "./AccountMenu/AccountMenu";
-import { SelectDataset, SelectPublicDataset } from "./SelectDataset/SelectDataset";
+import { SelectDataset } from "./SelectDataset/SelectDataset";
 import { SelectRelease } from "./SelectRelease/SelectRelease";
 import { config } from "../../config";
 import { useActiveDataset, useUser, useTranslation } from "../../contexts";
@@ -31,9 +30,7 @@ export const Header: FC<HeaderProps> = ({ nav, portalType, plugins, systemAdminP
 
   const subPath = useMemo(
     () =>
-      portalType === "public"
-        ? config.ROUTES.public
-        : portalType === "researcher"
+      portalType === "researcher"
         ? config.ROUTES.researcher
         : portalType === "systemadmin"
         ? config.ROUTES.systemadmin
@@ -91,15 +88,6 @@ export const Header: FC<HeaderProps> = ({ nav, portalType, plugins, systemAdminP
 
       <div className="header__menu-group">
         <ul data-testid="nav">
-          {portalType === "public" && (
-            <>
-              <li className="active-dataset-container">
-                <SelectPublicDataset />
-              </li>
-              <PublicStudyOverviewNav />
-            </>
-          )}
-
           {isAuth && portalType === "researcher" && (
             <>
               <li className="active-dataset-container">
@@ -128,12 +116,8 @@ export const Header: FC<HeaderProps> = ({ nav, portalType, plugins, systemAdminP
             ))}
 
           {nav &&
-            nav.map((link: NavLink, index: number) => {
-              // The public portal has no Account tab; its last nav item (Login) takes over the
-              // right-most slot so the header does not end with an empty right half.
-              const className = `${getClassNames(link)}${
-                portalType === "public" && index === nav.length - 1 ? " header__menu-item--pin-right" : ""
-              }`.trim();
+            nav.map((link: NavLink) => {
+              const className = getClassNames(link);
 
               if (link.submenu) {
                 // Navigation with onhover submenu
@@ -159,11 +143,9 @@ export const Header: FC<HeaderProps> = ({ nav, portalType, plugins, systemAdminP
               return "";
             })}
 
-          {portalType !== "public" && (
-            <li className="header__menu-item--pin-right header__account">
-              <AccountMenu />
-            </li>
-          )}
+          <li className="header__menu-item--pin-right header__account">
+            <AccountMenu />
+          </li>
         </ul>
       </div>
     </header>

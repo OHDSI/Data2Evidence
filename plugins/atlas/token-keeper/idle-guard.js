@@ -275,6 +275,9 @@
   }
 
   function configure(text) {
+    // Signed out (the public data source catalogue): no session to time out. Logging
+    // out would land on the portal, which sends the visitor straight back here.
+    if (!localStorage.getItem("bearerToken")) return;
     var m = /"REACT_APP_SESSION_IDLE_TIMEOUT_MINUTES":"([^"]*)"/.exec(text);
     var minutes = m ? Number(m[1]) : NaN;
     if (!(isFinite(minutes) && minutes > 0)) return;

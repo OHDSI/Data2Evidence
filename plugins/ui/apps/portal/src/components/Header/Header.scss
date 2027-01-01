@@ -84,7 +84,7 @@ header.portal__header {
     align-items: center;
     position: relative;
 
-    // Pushes the right-most item (Account, or Login on the public portal) to the far right,
+    // Pushes the right-most item (Account) to the far right,
     // leaving every other item left-aligned after the logo.
     &.header__menu-item--pin-right {
       margin-left: auto;

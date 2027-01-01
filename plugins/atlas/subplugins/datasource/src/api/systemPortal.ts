@@ -31,6 +31,13 @@ export function getDataset(sourceKey: string, token: string | null): Promise<Dat
   return apiFetch<Dataset>(`/system-portal/dataset?datasetId=${encodeURIComponent(sourceKey)}`, { token })
 }
 
+// Signed out: the detail endpoint needs sign-in, so a public dataset comes from the public list.
+export async function getPublicDataset(sourceKey: string): Promise<Dataset> {
+  const dataset = (await getPublicDatasetList()).find(d => d.id === sourceKey)
+  if (!dataset) throw new Error('Dataset not found')
+  return dataset as Dataset
+}
+
 // --- Catalog (overview) additions -------------------------------------------
 // The list/catalog screen needs richer fields than the single-dataset detail
 // call above. These are additive and do not affect getDataset / the detail page.
@@ -80,8 +87,7 @@ export async function getPublicDatasetList(): Promise<DatasetListItem[]> {
 
 // Ids of all public datasets — used to flag which researcher-list datasets are
 // public (the researcher list omits visibilityStatus). Unlike the list above we
-// do NOT filter by type: the public endpoint doesn't return `type`, and we only
-// need the ids for cross-referencing.
+// do NOT filter by type: we only need the ids for cross-referencing.
 export async function getPublicDatasetIds(): Promise<string[]> {
   const list = await apiFetch<DatasetListItem[]>('/system-portal/dataset/public/list', { token: null })
   return Array.isArray(list) ? list.map(d => d.id) : []

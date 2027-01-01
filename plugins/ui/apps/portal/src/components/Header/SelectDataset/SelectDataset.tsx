@@ -1,7 +1,7 @@
 import React, { FC, useCallback } from "react";
 import { Select, SelectChangeEvent, SelectProps } from "@portal/components";
 import { MenuItem } from "@mui/material";
-import { useAccessibleDatasets, usePublicDatasets } from "../../../hooks";
+import { useAccessibleDatasets } from "../../../hooks";
 import { useActiveDataset, useTranslation } from "../../../contexts";
 import { useGuardedChange } from "../../../hooks/useGuardedChange";
 import { UnsavedChangesDialog } from "../../UnsavedChangesDialog/UnsavedChangesDialog";
@@ -75,11 +75,5 @@ interface SelectDatasetProps extends Omit<SelectDatasetInternalProps, "datasets"
 
 export const SelectDataset: FC<SelectDatasetProps> = (props) => {
   const [datasets, loading] = useAccessibleDatasets();
-  return <SelectDatasetInternal datasets={datasets} loading={loading} {...props} />;
-};
-
-export const SelectPublicDataset: FC<SelectDatasetProps> = (props) => {
-  const [datasets, loading] = usePublicDatasets();
-  if (datasets == null) return null;
   return <SelectDatasetInternal datasets={datasets} loading={loading} {...props} />;
 };

@@ -181,4 +181,34 @@ describe('useDataSourceAccess', () => {
 
     expect(accessState.value).toBe('approved')
   })
+
+  it('signed out, reads the dataset from the public list', async () => {
+    vi.spyOn(jwt, 'getIdpUserId').mockReturnValue(null)
+    const getDataset = vi.spyOn(systemPortal, 'getDataset')
+    vi.spyOn(systemPortal, 'getPublicDataset').mockResolvedValue({
+      id: 'ds-1',
+      studyDetail: { name: 'Demo Dataset', description: '', showRequestAccess: true },
+    })
+
+    const { dataset, error } = useDataSourceAccess(() => 'ds-1', () => null)
+    await flushPromises()
+
+    expect(getDataset).not.toHaveBeenCalled()
+    expect(dataset.value?.studyDetail?.name).toBe('Demo Dataset')
+    expect(error.value).toBeNull()
+  })
+
+  it('signed out, request access goes to sign-in and back to this dataset', async () => {
+    vi.spyOn(jwt, 'getIdpUserId').mockReturnValue(null)
+    vi.spyOn(systemPortal, 'getPublicDataset').mockResolvedValue({ id: 'ds-1' })
+    const assign = vi.fn()
+    vi.stubGlobal('location', { hash: '#/plugins/datasources/ds-1', assign })
+
+    const { requestAccess } = useDataSourceAccess(() => 'ds-1', () => null)
+    await flushPromises()
+    await requestAccess()
+
+    expect(assign).toHaveBeenCalledWith('/atlas-login/?redirectUrl=%23%2Fplugins%2Fdatasources%2Fds-1')
+    vi.unstubAllGlobals()
+  })
 })

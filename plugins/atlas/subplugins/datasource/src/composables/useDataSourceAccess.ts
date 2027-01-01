@@ -1,5 +1,5 @@
 import { ref, watch, type Ref } from "vue";
-import { getDataset, type Dataset } from "../api/systemPortal";
+import { getDataset, getPublicDataset, type Dataset } from "../api/systemPortal";
 import {
   getUserGroupList,
   getMyStudyAccessRequests,
@@ -84,7 +84,10 @@ export function useDataSourceAccess(
     accessState.value = "no-access";
     accessLookupFailed.value = false;
     try {
-      const result = await getDataset(getSourceKey(), getToken());
+      const token = getToken();
+      const result = token
+        ? await getDataset(getSourceKey(), token)
+        : await getPublicDataset(getSourceKey());
       if (myRequestId !== requestId) return;
       dataset.value = result;
       await resolveAccessState(myRequestId);
@@ -97,6 +100,13 @@ export function useDataSourceAccess(
   }
 
   async function requestAccess(): Promise<void> {
+    if (!getToken()) {
+      // Signed out: sign in first, then come back to this dataset.
+      window.location.assign(
+        "/atlas-login/?redirectUrl=" + encodeURIComponent(window.location.hash),
+      );
+      return;
+    }
     if (!userId.value) return;
     requestingAccess.value = true;
     try {
