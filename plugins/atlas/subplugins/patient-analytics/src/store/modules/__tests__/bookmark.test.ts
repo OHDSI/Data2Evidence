@@ -364,6 +364,24 @@ describe('store - bookmark', () => {
   })
 
   describe('actions', () => {
+    it('loadbookmarkToState does not stay in the restoring state when the exploration is not in the list', async () => {
+      const commit = vi.fn()
+      const getters = {
+        getBookmarkById: () => {
+          throw new Error('no such exploration')
+        },
+      }
+
+      expect(() =>
+        (bookmarkModule.actions as any).loadbookmarkToState(
+          { commit, dispatch: vi.fn(), getters, rootGetters: {} },
+          { bmkId: 'not-there', chartType: null }
+        )
+      ).toThrow('no such exploration')
+
+      expect(commit).not.toHaveBeenCalledWith(types.SET_IS_RESTORING_BOOKMARK, true)
+    })
+
     describe('fireBookmarkQuery', () => {
       const rootGetters = {
         getMriFrontendConfig: {

@@ -17,6 +17,8 @@
  */
 
 import { publishPaClientToolProxy } from './atlas-parcel/clientToolProxy'
+import { reportUnsavedChanges } from './atlas-parcel/unsavedChangesReporter'
+import { useUnsavedChanges } from './composables/useUnsavedChanges'
 
 import {
   bootstrap as portalBootstrap,
@@ -260,10 +262,13 @@ const installTerminologyBridge = (props: AtlasProps): void => {
 export const bootstrap = portalBootstrap
 
 let unpublishPaClientTools: (() => void) | null = null
+let stopReportingUnsavedChanges: (() => void) | null = null
 
 export const unmount = async (props: AtlasProps) => {
   unpublishPaClientTools?.()
   unpublishPaClientTools = null
+  stopReportingUnsavedChanges?.()
+  stopReportingUnsavedChanges = null
   // Before delegating, so a failure inside portalUnmount cannot leave the
   // listener attached to a realm this app has left.
   removeTerminologyBridge?.()
@@ -299,6 +304,8 @@ export const mount = async (props: AtlasProps) => {
   unpublishPaClientTools?.()
   unpublishPaClientTools = publishPaClientToolProxy()
   installTerminologyBridge(normalizedProps)
+  stopReportingUnsavedChanges?.()
+  stopReportingUnsavedChanges = reportUnsavedChanges(normalizedProps.messageBus, useUnsavedChanges().isDirty)
   return result
 }
 

@@ -11,6 +11,9 @@
   width: 100%;
   height: 100%;
   display: table;
+  &.modal-mask-hover {
+    z-index: 2400;
+  }
   .modal-wrapper {
     display: table-cell;
     vertical-align: middle;

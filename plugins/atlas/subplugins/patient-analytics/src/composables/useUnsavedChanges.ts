@@ -1,4 +1,4 @@
-import { ref, computed, ComputedRef, Ref } from 'vue'
+import { ref, shallowRef, computed, ComputedRef, Ref } from 'vue'
 import { useStore, Store } from 'vuex'
 import { MRI_APP_NAME, unsavedChangesRegistry } from '../shared/unsavedChangesRegistry'
 import * as types from '../store/mutation-types'
@@ -7,18 +7,20 @@ type PendingAction = () => void
 
 const showDialog = ref(false)
 const pendingAction = ref<PendingAction | null>(null)
-let cachedStore: Store<unknown> | null = null
+const cachedStore = shallowRef<Store<unknown> | null>(null)
+const hasUnsavedSharing = ref(false)
+const heldDirtyState = ref<boolean | null>(null)
 let installed = false
 
 const getStore = (): Store<unknown> => {
-  if (!cachedStore) {
-    cachedStore = useStore()
+  if (!cachedStore.value) {
+    cachedStore.value = useStore()
   }
-  return cachedStore
+  return cachedStore.value as Store<unknown>
 }
 
 const setStore = (store: Store<unknown>): void => {
-  cachedStore = store
+  cachedStore.value = store
 }
 
 const isRestoring = (): boolean => {
@@ -27,11 +29,24 @@ const isRestoring = (): boolean => {
 }
 
 const isDirty: ComputedRef<boolean> = computed(() => {
+  if (heldDirtyState.value !== null) return heldDirtyState.value
   const store = getStore()
   if (isRestoring()) return false
   if (!store?.getters?.getActiveBookmark) return false
-  return Boolean(store.getters.getCurrentBookmarkHasChanges)
+  return Boolean(store.getters.getCurrentBookmarkHasChanges) || hasUnsavedSharing.value
 })
+
+const holdDirtyState = (): void => {
+  heldDirtyState.value = isDirty.value
+}
+
+const releaseDirtyState = (): void => {
+  heldDirtyState.value = null
+}
+
+const setUnsavedSharing = (unsaved: boolean): void => {
+  hasUnsavedSharing.value = unsaved
+}
 
 const handleBeforeUnload = (event: BeforeUnloadEvent): void => {
   if (!isDirty.value) return
@@ -49,6 +64,7 @@ const clearUnsavedChanges = (): void => {
   const store = getStore()
   if (!store?.getters?.getActiveBookmark) return
   store.commit(types.SET_ACTIVE_BOOKMARK_BASELINE, store.getters.getBookmarksData)
+  setUnsavedSharing(false)
 }
 
 const install = (): void => {
@@ -101,6 +117,9 @@ export interface UnsavedChangesApi {
   guard: (action: PendingAction) => void
   confirmLeave: () => void
   cancelLeave: () => void
+  holdDirtyState: () => void
+  releaseDirtyState: () => void
+  setUnsavedSharing: (unsaved: boolean) => void
 }
 
 export function useUnsavedChanges(storeOverride?: Store<unknown>): UnsavedChangesApi {
@@ -118,5 +137,8 @@ export function useUnsavedChanges(storeOverride?: Store<unknown>): UnsavedChange
     guard,
     confirmLeave,
     cancelLeave,
+    holdDirtyState,
+    releaseDirtyState,
+    setUnsavedSharing,
   }
 }

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   BUILDER_ENTRY_KEY,
+  createOwnRouteTracker,
   isBuilderEntry,
   isSyntheticPopState,
   leaveBuilderEntry,
   pushBuilderEntry,
+  routeOf,
 } from '../explorationHistory'
 
 const fakeHistory = (state: unknown) => {
@@ -78,5 +80,26 @@ describe('explorationHistory', () => {
   it('treats a browser Back or Forward popstate as real', () => {
     expect(isSyntheticPopState(new PopStateEvent('popstate', { state: { [BUILDER_ENTRY_KEY]: true } }))).toBe(false)
     expect(isSyntheticPopState(Object.assign(new PopStateEvent('popstate'), { singleSpa: 'yes' }))).toBe(false)
+  })
+
+  it('compares routes without the query and the trailing slash', () => {
+    const route = (url: string) => routeOf(new URL(url, 'https://atlas.example'))
+
+    expect(route('/atlas/#/plugins/patient-analytics/?datasetId=1')).toBe(route('/atlas/#/plugins/patient-analytics'))
+    expect(route('/atlas/#/concepts')).not.toBe(route('/atlas/#/plugins/patient-analytics/'))
+  })
+
+  it('ignores a move to another page, and the move that the host makes back from it', () => {
+    let url = new URL('https://atlas.example/atlas/#/plugins/patient-analytics/')
+    const tracker = createOwnRouteTracker(() => url)
+    const moveTo = (hash: string) => {
+      url = new URL(hash, url)
+      return tracker.isMoveInsideOwnRoute()
+    }
+
+    expect(moveTo('#/plugins/patient-analytics/?datasetId=1')).toBe(true)
+    expect(moveTo('#/concepts')).toBe(false)
+    expect(moveTo('#/plugins/patient-analytics')).toBe(false)
+    expect(moveTo('#/plugins/patient-analytics/')).toBe(true)
   })
 })

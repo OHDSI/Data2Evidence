@@ -142,7 +142,13 @@ import { publishPaTools } from '@/ai/paToolBridge'
 import icon from '../lib/ui/app-icon.vue'
 import appIcon from '../lib/ui/app-icon.vue'
 import ExplorationsPage from './ExplorationsPage.vue'
-import { isBuilderEntry, isSyntheticPopState, leaveBuilderEntry, pushBuilderEntry } from './helpers/explorationHistory'
+import {
+  createOwnRouteTracker,
+  isBuilderEntry,
+  isSyntheticPopState,
+  leaveBuilderEntry,
+  pushBuilderEntry,
+} from './helpers/explorationHistory'
 import { lazyComponent } from '../utils/lazyComponent'
 import ChartToolbar from './ChartToolbar.vue'
 import FilterCardSummary from './FilterCardSummary.vue'
@@ -182,6 +188,7 @@ export default {
       portalContext: usePortalContext(),
       notifications: useNotificationStore(),
       explorations: useExplorationsStore(),
+      ownRouteTracker: createOwnRouteTracker(() => window.location),
     }
   },
   data() {
@@ -303,6 +310,7 @@ export default {
       if (val) {
         this.completeInitialLoad()
         this.loadDefaultFilters()
+        void this.finishEarlyOpen()
         this.loadValuesForAttributePath({
           attributePathUid: 'conceptSets',
           searchQuery: '',
@@ -470,9 +478,20 @@ export default {
         // Let chart defaults that are applied reactively after resetChart (axes /
         // auto-default colorAxis via onChartDataReady) flush before snapshotting the
         // baseline; otherwise it captures the previous cohort's not-yet-reset state.
-        await this.$nextTick()
-        this[types.SET_ACTIVE_BOOKMARK_BASELINE](this.$store.getters.getBookmarksData)
+        await this.captureBaseline()
       })
+    },
+    async finishEarlyOpen() {
+      const baseline = this.$store.getters.getActiveBookmarkBaseline
+      const openedBeforeConfig = Boolean(baseline) && Object.keys(baseline).length === 0
+      if (!openedBeforeConfig || !this.getActiveBookmark) return
+      const { isNew, bmkId } = this.getActiveBookmark
+      if (isNew) await this.captureBaseline()
+      else if (bmkId) await this.loadSavedExploration(bmkId, this.$store.getters.getBookmarkById(bmkId).chartType)
+    },
+    async captureBaseline() {
+      await this.$nextTick()
+      this[types.SET_ACTIVE_BOOKMARK_BASELINE](this.$store.getters.getBookmarksData)
     },
     loadExploration(bmkId, chartType = null) {
       // Reopening the exploration that is
@@ -482,18 +501,24 @@ export default {
         this.toggleCohorts(false)
         return
       }
-      this.unsavedChanges.guard(() => {
-        this.loadbookmarkToState({ bmkId, chartType })
-          .then(() => this.toggleCohorts(false))
-          .catch(() => {
-            // The saved filter does not fit the active config; without a
-            // message the click looks dead.
-            this.notifications.setAlertMessage({
-              message: this.getText('MRI_PA_BMK_COMPATIBLE_ERROR'),
-              messageType: 'error',
-              title: this.getText('MRI_PA_NOTIFICATION_ERROR'),
-            })
-          })
+      this.unsavedChanges.guard(async () => {
+        if (await this.loadSavedExploration(bmkId, chartType)) this.toggleCohorts(false)
+      })
+    },
+    async loadSavedExploration(bmkId, chartType) {
+      try {
+        await this.loadbookmarkToState({ bmkId, chartType })
+        return true
+      } catch {
+        this.showIncompatibleFiltersError()
+        return false
+      }
+    },
+    showIncompatibleFiltersError() {
+      this.notifications.setAlertMessage({
+        message: this.getText('MRI_PA_BMK_COMPATIBLE_ERROR'),
+        messageType: 'error',
+        title: this.getText('MRI_PA_NOTIFICATION_ERROR'),
       })
     },
     toggleCohorts(isDisplayCohort, fromHistory = false) {
@@ -513,8 +538,14 @@ export default {
     },
     onHistoryPop(event) {
       if (isSyntheticPopState(event)) return
+      if (!this.ownRouteTracker.isMoveInsideOwnRoute()) return
       const toBuilder = isBuilderEntry(event.state)
       if (!toBuilder && !this.displayCohorts) {
+        if (this.unsavedChanges.isDirty.value) {
+          pushBuilderEntry(window.history)
+          this.showExplorationList()
+          return
+        }
         this.toggleCohorts(true, true)
       } else if (toBuilder && this.displayCohorts && this.hasActiveBookmark) {
         this.toggleCohorts(false, true)

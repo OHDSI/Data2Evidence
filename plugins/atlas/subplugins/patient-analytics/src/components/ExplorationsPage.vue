@@ -126,7 +126,7 @@
           </template>
         </D2eMenu>
 
-        <D2eButton prepend-icon="mdi-plus" data-testid="explorations-new-btn" @click="$emit('start-new-exploration')">
+        <D2eButton prepend-icon="mdi-plus" data-testid="explorations-new-btn" @click="startNewExploration">
           {{ getText('MRI_PA_BUTTON_NEW_EXPLORATION') }}
         </D2eButton>
       </div>
@@ -474,6 +474,7 @@ import { clampPage, pageSlice } from './helpers/explorationPaging'
 import { fallbackDatasetId } from './helpers/dataSourceSelection'
 import { sortByLabel } from './helpers/sortByLabel'
 import { chartQueryFor } from './helpers/explorationSqlQuery'
+import { isSameExploration, shouldRestoreOnLeave, type SummaryOwner } from './helpers/filterSummaryRestore'
 import { deleteExploration, type DeleteExplorationDeps } from './helpers/deleteExploration'
 import { canDeleteAll, runBulkDelete } from './helpers/bulkDeleteExplorations'
 import { cardStatus } from './helpers/explorationCardStatus'
@@ -567,6 +568,10 @@ const analyzeLoading = ref(false)
  * `null` means there was nothing loaded.
  */
 const restoreTarget = ref<Record<string, unknown> | null>(null)
+let summaryOwner: SummaryOwner = null
+let loadedSummaryFilters: string | null = null
+
+const currentFilters = (): string => JSON.stringify(store.getters.getBookmarkFromIFR)
 
 const loading = computed(() => store.getters.getBookmarksLoading)
 const loadError = computed(() => store.getters.getBookmarksLoadError)
@@ -1040,17 +1045,24 @@ const closeFilterSummary = async (): Promise<void> => {
   filterSummaryOpen.value = false
   filterSummaryBmkId.value = null
   const snapshot = restoreTarget.value
+  const owner = summaryOwner
   restoreTarget.value = null
+  summaryOwner = null
+  loadedSummaryFilters = null
   try {
     // The response belongs to the exploration we just showed, never to the one
     // we are restoring; the builder refetches when its chart mounts.
     await store.dispatch('clearResponse')
+    if (!isSameExploration(owner, store.getters.getActiveBookmark)) return
     if (snapshot) {
       await store.dispatch('_loadParsedBookmarkToState', {
         parsedBookmark: snapshot,
         chartType: snapshot.chartType,
         skipFireRequest: true,
       })
+      if (store.getters.getActiveBookmark && !unsavedChanges.isDirty.value) {
+        store.commit(types.SET_ACTIVE_BOOKMARK_BASELINE, store.getters.getBookmarksData)
+      }
     } else {
       // Nothing was loaded before, so leave the store as the builder expects to
       // find it. This is what FiltersFooter's own reset does.
@@ -1059,7 +1071,19 @@ const closeFilterSummary = async (): Promise<void> => {
     }
   } catch (error) {
     console.error('[ExplorationsPage] could not restore the previous filter state', error)
+  } finally {
+    if (!filterSummaryOpen.value) unsavedChanges.releaseDirtyState()
   }
+}
+
+const openExploration = async (bmkId: string, chartType: string | null): Promise<void> => {
+  if (filterSummaryOpen.value) await closeFilterSummary()
+  emit('open-exploration', bmkId, chartType)
+}
+
+const startNewExploration = async (): Promise<void> => {
+  if (filterSummaryOpen.value) await closeFilterSummary()
+  emit('start-new-exploration')
 }
 
 const onCardClick = (card: { bmkId: string | null; chartType: string | null }, event: MouseEvent): void => {
@@ -1068,7 +1092,7 @@ const onCardClick = (card: { bmkId: string | null; chartType: string | null }, e
   if (target?.closest(IGNORED_CLICK_TARGETS)) return
   // Allows highlighting text on the card without opening it.
   if ((window.getSelection()?.toString().length ?? 0) > 0) return
-  emit('open-exploration', card.bmkId, card.chartType)
+  void openExploration(card.bmkId, card.chartType)
 }
 
 /* ---- card actions ---------------------------------------------------- */
@@ -1114,7 +1138,19 @@ const dqRun = useDataQualityRun({
     })
   },
 })
-onBeforeUnmount(() => dqRun.dispose())
+onBeforeUnmount(() => {
+  dqRun.dispose()
+  const restore =
+    filterSummaryOpen.value &&
+    shouldRestoreOnLeave({
+      owner: summaryOwner,
+      active: store.getters.getActiveBookmark,
+      loadedFilters: loadedSummaryFilters,
+      currentFilters: currentFilters(),
+    })
+  if (restore) void closeFilterSummary()
+  else unsavedChanges.releaseDirtyState()
+})
 
 type DataQualityCard = { cohortDefinitionId: string | number | null }
 const dataQualityPhase = (card: DataQualityCard) =>
@@ -1203,8 +1239,11 @@ const openFilterSummary = async (card: {
   if (restoreTarget.value === null && !filterSummaryOpen.value) {
     const live = store.getters.getBookmarksData
     restoreTarget.value = live && Object.keys(live).length > 0 ? structuredClone(live) : null
+    summaryOwner = store.getters.getActiveBookmark
   }
 
+  unsavedChanges.holdDirtyState()
+  loadedSummaryFilters = null
   filterSummaryName.value = card.name
   filterSummaryBmkId.value = bmkId
   filterSummaryOpen.value = true
@@ -1226,6 +1265,7 @@ const openFilterSummary = async (card: {
       // The chart lives on the other page; we fire our own query below.
       skipFireRequest: true,
     })
+    loadedSummaryFilters = currentFilters()
     // The card's own chart type, never `getActiveChart`. The restore only
     // calls `setActiveChart` when `chartType` is truthy, so in exactly the
     // case where the bookmark has none, the getter still holds whatever was
@@ -1488,7 +1528,7 @@ const onRowMenuSelect = (card: ExplorationCard, value: string): void => {
 const onRowOpen = (card: ExplorationCard): void => {
   if (!card.bmkId) return
   if ((window.getSelection()?.toString().length ?? 0) > 0) return
-  emit('open-exploration', card.bmkId, card.chartType)
+  void openExploration(card.bmkId, card.chartType)
 }
 </script>
 

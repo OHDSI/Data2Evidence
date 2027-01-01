@@ -506,8 +506,8 @@ const actions = {
       })
   },
   loadbookmarkToState({ commit, dispatch, getters, rootGetters }, { bmkId, chartType }) {
-    commit(types.SET_IS_RESTORING_BOOKMARK, true)
     const parsedBookmark = getters.getBookmarkById(bmkId)
+    commit(types.SET_IS_RESTORING_BOOKMARK, true)
     const currentActiveChart = rootGetters.getActiveChart
     const chartIsChanging = chartType && chartType !== currentActiveChart
     const isRightPaneMounted = rootGetters.isRightPaneMounted
